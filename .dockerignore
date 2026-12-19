@@ -1,0 +1,10 @@
+# Keep secrets, runtime data and local caches out of the build context.
+.git
+.env
+.env.*
+.tmp
+logs
+state
+docs/node_modules
+coverage*.out
+/gideon

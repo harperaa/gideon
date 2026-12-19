@@ -433,7 +433,8 @@ func TestBuildExecuteModelSSHWithoutResults(t *testing.T) {
 	_, err := openAIGPTVirtualTerminal.ExecuteModel("ls", "127.0.0.1")
 
 	//Then
-	assert.Equal(t, "no choices", err.Error())
+	assert.ErrorIs(t, err, ErrLLMGateway)
+	assert.Equal(t, "llm gateway request failed: response has no choices", err.Error())
 }
 
 func TestBuildExecuteModelHTTPWithResults(t *testing.T) {
@@ -513,7 +514,8 @@ func TestBuildExecuteModelHTTPWithoutResults(t *testing.T) {
 	_, err := openAIGPTVirtualTerminal.ExecuteModel("GET /.aws/credentials", "127.0.0.1")
 
 	//Then
-	assert.Equal(t, "no choices", err.Error())
+	assert.ErrorIs(t, err, ErrLLMGateway)
+	assert.Equal(t, "llm gateway request failed: response has no choices", err.Error())
 }
 
 func TestFromString(t *testing.T) {

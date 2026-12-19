@@ -793,7 +793,7 @@ docker-push: docker-build
 deploy-staging:
 	kubectl -n staging set image deployment/$(APP_NAME) app=$(DOCKER_REGISTRY)/$(APP_NAME):$(VERSION)
 
-deploy-production:
+deploy-prod:
 	@echo "Deploying $(VERSION) to production..."
 	kubectl -n production set image deployment/$(APP_NAME) app=$(DOCKER_REGISTRY)/$(APP_NAME):$(VERSION)
 

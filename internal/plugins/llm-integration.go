@@ -1,15 +1,19 @@
 package plugins
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sync"
-
+	"io"
+	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -31,6 +35,14 @@ const (
 )
 
 var ErrRateLimited = errors.New("rate limited")
+
+// ErrLLMGateway wraps every failure to reach or use the LLM host. Its message
+// never contains the host, URL, model or key.
+var ErrLLMGateway = errors.New("llm gateway request failed")
+
+// LLMRequestTimeout bounds one request to the LLM host, including connecting,
+// so a slow or hung gateway cannot hold an attacker session open indefinitely.
+var LLMRequestTimeout = 20 * time.Second
 var globalRateLimiters = make(map[string]*rate.Limiter)
 var globalRateLimiterMutex sync.RWMutex
 
@@ -50,6 +62,8 @@ type LLMHoneypot struct {
 	RateLimitEnabled        bool
 	RateLimitRequests       int
 	RateLimitWindowSeconds  int
+	// ctx, when set, cancels the request to the LLM host with the session.
+	ctx context.Context
 }
 
 type Choice struct {
@@ -138,8 +152,11 @@ func BuildHoneypot(
 }
 
 func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
-	// Inject the dependencies
-	config.client = resty.New()
+	// Inject the dependencies. Redirects are refused so the key is never
+	// replayed to another URL, and every request is bounded in time.
+	config.client = resty.New().
+		SetTimeout(LLMRequestTimeout).
+		SetRedirectPolicy(resty.NoRedirectPolicy())
 
 	config.OpenAIKey = resolveOpenAIKey(config.OpenAIKey)
 
@@ -328,17 +345,6 @@ func (llmHoneypot *LLMHoneypot) buildOutputValidationPrompt(output string) ([]Me
 }
 
 func (llmHoneypot *LLMHoneypot) openAICaller(messages []Message) (string, error) {
-	var err error
-
-	requestJSON, err := json.Marshal(Request{
-		Model:    llmHoneypot.Model,
-		Messages: messages,
-		Stream:   false,
-	})
-	if err != nil {
-		return "", err
-	}
-
 	if llmHoneypot.OpenAIKey == "" {
 		return "", errors.New("openAIKey is empty")
 	}
@@ -347,55 +353,94 @@ func (llmHoneypot *LLMHoneypot) openAICaller(messages []Message) (string, error)
 		llmHoneypot.Host = openAIEndpoint
 	}
 
-	log.Debug(string(requestJSON))
-	response, err := llmHoneypot.client.R().
-		SetHeader("Content-Type", "application/json").
-		SetBody(requestJSON).
-		SetAuthToken(llmHoneypot.OpenAIKey).
-		SetResult(&Response{}).
-		Post(llmHoneypot.Host)
-
+	result, err := llmHoneypot.post(messages, true)
 	if err != nil {
 		return "", err
 	}
-	log.Debug(response)
 
-	if len(response.Result().(*Response).Choices) == 0 {
-		return "", errors.New("no choices")
+	if len(result.Choices) == 0 {
+		return "", fmt.Errorf("%w: response has no choices", ErrLLMGateway)
 	}
 
-	return removeQuotes(response.Result().(*Response).Choices[0].Message.Content), nil
+	return removeQuotes(result.Choices[0].Message.Content), nil
 }
 
 func (llmHoneypot *LLMHoneypot) ollamaCaller(messages []Message) (string, error) {
-	var err error
+	if llmHoneypot.Host == "" {
+		llmHoneypot.Host = ollamaEndpoint
+	}
 
+	result, err := llmHoneypot.post(messages, false)
+	if err != nil {
+		return "", err
+	}
+
+	return removeQuotes(result.Message.Content), nil
+}
+
+// post sends messages to the configured host and decodes the reply. Every
+// failure is returned as an ErrLLMGateway error that names only the kind of
+// failure: never the host, URL, model, key or the gateway's response body, so
+// the caller can log it without exposing the gateway, and nothing about it can
+// reach the attacker even if a protocol handler ever echoed errors.
+func (llmHoneypot *LLMHoneypot) post(messages []Message, bearer bool) (*Response, error) {
 	requestJSON, err := json.Marshal(Request{
 		Model:    llmHoneypot.Model,
 		Messages: messages,
 		Stream:   false,
 	})
 	if err != nil {
-		return "", err
-	}
-
-	if llmHoneypot.Host == "" {
-		llmHoneypot.Host = ollamaEndpoint
+		return nil, err
 	}
 
 	log.Debug(string(requestJSON))
-	response, err := llmHoneypot.client.R().
+	request := llmHoneypot.client.R().
 		SetHeader("Content-Type", "application/json").
 		SetBody(requestJSON).
-		SetResult(&Response{}).
-		Post(llmHoneypot.Host)
+		SetResult(&Response{})
+	if bearer {
+		request.SetAuthToken(llmHoneypot.OpenAIKey)
+	}
+	if llmHoneypot.ctx != nil {
+		request.SetContext(llmHoneypot.ctx)
+	}
 
+	response, err := request.Post(llmHoneypot.Host)
 	if err != nil {
-		return "", err
+		return nil, gatewayTransportError(err)
+	}
+	if !response.IsSuccess() {
+		if response.StatusCode() == http.StatusTooManyRequests {
+			return nil, fmt.Errorf("%w: rate limited (HTTP 429)", ErrLLMGateway)
+		}
+		return nil, fmt.Errorf("%w: HTTP %d", ErrLLMGateway, response.StatusCode())
 	}
 	log.Debug(response)
 
-	return removeQuotes(response.Result().(*Response).Message.Content), nil
+	result, ok := response.Result().(*Response)
+	if !ok || result == nil {
+		return nil, fmt.Errorf("%w: invalid response body", ErrLLMGateway)
+	}
+	return result, nil
+}
+
+// gatewayTransportError maps a client error to a redacted ErrLLMGateway error.
+// Errors from net/http embed the request URL ("Post \"https://...\": ...") and
+// DNS or dial errors embed the host name, so the original text is dropped.
+func gatewayTransportError(err error) error {
+	var netErr net.Error
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return fmt.Errorf("%w: timeout", ErrLLMGateway)
+	case errors.Is(err, context.Canceled):
+		return fmt.Errorf("%w: canceled", ErrLLMGateway)
+	case errors.As(err, &syntaxErr), errors.As(err, &typeErr), errors.Is(err, io.ErrUnexpectedEOF):
+		return fmt.Errorf("%w: invalid response body", ErrLLMGateway)
+	default:
+		return fmt.Errorf("%w: unreachable", ErrLLMGateway)
+	}
 }
 
 // getRateLimiter returns a rate limiter for the given client IP and if it doesn't exist,

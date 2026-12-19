@@ -1,0 +1,12 @@
+apiVersion: "v1"
+protocol: "ssh"
+address: ":12022"
+description: "Test static SSH decoy"
+commands:
+  - regex: "^uname -m$"
+    handler: "x86_64"
+  - regex: "^(.+)$"
+    handler: "command not found"
+serverName: "ubuntu"
+passwordRegex: "^(root|admin)$"
+deadlineTimeoutSeconds: 60

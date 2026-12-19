@@ -1,0 +1,19 @@
+apiVersion: "v1"
+protocol: "tcp"
+address: ":16379"
+description: "Test key-value store decoy answered by the LLM"
+banner: ""
+commands:
+  - regex: "^(.+)$"
+    plugin: "LLMHoneypot"
+    handler: "-ERR max number of clients reached\r\n"
+deadlineTimeoutSeconds: 60
+plugin:
+  llmProvider: "openai"
+  host: "${GIDEON_LLM_HOST}"
+  llmModel: "${GIDEON_LLM_MODEL}"
+  openAISecretKey: "${GIDEON_LLM_API_KEY}"
+  prompt: "You are simulating a key-value store. Answer each request as the server would. Be concise."
+  rateLimitEnabled: true
+  rateLimitRequests: 10
+  rateLimitWindowSeconds: 60

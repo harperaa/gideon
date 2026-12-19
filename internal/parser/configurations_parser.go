@@ -129,6 +129,21 @@ type GideonServiceConfiguration struct {
 	RawConfig any `yaml:"-" json:"-"`
 }
 
+// redactedForLog returns a copy that is safe to log at any level: an inline
+// plugin key and the LLM host (the gateway URL) are replaced. An env reference
+// such as "${PROVIDER_API_KEY}" is not a secret and is kept.
+func (bsc GideonServiceConfiguration) redactedForLog() GideonServiceConfiguration {
+	const redacted = "[redacted]"
+	if bsc.Plugin.OpenAISecretKey != "" && !IsEnvRefSyntax(bsc.Plugin.OpenAISecretKey) {
+		bsc.Plugin.OpenAISecretKey = redacted
+	}
+	if bsc.Plugin.Host != "" {
+		bsc.Plugin.Host = redacted
+	}
+	bsc.RawConfig = nil
+	return bsc
+}
+
 func (bsc GideonServiceConfiguration) HashCode() (string, error) {
 	data, err := json.Marshal(bsc)
 	if err != nil {
@@ -453,6 +468,14 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Gideon
 			}
 		}
 
+		if err := gideonServiceConfiguration.ExpandPluginEnv(); err != nil {
+			if strict {
+				return nil, nil, fmt.Errorf("in file %s: %v", filePath, err)
+			}
+			issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error(), Filename: servicesName})
+			continue
+		}
+
 		if gideonServiceConfiguration.Plugin.RateLimitEnabled {
 			if gideonServiceConfiguration.Plugin.RateLimitRequests <= 0 ||
 				gideonServiceConfiguration.Plugin.RateLimitWindowSeconds <= 0 {
@@ -480,7 +503,7 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Gideon
 			continue
 		}
 
-		log.Debug(gideonServiceConfiguration)
+		log.Debug(gideonServiceConfiguration.redactedForLog())
 
 		servicesConfiguration = append(servicesConfiguration, *gideonServiceConfiguration)
 	}
@@ -538,6 +561,14 @@ func parseServicesFromEnv(jsonStr string, strict bool) ([]GideonServiceConfigura
 				return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
 			}
 			issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error(), Filename: filename})
+			continue
+		}
+
+		if err := svc.ExpandPluginEnv(); err != nil {
+			if strict {
+				return nil, nil, fmt.Errorf("in GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
+			}
+			issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error(), Filename: svc.Filename})
 			continue
 		}
 
@@ -759,4 +790,56 @@ func EnvRef(value string) (name string, ok bool) {
 		return name, true
 	}
 	return "", false
+}
+
+// Environment variables that plugin.host and plugin.llmModel may reference.
+const (
+	LLMHostEnvVar  = "GIDEON_LLM_HOST"
+	LLMModelEnvVar = "GIDEON_LLM_MODEL"
+)
+
+// pluginEnvRefPattern matches a value that is exactly "${VAR}" or
+// "${VAR:-default}".
+var pluginEnvRefPattern = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*))?\}$`)
+
+// IsPluginEnvRefSyntax reports whether value looks like a "${VAR}" or
+// "${VAR:-default}" reference, whether or not VAR may be read.
+func IsPluginEnvRefSyntax(value string) bool {
+	return pluginEnvRefPattern.MatchString(strings.TrimSpace(value))
+}
+
+// ExpandPluginEnv resolves plugin.host and plugin.llmModel when they are
+// exactly "${GIDEON_LLM_HOST}" and "${GIDEON_LLM_MODEL}" (optionally with a
+// ":-default"). Each field may read only its own variable, so a service config
+// cannot pull other runtime values into the request it sends. Any other value,
+// including a reference to another variable, is left unchanged; the validator
+// reports unexpanded references. A reference whose variable is unset or empty
+// and that has no default is an error: silently sending requests to the
+// built-in default host (api.openai.com) with a gateway key must not happen.
+func (c *GideonServiceConfiguration) ExpandPluginEnv() error {
+	host, err := expandPluginEnvRef("plugin.host", c.Plugin.Host, LLMHostEnvVar)
+	if err != nil {
+		return err
+	}
+	model, err := expandPluginEnvRef("plugin.llmModel", c.Plugin.LLMModel, LLMModelEnvVar)
+	if err != nil {
+		return err
+	}
+	c.Plugin.Host = host
+	c.Plugin.LLMModel = model
+	return nil
+}
+
+func expandPluginEnvRef(field, value, allowed string) (string, error) {
+	m := pluginEnvRefPattern.FindStringSubmatch(strings.TrimSpace(value))
+	if m == nil || m[1] != allowed {
+		return value, nil
+	}
+	if v := strings.TrimSpace(os.Getenv(allowed)); v != "" {
+		return v, nil
+	}
+	if def := strings.TrimSpace(m[2]); def != "" {
+		return def, nil
+	}
+	return "", fmt.Errorf("%s references %s, which is unset and has no default", field, allowed)
 }

@@ -1,0 +1,18 @@
+apiVersion: "v1"
+protocol: "ssh"
+address: ":12222"
+description: "Test SSH decoy answered by the LLM"
+commands:
+  - regex: "^(.+)$"
+    plugin: "LLMHoneypot"
+serverName: "ubuntu"
+passwordRegex: "^(root|admin)$"
+deadlineTimeoutSeconds: 60
+plugin:
+  llmProvider: "openai"
+  host: "${GIDEON_LLM_HOST}"
+  llmModel: "${GIDEON_LLM_MODEL}"
+  openAISecretKey: "${GIDEON_LLM_API_KEY}"
+  rateLimitEnabled: true
+  rateLimitRequests: 10
+  rateLimitWindowSeconds: 60

@@ -16,3 +16,7 @@ package-lock.json
 /.gideon-mode
 /plugins/*/
 .opencode/
+
+# Local scratch (Go caches, test output)
+.tmp/
+/state/

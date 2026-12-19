@@ -252,6 +252,20 @@ func validatePluginConfig(svc GideonServiceConfiguration) []ValidationIssue {
 		})
 	}
 
+	// ExpandPluginEnv has already resolved allowed references, so any
+	// reference left here names a variable the field may not read.
+	for _, field := range []struct{ name, value, allowed string }{
+		{"plugin.host", svc.Plugin.Host, LLMHostEnvVar},
+		{"plugin.llmModel", svc.Plugin.LLMModel, LLMModelEnvVar},
+	} {
+		if IsPluginEnvRefSyntax(field.value) {
+			issues = append(issues, ValidationIssue{
+				Level:   LevelError,
+				Message: fmt.Sprintf("%s %q is not expanded: only ${%s} (optionally ${%s:-default}) is read from the environment", field.name, strings.TrimSpace(field.value), field.allowed, field.allowed),
+			})
+		}
+	}
+
 	if _, isRef := EnvRef(svc.Plugin.OpenAISecretKey); IsEnvRefSyntax(svc.Plugin.OpenAISecretKey) && !isRef {
 		issues = append(issues, ValidationIssue{
 			Level:   LevelWarning,

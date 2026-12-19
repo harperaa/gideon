@@ -23,7 +23,10 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_MCP_DEPLOY_AUTH_TOKEN` | secret string | Token required by `gideon:deploy` calls |
 | `GIDEON_SERVICES_CONFIG` | JSON array | Replace service-directory loading with inline service objects |
 | `OPEN_AI_SECRET_KEY` | secret string | OpenAI credential used by the LLM integration. When set, it overrides `openAISecretKey` unless that field references a set provider variable such as `${OPENROUTER_API_KEY}`. Sending it to a custom `plugin.host` this way is deprecated |
-| `*_API_KEY` | secret string | Provider keys a service can reference as `openAISecretKey: "${NAME_API_KEY}"`; when set they take precedence over `OPEN_AI_SECRET_KEY`. Other variables are never expanded in service configs |
+| `*_API_KEY` | secret string | Provider keys a service can reference as `openAISecretKey: "${NAME_API_KEY}"`; when set they take precedence over `OPEN_AI_SECRET_KEY`. Other variables are never expanded in `openAISecretKey` |
+| `GIDEON_LLM_HOST` | string | Read when a service sets `plugin.host: "${GIDEON_LLM_HOST}"` (or `"${GIDEON_LLM_HOST:-default}"`). `plugin.host` is the full request URL, such as `https://gateway.example/v1/chat/completions`. A reference to an unset variable without a default stops loading |
+| `GIDEON_LLM_MODEL` | string | Read when a service sets `plugin.llmModel: "${GIDEON_LLM_MODEL}"` (or with `:-default`). `plugin.host` and `plugin.llmModel` cannot reference any other variable |
+| `GIDEON_PLUGIN_LOCKFILE` | path | Where `run` writes the embedded plugin lockfile at startup (default `/configurations/lockfile.yaml`); point it at a writable path when configurations are mounted read-only |
 | `GIDEON_GITHUB_TOKEN` | secret string | Private GitHub repository credential for plugin commands and the installer |
 | `NO_COLOR` | presence flag | Disable colored CLI output |
 
