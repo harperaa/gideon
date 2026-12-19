@@ -97,4 +97,4 @@ Thank you to [JetBrains](https://jb.gg/OpenSourceSupport) for supporting develop
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
 
-Gideon is a fork of Beelzebub by Mario Candela, licensed under GPL-3.0.
+Gideon is a modified version of a GPL-3.0 program by Mario Candela. See [NOTICE](NOTICE) for attribution and the modification notice.
