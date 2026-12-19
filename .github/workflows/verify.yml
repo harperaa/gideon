@@ -29,6 +29,36 @@ jobs:
       - name: Run Vet
         run: go vet ./...
 
+  names:
+    name: Project Name Check
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Check For Legacy Project Name
+        run: |
+          # The legacy name is joined at runtime so this file does not match itself.
+          legacy="beel""zebub"
+          status=0
+
+          rc=0
+          git grep -n -i -e "$legacy" -- . ':!LICENSE' ':!NOTICE' || rc=$?
+          case "$rc" in
+            0) echo "::error::Legacy project name found in tracked files (only LICENSE and NOTICE may contain it)."; status=1 ;;
+            1) ;;
+            *) echo "::error::git grep failed with exit code $rc."; exit "$rc" ;;
+          esac
+
+          if git ls-files | grep -i -e "$legacy"; then
+            echo "::error::Legacy project name found in tracked file names."
+            status=1
+          fi
+
+          exit "$status"
+
   analyze:
     name: Analyze
     timeout-minutes: 30
