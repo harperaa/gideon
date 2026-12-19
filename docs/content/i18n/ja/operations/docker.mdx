@@ -1,6 +1,6 @@
 ---
 title: Docker と Compose
-description: 再現性のあるコンテナ化されたデプロイで Beelzebub を運用します。
+description: 再現性のあるコンテナ化されたデプロイで Gideon を運用します。
 ---
 
 イメージは 2 段階でビルドされ、最小構成の scratch イメージから実行されます。ビルダーは宣言されたプラグインをインストールして 1 つのバイナリをコンパイルし、Compose は `configurations/` と `state/` をマウントして、設定されたポートを公開します。
@@ -8,7 +8,7 @@ description: 再現性のあるコンテナ化されたデプロイで Beelzebub
 ```bash
 docker compose up -d --build
 docker compose ps
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 docker compose down
 ```
 

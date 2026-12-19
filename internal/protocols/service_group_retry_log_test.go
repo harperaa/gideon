@@ -4,11 +4,11 @@ import (
 	"net"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TCP"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TELNET"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/TELNET"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
@@ -44,8 +44,8 @@ func TestServiceGroup_RetryPending_bindFailureLogsOnce(t *testing.T) {
 			)
 			t.Cleanup(func() { _ = sg.StopAll(t.Context()) })
 
-			cfg := parser.BeelzebubServiceConfiguration{Protocol: tc.protocol, Address: holder.Addr().String()}
-			sg.Reload(nil, []parser.BeelzebubServiceConfiguration{cfg})
+			cfg := parser.GideonServiceConfiguration{Protocol: tc.protocol, Address: holder.Addr().String()}
+			sg.Reload(nil, []parser.GideonServiceConfiguration{cfg})
 			for range 3 {
 				sg.RetryPending()
 			}

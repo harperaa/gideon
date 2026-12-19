@@ -510,3 +510,17 @@ func TestMazeHoneypot_TechProfileCoherence(t *testing.T) {
 			p, hasPhp, hasPython, hasGo, hasPackageJson)
 	}
 }
+
+func TestMazeHoneypot_EscapesReflectedPath(t *testing.T) {
+	maze := &MazeHoneypot{}
+	payload := `<script>alert(1)</script>`
+
+	for _, p := range []string{
+		"/" + payload + "/",        // directory listing
+		"/" + payload + ".unknown", // generic file
+	} {
+		resp := maze.HandleRequest(newRequest(p))
+		assert.NotContains(t, resp.Body, payload, "path %q reflected unescaped", p)
+		assert.Equal(t, "nosniff", resp.Headers["X-Content-Type-Options"], "path %q", p)
+	}
+}

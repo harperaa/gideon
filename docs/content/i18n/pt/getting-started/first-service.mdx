@@ -10,7 +10,7 @@ Baixe ou copie o exemplo mantido para `configurations/services/http-lab.yaml`. O
 Valide antes de iniciar o runtime:
 
 ```bash
-beelzebub validate
+gideon validate
 ```
 
-Inicie com `beelzebub run` e depois teste `/` e um caminho desconhecido. Os comandos são avaliados em ordem: coloque as rotas específicas antes de um catch-all. Uma rota cuja regex corresponde, mas cuja lista de métodos exclui a requisição, retorna `405` com `Allow`; um catch-all sem `methods` aceita todos os métodos.
+Inicie com `gideon run` e depois teste `/` e um caminho desconhecido. Os comandos são avaliados em ordem: coloque as rotas específicas antes de um catch-all. Uma rota cuja regex corresponde, mas cuja lista de métodos exclui a requisição, retorna `405` com `Allow`; um catch-all sem `methods` aceita todos os métodos.

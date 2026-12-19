@@ -19,18 +19,18 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// BeelzebubCoreConfigurations is the struct that contains the configurations of the core
-type BeelzebubCoreConfigurations struct {
+// GideonCoreConfigurations is the struct that contains the configurations of the core
+type GideonCoreConfigurations struct {
 	Core struct {
-		Logging        Logging        `yaml:"logging"`
-		Tracings       Tracings       `yaml:"tracings"`
-		Prometheus     Prometheus     `yaml:"prometheus"`
-		BeelzebubCloud BeelzebubCloud `yaml:"beelzebub-cloud"`
-		MCPDeploy      MCPDeploy      `yaml:"mcp-deploy"`
+		Logging     Logging     `yaml:"logging"`
+		Tracings    Tracings    `yaml:"tracings"`
+		Prometheus  Prometheus  `yaml:"prometheus"`
+		GideonCloud GideonCloud `yaml:"gideon-cloud"`
+		MCPDeploy   MCPDeploy   `yaml:"mcp-deploy"`
 	}
 }
 
-// MCPDeploy controls the operator-only beelzebub:deploy MCP tool.
+// MCPDeploy controls the operator-only gideon:deploy MCP tool.
 // It is disabled by default; when enabled, every call must carry AuthToken.
 type MCPDeploy struct {
 	Enabled   bool   `yaml:"enabled"`
@@ -50,7 +50,7 @@ type Tracings struct {
 	RabbitMQ `yaml:"rabbit-mq"`
 }
 
-type BeelzebubCloud struct {
+type GideonCloud struct {
 	Enabled                bool   `yaml:"enabled"`
 	URI                    string `yaml:"uri"`
 	AuthToken              string `yaml:"auth-token"`
@@ -81,8 +81,8 @@ type Plugin struct {
 	RateLimitWindowSeconds  int    `yaml:"rateLimitWindowSeconds" json:"rateLimitWindowSeconds,omitempty"`
 }
 
-// BeelzebubServiceConfiguration is the struct that contains the configurations of the honeypot service
-type BeelzebubServiceConfiguration struct {
+// GideonServiceConfiguration is the struct that contains the configurations of the honeypot service
+type GideonServiceConfiguration struct {
 	Filename               string    `yaml:"-" json:"-"`
 	ApiVersion             string    `yaml:"apiVersion" json:"apiVersion,omitempty"`
 	Protocol               string    `yaml:"protocol" json:"protocol"`
@@ -123,13 +123,13 @@ type BeelzebubServiceConfiguration struct {
 	TrustedProxies     []string     `yaml:"trustedProxies,omitempty" json:"trustedProxies,omitempty"`
 	TrustedProxiesNets []*net.IPNet `yaml:"-" json:"-"`
 	// RawConfig is the original parsed document (from YAML or the
-	// BEELZEBUB_SERVICES_CONFIG JSON) before unmarshalling into this struct.
+	// GIDEON_SERVICES_CONFIG JSON) before unmarshalling into this struct.
 	// Schema validation prefers it over the struct round-trip so that unknown
 	// fields, explicit zero values and empty collections are not lost.
 	RawConfig any `yaml:"-" json:"-"`
 }
 
-func (bsc BeelzebubServiceConfiguration) HashCode() (string, error) {
+func (bsc GideonServiceConfiguration) HashCode() (string, error) {
 	data, err := json.Marshal(bsc)
 	if err != nil {
 		return "", err
@@ -258,7 +258,7 @@ func Init(configurationsCorePath, configurationsServicesDirectory string) *confi
 // ReadConfigurationsCore is the method that reads the configurations of the core from files.
 // If the file does not exist, a default empty configuration is used.
 // Environment variables always override file values (see applyEnvOverrides).
-func (bp configurationsParser) ReadConfigurationsCore() (*BeelzebubCoreConfigurations, error) {
+func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfigurations, error) {
 	buf, err := bp.readFileBytesByFilePathDependency(bp.configurationsCorePath)
 	if err != nil {
 		if !isNotFound(err) {
@@ -268,30 +268,30 @@ func (bp configurationsParser) ReadConfigurationsCore() (*BeelzebubCoreConfigura
 		buf = []byte{}
 	}
 
-	beelzebubConfiguration := &BeelzebubCoreConfigurations{}
-	if err = yaml.Unmarshal(buf, beelzebubConfiguration); err != nil {
+	gideonConfiguration := &GideonCoreConfigurations{}
+	if err = yaml.Unmarshal(buf, gideonConfiguration); err != nil {
 		return nil, fmt.Errorf("in file %s: %v", bp.configurationsCorePath, err)
 	}
 
-	if err := applyEnvOverrides(beelzebubConfiguration); err != nil {
+	if err := applyEnvOverrides(gideonConfiguration); err != nil {
 		return nil, fmt.Errorf("environment configuration: %v", err)
 	}
-	if beelzebubConfiguration.Core.BeelzebubCloud.PollingIntervalSeconds <= 0 {
-		beelzebubConfiguration.Core.BeelzebubCloud.PollingIntervalSeconds = 15
+	if gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds <= 0 {
+		gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds = 15
 	}
-	return beelzebubConfiguration, nil
+	return gideonConfiguration, nil
 }
 
 // applyEnvOverrides overrides configuration fields with environment variable values when set.
 // Supported variables:
 //
-//	BEELZEBUB_LOGGING_DEBUG, BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER,
-//	BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP, BEELZEBUB_LOGGING_LOGS_PATH,
-//	BEELZEBUB_RABBITMQ_ENABLED, BEELZEBUB_RABBITMQ_URI,
-//	BEELZEBUB_PROMETHEUS_ENABLED, BEELZEBUB_PROMETHEUS_PATH, BEELZEBUB_PROMETHEUS_PORT,
-//	BEELZEBUB_CLOUD_ENABLED, BEELZEBUB_CLOUD_URI, BEELZEBUB_CLOUD_AUTH_TOKEN,
-//	BEELZEBUB_MCP_DEPLOY_ENABLED, BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN
-func applyEnvOverrides(cfg *BeelzebubCoreConfigurations) error {
+//	GIDEON_LOGGING_DEBUG, GIDEON_LOGGING_DEBUG_REPORT_CALLER,
+//	GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP, GIDEON_LOGGING_LOGS_PATH,
+//	GIDEON_RABBITMQ_ENABLED, GIDEON_RABBITMQ_URI,
+//	GIDEON_PROMETHEUS_ENABLED, GIDEON_PROMETHEUS_PATH, GIDEON_PROMETHEUS_PORT,
+//	GIDEON_CLOUD_ENABLED, GIDEON_CLOUD_URI, GIDEON_CLOUD_AUTH_TOKEN,
+//	GIDEON_MCP_DEPLOY_ENABLED, GIDEON_MCP_DEPLOY_AUTH_TOKEN
+func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	parse := func(name, value string) (bool, error) {
 		parsed, err := strconv.ParseBool(value)
 		if err != nil {
@@ -299,74 +299,74 @@ func applyEnvOverrides(cfg *BeelzebubCoreConfigurations) error {
 		}
 		return parsed, nil
 	}
-	if v := os.Getenv("BEELZEBUB_LOGGING_DEBUG"); v != "" {
-		parsed, err := parse("BEELZEBUB_LOGGING_DEBUG", v)
+	if v := os.Getenv("GIDEON_LOGGING_DEBUG"); v != "" {
+		parsed, err := parse("GIDEON_LOGGING_DEBUG", v)
 		if err != nil {
 			return err
 		}
 		cfg.Core.Logging.Debug = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER"); v != "" {
-		parsed, err := parse("BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER", v)
+	if v := os.Getenv("GIDEON_LOGGING_DEBUG_REPORT_CALLER"); v != "" {
+		parsed, err := parse("GIDEON_LOGGING_DEBUG_REPORT_CALLER", v)
 		if err != nil {
 			return err
 		}
 		cfg.Core.Logging.DebugReportCaller = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP"); v != "" {
-		parsed, err := parse("BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP", v)
+	if v := os.Getenv("GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP"); v != "" {
+		parsed, err := parse("GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP", v)
 		if err != nil {
 			return err
 		}
 		cfg.Core.Logging.LogDisableTimestamp = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_LOGGING_LOGS_PATH"); v != "" {
+	if v := os.Getenv("GIDEON_LOGGING_LOGS_PATH"); v != "" {
 		cfg.Core.Logging.LogsPath = v
 	}
-	if v := os.Getenv("BEELZEBUB_RABBITMQ_ENABLED"); v != "" {
-		parsed, err := parse("BEELZEBUB_RABBITMQ_ENABLED", v)
+	if v := os.Getenv("GIDEON_RABBITMQ_ENABLED"); v != "" {
+		parsed, err := parse("GIDEON_RABBITMQ_ENABLED", v)
 		if err != nil {
 			return err
 		}
 		cfg.Core.Tracings.RabbitMQ.Enabled = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_RABBITMQ_URI"); v != "" {
+	if v := os.Getenv("GIDEON_RABBITMQ_URI"); v != "" {
 		cfg.Core.Tracings.RabbitMQ.URI = v
 	}
-	if v := os.Getenv("BEELZEBUB_PROMETHEUS_ENABLED"); v != "" {
-		parsed, err := parse("BEELZEBUB_PROMETHEUS_ENABLED", v)
+	if v := os.Getenv("GIDEON_PROMETHEUS_ENABLED"); v != "" {
+		parsed, err := parse("GIDEON_PROMETHEUS_ENABLED", v)
 		if err != nil {
 			return err
 		}
 		cfg.Core.Prometheus.Enabled = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_PROMETHEUS_PATH"); v != "" {
+	if v := os.Getenv("GIDEON_PROMETHEUS_PATH"); v != "" {
 		cfg.Core.Prometheus.Path = v
 	}
-	if v := os.Getenv("BEELZEBUB_PROMETHEUS_PORT"); v != "" {
+	if v := os.Getenv("GIDEON_PROMETHEUS_PORT"); v != "" {
 		cfg.Core.Prometheus.Port = v
 	}
-	if v := os.Getenv("BEELZEBUB_CLOUD_ENABLED"); v != "" {
-		parsed, err := parse("BEELZEBUB_CLOUD_ENABLED", v)
+	if v := os.Getenv("GIDEON_CLOUD_ENABLED"); v != "" {
+		parsed, err := parse("GIDEON_CLOUD_ENABLED", v)
 		if err != nil {
 			return err
 		}
-		cfg.Core.BeelzebubCloud.Enabled = parsed
+		cfg.Core.GideonCloud.Enabled = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_CLOUD_URI"); v != "" {
-		cfg.Core.BeelzebubCloud.URI = v
+	if v := os.Getenv("GIDEON_CLOUD_URI"); v != "" {
+		cfg.Core.GideonCloud.URI = v
 	}
-	if v := os.Getenv("BEELZEBUB_CLOUD_AUTH_TOKEN"); v != "" {
-		cfg.Core.BeelzebubCloud.AuthToken = v
+	if v := os.Getenv("GIDEON_CLOUD_AUTH_TOKEN"); v != "" {
+		cfg.Core.GideonCloud.AuthToken = v
 	}
-	if v := os.Getenv("BEELZEBUB_MCP_DEPLOY_ENABLED"); v != "" {
-		parsed, err := parse("BEELZEBUB_MCP_DEPLOY_ENABLED", v)
+	if v := os.Getenv("GIDEON_MCP_DEPLOY_ENABLED"); v != "" {
+		parsed, err := parse("GIDEON_MCP_DEPLOY_ENABLED", v)
 		if err != nil {
 			return err
 		}
 		cfg.Core.MCPDeploy.Enabled = parsed
 	}
-	if v := os.Getenv("BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN"); v != "" {
+	if v := os.Getenv("GIDEON_MCP_DEPLOY_AUTH_TOKEN"); v != "" {
 		cfg.Core.MCPDeploy.AuthToken = v
 	}
 	return nil
@@ -382,9 +382,9 @@ func isNotFound(err error) bool {
 }
 
 // ReadConfigurationsServices is the method that reads the configurations of the honeypot services.
-// If the BEELZEBUB_SERVICES_CONFIG environment variable is set (JSON array), it is used directly.
+// If the GIDEON_SERVICES_CONFIG environment variable is set (JSON array), it is used directly.
 // Otherwise, service YAML files are loaded from the configured directory (existing behaviour).
-func (bp configurationsParser) ReadConfigurationsServices() ([]BeelzebubServiceConfiguration, error) {
+func (bp configurationsParser) ReadConfigurationsServices() ([]GideonServiceConfiguration, error) {
 	services, _, err := bp.readConfigurationsServices(true)
 	if err != nil {
 		return nil, err
@@ -394,12 +394,12 @@ func (bp configurationsParser) ReadConfigurationsServices() ([]BeelzebubServiceC
 
 // ReadConfigurationsServicesForValidation reads service configurations in lenient mode:
 // parse errors are collected as ValidationIssue instead of aborting.
-func (bp configurationsParser) ReadConfigurationsServicesForValidation() ([]BeelzebubServiceConfiguration, []ValidationIssue, error) {
+func (bp configurationsParser) ReadConfigurationsServicesForValidation() ([]GideonServiceConfiguration, []ValidationIssue, error) {
 	return bp.readConfigurationsServices(false)
 }
 
-func (bp configurationsParser) readConfigurationsServices(strict bool) ([]BeelzebubServiceConfiguration, []ValidationIssue, error) {
-	if envConfig := os.Getenv("BEELZEBUB_SERVICES_CONFIG"); envConfig != "" {
+func (bp configurationsParser) readConfigurationsServices(strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
+	if envConfig := os.Getenv("GIDEON_SERVICES_CONFIG"); envConfig != "" {
 		return parseServicesFromEnv(envConfig, strict)
 	}
 
@@ -408,14 +408,14 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 		if isNotFound(err) {
 			if strict {
 				log.Warnf("Services config directory %q not found, falling back to empty configuration", bp.configurationsServicesDirectory)
-				return []BeelzebubServiceConfiguration{}, nil, nil
+				return []GideonServiceConfiguration{}, nil, nil
 			}
-			return []BeelzebubServiceConfiguration{}, nil, nil
+			return []GideonServiceConfiguration{}, nil, nil
 		}
 		return nil, nil, fmt.Errorf("in directory %s: %v", bp.configurationsServicesDirectory, err)
 	}
 
-	var servicesConfiguration []BeelzebubServiceConfiguration
+	var servicesConfiguration []GideonServiceConfiguration
 	var issues []ValidationIssue
 
 	for _, servicesName := range services {
@@ -429,8 +429,8 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 			continue
 		}
 
-		beelzebubServiceConfiguration := &BeelzebubServiceConfiguration{}
-		err = yaml.Unmarshal(buf, beelzebubServiceConfiguration)
+		gideonServiceConfiguration := &GideonServiceConfiguration{}
+		err = yaml.Unmarshal(buf, gideonServiceConfiguration)
 		if err != nil {
 			if strict {
 				return nil, nil, fmt.Errorf("in file %s: %v", filePath, err)
@@ -439,11 +439,11 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 			continue
 		}
 
-		beelzebubServiceConfiguration.Filename = servicesName
+		gideonServiceConfiguration.Filename = servicesName
 
 		var rawDoc any
 		if err := yaml.Unmarshal(buf, &rawDoc); err == nil {
-			beelzebubServiceConfiguration.RawConfig = rawDoc
+			gideonServiceConfiguration.RawConfig = rawDoc
 			if err := validateRawStringFields(rawDoc); err != nil {
 				if strict {
 					return nil, nil, fmt.Errorf("in file %s: %v", filePath, err)
@@ -453,9 +453,9 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 			}
 		}
 
-		if beelzebubServiceConfiguration.Plugin.RateLimitEnabled {
-			if beelzebubServiceConfiguration.Plugin.RateLimitRequests <= 0 ||
-				beelzebubServiceConfiguration.Plugin.RateLimitWindowSeconds <= 0 {
+		if gideonServiceConfiguration.Plugin.RateLimitEnabled {
+			if gideonServiceConfiguration.Plugin.RateLimitRequests <= 0 ||
+				gideonServiceConfiguration.Plugin.RateLimitWindowSeconds <= 0 {
 				if strict {
 					return nil, nil, fmt.Errorf("in file %s: invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0", filePath)
 				}
@@ -464,7 +464,7 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 			}
 		}
 
-		if err := beelzebubServiceConfiguration.CompileCommandRegex(); err != nil {
+		if err := gideonServiceConfiguration.CompileCommandRegex(); err != nil {
 			if strict {
 				return nil, nil, fmt.Errorf("in file %s: invalid regex: %v", filePath, err)
 			}
@@ -472,7 +472,7 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 			continue
 		}
 
-		if err := beelzebubServiceConfiguration.CompileTrustedProxies(); err != nil {
+		if err := gideonServiceConfiguration.CompileTrustedProxies(); err != nil {
 			if strict {
 				return nil, nil, fmt.Errorf("in file %s: %v", filePath, err)
 			}
@@ -480,52 +480,52 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Beelze
 			continue
 		}
 
-		log.Debug(beelzebubServiceConfiguration)
+		log.Debug(gideonServiceConfiguration)
 
-		servicesConfiguration = append(servicesConfiguration, *beelzebubServiceConfiguration)
+		servicesConfiguration = append(servicesConfiguration, *gideonServiceConfiguration)
 	}
 
 	return servicesConfiguration, issues, nil
 }
 
-// parseServicesFromEnv parses a JSON array of BeelzebubServiceConfiguration from
-// the BEELZEBUB_SERVICES_CONFIG environment variable.
-func parseServicesFromEnv(jsonStr string, strict bool) ([]BeelzebubServiceConfiguration, []ValidationIssue, error) {
+// parseServicesFromEnv parses a JSON array of GideonServiceConfiguration from
+// the GIDEON_SERVICES_CONFIG environment variable.
+func parseServicesFromEnv(jsonStr string, strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
 	dec := json.NewDecoder(strings.NewReader(jsonStr))
 	dec.UseNumber()
 	var rawValue any
 	if err := dec.Decode(&rawValue); err != nil {
-		return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG: %v", err)
+		return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG: %v", err)
 	}
 	if err := ensureJSONEOF(dec); err != nil {
-		return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG: %v", err)
+		return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG: %v", err)
 	}
 	rawServices, ok := rawValue.([]any)
 	if !ok {
-		return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG: expected a JSON array")
+		return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG: expected a JSON array")
 	}
 
 	var issues []ValidationIssue
-	var validServices []BeelzebubServiceConfiguration
+	var validServices []GideonServiceConfiguration
 
 	for i, rawService := range rawServices {
-		filename := fmt.Sprintf("<env:BEELZEBUB_SERVICES_CONFIG>[%d]", i)
+		filename := fmt.Sprintf("<env:GIDEON_SERVICES_CONFIG>[%d]", i)
 		if rawService == nil {
 			message := "service entry must be a JSON object, not null"
 			if strict {
-				return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG[%d]: %s", i, message)
+				return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG[%d]: %s", i, message)
 			}
 			issues = append(issues, ValidationIssue{Level: LevelError, Message: message, Filename: filename})
 			continue
 		}
 		data, err := json.Marshal(rawService)
 		if err != nil {
-			return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG[%d]: %v", i, err)
+			return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
 		}
-		var parsed BeelzebubServiceConfiguration
+		var parsed GideonServiceConfiguration
 		if err := json.Unmarshal(data, &parsed); err != nil {
 			if strict {
-				return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG[%d]: %v", i, err)
+				return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
 			}
 			issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error(), Filename: filename})
 			continue
@@ -535,7 +535,7 @@ func parseServicesFromEnv(jsonStr string, strict bool) ([]BeelzebubServiceConfig
 		svc.RawConfig = rawService
 		if err := validateRawStringFields(rawService); err != nil {
 			if strict {
-				return nil, nil, fmt.Errorf("invalid BEELZEBUB_SERVICES_CONFIG[%d]: %v", i, err)
+				return nil, nil, fmt.Errorf("invalid GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
 			}
 			issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error(), Filename: filename})
 			continue
@@ -544,7 +544,7 @@ func parseServicesFromEnv(jsonStr string, strict bool) ([]BeelzebubServiceConfig
 		if svc.Plugin.RateLimitEnabled {
 			if svc.Plugin.RateLimitRequests <= 0 || svc.Plugin.RateLimitWindowSeconds <= 0 {
 				if strict {
-					return nil, nil, fmt.Errorf("invalid rate limiting config in BEELZEBUB_SERVICES_CONFIG[%d]: rateLimitRequests and rateLimitWindowSeconds must be > 0", i)
+					return nil, nil, fmt.Errorf("invalid rate limiting config in GIDEON_SERVICES_CONFIG[%d]: rateLimitRequests and rateLimitWindowSeconds must be > 0", i)
 				}
 				issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0", Filename: svc.Filename})
 				continue
@@ -553,7 +553,7 @@ func parseServicesFromEnv(jsonStr string, strict bool) ([]BeelzebubServiceConfig
 
 		if err := svc.CompileCommandRegex(); err != nil {
 			if strict {
-				return nil, nil, fmt.Errorf("invalid regex in BEELZEBUB_SERVICES_CONFIG[%d]: %v", i, err)
+				return nil, nil, fmt.Errorf("invalid regex in GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
 			}
 			issues = append(issues, ValidationIssue{Level: LevelError, Message: fmt.Sprintf("invalid regex: %v", err), Filename: svc.Filename})
 			continue
@@ -561,7 +561,7 @@ func parseServicesFromEnv(jsonStr string, strict bool) ([]BeelzebubServiceConfig
 
 		if err := svc.CompileTrustedProxies(); err != nil {
 			if strict {
-				return nil, nil, fmt.Errorf("in BEELZEBUB_SERVICES_CONFIG[%d]: %v", i, err)
+				return nil, nil, fmt.Errorf("in GIDEON_SERVICES_CONFIG[%d]: %v", i, err)
 			}
 			issues = append(issues, ValidationIssue{Level: LevelError, Message: fmt.Sprintf("%v", err), Filename: svc.Filename})
 			continue
@@ -661,7 +661,7 @@ func ensureJSONEOF(dec *json.Decoder) error {
 }
 
 // CompileCommandRegex is the method that compiles the regular expression for each configured Command.
-func (c *BeelzebubServiceConfiguration) CompileCommandRegex() error {
+func (c *GideonServiceConfiguration) CompileCommandRegex() error {
 	compiled := make([]*regexp.Regexp, len(c.Commands))
 	for i, command := range c.Commands {
 		if command.RegexStr != "" {
@@ -684,7 +684,7 @@ func (c *BeelzebubServiceConfiguration) CompileCommandRegex() error {
 // CompileTrustedProxies parses the TrustedProxies entries (CIDRs or bare IPs)
 // into net.IPNet values stored in TrustedProxiesNets. Bare IPs are treated as
 // /32 (IPv4) or /128 (IPv6).
-func (c *BeelzebubServiceConfiguration) CompileTrustedProxies() error {
+func (c *GideonServiceConfiguration) CompileTrustedProxies() error {
 	// Clear derived state first, so a failed recompilation cannot leave a
 	// previous, potentially broader trust policy active.
 	c.TrustedProxiesNets = nil
@@ -748,7 +748,7 @@ func IsEnvRefSyntax(value string) bool {
 // EnvRef reports whether value is a "${VAR}" reference to an environment
 // variable that a service config may read. Only OPEN_AI_SECRET_KEY and names
 // ending in _API_KEY are allowed, so a service config cannot pull other
-// runtime secrets (e.g. BEELZEBUB_CLOUD_AUTH_TOKEN) and send them to its host.
+// runtime secrets (e.g. GIDEON_CLOUD_AUTH_TOKEN) and send them to its host.
 func EnvRef(value string) (name string, ok bool) {
 	m := envRefPattern.FindStringSubmatch(strings.TrimSpace(value))
 	if m == nil {

@@ -9,7 +9,7 @@ description: 无需 Astro 服务端适配器，即可将生成的站点发布到
 cd docs
 corepack enable
 pnpm install --frozen-lockfile
-SITE_URL=https://docs.beelzebub.ai pnpm build
+SITE_URL=https://harperaa.github.io/gideon pnpm build
 ```
 
 将 `docs/dist/` 的内容上传到你的静态主机。请将 `/getting-started/quick-start` 这类简洁 URL 的请求配置为返回对应目录下的 `index.html`，保留生成的 `404.html`，并将 `sitemap-index.xml`、`llms.txt`、schema 和示例作为普通静态文件提供。

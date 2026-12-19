@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,11 +16,11 @@ func TestServiceGroup_Reload_StopErrorIsLoggedAndReloadContinues(t *testing.T) {
 		InitProtocolManager(func(tracer.Event) {}, ssh),
 		map[string]ServiceStrategy{"ssh": ssh},
 	)
-	old := []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "old"}}
+	old := []parser.GideonServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "old"}}
 	_, err := sg.InitServices(old)
 	require.NoError(t, err)
 
-	sg.Reload(old, []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "new"}})
+	sg.Reload(old, []parser.GideonServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "new"}})
 	assert.Equal(t, "new", ssh.initCfg.Description)
 	assert.Equal(t, "new", sg.running["ssh::2222"].Description)
 }
@@ -32,7 +32,7 @@ func TestServiceGroup_Reload_RemovedServiceWithoutStrategyIsForgotten(t *testing
 	ssh := &mockStrategy{}
 	strategies := map[string]ServiceStrategy{"ssh": ssh}
 	sg := NewServiceGroupWithStrategies(InitProtocolManager(func(tracer.Event) {}, ssh), strategies)
-	old := []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}}
+	old := []parser.GideonServiceConfiguration{{Protocol: "ssh", Address: ":2222"}}
 	_, err := sg.InitServices(old)
 	require.NoError(t, err)
 
@@ -45,10 +45,10 @@ func TestServiceGroup_Reload_RemovedServiceWithoutStrategyIsForgotten(t *testing
 func TestConfigChanged_HashErrorCountsAsChanged(t *testing.T) {
 	orig := hashConfig
 	t.Cleanup(func() { hashConfig = orig })
-	hashConfig = func(parser.BeelzebubServiceConfiguration) (string, error) {
+	hashConfig = func(parser.GideonServiceConfiguration) (string, error) {
 		return "", errors.New("hash failure")
 	}
 
-	cfg := parser.BeelzebubServiceConfiguration{Protocol: "ssh", Address: ":2222"}
+	cfg := parser.GideonServiceConfiguration{Protocol: "ssh", Address: ":2222"}
 	assert.True(t, configChanged(cfg, cfg))
 }

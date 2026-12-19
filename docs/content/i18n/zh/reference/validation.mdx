@@ -10,7 +10,7 @@ description: 了解 schema 错误、流程性检查、警告以及 CI 校验命�
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 存在错误时，启动运行时是不安全的。警告不一定会阻止启动，但应针对超时、内联密钥、缺失的回退、畸形的响应头以及没有处理器的路由逐一审视。

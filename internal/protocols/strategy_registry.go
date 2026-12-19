@@ -4,7 +4,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 )
 

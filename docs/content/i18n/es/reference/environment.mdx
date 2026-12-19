@@ -7,27 +7,27 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 
 | Variable | Tipo | Significado |
 | --- | --- | --- |
-| `BEELZEBUB_LOGGING_DEBUG` | booleano | Habilita el registro de depuración |
-| `BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER` | booleano | Incluye la información del llamador |
-| `BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP` | booleano | Deshabilita las marcas de tiempo de los registros |
-| `BEELZEBUB_LOGGING_LOGS_PATH` | cadena | Directorio de registros |
-| `BEELZEBUB_RABBITMQ_ENABLED` | booleano | Habilita el trazado con RabbitMQ |
-| `BEELZEBUB_RABBITMQ_URI` | cadena | URI de conexión AMQP |
-| `BEELZEBUB_PROMETHEUS_ENABLED` | booleano | Habilita el listener de métricas (valor predeterminado `false`); sobrescribe `core.prometheus.enabled` |
-| `BEELZEBUB_PROMETHEUS_PATH` | cadena | Ruta HTTP de las métricas; no habilita el listener |
-| `BEELZEBUB_PROMETHEUS_PORT` | cadena | Dirección de escucha de las métricas, como `:2112` |
-| `BEELZEBUB_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Cloud |
-| `BEELZEBUB_CLOUD_URI` | cadena | Endpoint de Cloud |
-| `BEELZEBUB_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Cloud |
-| `BEELZEBUB_SERVICES_CONFIG` | array JSON | Sustituye la carga desde el directorio de servicios por objetos de servicio en línea |
+| `GIDEON_LOGGING_DEBUG` | booleano | Habilita el registro de depuración |
+| `GIDEON_LOGGING_DEBUG_REPORT_CALLER` | booleano | Incluye la información del llamador |
+| `GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP` | booleano | Deshabilita las marcas de tiempo de los registros |
+| `GIDEON_LOGGING_LOGS_PATH` | cadena | Directorio de registros |
+| `GIDEON_RABBITMQ_ENABLED` | booleano | Habilita el trazado con RabbitMQ |
+| `GIDEON_RABBITMQ_URI` | cadena | URI de conexión AMQP |
+| `GIDEON_PROMETHEUS_ENABLED` | booleano | Habilita el listener de métricas (valor predeterminado `false`); sobrescribe `core.prometheus.enabled` |
+| `GIDEON_PROMETHEUS_PATH` | cadena | Ruta HTTP de las métricas; no habilita el listener |
+| `GIDEON_PROMETHEUS_PORT` | cadena | Dirección de escucha de las métricas, como `:2112` |
+| `GIDEON_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Cloud |
+| `GIDEON_CLOUD_URI` | cadena | Endpoint de Cloud |
+| `GIDEON_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Cloud |
+| `GIDEON_SERVICES_CONFIG` | array JSON | Sustituye la carga desde el directorio de servicios por objetos de servicio en línea |
 | `OPEN_AI_SECRET_KEY` | cadena secreta | Credencial de OpenAI usada por la integración con LLM |
-| `BEELZEBUB_GITHUB_TOKEN` | cadena secreta | Credencial de repositorios privados de GitHub para los comandos de plugins y el instalador |
+| `GIDEON_GITHUB_TOKEN` | cadena secreta | Credencial de repositorios privados de GitHub para los comandos de plugins y el instalador |
 | `NO_COLOR` | flag de presencia | Deshabilita la salida en color de la CLI |
 
-`BEELZEBUB_SERVICES_CONFIG` tiene precedencia sobre `--conf-services`. Debe ser un array JSON, usa los mismos nombres de campo que el YAML de servicios y se valida con el mismo esquema y las mismas comprobaciones de procedimiento.
+`GIDEON_SERVICES_CONFIG` tiene precedencia sobre `--conf-services`. Debe ser un array JSON, usa los mismos nombres de campo que el YAML de servicios y se valida con el mismo esquema y las mismas comprobaciones de procedimiento.
 
 ## Variables exclusivas del instalador [#installer-only-variables]
 
-El script de instalación también acepta `BEELZEBUB_INSTALL_REF` para seleccionar una etiqueta, una rama o un commit de Git, y `BEELZEBUB_INSTALL_DIR` para elegir el directorio de clonación. La URI y el token de Cloud, así como el token de GitHub, también pueden rellenar de antemano las preguntas del instalador. Estas variables controlan la instalación y no sobrescriben el YAML principal.
+El script de instalación también acepta `GIDEON_INSTALL_REF` para seleccionar una etiqueta, una rama o un commit de Git, y `GIDEON_INSTALL_DIR` para elegir el directorio de clonación. La URI y el token de Cloud, así como el token de GitHub, también pueden rellenar de antemano las preguntas del instalador. Estas variables controlan la instalación y no sobrescriben el YAML principal.
 
 Nunca subas al repositorio valores que contengan credenciales. Usa el almacén de secretos de tu orquestador y restringe la retención de los registros, las colas y Cloud.

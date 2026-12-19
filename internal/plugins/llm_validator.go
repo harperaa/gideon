@@ -3,7 +3,7 @@ package plugins
 import (
 	"fmt"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 type LLMPluginValidator struct{}
@@ -12,7 +12,7 @@ func (v *LLMPluginValidator) Name() string {
 	return LLMPluginName
 }
 
-func (v *LLMPluginValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *LLMPluginValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if !usesPlugin(config, LLMPluginName) {
 		return nil
 	}
@@ -65,7 +65,7 @@ func (v *LLMPluginValidator) Validate(config parser.BeelzebubServiceConfiguratio
 	return issues
 }
 
-func usesPlugin(config parser.BeelzebubServiceConfiguration, pluginName string) bool {
+func usesPlugin(config parser.GideonServiceConfiguration, pluginName string) bool {
 	for _, cmd := range config.Commands {
 		if cmd.Plugin == pluginName {
 			return true

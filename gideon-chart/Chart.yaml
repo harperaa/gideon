@@ -1,5 +1,5 @@
 apiVersion: v2
-name: beelzebub-chart
+name: gideon-chart
 description: A Helm chart for Kubernetes
 
 type: application
@@ -7,6 +7,6 @@ version: 0.1.0
 appVersion: "v3.9.1"
 
 maintainers:
-  - name: beelzebub-labs
+  - name: harperaa
     email: mario.candela.personal@gmail.com
-    url: https://github.com/beelzebub-labs
+    url: https://github.com/harperaa/gideon

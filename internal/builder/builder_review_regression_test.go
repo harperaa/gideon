@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
@@ -102,25 +102,25 @@ func (c *reviewCloud) servedAt(version int) (time.Time, bool) {
 
 func newReviewCloudBuilder(url string) *Builder {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubCoreConfigurations.Core.BeelzebubCloud = parser.BeelzebubCloud{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.GideonCloud = parser.GideonCloud{
 		Enabled: true, URI: url, AuthToken: "test-token", PollingIntervalSeconds: 1,
 	}
 	b.traceStrategy = func(tracer.Event) {}
 	return b
 }
 
-func newReviewStaticBuilder(configs ...parser.BeelzebubServiceConfiguration) *Builder {
+func newReviewStaticBuilder(configs ...parser.GideonServiceConfiguration) *Builder {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = configs
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = configs
 	b.traceStrategy = func(tracer.Event) {}
 	return b
 }
 
-func reviewSSHServiceConfig(t *testing.T, addr string) parser.BeelzebubServiceConfiguration {
+func reviewSSHServiceConfig(t *testing.T, addr string) parser.GideonServiceConfiguration {
 	t.Helper()
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol:      "ssh",
 		Address:       addr,
 		ServerVersion: "OpenSSH_review",

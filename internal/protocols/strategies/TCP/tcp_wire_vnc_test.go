@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"gopkg.in/yaml.v3"
 )
 
@@ -45,7 +45,7 @@ func vncStartService(t *testing.T, yamlPath string) (string, *vncTracer) {
 	if err != nil {
 		t.Fatalf("read config %s: %v", yamlPath, err)
 	}
-	var cfg parser.BeelzebubServiceConfiguration
+	var cfg parser.GideonServiceConfiguration
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		t.Fatalf("unmarshal %s: %v", yamlPath, err)
 	}

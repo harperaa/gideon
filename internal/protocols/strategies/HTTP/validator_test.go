@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -23,7 +23,7 @@ func TestHTTPValidator_Name(t *testing.T) {
 
 func TestHTTPValidator_NotHTTPProtocol(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "ssh",
 	}
 	issues := v.Validate(config)
@@ -33,7 +33,7 @@ func TestHTTPValidator_NotHTTPProtocol(t *testing.T) {
 func TestHTTPValidator_BothTLSSet(t *testing.T) {
 	v := &HTTPValidator{}
 	existing := existingFile()
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "http",
 		TLSCertPath: existing,
 		TLSKeyPath:  existing,
@@ -44,7 +44,7 @@ func TestHTTPValidator_BothTLSSet(t *testing.T) {
 
 func TestHTTPValidator_NoTLSSet(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 	}
 	issues := v.Validate(config)
@@ -53,7 +53,7 @@ func TestHTTPValidator_NoTLSSet(t *testing.T) {
 
 func TestHTTPValidator_OnlyCert(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "http",
 		TLSCertPath: "/tmp/cert.crt",
 		TLSKeyPath:  "",
@@ -66,7 +66,7 @@ func TestHTTPValidator_OnlyCert(t *testing.T) {
 
 func TestHTTPValidator_OnlyKey(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "http",
 		TLSCertPath: "",
 		TLSKeyPath:  "/tmp/cert.key",
@@ -80,7 +80,7 @@ func TestHTTPValidator_OnlyKey(t *testing.T) {
 func TestHTTPValidator_TLSFilesExist(t *testing.T) {
 	v := &HTTPValidator{}
 	existing := existingFile()
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "http",
 		TLSCertPath: existing,
 		TLSKeyPath:  existing,
@@ -91,7 +91,7 @@ func TestHTTPValidator_TLSFilesExist(t *testing.T) {
 
 func TestHTTPValidator_TLSFileNotExist(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "http",
 		TLSCertPath: "/nonexistent/cert.crt",
 		TLSKeyPath:  "/nonexistent/cert.key",
@@ -107,7 +107,7 @@ func TestHTTPValidator_TLSFileNotExist(t *testing.T) {
 func TestHTTPValidator_TLSOneFileNotExist(t *testing.T) {
 	v := &HTTPValidator{}
 	existing := existingFile()
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "http",
 		TLSCertPath: existing,
 		TLSKeyPath:  "/nonexistent/cert.key",
@@ -120,7 +120,7 @@ func TestHTTPValidator_TLSOneFileNotExist(t *testing.T) {
 
 func TestHTTPValidator_HasCommandsWithFallback(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Commands: []parser.Command{
 			{RegexStr: "^GET /api", Handler: "handler"},
@@ -135,7 +135,7 @@ func TestHTTPValidator_HasCommandsWithFallback(t *testing.T) {
 
 func TestHTTPValidator_HasCommandsWithoutFallback(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Commands: []parser.Command{
 			{RegexStr: "^GET /api", Handler: "handler"},
@@ -154,7 +154,7 @@ func TestHTTPValidator_HasCommandsWithoutFallback(t *testing.T) {
 
 func TestHTTPValidator_NoCommandsNoFallback(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 	}
 	issues := v.Validate(config)
@@ -165,7 +165,7 @@ func TestHTTPValidator_NoCommandsNoFallback(t *testing.T) {
 
 func TestHTTPValidator_NoCommandsWithFallback(t *testing.T) {
 	v := &HTTPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:        "http",
 		FallbackCommand: parser.Command{Handler: "fallback"},
 	}
@@ -178,7 +178,7 @@ func TestHTTPValidator_NoCommandsWithFallback(t *testing.T) {
 func TestHTTPValidator_CatchAllCommandNeedsNoFallback(t *testing.T) {
 	v := &HTTPValidator{}
 	for _, regex := range []string{".*", "^.*$", "^(.*)$"} {
-		issues := v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "http", Commands: []parser.Command{{RegexStr: regex, Handler: "ok"}}})
+		issues := v.Validate(parser.GideonServiceConfiguration{Protocol: "http", Commands: []parser.Command{{RegexStr: regex, Handler: "ok"}}})
 		for _, issue := range issues {
 			assert.NotContains(t, issue.Message, "no fallbackCommand")
 		}
@@ -186,11 +186,11 @@ func TestHTTPValidator_CatchAllCommandNeedsNoFallback(t *testing.T) {
 }
 
 func TestHTTPValidator_PartialCommandsNeedFallback(t *testing.T) {
-	issues := (&HTTPValidator{}).Validate(parser.BeelzebubServiceConfiguration{Protocol: "http", Commands: []parser.Command{{RegexStr: "^GET /api", Handler: "ok"}}})
+	issues := (&HTTPValidator{}).Validate(parser.GideonServiceConfiguration{Protocol: "http", Commands: []parser.Command{{RegexStr: "^GET /api", Handler: "ok"}}})
 	assert.Contains(t, issues, parser.ValidationIssue{Level: parser.LevelWarning, Message: "HTTP service has commands but no fallbackCommand — unmatched requests will return empty 200 OK"})
 }
 
 func TestHTTPValidator_InvalidRegexIsNotCatchAll(t *testing.T) {
-	issues := (&HTTPValidator{}).Validate(parser.BeelzebubServiceConfiguration{Protocol: "http", Commands: []parser.Command{{RegexStr: "^(?:.*)$", Handler: "ok"}}})
+	issues := (&HTTPValidator{}).Validate(parser.GideonServiceConfiguration{Protocol: "http", Commands: []parser.Command{{RegexStr: "^(?:.*)$", Handler: "ok"}}})
 	assert.Contains(t, issues, parser.ValidationIssue{Level: parser.LevelWarning, Message: "HTTP service has commands but no fallbackCommand — unmatched requests will return empty 200 OK"})
 }

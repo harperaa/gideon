@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -24,7 +24,7 @@ func TestTCPValidator_Name(t *testing.T) {
 
 func TestTCPValidator_NotTCPProtocol(t *testing.T) {
 	v := &TCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 	}
 	issues := v.Validate(config)
@@ -34,7 +34,7 @@ func TestTCPValidator_NotTCPProtocol(t *testing.T) {
 func TestTCPValidator_BothTLSSet(t *testing.T) {
 	v := &TCPValidator{}
 	path := existingTLSFile(t)
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "tcp",
 		TLSCertPath: path,
 		TLSKeyPath:  path,
@@ -45,7 +45,7 @@ func TestTCPValidator_BothTLSSet(t *testing.T) {
 
 func TestTCPValidator_NoTLSSet(t *testing.T) {
 	v := &TCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "tcp",
 	}
 	issues := v.Validate(config)
@@ -55,19 +55,19 @@ func TestTCPValidator_NoTLSSet(t *testing.T) {
 func TestTCPValidator_WirePluginRegistry(t *testing.T) {
 	v := &TCPValidator{}
 
-	issues := v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "tcp", WirePlugins: []string{"vnc"}})
+	issues := v.Validate(parser.GideonServiceConfiguration{Protocol: "tcp", WirePlugins: []string{"vnc"}})
 	assert.Empty(t, issues)
 
-	issues = v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "tcp", WirePlugins: []string{"missing-wire-plugin"}})
+	issues = v.Validate(parser.GideonServiceConfiguration{Protocol: "tcp", WirePlugins: []string{"missing-wire-plugin"}})
 	assert.Len(t, issues, 1)
 	assert.Equal(t, parser.LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Message, "not registered")
 
-	issues = v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "tcp", WirePlugins: []string{"vnc", "vnc"}})
+	issues = v.Validate(parser.GideonServiceConfiguration{Protocol: "tcp", WirePlugins: []string{"vnc", "vnc"}})
 	assert.Len(t, issues, 1)
 	assert.Contains(t, issues[0].Message, "declared more than once")
 
-	issues = v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "tcp", WirePlugins: []string{" vnc "}})
+	issues = v.Validate(parser.GideonServiceConfiguration{Protocol: "tcp", WirePlugins: []string{" vnc "}})
 	assert.Len(t, issues, 1)
 	assert.Equal(t, parser.LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Message, "surrounding whitespace")
@@ -75,7 +75,7 @@ func TestTCPValidator_WirePluginRegistry(t *testing.T) {
 
 func TestTCPValidator_BinaryEncodingRequiresFraming(t *testing.T) {
 	v := &TCPValidator{}
-	issues := v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "tcp", WireEncoding: "latin1"})
+	issues := v.Validate(parser.GideonServiceConfiguration{Protocol: "tcp", WireEncoding: "latin1"})
 	assert.Len(t, issues, 1)
 	assert.Equal(t, parser.LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Message, "requires explicit framing")
@@ -87,11 +87,11 @@ func TestTCPValidator_FixedAndVarintFraming(t *testing.T) {
 		{Mode: "fixed", FixedSize: 12},
 		{Mode: "varint-length-prefix", LengthOffset: 1, MaxLengthBytes: 4},
 	} {
-		issues := v.Validate(parser.BeelzebubServiceConfiguration{Protocol: "tcp", WireEncoding: "latin1", Framing: framing})
+		issues := v.Validate(parser.GideonServiceConfiguration{Protocol: "tcp", WireEncoding: "latin1", Framing: framing})
 		assert.Empty(t, issues)
 	}
 
-	issues := v.Validate(parser.BeelzebubServiceConfiguration{
+	issues := v.Validate(parser.GideonServiceConfiguration{
 		Protocol: "tcp",
 		Commands: []parser.Command{{TLSUpgrade: true, NextFraming: &parser.Framing{Mode: "fixed", FixedSize: 1}}},
 	})
@@ -101,7 +101,7 @@ func TestTCPValidator_FixedAndVarintFraming(t *testing.T) {
 
 func TestTCPValidator_OnlyCert(t *testing.T) {
 	v := &TCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "tcp",
 		TLSCertPath: "/tmp/cert.crt",
 		TLSKeyPath:  "",
@@ -114,7 +114,7 @@ func TestTCPValidator_OnlyCert(t *testing.T) {
 
 func TestTCPValidator_OnlyKey(t *testing.T) {
 	v := &TCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "tcp",
 		TLSCertPath: "",
 		TLSKeyPath:  "/tmp/cert.key",
@@ -128,7 +128,7 @@ func TestTCPValidator_OnlyKey(t *testing.T) {
 func TestTCPValidator_TLSFilesExist(t *testing.T) {
 	v := &TCPValidator{}
 	path := existingTLSFile(t)
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "tcp",
 		TLSCertPath: path,
 		TLSKeyPath:  path,
@@ -139,7 +139,7 @@ func TestTCPValidator_TLSFilesExist(t *testing.T) {
 
 func TestTCPValidator_TLSFilesNotExist(t *testing.T) {
 	v := &TCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "tcp",
 		TLSCertPath: "/nonexistent/cert.crt",
 		TLSKeyPath:  "/nonexistent/cert.key",
@@ -155,7 +155,7 @@ func TestTCPValidator_TLSFilesNotExist(t *testing.T) {
 func TestTCPValidator_TLSOneFileNotExist(t *testing.T) {
 	v := &TCPValidator{}
 	path := existingTLSFile(t)
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:    "tcp",
 		TLSCertPath: path,
 		TLSKeyPath:  "/nonexistent/cert.key",

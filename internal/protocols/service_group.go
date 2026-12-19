@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -17,12 +17,12 @@ type ServiceGroup struct {
 	mu         sync.Mutex
 	// The maps below are keyed by protocol:address and guarded by mu.
 	// running holds the config each bound service runs with.
-	running map[string]parser.BeelzebubServiceConfiguration
+	running map[string]parser.GideonServiceConfiguration
 	// pending holds configs that failed to start and have nothing running.
-	pending map[string]parser.BeelzebubServiceConfiguration
+	pending map[string]parser.GideonServiceConfiguration
 	// fallback holds configs that failed to start while the previous
 	// config for the same key kept running.
-	fallback map[string]parser.BeelzebubServiceConfiguration
+	fallback map[string]parser.GideonServiceConfiguration
 }
 
 func NewServiceGroup(tracerStrategy tracer.Strategy) *ServiceGroup {
@@ -33,9 +33,9 @@ func NewServiceGroupWithStrategies(pm *ProtocolManager, strategies map[string]Se
 	return &ServiceGroup{
 		pm:         pm,
 		strategies: strategies,
-		running:    make(map[string]parser.BeelzebubServiceConfiguration),
-		pending:    make(map[string]parser.BeelzebubServiceConfiguration),
-		fallback:   make(map[string]parser.BeelzebubServiceConfiguration),
+		running:    make(map[string]parser.GideonServiceConfiguration),
+		pending:    make(map[string]parser.GideonServiceConfiguration),
+		fallback:   make(map[string]parser.GideonServiceConfiguration),
 	}
 }
 
@@ -43,7 +43,7 @@ func NewServiceGroupWithStrategies(pm *ProtocolManager, strategies map[string]Se
 // A TCP failure aborts with an error; any other failure is logged and the
 // config goes pending. A duplicate of a key already started or pending is
 // ignored, like Reload keeps only the first copy.
-func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfiguration) (started int, err error) {
+func (sg *ServiceGroup) InitServices(configs []parser.GideonServiceConfiguration) (started int, err error) {
 	sg.mu.Lock()
 	defer sg.mu.Unlock()
 
@@ -91,7 +91,7 @@ func abortsStartup(protocol string) bool {
 // changed; running decides what to stop and what to fall back to. A failure
 // only affects its own service: it falls back to the config that was running,
 // or goes pending when nothing can run.
-func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceConfiguration) {
+func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.GideonServiceConfiguration) {
 	sg.mu.Lock()
 	defer sg.mu.Unlock()
 
@@ -138,7 +138,7 @@ func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceC
 
 // replace stops what runs under key, starts newCfg and, if that fails, falls
 // back to the config that was running. Callers hold sg.mu.
-func (sg *ServiceGroup) replace(key string, newCfg parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) {
+func (sg *ServiceGroup) replace(key string, newCfg parser.GideonServiceConfiguration, strategy ServiceStrategy) {
 	previous, wasRunning := sg.stopRunning(key)
 
 	err := sg.pm.InitService(newCfg, strategy)
@@ -196,7 +196,7 @@ func (sg *ServiceGroup) RetryPending() {
 
 // stopRunning stops the service running under key, if any, and forgets it.
 // It returns the config that was running. Callers hold sg.mu.
-func (sg *ServiceGroup) stopRunning(key string) (parser.BeelzebubServiceConfiguration, bool) {
+func (sg *ServiceGroup) stopRunning(key string) (parser.GideonServiceConfiguration, bool) {
 	cfg, ok := sg.running[key]
 	if !ok {
 		return cfg, false
@@ -223,7 +223,7 @@ func (sg *ServiceGroup) StrategyForProtocol(protocol string) ServiceStrategy {
 }
 
 // InitService starts one service and records it as running on success.
-func (sg *ServiceGroup) InitService(cfg parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) error {
+func (sg *ServiceGroup) InitService(cfg parser.GideonServiceConfiguration, strategy ServiceStrategy) error {
 	sg.mu.Lock()
 	defer sg.mu.Unlock()
 	if err := sg.pm.InitService(cfg, strategy); err != nil {
@@ -251,12 +251,12 @@ func (sg *ServiceGroup) strategyForProtocol(protocol string) ServiceStrategy {
 	return sg.strategies[strings.ToLower(protocol)]
 }
 
-func serviceKey(cfg parser.BeelzebubServiceConfiguration) string {
+func serviceKey(cfg parser.GideonServiceConfiguration) string {
 	return cfg.Protocol + ":" + cfg.Address
 }
 
-func buildConfigMap(configs []parser.BeelzebubServiceConfiguration) map[string]parser.BeelzebubServiceConfiguration {
-	m := make(map[string]parser.BeelzebubServiceConfiguration, len(configs))
+func buildConfigMap(configs []parser.GideonServiceConfiguration) map[string]parser.GideonServiceConfiguration {
+	m := make(map[string]parser.GideonServiceConfiguration, len(configs))
 	for _, cfg := range configs {
 		key := serviceKey(cfg)
 		if _, exists := m[key]; exists {
@@ -269,9 +269,9 @@ func buildConfigMap(configs []parser.BeelzebubServiceConfiguration) map[string]p
 }
 
 // hashConfig is a test seam for injecting HashCode failures.
-var hashConfig = parser.BeelzebubServiceConfiguration.HashCode
+var hashConfig = parser.GideonServiceConfiguration.HashCode
 
-func configChanged(oldCfg, newCfg parser.BeelzebubServiceConfiguration) bool {
+func configChanged(oldCfg, newCfg parser.GideonServiceConfiguration) bool {
 	oldHash, err1 := hashConfig(oldCfg)
 	newHash, err2 := hashConfig(newCfg)
 	if err1 != nil || err2 != nil {
@@ -280,7 +280,7 @@ func configChanged(oldCfg, newCfg parser.BeelzebubServiceConfiguration) bool {
 	return oldHash != newHash
 }
 
-func serviceReadyMessage(cfg parser.BeelzebubServiceConfiguration) string {
+func serviceReadyMessage(cfg parser.GideonServiceConfiguration) string {
 	message := fmt.Sprintf("%s %s ready", strings.ToUpper(cfg.Protocol), cfg.Address)
 	if cfg.Description != "" {
 		message += fmt.Sprintf(" (%s, %d commands)", cfg.Description, len(cfg.Commands))

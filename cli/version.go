@@ -43,7 +43,7 @@ func printVersion(_ *cobra.Command, _ []string) {
 		}
 	}
 
-	fmt.Printf("beelzebub %s\n", version)
+	fmt.Printf("gideon %s\n", version)
 	fmt.Printf("  commit:     %s\n", commit)
 	fmt.Printf("  build date: %s\n", BuildDate)
 	fmt.Printf("  go:         %s\n", runtime.Version())

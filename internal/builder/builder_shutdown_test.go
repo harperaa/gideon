@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,10 +21,10 @@ type deadlineStrategy struct {
 	block    bool
 }
 
-func (s *deadlineStrategy) Init(parser.BeelzebubServiceConfiguration, tracer.Tracer) error {
+func (s *deadlineStrategy) Init(parser.GideonServiceConfiguration, tracer.Tracer) error {
 	return nil
 }
-func (s *deadlineStrategy) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
+func (s *deadlineStrategy) Stop(parser.GideonServiceConfiguration) error { return nil }
 func (s *deadlineStrategy) StopAll(ctx context.Context) error {
 	d, _ := ctx.Deadline()
 	s.deadline <- d
@@ -40,7 +40,7 @@ func newDeadlineBuilder(block bool) (*Builder, *deadlineStrategy) {
 	s := &deadlineStrategy{deadline: make(chan time.Time, 1), entered: make(chan struct{}), release: make(chan struct{}), block: block}
 	pm := protocols.InitProtocolManager(func(tracer.Event) {}, s)
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.serviceGroup = protocols.NewServiceGroupWithStrategies(pm, map[string]protocols.ServiceStrategy{"http": s})
 	return b, s
 }
@@ -71,7 +71,7 @@ func TestBuilder_Close_inFlightDeployDoesNotHang(t *testing.T) {
 	deployStarted := make(chan struct{})
 	go func() {
 		close(deployStarted)
-		deployed <- b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:0"})
+		deployed <- b.DeployService(parser.GideonServiceConfiguration{Protocol: "http", Address: "127.0.0.1:0"})
 	}()
 
 	// StopAll stays inside until release, so Close keeps holding reloadMu.

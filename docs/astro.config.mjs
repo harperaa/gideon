@@ -13,7 +13,7 @@ import {
   remarkStructure,
 } from 'fumadocs-core/mdx-plugins';
 
-const site = process.env.SITE_URL || 'https://docs.beelzebub.ai';
+const site = process.env.SITE_URL || 'https://harperaa.github.io/gideon';
 
 export default defineConfig({
   site,

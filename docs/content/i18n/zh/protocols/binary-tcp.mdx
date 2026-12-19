@@ -3,7 +3,7 @@ title: 二进制 TCP 框架
 description: 对应用消息进行分帧、保留字节、切换协议状态、升级到 TLS，并通过 wire 插件扩展交换过程。
 ---
 
-二进制协议不能安全地把单次 TCP 读取当作一个完整的请求。Beelzebub 的 TCP 框架会先重组出一个有界的应用帧，然后在保留字节的前提下进行命令匹配和响应生成。读取到的超出当前帧的字节会被保留，用于下一次交换。
+二进制协议不能安全地把单次 TCP 读取当作一个完整的请求。Gideon 的 TCP 框架会先重组出一个有界的应用帧，然后在保留字节的前提下进行命令匹配和响应生成。读取到的超出当前帧的字节会被保留，用于下一次交换。
 
 <BinaryTcpFlow />
 
@@ -73,7 +73,7 @@ patches:
 
 ## 将连接升级到 TLS [#upgrade-a-connection-to-tls]
 
-在由协议驱动的 TLS 握手之前的那条明文命令上设置 `tlsUpgrade: true`。响应会先被写出，然后 Beelzebub 执行 TLS 1.2 或更高版本的服务端握手。
+在由协议驱动的 TLS 握手之前的那条明文命令上设置 `tlsUpgrade: true`。响应会先被写出，然后 Gideon 执行 TLS 1.2 或更高版本的服务端握手。
 
 ```yaml
 - name: "start_tls"

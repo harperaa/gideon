@@ -18,7 +18,7 @@ El instalador también puede ejecutarse de forma interactiva con `./install.sh`.
 ```bash
 go run . plugin install --no-build
 make build
-./beelzebub run
+./gideon run
 ```
 
 El modo local requiere Go 1.25.9, Git y Make. Los ejemplos predeterminados incluyen puertos privilegiados; ejecútalos con un usuario debidamente aislado o selecciona un conjunto de servicios no privilegiados.
@@ -27,24 +27,20 @@ El modo local requiere Go 1.25.9, Git y Make. Los ejemplos predeterminados inclu
 
 ```bash
 docker compose up -d --build
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
-Compose compila los plugins declarados dentro de la imagen y monta `configurations/` y `state/`. Pasa `BEELZEBUB_GITHUB_TOKEN` a través del entorno de compilación para las fuentes de plugins privadas.
+Compose compila los plugins declarados dentro de la imagen y monta `configurations/` y `state/`. Pasa `GIDEON_GITHUB_TOKEN` a través del entorno de compilación para las fuentes de plugins privadas.
 
 ## Helm [#helm]
 
 ```bash
-helm install beelzebub ./beelzebub-chart
-helm upgrade beelzebub ./beelzebub-chart
+helm install gideon ./gideon-chart
+helm upgrade gideon ./gideon-chart
 ```
 
 Revisa y sobrescribe los valores del chart antes de exponer un servicio. El chart monta una configuración principal y una configuración de servicio en el pod; su puerto de servicio debe coincidir con la dirección de servicio configurada.
 
 ## Actualizaciones [#upgrades]
 
-En entornos controlados, fija las copias de trabajo de Git, las etiquetas de las imágenes de Docker, las etiquetas de imagen de Helm y las referencias de los plugins. Ejecuta `beelzebub validate` y una prueba de humo antes de dirigir el tráfico a un nuevo runtime.
-
-## Más allá de Beelzebub Runtime [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />
+En entornos controlados, fija las copias de trabajo de Git, las etiquetas de las imágenes de Docker, las etiquetas de imagen de Helm y las referencias de los plugins. Ejecuta `gideon validate` y una prueba de humo antes de dirigir el tráfico a un nuevo runtime.

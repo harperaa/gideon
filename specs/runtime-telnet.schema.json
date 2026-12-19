@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://beelzebub-labs.github.io/specs/runtime-telnet.schema.json",
-  "title": "Beelzebub TELNET Honeypot Configuration",
+  "$id": "https://harperaa.github.io/gideon/specs/runtime-telnet.schema.json",
+  "title": "Gideon TELNET Honeypot Configuration",
   "allOf": [
     {
       "$ref": "runtime-config.schema.json"

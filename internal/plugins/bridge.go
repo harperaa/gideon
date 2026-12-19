@@ -1,8 +1,8 @@
 package plugins
 
 import (
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 // MessagesToPlugin converts internal plugin.Message slice to pkg/plugin format.
@@ -24,7 +24,7 @@ func MessagesFromPlugin(messages []plugin.Message) []Message {
 }
 
 // ConfigFromServiceConf builds a plugin.Config from a service configuration.
-func ConfigFromServiceConf(servConf parser.BeelzebubServiceConfiguration) plugin.Config {
+func ConfigFromServiceConf(servConf parser.GideonServiceConfiguration) plugin.Config {
 	return plugin.Config{
 		LLMProvider:             servConf.Plugin.LLMProvider,
 		LLMModel:                servConf.Plugin.LLMModel,

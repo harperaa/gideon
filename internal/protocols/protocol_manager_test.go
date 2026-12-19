@@ -3,8 +3,8 @@ package protocols
 import (
 	"context"
 	"errors"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"testing"
 	"time"
@@ -13,11 +13,11 @@ import (
 type mockServiceStrategyValid struct {
 }
 
-func (mockServiceStrategy mockServiceStrategyValid) Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (mockServiceStrategy mockServiceStrategyValid) Init(gideonServiceConfiguration parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	return nil
 }
 
-func (mockServiceStrategy mockServiceStrategyValid) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (mockServiceStrategy mockServiceStrategyValid) Stop(servConf parser.GideonServiceConfiguration) error {
 	return nil
 }
 
@@ -28,11 +28,11 @@ func (mockServiceStrategy mockServiceStrategyValid) StopAll(context.Context) err
 type mockServiceStrategyError struct {
 }
 
-func (mockServiceStrategy mockServiceStrategyError) Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (mockServiceStrategy mockServiceStrategyError) Init(gideonServiceConfiguration parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	return errors.New("mockError")
 }
 
-func (mockServiceStrategy mockServiceStrategyError) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (mockServiceStrategy mockServiceStrategyError) Stop(servConf parser.GideonServiceConfiguration) error {
 	return nil
 }
 
@@ -56,7 +56,7 @@ func TestInitServiceSuccess(t *testing.T) {
 
 	protocolManager.SetProtocolStrategy(mockServiceStrategyValid{})
 
-	assert.Nil(t, protocolManager.InitService(parser.BeelzebubServiceConfiguration{}, mockServiceStrategyValid{}))
+	assert.Nil(t, protocolManager.InitService(parser.GideonServiceConfiguration{}, mockServiceStrategyValid{}))
 }
 
 func TestInitServiceError(t *testing.T) {
@@ -64,7 +64,7 @@ func TestInitServiceError(t *testing.T) {
 
 	protocolManager := InitProtocolManager(mockTraceStrategy, mockServiceStrategyError{})
 
-	assert.NotNil(t, protocolManager.InitService(parser.BeelzebubServiceConfiguration{}, mockServiceStrategyError{}))
+	assert.NotNil(t, protocolManager.InitService(parser.GideonServiceConfiguration{}, mockServiceStrategyError{}))
 }
 
 func TestSetProtocolStrategy_ChangesStrategy(t *testing.T) {
@@ -73,11 +73,11 @@ func TestSetProtocolStrategy_ChangesStrategy(t *testing.T) {
 	protocolManager := InitProtocolManager(mockTraceStrategy, mockServiceStrategyError{})
 
 	// Error strategy initially returns an error.
-	assert.Error(t, protocolManager.InitService(parser.BeelzebubServiceConfiguration{}, mockServiceStrategyError{}))
+	assert.Error(t, protocolManager.InitService(parser.GideonServiceConfiguration{}, mockServiceStrategyError{}))
 
 	// After switching to the valid strategy, InitService should succeed.
 	protocolManager.SetProtocolStrategy(mockServiceStrategyValid{})
-	assert.NoError(t, protocolManager.InitService(parser.BeelzebubServiceConfiguration{}, mockServiceStrategyValid{}))
+	assert.NoError(t, protocolManager.InitService(parser.GideonServiceConfiguration{}, mockServiceStrategyValid{}))
 }
 
 func TestInitProtocolManager_TracerNonNil(t *testing.T) {
@@ -92,8 +92,8 @@ func TestInitProtocolManager_TracerNonNil(t *testing.T) {
 func TestInitService_PassesConfigToStrategy(t *testing.T) {
 	mockTraceStrategy := func(event tracer.Event) {}
 
-	var captured parser.BeelzebubServiceConfiguration
-	wantConf := parser.BeelzebubServiceConfiguration{Address: "0.0.0.0:8080", Protocol: "ssh"}
+	var captured parser.GideonServiceConfiguration
+	wantConf := parser.GideonServiceConfiguration{Address: "0.0.0.0:8080", Protocol: "ssh"}
 
 	rec := &recorderStrategy{captured: &captured}
 	protocolManager := InitProtocolManager(mockTraceStrategy, rec)
@@ -103,15 +103,15 @@ func TestInitService_PassesConfigToStrategy(t *testing.T) {
 }
 
 type recorderStrategy struct {
-	captured *parser.BeelzebubServiceConfiguration
+	captured *parser.GideonServiceConfiguration
 }
 
-func (r *recorderStrategy) Init(conf parser.BeelzebubServiceConfiguration, _ tracer.Tracer) error {
+func (r *recorderStrategy) Init(conf parser.GideonServiceConfiguration, _ tracer.Tracer) error {
 	*r.captured = conf
 	return nil
 }
 
-func (r *recorderStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (r *recorderStrategy) Stop(servConf parser.GideonServiceConfiguration) error {
 	return nil
 }
 
@@ -122,11 +122,11 @@ func (r *recorderStrategy) StopAll(context.Context) error {
 type mockServiceStrategyStopAllError struct {
 }
 
-func (mockServiceStrategy mockServiceStrategyStopAllError) Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (mockServiceStrategy mockServiceStrategyStopAllError) Init(gideonServiceConfiguration parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	return nil
 }
 
-func (s mockServiceStrategyStopAllError) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (s mockServiceStrategyStopAllError) Stop(servConf parser.GideonServiceConfiguration) error {
 	return nil
 }
 
@@ -138,11 +138,11 @@ type mockServiceStrategyCallCounter struct {
 	stopAllCalled int
 }
 
-func (m *mockServiceStrategyCallCounter) Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (m *mockServiceStrategyCallCounter) Init(gideonServiceConfiguration parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	return nil
 }
 
-func (m *mockServiceStrategyCallCounter) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (m *mockServiceStrategyCallCounter) Stop(servConf parser.GideonServiceConfiguration) error {
 	return nil
 }
 
@@ -185,10 +185,10 @@ type ctxBlockingStrategy struct {
 	err      error
 }
 
-func (s *ctxBlockingStrategy) Init(parser.BeelzebubServiceConfiguration, tracer.Tracer) error {
+func (s *ctxBlockingStrategy) Init(parser.GideonServiceConfiguration, tracer.Tracer) error {
 	return nil
 }
-func (s *ctxBlockingStrategy) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
+func (s *ctxBlockingStrategy) Stop(parser.GideonServiceConfiguration) error { return nil }
 func (s *ctxBlockingStrategy) StopAll(ctx context.Context) error {
 	d, _ := ctx.Deadline()
 	s.deadline <- d

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	pluginapi "github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	pluginapi "github.com/harperaa/gideon/v3/pkg/plugin"
 	log "github.com/sirupsen/logrus"
 )
 

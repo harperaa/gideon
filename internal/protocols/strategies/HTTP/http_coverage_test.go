@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -49,7 +49,7 @@ func TestHTTPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
 	wait := expectLog(t, "error during init HTTP Protocol")
 
 	strategy := &HTTPStrategy{}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0"}, &mockTracer{}))
+	require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{Address: "127.0.0.1:0"}, &mockTracer{}))
 	wait()
 	require.NoError(t, strategy.StopAll(context.Background()))
 }
@@ -74,7 +74,7 @@ func TestHTTPStrategy_Stop_ListenerCloseError(t *testing.T) {
 		servers:   map[string]*http.Server{"a": {}},
 		listeners: map[string]net.Listener{"a": &failOnCloseListener{Listener: l, closeErr: errors.New("close error")}},
 	}
-	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "a"})
+	err = strategy.Stop(parser.GideonServiceConfiguration{Address: "a"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "close error")
 	assert.Empty(t, strategy.servers, "a failed close still forgets the server")
@@ -88,7 +88,7 @@ func TestHTTPStrategy_Stop_Success(t *testing.T) {
 		servers:   map[string]*http.Server{"a": {}},
 		listeners: map[string]net.Listener{"a": l},
 	}
-	require.NoError(t, strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "a"}))
+	require.NoError(t, strategy.Stop(parser.GideonServiceConfiguration{Address: "a"}))
 	assert.Empty(t, strategy.servers)
 	assert.Empty(t, strategy.listeners)
 }
@@ -139,7 +139,7 @@ func writeSelfSignedPair(t *testing.T) (certPath, keyPath string) {
 func TestHTTPStrategy_Init_ServesTLS(t *testing.T) {
 	certPath, keyPath := writeSelfSignedPair(t)
 	strategy := &HTTPStrategy{}
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Address:         "127.0.0.1:0",
 		TLSCertPath:     certPath,
 		TLSKeyPath:      keyPath,

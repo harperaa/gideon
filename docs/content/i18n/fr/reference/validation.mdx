@@ -10,7 +10,7 @@ La validation du TCP binaire vérifie en outre les bornes du framing, exige un f
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 Les erreurs rendent le démarrage du runtime dangereux. Les avertissements n'empêchent pas nécessairement le démarrage, mais doivent être passés en revue : timeouts, secrets en ligne, fallbacks manquants, en-têtes malformés et routes sans handler.

@@ -27,8 +27,8 @@ func TestPrintVersion(t *testing.T) {
 	_, _ = io.Copy(&buf, r)
 	out := buf.String()
 
-	if !strings.Contains(out, "beelzebub 1.0.0") {
-		t.Errorf("expected version output to contain 'beelzebub 1.0.0', got: %s", out)
+	if !strings.Contains(out, "gideon 1.0.0") {
+		t.Errorf("expected version output to contain 'gideon 1.0.0', got: %s", out)
 	}
 	if !strings.Contains(out, "commit:     abcdef") {
 		t.Errorf("expected version output to contain commit hash, got: %s", out)
@@ -57,8 +57,8 @@ func TestPrintVersion_DevFallback(t *testing.T) {
 	_, _ = io.Copy(&buf, r)
 	out := buf.String()
 
-	if !strings.Contains(out, "beelzebub") {
-		t.Errorf("expected version output to contain 'beelzebub', got: %s", out)
+	if !strings.Contains(out, "gideon") {
+		t.Errorf("expected version output to contain 'gideon', got: %s", out)
 	}
 	if !strings.Contains(out, "commit:") {
 		t.Errorf("expected version output to contain commit, got: %s", out)
@@ -102,7 +102,7 @@ func TestRootCmd_PersistentPreRunE(t *testing.T) {
 
 func TestExecute(t *testing.T) {
 	// Cannot easily test full Execute but we can just call the command manually with help
-	os.Args = []string{"beelzebub", "--help"}
+	os.Args = []string{"gideon", "--help"}
 	err := Execute()
 	if err != nil {
 		t.Errorf("expected no error from Execute with help, got %v", err)

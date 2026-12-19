@@ -3,8 +3,6 @@ title: プラグインを作成する
 description: 公開されている Go SDK を通じて、コマンドのレスポンス、HTTP の挙動、バイナリ TCP のやり取り、バックグラウンドサービスを拡張します。
 ---
 
-すぐにカスタマイズできるリポジトリが必要な場合は、[Beelzebub Plugin Blueprint](/plugins/blueprint) から始めてください。互換性のある Go モジュール、`plugins.yaml`、自動登録、的を絞ったユニットテストが含まれています。
-
 `pkg/plugin` のインターフェースを 1 つ以上実装し、メタデータを返し、`init()` から登録します。
 
 ```go
@@ -68,7 +66,3 @@ func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error 
 シャットダウンフックは期限付きのコンテキストを受け取り、速やかに戻る必要があります。保持するバイトスライスはコピーし、接続ごとの状態に上限を設け、未完了のセッションを削除し、プラグインのエラーやパニックに加えて同時接続もテストしてください。組み込みの VNC 実装は、プロセスグローバルなセッション状態を持たずにチャレンジとレスポンスを相関付ける際のリファレンスです。
 
 フレーミング、パッチ、レスポンスの順序、イベントの挙動については、[バイナリ TCP フレームワーク](/protocols/binary-tcp)を参照してください。
-
-## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />

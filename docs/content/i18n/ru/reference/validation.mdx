@@ -10,7 +10,7 @@ description: Разберитесь в ошибках схем, процедур
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 При наличии ошибок запускать runtime небезопасно. Предупреждения не обязательно останавливают запуск, но их следует изучить на предмет таймаутов, секретов, встроенных в конфигурацию, отсутствующих fallback, некорректных заголовков и маршрутов без обработчика.

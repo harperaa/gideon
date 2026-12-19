@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/historystore"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -228,7 +228,7 @@ func TestTelnetStrategy_Init_InvalidAddress(t *testing.T) {
 	strategy := newTelnetStrategy()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "invalid-address-no-port",
 		Description: "test",
 	}
@@ -241,7 +241,7 @@ func TestTelnetStrategy_Init_Valid(t *testing.T) {
 	strategy := newTelnetStrategy()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:       "127.0.0.1:0",
 		Description:   "test telnet",
 		PasswordRegex: ".*",
@@ -257,7 +257,7 @@ func TestHandleTelnetConnection_BadPassword(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("secret")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          rex.String(),
@@ -284,7 +284,7 @@ func TestHandleTelnetConnection_ValidPassword(t *testing.T) {
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile(".*")
 	cmdRex, _ := regexp.Compile("ls")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          rex.String(),
@@ -313,7 +313,7 @@ func TestTelnetStrategy_StopAll(t *testing.T) {
 	strategy := newTelnetStrategy()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:       "127.0.0.1:0",
 		Description:   "test",
 		PasswordRegex: ".*",
@@ -357,7 +357,7 @@ func TestTelnetStrategy_Stop_WaitsOnlyForRequestedListener(t *testing.T) {
 	}
 
 	for _, address := range addresses {
-		require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{
+		require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{
 			Protocol: "telnet",
 			Address:  address,
 		}, &mockTracer{}))
@@ -365,7 +365,7 @@ func TestTelnetStrategy_Stop_WaitsOnlyForRequestedListener(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- strategy.Stop(parser.BeelzebubServiceConfiguration{Address: addresses[0]})
+		done <- strategy.Stop(parser.GideonServiceConfiguration{Address: addresses[0]})
 	}()
 
 	select {
@@ -390,7 +390,7 @@ func TestTelnetStrategy_Stop_CloseError(t *testing.T) {
 	strategy := newTelnetStrategy()
 	strategy.listeners = map[string]net.Listener{addr: listener2}
 
-	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: addr})
+	err = strategy.Stop(parser.GideonServiceConfiguration{Address: addr})
 	assert.NoError(t, err)
 	assert.Empty(t, strategy.listeners)
 }
@@ -399,7 +399,7 @@ func TestTelnetStrategy_Stop_CloseErrorFromListener(t *testing.T) {
 	strategy := newTelnetStrategy()
 	strategy.listeners = map[string]net.Listener{"close-error": telnetCloseErrorListener{}}
 
-	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "close-error"})
+	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "close-error"})
 	assert.EqualError(t, err, "close failed")
 	assert.Empty(t, strategy.listeners, "a failed close still forgets the service")
 }
@@ -408,7 +408,7 @@ func TestTelnetStrategy_Stop_ServerNotFound(t *testing.T) {
 	strategy := newTelnetStrategy()
 	strategy.listeners = map[string]net.Listener{"other:0": nil}
 
-	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
 }
 
@@ -416,7 +416,7 @@ func TestTelnetStrategy_Init_OverwriteExisting(t *testing.T) {
 	strategy := newTelnetStrategy()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:       "127.0.0.1:0",
 		PasswordRegex: ".*",
 	}
@@ -437,7 +437,7 @@ func TestTelnetStrategy_Init_BadRegex(t *testing.T) {
 	strategy := newTelnetStrategy()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:       "127.0.0.1:0",
 		PasswordRegex: "[invalid",
 	}
@@ -448,7 +448,7 @@ func TestTelnetStrategy_Init_BadRegex(t *testing.T) {
 
 func TestTelnetStrategy_Init_OverwriteAndLazySessions(t *testing.T) {
 	strategy := &TelnetStrategy{}
-	config := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "telnet", PasswordRegex: ".*"}
+	config := parser.GideonServiceConfiguration{Address: "127.0.0.1:0", Protocol: "telnet", PasswordRegex: ".*"}
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.StopAll(context.Background()))
@@ -464,7 +464,7 @@ func TestTelnetStrategy_Init_AcceptErrorAndAcceptedConnection(t *testing.T) {
 	t.Cleanup(func() { listenTCP = oldListen })
 
 	strategy := &TelnetStrategy{}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "scripted", PasswordRegex: ".*"}, &mockTracer{}))
+	require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{Address: "scripted", PasswordRegex: ".*"}, &mockTracer{}))
 	time.Sleep(50 * time.Millisecond)
 	require.NoError(t, strategy.StopAll(context.Background()))
 }
@@ -481,7 +481,7 @@ func TestTelnetStrategy_Init_RecoversHandlerPanic(t *testing.T) {
 	t.Cleanup(func() { listenTCP = oldListen })
 
 	strategy := &TelnetStrategy{}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{
+	require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{
 		Address: "panic", PasswordRegex: ".*",
 		Commands: []parser.Command{{Regex: regexp.MustCompile("^boom$"), Plugin: "telnet-panic-cmd"}},
 	}, &mockTracer{}))
@@ -552,7 +552,7 @@ func TestHandleTelnetConnection_UnmatchedCommand(t *testing.T) {
 	client, server := net.Pipe()
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          ".*",
@@ -605,7 +605,7 @@ func TestHandleTelnetConnection_UnmatchedCommand(t *testing.T) {
 func TestHandleTelnetConnection_Severity(t *testing.T) {
 	client, server := net.Pipe()
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          ".*",
@@ -655,7 +655,7 @@ func TestHandleTelnetConnection_PromptWriteFailure(t *testing.T) {
 	client, server := net.Pipe()
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          ".*",
@@ -700,7 +700,7 @@ func TestHandleTelnetConnection_WithPluginCommand(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("ls")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          ".*",
@@ -742,7 +742,7 @@ func TestHandleTelnetConnection_PluginError(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		PasswordRegex:          ".*",
@@ -782,7 +782,7 @@ func TestHandleTelnetConnection_LoginPhaseReadAndWriteFailures(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			handleTelnetConnection(server, parser.BeelzebubServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
+			handleTelnetConnection(server, parser.GideonServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
 		}()
 		drain(client, 500*time.Millisecond)
 		client.Close()
@@ -798,7 +798,7 @@ func TestHandleTelnetConnection_LoginPhaseReadAndWriteFailures(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			handleTelnetConnection(server, parser.BeelzebubServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
+			handleTelnetConnection(server, parser.GideonServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
 		}()
 		drain(client, 500*time.Millisecond)
 		_, _ = client.Write([]byte("admin\n"))
@@ -815,7 +815,7 @@ func TestHandleTelnetConnection_LoginPhaseReadAndWriteFailures(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			handleTelnetConnection(server, parser.BeelzebubServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
+			handleTelnetConnection(server, parser.GideonServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
 		}()
 		drain(client, 500*time.Millisecond)
 		_, _ = client.Write([]byte("admin\n"))
@@ -835,7 +835,7 @@ func TestHandleTelnetConnection_WriteFailAtLogin(t *testing.T) {
 	client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:   "test",
 		PasswordRegex: ".*",
 	}
@@ -853,7 +853,7 @@ func TestHandleTelnetConnection_WritePasswordFailure(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		handleTelnetConnection(wrapped, parser.BeelzebubServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
+		handleTelnetConnection(wrapped, parser.GideonServiceConfiguration{PasswordRegex: ".*"}, &mockTracer{}, newTelnetStrategy())
 	}()
 	drain(client, 500*time.Millisecond)
 	_, _ = client.Write([]byte("admin\n"))
@@ -871,7 +871,7 @@ func TestHandleTelnetConnection_InvalidPasswordRegex(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		handleTelnetConnection(server, parser.BeelzebubServiceConfiguration{PasswordRegex: "["}, &mockTracer{}, newTelnetStrategy())
+		handleTelnetConnection(server, parser.GideonServiceConfiguration{PasswordRegex: "["}, &mockTracer{}, newTelnetStrategy())
 	}()
 	drain(client, 500*time.Millisecond)
 	_, _ = client.Write([]byte("admin\n"))
@@ -890,7 +890,7 @@ func TestHandleTelnetConnection_ExitAndUnknownPlugin(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
 	strategy := newTelnetStrategy()
-	conf := parser.BeelzebubServiceConfiguration{
+	conf := parser.GideonServiceConfiguration{
 		PasswordRegex: ".*",
 		Commands:      []parser.Command{{Regex: regexp.MustCompile("^unknown$"), Plugin: "missing-plugin", Handler: "fallback"}},
 	}
@@ -917,7 +917,7 @@ func TestHandleTelnetConnection_ExitAndUnknownPlugin(t *testing.T) {
 func TestHandleTelnetConnection_UnmatchedCommandWriteFailure(t *testing.T) {
 	client, server := net.Pipe()
 	wrapped := &telnetFailWriteConn{Conn: server, failAt: 6}
-	conf := parser.BeelzebubServiceConfiguration{PasswordRegex: ".*"}
+	conf := parser.GideonServiceConfiguration{PasswordRegex: ".*"}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

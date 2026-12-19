@@ -14,12 +14,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -35,18 +35,18 @@ var (
 )
 
 type Builder struct {
-	beelzebubServicesConfiguration []parser.BeelzebubServiceConfiguration
-	beelzebubCoreConfigurations    *parser.BeelzebubCoreConfigurations
-	traceStrategy                  tracer.Strategy
-	rabbitMQChannel                *amqp.Channel
-	rabbitMQConnection             *amqp.Connection
-	logsFile                       *os.File
-	startedServices                []plugin.ServicePlugin
-	servicesCancel                 context.CancelFunc
+	gideonServicesConfiguration []parser.GideonServiceConfiguration
+	gideonCoreConfigurations    *parser.GideonCoreConfigurations
+	traceStrategy               tracer.Strategy
+	rabbitMQChannel             *amqp.Channel
+	rabbitMQConnection          *amqp.Connection
+	logsFile                    *os.File
+	startedServices             []plugin.ServicePlugin
+	servicesCancel              context.CancelFunc
 
 	serviceGroup     *protocols.ServiceGroup
 	prometheusServer *http.Server
-	beelzebubCloud   *plugins.BeelzebubCloud
+	gideonCloud      *plugins.GideonCloud
 
 	reloadMu sync.Mutex
 	closing  atomic.Bool
@@ -133,8 +133,8 @@ func (b *Builder) Close() error {
 		cancel()
 	}
 
-	if b.beelzebubCloud != nil {
-		b.beelzebubCloud.Stop()
+	if b.gideonCloud != nil {
+		b.gideonCloud.Stop()
 	}
 
 	if b.prometheusServer != nil {
@@ -175,7 +175,7 @@ func (b *Builder) Close() error {
 }
 
 func (b *Builder) Run() error {
-	deployConf := b.beelzebubCoreConfigurations.Core.MCPDeploy
+	deployConf := b.gideonCoreConfigurations.Core.MCPDeploy
 	if deployConf.Enabled && deployConf.AuthToken == "" {
 		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
 	}
@@ -199,7 +199,7 @@ func (b *Builder) Run() error {
 	// Init Protocol strategies via ServiceGroup
 	b.serviceGroup = protocols.NewServiceGroup(b.traceStrategy)
 
-	// The beelzebub:deploy MCP tool is an operator feature: wire it only
+	// The gideon:deploy MCP tool is an operator feature: wire it only
 	// when explicitly enabled, and always behind the auth token.
 	if deployConf.Enabled {
 		if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
@@ -207,29 +207,29 @@ func (b *Builder) Run() error {
 		}
 	}
 
-	var cloud *plugins.BeelzebubCloud
+	var cloud *plugins.GideonCloud
 	var cloudHash string
-	if b.beelzebubCoreConfigurations.Core.BeelzebubCloud.Enabled {
-		conf := b.beelzebubCoreConfigurations.Core.BeelzebubCloud
+	if b.gideonCoreConfigurations.Core.GideonCloud.Enabled {
+		conf := b.gideonCoreConfigurations.Core.GideonCloud
 
-		cloud = plugins.InitBeelzebubCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
+		cloud = plugins.InitGideonCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
 
-		b.beelzebubCloud = cloud
+		b.gideonCloud = cloud
 
 		if honeypotsConfiguration, hash, err := cloud.GetHoneypotsConfigurations(); err != nil {
 			return err
 		} else {
-			b.beelzebubServicesConfiguration = honeypotsConfiguration
+			b.gideonServicesConfiguration = honeypotsConfiguration
 			cloudHash = hash
 		}
 	}
 
-	started, err := b.serviceGroup.InitServices(b.beelzebubServicesConfiguration)
+	started, err := b.serviceGroup.InitServices(b.gideonServicesConfiguration)
 	if err != nil {
 		return err
 	}
 
-	log.Infof("Started %d of %d service(s)", started, len(b.beelzebubServicesConfiguration))
+	log.Infof("Started %d of %d service(s)", started, len(b.gideonServicesConfiguration))
 
 	// Poll only once the services are up, seeded with the hash they started from.
 	if cloud != nil {
@@ -250,11 +250,11 @@ func (b *Builder) retryPendingServices() {
 	b.serviceGroup.RetryPending()
 }
 
-func (b *Builder) handleCloudConfigChange(newConfigs []parser.BeelzebubServiceConfiguration, _ string) error {
+func (b *Builder) handleCloudConfigChange(newConfigs []parser.GideonServiceConfiguration, _ string) error {
 	return b.Reload(newConfigs)
 }
 
-func (b *Builder) Reload(newConfigs []parser.BeelzebubServiceConfiguration) error {
+func (b *Builder) Reload(newConfigs []parser.GideonServiceConfiguration) error {
 	b.reloadMu.Lock()
 	defer b.reloadMu.Unlock()
 
@@ -269,12 +269,12 @@ func (b *Builder) Reload(newConfigs []parser.BeelzebubServiceConfiguration) erro
 
 	// Failures are per service (fallback or pending) and logged by Reload;
 	// newConfigs is always the desired state from now on.
-	b.serviceGroup.Reload(b.beelzebubServicesConfiguration, newConfigs)
-	b.beelzebubServicesConfiguration = newConfigs
+	b.serviceGroup.Reload(b.gideonServicesConfiguration, newConfigs)
+	b.gideonServicesConfiguration = newConfigs
 	return nil
 }
 
-func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error {
+func (b *Builder) DeployService(cfg parser.GideonServiceConfiguration) error {
 	b.reloadMu.Lock()
 	defer b.reloadMu.Unlock()
 
@@ -296,10 +296,10 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 	}
 
 	key := cfg.Protocol + ":" + cfg.Address
-	if prom := b.beelzebubCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(strings.TrimSpace(prom.Port), cfg.Address) {
+	if prom := b.gideonCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(strings.TrimSpace(prom.Port), cfg.Address) {
 		return fmt.Errorf("service %s conflicts with the prometheus listener on %s", key, prom.Port)
 	}
-	for _, existing := range b.beelzebubServicesConfiguration {
+	for _, existing := range b.gideonServicesConfiguration {
 		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
 			return fmt.Errorf("service %s already exists (address %s in use by %s)", key, existing.Address, strings.ToLower(existing.Protocol))
 		}
@@ -314,7 +314,7 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 		return fmt.Errorf("failed to deploy %s: %w", key, err)
 	}
 
-	b.beelzebubServicesConfiguration = append(b.beelzebubServicesConfiguration, cfg)
+	b.gideonServicesConfiguration = append(b.gideonServicesConfiguration, cfg)
 	log.Infof("Deployed %s %s", strings.ToUpper(cfg.Protocol), cfg.Address)
 	return nil
 }
@@ -376,7 +376,7 @@ func isWildcardHost(host string) bool {
 }
 
 func (b *Builder) startPrometheus() error {
-	config := b.beelzebubCoreConfigurations.Core.Prometheus
+	config := b.gideonCoreConfigurations.Core.Prometheus
 	if !config.Enabled || b.prometheusServer != nil {
 		return nil
 	}
@@ -403,10 +403,10 @@ func (b *Builder) startPrometheus() error {
 // use the original Builder (not the build copy) for Reload / Close.
 func (b *Builder) build() *Builder {
 	return &Builder{
-		beelzebubServicesConfiguration: b.beelzebubServicesConfiguration,
-		traceStrategy:                  b.traceStrategy,
-		beelzebubCoreConfigurations:    b.beelzebubCoreConfigurations,
-		prometheusServer:               b.prometheusServer,
+		gideonServicesConfiguration: b.gideonServicesConfiguration,
+		traceStrategy:               b.traceStrategy,
+		gideonCoreConfigurations:    b.gideonCoreConfigurations,
+		prometheusServer:            b.prometheusServer,
 	}
 }
 

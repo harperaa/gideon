@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 const root = resolve(new URL('../dist', import.meta.url).pathname);
-const siteOrigin = new URL(process.env.SITE_URL || 'https://docs.beelzebub.ai').origin;
+const siteOrigin = new URL(process.env.SITE_URL || 'https://harperaa.github.io/gideon').origin;
 const urls = new Set();
 
 async function walk(dir) {
@@ -31,14 +31,14 @@ async function check(url) {
       method: 'HEAD',
       redirect: 'follow',
       signal: controller.signal,
-      headers: { 'user-agent': 'beelzebub-docs-link-checker/1.0' },
+      headers: { 'user-agent': 'gideon-docs-link-checker/1.0' },
     });
     if (response.status === 405 || response.status === 501) {
       response = await fetch(url, {
         method: 'GET',
         redirect: 'follow',
         signal: controller.signal,
-        headers: { 'user-agent': 'beelzebub-docs-link-checker/1.0' },
+        headers: { 'user-agent': 'gideon-docs-link-checker/1.0' },
       });
     }
     if (!response.ok) failures.push(`${response.status} ${url}`);

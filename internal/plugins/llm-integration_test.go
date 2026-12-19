@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
 )
@@ -18,7 +18,7 @@ func TestBuildLLMHoneypot(t *testing.T) {
 		[]Message{},
 		tracer.SSH,
 		OpenAI,
-		parser.BeelzebubServiceConfiguration{},
+		parser.GideonServiceConfiguration{},
 	)
 
 	assert.Equal(t, OpenAI, llmHoneypot.Provider)
@@ -525,8 +525,8 @@ func TestFromString(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, Ollama, model)
 
-	model, err = FromStringToLLMProvider("beelzebub-model")
-	assert.Errorf(t, err, "provider beelzebub-model not found")
+	model, err = FromStringToLLMProvider("gideon-model")
+	assert.Errorf(t, err, "provider gideon-model not found")
 }
 
 func TestBuildExecuteModelSSHWithoutPlaintextSection(t *testing.T) {
@@ -1045,14 +1045,14 @@ func TestResolveOpenAIKey(t *testing.T) {
 		{"unset reference falls back to env", "env-key", "${UNSET_PROVIDER_API_KEY}", custom, "env-key"},
 		{"unset reference and no env is empty", "", "${UNSET_PROVIDER_API_KEY}", custom, ""},
 		{"partial reference stays literal", "", "pre-${OTHER_PROVIDER_API_KEY}", custom, "pre-${OTHER_PROVIDER_API_KEY}"},
-		{"non-allowlisted var is not expanded", "", "${BEELZEBUB_CLOUD_AUTH_TOKEN}", custom, "${BEELZEBUB_CLOUD_AUTH_TOKEN}"},
+		{"non-allowlisted var is not expanded", "", "${GIDEON_CLOUD_AUTH_TOKEN}", custom, "${GIDEON_CLOUD_AUTH_TOKEN}"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("OPEN_AI_SECRET_KEY", tt.env)
 			t.Setenv("OTHER_PROVIDER_API_KEY", "other-key")
 			t.Setenv("UNSET_PROVIDER_API_KEY", "")
-			t.Setenv("BEELZEBUB_CLOUD_AUTH_TOKEN", "cloud-secret")
+			t.Setenv("GIDEON_CLOUD_AUTH_TOKEN", "cloud-secret")
 			assert.Equal(t, tt.want, resolveOpenAIKey(tt.configKey))
 		})
 	}

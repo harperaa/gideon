@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 )
 

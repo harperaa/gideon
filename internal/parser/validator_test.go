@@ -16,8 +16,8 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func makeService(filename, protocol, address string, commands []Command) BeelzebubServiceConfiguration {
-	return BeelzebubServiceConfiguration{
+func makeService(filename, protocol, address string, commands []Command) GideonServiceConfiguration {
+	return GideonServiceConfiguration{
 		Filename: filename,
 		Protocol: protocol,
 		Address:  address,
@@ -36,7 +36,7 @@ func findIssues(result ValidateResult, filename string) []ValidationIssue {
 
 func TestValidateDerivedConfigurationReportsOnceWithFilenameWithoutMutation(t *testing.T) {
 	commands := []Command{{RegexStr: "ok", Handler: "ok"}}
-	services := []BeelzebubServiceConfiguration{{
+	services := []GideonServiceConfiguration{{
 		Filename:       "invalid.yaml",
 		Protocol:       "http",
 		Address:        ":8080",
@@ -129,7 +129,7 @@ func TestValidateAddress(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", tt.address, nil)
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantError {
@@ -162,7 +162,7 @@ func TestValidateCommandRegexEmpty(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", tt.commands)
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantError {
@@ -193,7 +193,7 @@ func TestValidateCommandPluginNamesRemainExtensible(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", []Command{
 				{RegexStr: "test", Plugin: tt.plugin},
 			})
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			assert.False(t, hasIssueContaining(issues, LevelError, "value must be one of"),
@@ -228,7 +228,7 @@ func TestValidateCommandSeverity(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "^/admin$", Handler: "ok", Severity: tt.severity}})
-			issues := findIssues(Validate([]BeelzebubServiceConfiguration{svc}, nil), "test.yaml")
+			issues := findIssues(Validate([]GideonServiceConfiguration{svc}, nil), "test.yaml")
 
 			want := fmt.Sprintf("command[0] has invalid severity %q, must be one of: low, medium, high", tt.severity)
 			assert.Equal(t, tt.wantError, hasIssue(issues, LevelError, want), "issues: %v", issues)
@@ -251,7 +251,7 @@ func TestValidateFallbackCommandSeverity(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "^/$", Handler: "ok"}})
 			svc.FallbackCommand = tt.fallback
-			issues := findIssues(Validate([]BeelzebubServiceConfiguration{svc}, nil), "test.yaml")
+			issues := findIssues(Validate([]GideonServiceConfiguration{svc}, nil), "test.yaml")
 
 			assert.Equal(t, tt.wantError, hasIssueContaining(issues, LevelError, "fallbackCommand has invalid severity"), "issues: %v", issues)
 		})
@@ -298,7 +298,7 @@ func TestValidateFallbackCommand(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", nil)
 			svc.FallbackCommand = tt.fallback
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantRegexErr {
@@ -315,12 +315,12 @@ func TestValidateFallbackCommand(t *testing.T) {
 func TestValidatePortCollision(t *testing.T) {
 	tests := []struct {
 		name      string
-		services  []BeelzebubServiceConfiguration
+		services  []GideonServiceConfiguration
 		wantError bool
 	}{
 		{
 			name: "same protocol and address",
-			services: []BeelzebubServiceConfiguration{
+			services: []GideonServiceConfiguration{
 				makeService("a.yaml", "http", ":8080", nil),
 				makeService("b.yaml", "http", ":8080", nil),
 			},
@@ -328,7 +328,7 @@ func TestValidatePortCollision(t *testing.T) {
 		},
 		{
 			name: "different addresses",
-			services: []BeelzebubServiceConfiguration{
+			services: []GideonServiceConfiguration{
 				makeService("a.yaml", "http", ":8080", nil),
 				makeService("b.yaml", "http", ":9090", nil),
 			},
@@ -336,7 +336,7 @@ func TestValidatePortCollision(t *testing.T) {
 		},
 		{
 			name: "same address different protocol",
-			services: []BeelzebubServiceConfiguration{
+			services: []GideonServiceConfiguration{
 				makeService("a.yaml", "http", ":8080", nil),
 				makeService("b.yaml", "ssh", ":8080", nil),
 			},
@@ -366,7 +366,7 @@ func TestValidateInlineSecretKey(t *testing.T) {
 		{RegexStr: "test", Plugin: "LLMHoneypot"},
 	})
 	svc.Plugin.OpenAISecretKey = "sk-12345"
-	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	result := Validate([]GideonServiceConfiguration{svc}, nil)
 	issues := findIssues(result, "test.yaml")
 	assert.True(t, hasIssue(issues, LevelWarning, "openAISecretKey is set inline in config — prefer OPEN_AI_SECRET_KEY, or a \"${PROVIDER_API_KEY}\" reference for a custom host, to avoid exposing secrets in version control"))
 }
@@ -377,7 +377,7 @@ func TestValidateEnvRefSecretKeyIsNotInline(t *testing.T) {
 			{RegexStr: "test", Plugin: "LLMHoneypot"},
 		})
 		svc.Plugin.OpenAISecretKey = ref
-		result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+		result := Validate([]GideonServiceConfiguration{svc}, nil)
 		for _, issue := range findIssues(result, "test.yaml") {
 			assert.NotContains(t, issue.Message, "set inline", ref)
 		}
@@ -389,7 +389,7 @@ func TestValidateNonAllowlistedEnvRefSecretKey(t *testing.T) {
 		{RegexStr: "test", Plugin: "LLMHoneypot"},
 	})
 	svc.Plugin.OpenAISecretKey = "${GROQ_TOKEN}"
-	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	result := Validate([]GideonServiceConfiguration{svc}, nil)
 	issues := findIssues(result, "test.yaml")
 	assert.True(t, hasIssue(issues, LevelWarning, `openAISecretKey "${GROQ_TOKEN}" is not expanded: only ${OPEN_AI_SECRET_KEY} and ${*_API_KEY} references are read from the environment, so this variable is never read`))
 	for _, issue := range issues {
@@ -405,8 +405,8 @@ func TestEnvRef(t *testing.T) {
 	}{
 		{"${OPEN_AI_SECRET_KEY}", "OPEN_AI_SECRET_KEY", true},
 		{" ${OPENROUTER_API_KEY} ", "OPENROUTER_API_KEY", true},
-		{"${BEELZEBUB_CLOUD_AUTH_TOKEN}", "", false},
-		{"${BEELZEBUB_GITHUB_TOKEN}", "", false},
+		{"${GIDEON_CLOUD_AUTH_TOKEN}", "", false},
+		{"${GIDEON_GITHUB_TOKEN}", "", false},
 		{"${AWS_SECRET_ACCESS_KEY}", "", false},
 		{"pre-${OPENROUTER_API_KEY}", "", false},
 		{"$OPENROUTER_API_KEY", "", false},
@@ -436,7 +436,7 @@ func TestValidateDeadlineTimeout(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "tcp", ":8080", tt.commands)
 			svc.DeadlineTimeoutSeconds = tt.timeout
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantWarn {
@@ -450,7 +450,7 @@ func TestValidateDeadlineTimeout(t *testing.T) {
 
 func TestValidateDeadlineTimeoutHTTPDoesNotWarn(t *testing.T) {
 	svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "test"}})
-	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	result := Validate([]GideonServiceConfiguration{svc}, nil)
 	assert.False(t, hasIssueContaining(findIssues(result, "test.yaml"), LevelWarning, "deadlineTimeoutSeconds"))
 }
 
@@ -462,13 +462,13 @@ func TestValidateIntentionalHTTPEmptyResponses(t *testing.T) {
 		{RegexStr: "d", StatusCode: 302, Headers: []string{"location: /login"}},
 		{RegexStr: "e", StatusCode: 401, Headers: []string{"WWW-AUTHENTICATE: Basic realm=api"}},
 	}
-	result := Validate([]BeelzebubServiceConfiguration{makeService("test.yaml", "http", ":8080", tests)}, nil)
+	result := Validate([]GideonServiceConfiguration{makeService("test.yaml", "http", ":8080", tests)}, nil)
 	assert.False(t, hasIssueContaining(findIssues(result, "test.yaml"), LevelWarning, "empty handler"))
 }
 
 func TestValidateHTTPEmptyHandlerStillWarnsWhenNotIntentional(t *testing.T) {
 	svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "test", StatusCode: 200}})
-	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	result := Validate([]GideonServiceConfiguration{svc}, nil)
 	assert.True(t, hasIssueContaining(findIssues(result, "test.yaml"), LevelWarning, "empty handler"))
 }
 
@@ -588,13 +588,13 @@ func TestValidateExitCode(t *testing.T) {
 
 func TestValidateCore(t *testing.T) {
 	t.Run("all valid", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
-		result := ValidateCore(config, "beelzebub.yaml")
+		config := &GideonCoreConfigurations{}
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 	})
 
 	t.Run("custom filename", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Tracings.RabbitMQ.Enabled = true
 		result := ValidateCore(config, "/custom/path/core.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
@@ -603,154 +603,154 @@ func TestValidateCore(t *testing.T) {
 	})
 
 	t.Run("mcp-deploy enabled without auth-token", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.MCPDeploy.Enabled = true
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
 		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "mcp-deploy is enabled but auth-token is empty"))
 	})
 
 	t.Run("mcp-deploy enabled with auth-token", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.MCPDeploy.Enabled = true
 		config.Core.MCPDeploy.AuthToken = "s3cret"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 	})
 
 	t.Run("rabbitmq enabled with empty URI", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Tracings.RabbitMQ.Enabled = true
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
 		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "rabbitMQ is enabled but URI is empty"))
 	})
 
 	t.Run("rabbitmq enabled with URI set", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Tracings.RabbitMQ.Enabled = true
 		config.Core.Tracings.RabbitMQ.URI = "amqp://localhost"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 	})
 
-	t.Run("beelzebub-cloud enabled with empty URI and auth-token", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
-		config.Core.BeelzebubCloud.Enabled = true
-		result := ValidateCore(config, "beelzebub.yaml")
+	t.Run("gideon-cloud enabled with empty URI and auth-token", func(t *testing.T) {
+		config := &GideonCoreConfigurations{}
+		config.Core.GideonCloud.Enabled = true
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 2, result.TotalErrors)
 	})
 
-	t.Run("beelzebub-cloud enabled with URI but empty auth-token", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
-		config.Core.BeelzebubCloud.Enabled = true
-		config.Core.BeelzebubCloud.URI = "https://api.example.com"
-		result := ValidateCore(config, "beelzebub.yaml")
+	t.Run("gideon-cloud enabled with URI but empty auth-token", func(t *testing.T) {
+		config := &GideonCoreConfigurations{}
+		config.Core.GideonCloud.Enabled = true
+		config.Core.GideonCloud.URI = "https://api.example.com"
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
-		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "beelzebub-cloud is enabled but auth-token is empty"))
+		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "gideon-cloud is enabled but auth-token is empty"))
 	})
 
-	t.Run("beelzebub-cloud fully configured", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
-		config.Core.BeelzebubCloud.Enabled = true
-		config.Core.BeelzebubCloud.URI = "https://api.example.com"
-		config.Core.BeelzebubCloud.AuthToken = "token123"
-		result := ValidateCore(config, "beelzebub.yaml")
+	t.Run("gideon-cloud fully configured", func(t *testing.T) {
+		config := &GideonCoreConfigurations{}
+		config.Core.GideonCloud.Enabled = true
+		config.Core.GideonCloud.URI = "https://api.example.com"
+		config.Core.GideonCloud.AuthToken = "token123"
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 	})
 
 	t.Run("multiple core issues", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Tracings.RabbitMQ.Enabled = true
-		config.Core.BeelzebubCloud.Enabled = true
-		result := ValidateCore(config, "beelzebub.yaml")
+		config.Core.GideonCloud.Enabled = true
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 3, result.TotalErrors)
 	})
 
 	t.Run("prometheus all valid", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Enabled = true
 		config.Core.Prometheus.Path = "/metrics"
 		config.Core.Prometheus.Port = ":9090"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 		assert.Equal(t, 0, result.TotalWarnings)
 	})
 
 	t.Run("prometheus path empty", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Enabled = true
 		config.Core.Prometheus.Port = ":9090"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
 		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "prometheus is configured but path is empty"))
 	})
 
 	t.Run("prometheus path missing leading slash", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Enabled = true
 		config.Core.Prometheus.Path = "metrics"
 		config.Core.Prometheus.Port = ":9090"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
 		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "prometheus path \"metrics\" must start with /"))
 	})
 
 	t.Run("prometheus port empty", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Enabled = true
 		config.Core.Prometheus.Path = "/metrics"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 1, result.TotalErrors)
 		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "prometheus is configured but port is empty"))
 	})
 
 	t.Run("prometheus both empty", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Path = ""
 		config.Core.Prometheus.Port = ""
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 	})
 
 	t.Run("prometheus enabled with path and port empty", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Enabled = true
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 2, result.TotalErrors)
 	})
 
 	t.Run("prometheus disabled ignores inactive settings", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Prometheus.Path = "invalid-path"
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 	})
 
 	t.Run("logs path parent dir does not exist", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
-		config.Core.Logging.LogsPath = "/nonexistent/dir/beelzebub.log"
-		result := ValidateCore(config, "beelzebub.yaml")
+		config := &GideonCoreConfigurations{}
+		config.Core.Logging.LogsPath = "/nonexistent/dir/gideon.log"
+		result := ValidateCore(config, "gideon.yaml")
 		for _, issue := range result.Results[0].Issues {
 			t.Logf("issue: %+v", issue)
 		}
 		assert.Equal(t, 1, result.TotalWarnings)
 		assert.Equal(t, 0, result.TotalErrors)
-		assert.True(t, hasIssue(result.Results[0].Issues, LevelWarning, `logs path "/nonexistent/dir/beelzebub.log": parent directory "/nonexistent/dir" does not exist`))
+		assert.True(t, hasIssue(result.Results[0].Issues, LevelWarning, `logs path "/nonexistent/dir/gideon.log": parent directory "/nonexistent/dir" does not exist`))
 	})
 
 	t.Run("logs path empty", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
+		config := &GideonCoreConfigurations{}
 		config.Core.Logging.LogsPath = ""
-		result := ValidateCore(config, "beelzebub.yaml")
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 		assert.Equal(t, 0, result.TotalWarnings)
 	})
 
 	t.Run("logs path valid parent dir", func(t *testing.T) {
-		config := &BeelzebubCoreConfigurations{}
-		config.Core.Logging.LogsPath = "/tmp/beelzebub.log"
-		result := ValidateCore(config, "beelzebub.yaml")
+		config := &GideonCoreConfigurations{}
+		config.Core.Logging.LogsPath = "/tmp/gideon.log"
+		result := ValidateCore(config, "gideon.yaml")
 		assert.Equal(t, 0, result.TotalErrors)
 		assert.Equal(t, 0, result.TotalWarnings)
 	})
@@ -776,7 +776,7 @@ func TestValidateAddressFormat(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", tt.address, nil)
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantWarn {
@@ -805,7 +805,7 @@ func TestValidateCommandEmptyHandlerAndPlugin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", tt.commands)
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantWarn {
@@ -832,7 +832,7 @@ func TestValidateMalformedHeaders(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := makeService("test.yaml", "http", ":8080", tt.commands)
-			result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+			result := Validate([]GideonServiceConfiguration{svc}, nil)
 			issues := findIssues(result, "test.yaml")
 
 			if tt.wantWarn {
@@ -853,7 +853,7 @@ type mockValidator struct {
 
 func (m *mockValidator) Name() string { return m.name }
 
-func (m *mockValidator) Validate(config BeelzebubServiceConfiguration) []ValidationIssue {
+func (m *mockValidator) Validate(config GideonServiceConfiguration) []ValidationIssue {
 	return m.issues
 }
 
@@ -866,13 +866,13 @@ func TestRegisterAndResetServiceValidators(t *testing.T) {
 	RegisterServiceValidator(mockV)
 
 	svc := makeService("test.yaml", "tcp", ":8080", nil)
-	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	result := Validate([]GideonServiceConfiguration{svc}, nil)
 	issues := findIssues(result, "test.yaml")
 	assert.True(t, hasIssue(issues, LevelWarning, "mock issue"))
 
 	ResetServiceValidators()
 
-	result2 := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	result2 := Validate([]GideonServiceConfiguration{svc}, nil)
 	issues2 := findIssues(result2, "test.yaml")
 	assert.False(t, hasIssue(issues2, LevelWarning, "mock issue"))
 }

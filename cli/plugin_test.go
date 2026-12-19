@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/pluginmgr"
+	"github.com/harperaa/gideon/v3/internal/pluginmgr"
 	"github.com/spf13/cobra"
 )
 
@@ -112,7 +112,7 @@ func testLockedPlugin() pluginmgr.LockedPlugin {
 }
 
 func TestResolveToken(t *testing.T) {
-	t.Setenv("BEELZEBUB_GITHUB_TOKEN", "env-token")
+	t.Setenv("GIDEON_GITHUB_TOKEN", "env-token")
 
 	if got := resolveToken("flag-token"); got != "flag-token" {
 		t.Fatalf("resolveToken flag = %q, want flag-token", got)
@@ -249,7 +249,7 @@ func TestFinishInstall_LocalAndApplyError(t *testing.T) {
 		t.Fatalf("finishInstall local returned error: %v", err)
 	}
 
-	if !strings.Contains(out.String(), "Built ./beelzebub") {
+	if !strings.Contains(out.String(), "Built ./gideon") {
 		t.Fatalf("output = %q", out.String())
 	}
 

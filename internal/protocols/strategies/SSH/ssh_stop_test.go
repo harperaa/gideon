@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/gliderlabs/ssh"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	gocrypto_ssh "golang.org/x/crypto/ssh"
 )
 
-func stopTestConfig(addr, version string) parser.BeelzebubServiceConfiguration {
-	return parser.BeelzebubServiceConfiguration{
+func stopTestConfig(addr, version string) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
 		Address:                addr,
 		ServerVersion:          version,
 		DeadlineTimeoutSeconds: 30,

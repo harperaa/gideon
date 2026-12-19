@@ -14,8 +14,8 @@ description: Запустите примеры deception-сервисов из �
 ## Запуск [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ cd beelzebub
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus по умолчанию отключён, и файл Compose не публикует его порт. Чтобы собирать метрики, выполните [настройку наблюдаемости](../../operations/observability), а затем запросите `http://localhost:2112/metrics`.

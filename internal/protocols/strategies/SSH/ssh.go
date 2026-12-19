@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/historystore"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	"github.com/gliderlabs/ssh"
 	"github.com/google/uuid"
@@ -47,7 +47,7 @@ func (l *readyListener) Accept() (net.Conn, error) {
 // serveSSH is a test seam for injecting Serve failures.
 var serveSSH = (*ssh.Server).Serve
 
-func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	if sshStrategy.Sessions == nil {
 		sshStrategy.Sessions = historystore.NewHistoryStore()
 	}
@@ -107,7 +107,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	return nil
 }
 
-func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore) {
+func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore) {
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
@@ -252,7 +252,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 	})
 }
 
-func handlePassword(ctx ssh.Context, password string, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) bool {
+func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServiceConfiguration, tr tracer.Tracer) bool {
 	host, port, _ := net.SplitHostPort(ctx.RemoteAddr().String())
 
 	tr.TraceEvent(tracer.Event{
@@ -343,7 +343,7 @@ func shutdownOrClose(ctx context.Context, server *ssh.Server) error {
 // Stop closes the service's listener and forgets the server. Open sessions
 // keep running: the server drains in the background until they end, or
 // until StopAll force-closes it.
-func (sshStrategy *SSHStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (sshStrategy *SSHStrategy) Stop(servConf parser.GideonServiceConfiguration) error {
 	sshStrategy.serversMu.Lock()
 	server, ok := sshStrategy.servers[servConf.Address]
 	if !ok {

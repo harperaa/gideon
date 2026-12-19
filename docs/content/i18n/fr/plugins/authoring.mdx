@@ -3,8 +3,6 @@ title: Créer un plugin
 description: Étendez les réponses aux commandes, le comportement HTTP, les échanges TCP binaires ou les services d'arrière-plan grâce au SDK Go public.
 ---
 
-Pour un dépôt prêt à personnaliser, commencez par le [Beelzebub Plugin Blueprint](/plugins/blueprint). Il comprend un module Go compatible, un `plugins.yaml`, l'enregistrement automatique et un test unitaire ciblé.
-
 Implémentez une ou plusieurs interfaces de `pkg/plugin`, renvoyez les métadonnées et enregistrez le plugin depuis `init()` :
 
 ```go
@@ -68,7 +66,3 @@ func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error 
 Les hooks d'arrêt reçoivent un contexte borné et doivent rendre la main rapidement. Copiez toute tranche d'octets que vous conservez, plafonnez l'état par connexion, supprimez les sessions incomplètes et testez les connexions simultanées ainsi que les erreurs et les panics des plugins. L'implémentation VNC intégrée sert de référence pour corréler un challenge et une réponse sans état de session global au processus.
 
 Lisez le [framework TCP binaire](/protocols/binary-tcp) pour le framing, les patchs, l'ordre des réponses et le comportement des événements.
-
-## Au-delà de Beelzebub Runtime [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />

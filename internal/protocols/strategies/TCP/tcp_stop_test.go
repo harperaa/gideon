@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,8 +33,8 @@ func reservedAddr(t *testing.T) string {
 	return addr
 }
 
-func stopTestConfig(addr, banner string) parser.BeelzebubServiceConfiguration {
-	return parser.BeelzebubServiceConfiguration{
+func stopTestConfig(addr, banner string) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
 		Address:                addr,
 		Banner:                 banner,
 		DeadlineTimeoutSeconds: 30,

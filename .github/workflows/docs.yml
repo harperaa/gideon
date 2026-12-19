@@ -18,7 +18,7 @@ on:
       - "Dockerfile"
       - "docker-compose.yml"
       - "install.sh"
-      - "beelzebub-chart/**"
+      - "gideon-chart/**"
       - "go.mod"
       - "Makefile"
       - ".github/workflows/docs.yml"
@@ -39,7 +39,7 @@ on:
       - "Dockerfile"
       - "docker-compose.yml"
       - "install.sh"
-      - "beelzebub-chart/**"
+      - "gideon-chart/**"
       - "go.mod"
       - "Makefile"
       - ".github/workflows/docs.yml"
@@ -110,7 +110,7 @@ jobs:
 
         run: |
           changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
-          public='^(cli/|pkg/plugin/|internal/parser/|internal/builder/|internal/plugins/|internal/protocols/|internal/tracer/|specs/|configurations/|Dockerfile$|docker-compose.yml$|install.sh$|go.mod$|Makefile$|beelzebub-chart/)'
+          public='^(cli/|pkg/plugin/|internal/parser/|internal/builder/|internal/plugins/|internal/protocols/|internal/tracer/|specs/|configurations/|Dockerfile$|docker-compose.yml$|install.sh$|go.mod$|Makefile$|gideon-chart/)'
           if printf '%s\n' "$changed" | grep -Eq '^docs/|^README.md$'; then exit 0; fi
           if [ "$NO_DOC" = "true" ]; then exit 0; fi
 

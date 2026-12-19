@@ -63,7 +63,7 @@ func (lf *LockFile) Save(path string) error {
 	if err != nil {
 		return fmt.Errorf("marshaling lockfile: %w", err)
 	}
-	header := "# Managed by `beelzebub plugin`. Do not edit by hand.\n"
+	header := "# Managed by `gideon plugin`. Do not edit by hand.\n"
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("creating lockfile dir: %w", err)
 	}

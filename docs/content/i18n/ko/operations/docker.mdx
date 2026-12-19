@@ -1,6 +1,6 @@
 ---
 title: Docker와 Compose
-description: 재현 가능한 컨테이너 기반 배포로 Beelzebub을 운영합니다.
+description: 재현 가능한 컨테이너 기반 배포로 Gideon을 운영합니다.
 ---
 
 이미지는 두 단계로 빌드되며 최소한의 scratch 이미지에서 실행됩니다. 빌더는 선언된 plugin을 설치하고 하나의 바이너리로 컴파일합니다. Compose는 `configurations/`와 `state/`를 마운트하고 설정된 포트를 게시합니다.
@@ -8,7 +8,7 @@ description: 재현 가능한 컨테이너 기반 배포로 Beelzebub을 운영�
 ```bash
 docker compose up -d --build
 docker compose ps
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 docker compose down
 ```
 

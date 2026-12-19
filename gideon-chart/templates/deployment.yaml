@@ -1,16 +1,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "beelzebub-chart.fullname" . }}
+  name: {{ include "gideon-chart.fullname" . }}
   labels:
-    {{- include "beelzebub-chart.labels" . | nindent 4 }}
+    {{- include "gideon-chart.labels" . | nindent 4 }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
   {{- end }}
   selector:
     matchLabels:
-      {{- include "beelzebub-chart.selectorLabels" . | nindent 6 }}
+      {{- include "gideon-chart.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       {{- with .Values.podAnnotations }}
@@ -18,13 +18,13 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
-        {{- include "beelzebub-chart.selectorLabels" . | nindent 8 }}
+        {{- include "gideon-chart.selectorLabels" . | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      serviceAccountName: {{ include "beelzebub-chart.serviceAccountName" . }}
+      serviceAccountName: {{ include "gideon-chart.serviceAccountName" . }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -34,8 +34,8 @@ spec:
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           volumeMounts:
             - name: config-core-volume
-              mountPath: /configurations/beelzebub.yaml
-              subPath: beelzebub.yaml
+              mountPath: /configurations/gideon.yaml
+              subPath: gideon.yaml
               readOnly: true
             - name: config-services-volume
               mountPath: /configurations/services/service.yaml
@@ -59,10 +59,10 @@ spec:
       volumes:
         - name: config-core-volume
           configMap:
-            name: beelzebub-configuration
+            name: gideon-configuration
         - name: config-services-volume
           configMap:
-            name: beelzebub-services
+            name: gideon-services
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

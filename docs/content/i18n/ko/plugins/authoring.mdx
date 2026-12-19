@@ -3,8 +3,6 @@ title: Plugin 작성하기
 description: 공개 Go SDK를 통해 명령 응답, HTTP 동작, 바이너리 TCP 교환, 백그라운드 서비스를 확장합니다.
 ---
 
-바로 커스터마이즈할 수 있는 저장소가 필요하다면 [Beelzebub Plugin Blueprint](/plugins/blueprint)에서 시작하세요. 호환되는 Go 모듈, `plugins.yaml`, 자동 등록, 범위가 명확한 단위 테스트가 포함되어 있습니다.
-
 `pkg/plugin`의 인터페이스를 하나 이상 구현하고, 메타데이터를 반환하고, `init()`에서 등록하세요.
 
 ```go
@@ -68,7 +66,3 @@ func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error 
 종료 훅은 시간이 제한된 컨텍스트를 전달받으며 신속하게 반환해야 합니다. 보관하는 바이트 슬라이스는 모두 복사하고, 연결별 상태에 상한을 두고, 완료되지 않은 세션을 삭제하고, plugin 오류와 패닉뿐 아니라 동시 연결도 테스트하세요. 내장 VNC 구현은 프로세스 전역 세션 상태 없이 챌린지와 응답을 연관시키는 방법에 대한 참조 구현입니다.
 
 프레이밍, 패치, 응답 순서, 이벤트 동작에 대해서는 [바이너리 TCP 프레임워크](/protocols/binary-tcp)를 읽어 보세요.
-
-## Beelzebub Runtime 그 너머 [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />

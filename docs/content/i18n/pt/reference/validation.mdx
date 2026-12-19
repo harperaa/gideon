@@ -10,7 +10,7 @@ A validação de TCP binário também verifica os limites do framing, exige fram
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 Os erros tornam inseguro iniciar o runtime. Os avisos não impedem necessariamente a inicialização, mas devem ser revisados quanto a timeouts, segredos inline, fallbacks ausentes, cabeçalhos malformados e rotas sem handler.

@@ -7,13 +7,13 @@ endif
 VERSION    := $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 COMMIT     := $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 BUILD_DATE := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
-LDFLAGS    := -X github.com/beelzebub-labs/beelzebub/v3/cli.Version=$(VERSION) \
-              -X github.com/beelzebub-labs/beelzebub/v3/cli.CommitSHA=$(COMMIT) \
-              -X github.com/beelzebub-labs/beelzebub/v3/cli.BuildDate=$(BUILD_DATE)
+LDFLAGS    := -X github.com/harperaa/gideon/v3/cli.Version=$(VERSION) \
+              -X github.com/harperaa/gideon/v3/cli.CommitSHA=$(COMMIT) \
+              -X github.com/harperaa/gideon/v3/cli.BuildDate=$(BUILD_DATE)
 
 .PHONY: build
 build:
-	go build -ldflags "$(LDFLAGS)" -o beelzebub .
+	go build -ldflags "$(LDFLAGS)" -o gideon .
 
 
 .PHONY: start
@@ -22,20 +22,20 @@ start:
 	@command -v git >/dev/null 2>&1 || { echo "Error: git is not installed — install git, then re-run 'make start'."; exit 1; }
 	@go run . plugin install --no-build
 	@$(MAKE) -s build
-	@./beelzebub run
+	@./gideon run
 
 .PHONY: docker
 docker:
 	@command -v docker >/dev/null 2>&1 || { echo "Error: Docker is not installed — get it from https://docs.docker.com/get-docker, then re-run 'make docker'."; exit 1; }
 	@${DOCKER_COMPOSE} up -d --build
 
-.PHONY: beelzebub.start
-beelzebub.start:
+.PHONY: gideon.start
+gideon.start:
 	${DOCKER_COMPOSE} build;
 	${DOCKER_COMPOSE} up -d;
 
-.PHONY: beelzebub.stop
-beelzebub.stop:
+.PHONY: gideon.stop
+gideon.stop:
 	${DOCKER_COMPOSE} down;
 
 .PHONY: test.unit

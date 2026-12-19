@@ -11,9 +11,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 )
@@ -117,7 +117,7 @@ func BuildHoneypot(
 	histories []Message,
 	protocol tracer.Protocol,
 	llmProvider LLMProvider,
-	servConf parser.BeelzebubServiceConfiguration,
+	servConf parser.GideonServiceConfiguration,
 ) *LLMHoneypot {
 	return &LLMHoneypot{
 		Histories:               histories,

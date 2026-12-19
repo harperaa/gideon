@@ -21,7 +21,7 @@ var (
 )
 
 var rootCmd = &cobra.Command{
-	Use:          "beelzebub",
+	Use:          "gideon",
 	Short:        "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, and MCP",
 	Long:         logo + "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, and MCP.",
 	SilenceUsage: true,
@@ -41,7 +41,7 @@ func Execute() error {
 }
 
 func init() {
-	rootCmd.PersistentFlags().StringVarP(&rootConfCore, "conf-core", "c", "./configurations/beelzebub.yaml", "Path to core configuration file")
+	rootCmd.PersistentFlags().StringVarP(&rootConfCore, "conf-core", "c", "./configurations/gideon.yaml", "Path to core configuration file")
 	rootCmd.PersistentFlags().StringVarP(&rootConfServices, "conf-services", "s", "./configurations/services/", "Path to services configuration directory")
 	rootCmd.PersistentFlags().StringVarP(&rootLogLevel, "log-level", "l", "info", "Set log level (debug, info, warn, error, fatal, panic)")
 

@@ -1,6 +1,6 @@
 ---
 title: Docker y Compose
-description: Opera Beelzebub en un despliegue reproducible basado en contenedores.
+description: Opera Gideon en un despliegue reproducible basado en contenedores.
 ---
 
 La imagen se construye en dos etapas y se ejecuta a partir de una imagen scratch mínima. La etapa de compilación instala los plugins declarados y compila un único binario; Compose monta `configurations/` y `state/` y publica los puertos configurados.
@@ -8,7 +8,7 @@ La imagen se construye en dos etapas y se ejecuta a partir de una imagen scratch
 ```bash
 docker compose up -d --build
 docker compose ps
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 docker compose down
 ```
 

@@ -8,8 +8,8 @@ import (
 	"runtime/debug"
 	"syscall"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/builder"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/builder"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/spf13/cobra"
 )
 
@@ -23,14 +23,14 @@ var runCmd = &cobra.Command{
 	Use:   "run",
 	Short: "Start the honeypot services",
 	Long:  "Start all honeypot services defined in the configuration directory.",
-	RunE:  runBeelzebub,
+	RunE:  runGideon,
 }
 
 func init() {
 	runCmd.Flags().IntVarP(&runMemLimitMiB, "mem-limit-mib", "m", 100, "Memory limit in MiB (-1 to disable)")
 }
 
-func runBeelzebub(cmd *cobra.Command, _ []string) error {
+func runGideon(cmd *cobra.Command, _ []string) error {
 	if runMemLimitMiB > 0 {
 		debug.SetMemoryLimit(int64(runMemLimitMiB) * 1024 * 1024)
 	}
@@ -42,16 +42,16 @@ func runBeelzebub(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("reading core config: %w", err)
 	}
 
-	beelzebubServicesConfiguration, err := p.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := p.ReadConfigurationsServices()
 	if err != nil {
 		return fmt.Errorf("reading services config: %w", err)
 	}
 
-	if len(beelzebubServicesConfiguration) == 0 && !coreConfigurations.Core.BeelzebubCloud.Enabled {
-		return errors.New("no services configured: provide a services directory, set BEELZEBUB_SERVICES_CONFIG, or enable beelzebub-cloud")
+	if len(gideonServicesConfiguration) == 0 && !coreConfigurations.Core.GideonCloud.Enabled {
+		return errors.New("no services configured: provide a services directory, set GIDEON_SERVICES_CONFIG, or enable gideon-cloud")
 	}
 
-	if validationErr := validateRuntimeConfiguration(coreConfigurations, beelzebubServicesConfiguration); validationErr != nil {
+	if validationErr := validateRuntimeConfiguration(coreConfigurations, gideonServicesConfiguration); validationErr != nil {
 		return validationErr
 	}
 
@@ -64,18 +64,18 @@ func runBeelzebub(cmd *cobra.Command, _ []string) error {
 ██████  ███████ ███████ ███████ ███████ ███████ ██████   ██████  ██████  
 Deception runtime framework, happy hacking!`)
 
-	beelzebubBuilder := builder.NewBuilder()
-	director := builder.NewDirector(beelzebubBuilder)
+	gideonBuilder := builder.NewBuilder()
+	director := builder.NewDirector(gideonBuilder)
 
-	beelzebubBuilder, err = director.BuildBeelzebub(coreConfigurations, beelzebubServicesConfiguration)
+	gideonBuilder, err = director.BuildGideon(coreConfigurations, gideonServicesConfiguration)
 	if err != nil {
-		return fmt.Errorf("building beelzebub: %w", err)
+		return fmt.Errorf("building gideon: %w", err)
 	}
 
-	if err = beelzebubBuilder.Run(); err != nil {
+	if err = gideonBuilder.Run(); err != nil {
 		return fmt.Errorf("starting services: %w", err)
 	}
-	defer beelzebubBuilder.Close()
+	defer gideonBuilder.Close()
 
 	sig := func() os.Signal {
 		if testShutdownCh != nil {
@@ -90,7 +90,7 @@ Deception runtime framework, happy hacking!`)
 	return nil
 }
 
-func validateRuntimeConfiguration(core *parser.BeelzebubCoreConfigurations, services []parser.BeelzebubServiceConfiguration) error {
+func validateRuntimeConfiguration(core *parser.GideonCoreConfigurations, services []parser.GideonServiceConfiguration) error {
 	serviceResult := parser.Validate(services, nil)
 	coreResult := parser.ValidateCore(core, rootConfCore)
 	if serviceResult.TotalErrors == 0 && coreResult.TotalErrors == 0 {

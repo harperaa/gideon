@@ -3,7 +3,7 @@ package plugins
 import (
 	"net/http"
 
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 // mazePlugin is the registry adapter for MazeHoneypot.
@@ -16,7 +16,7 @@ func (m *mazePlugin) Metadata() plugin.Metadata {
 		Name:        MazePluginName,
 		Description: "Infinite deterministic directory maze — generates realistic Apache-style directory listings",
 		Version:     "1.0.0",
-		Author:      "beelzebub",
+		Author:      "gideon",
 	}
 }
 

@@ -1,6 +1,6 @@
 ---
 title: Docker и Compose
-description: Эксплуатируйте Beelzebub в воспроизводимом контейнерном развёртывании.
+description: Эксплуатируйте Gideon в воспроизводимом контейнерном развёртывании.
 ---
 
 Образ собирается в два этапа и запускается из минимального образа scratch. Сборщик устанавливает объявленные плагины и компилирует один бинарный файл; Compose монтирует `configurations/` и `state/` и публикует настроенные порты.
@@ -8,7 +8,7 @@ description: Эксплуатируйте Beelzebub в воспроизводи�
 ```bash
 docker compose up -d --build
 docker compose ps
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 docker compose down
 ```
 

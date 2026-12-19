@@ -9,7 +9,7 @@ Compila l'artefatto da distribuire:
 cd docs
 corepack enable
 pnpm install --frozen-lockfile
-SITE_URL=https://docs.beelzebub.ai pnpm build
+SITE_URL=https://harperaa.github.io/gideon pnpm build
 ```
 
 Carica il contenuto di `docs/dist/` sul tuo host statico. Configura le richieste con URL puliti, come `/getting-started/quick-start`, affinché servano il file `index.html` di quella directory, conserva il file `404.html` generato e servi `sitemap-index.xml`, `llms.txt`, schemi ed esempi come normali file statici.

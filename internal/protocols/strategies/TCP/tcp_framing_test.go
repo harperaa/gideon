@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 // writeThenClose writes the given chunks to one end of a pipe, sleeping between

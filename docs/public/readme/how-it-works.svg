@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="1130" viewBox="0 0 1120 1130" role="img" aria-labelledby="title description">
-  <title id="title">Beelzebub — configurable, extensible deception</title>
-  <desc id="description">An isometric architecture diagram. Interactions reach decoy services, with SSH, Redis, WordPress, and MCP as representative examples. The Beelzebub runtime returns static or LLM-powered responses, and security events are collected in logs with optional RabbitMQ or Cloud reporting. YAML configuration feeds the runtime through validation. Go plugins are compiled into the runtime to extend services and responses. Prometheus metrics follow a separate output branch.</desc>
+  <title id="title">Gideon — configurable, extensible deception</title>
+  <desc id="description">An isometric architecture diagram. Interactions reach decoy services, with SSH, Redis, WordPress, and MCP as representative examples. The Gideon runtime returns static or LLM-powered responses, and security events are collected in logs with optional RabbitMQ or Cloud reporting. YAML configuration feeds the runtime through validation. Go plugins are compiled into the runtime to extend services and responses. Prometheus metrics follow a separate output branch.</desc>
   <defs>
     <radialGradient id="ambient">
       <stop stop-color="#743bd0" stop-opacity=".2" />
@@ -168,7 +168,7 @@
     <polyline points="679.8,676.04 712.1,665.16" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
     <polyline points="706.4,685 738.7,674.12" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
     <g transform="matrix(1 -0.336842 0 1 616 769)">
-      <text x="0" y="0" fill="#e6d7ff" font-size="14" font-weight="500">BEELZEBUB RUNTIME</text>
+      <text x="0" y="0" fill="#e6d7ff" font-size="14" font-weight="500">GIDEON RUNTIME</text>
     </g>
     <polygon points="410,920 600,984 600,1006 410,942" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
     <polygon points="600,984 790,920 790,942 600,1006" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
@@ -208,7 +208,7 @@
     <text x="600" y="105" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Requests and commands</text>
     <text x="600" y="332" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">02 / Decoy services</text>
     <text x="600" y="363" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">SSH · Redis · WordPress · MCP</text>
-    <text x="600" y="579" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">03 / Beelzebub runtime</text>
+    <text x="600" y="579" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">03 / Gideon runtime</text>
     <text x="600" y="610" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Static responses · LLM · Extensions</text>
     <text x="600" y="814" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">04 / Evidence</text>
     <text x="600" y="845" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Captured interaction events</text>

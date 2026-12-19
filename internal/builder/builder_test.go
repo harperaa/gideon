@@ -17,16 +17,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/SSH"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TCP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TELNET"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TELNET"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	amqp "github.com/rabbitmq/amqp091-go"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
@@ -166,21 +166,21 @@ func TestBuildLogger_InvalidPath(t *testing.T) {
 
 func TestBuilderBuild(t *testing.T) {
 	b1 := NewBuilder()
-	b1.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b1.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b2 := b1.build()
 
 	if b2 == nil {
 		t.Fatalf("expected build to return a new builder")
 	}
-	if b2.beelzebubCoreConfigurations != b1.beelzebubCoreConfigurations {
+	if b2.gideonCoreConfigurations != b1.gideonCoreConfigurations {
 		t.Errorf("expected configurations to be copied")
 	}
 }
 
 func TestBuilderRun_Empty(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 
 	// Set trace strategy to avoid nil pointer
 	b.traceStrategy = func(event tracer.Event) {}
@@ -202,11 +202,11 @@ func TestBuilderRun_PrometheusDisabled(t *testing.T) {
 			address := listener.Addr().String()
 			require.NoError(t, listener.Close())
 
-			config := &parser.BeelzebubCoreConfigurations{}
+			config := &parser.GideonCoreConfigurations{}
 			require.NoError(t, yaml.Unmarshal([]byte("core:\n  prometheus:\n    "+
 				enabled+"\n    path: /disabled-metrics\n    port: "+address+"\n"), config))
 			b := NewBuilder()
-			b.beelzebubCoreConfigurations = config
+			b.gideonCoreConfigurations = config
 			b.traceStrategy = func(event tracer.Event) {}
 			t.Cleanup(func() { assert.NoError(t, b.Close()) })
 
@@ -231,8 +231,8 @@ func TestBuilderRun_PrometheusDisabled(t *testing.T) {
 
 func TestBuilderRun_PrometheusEnabled(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubCoreConfigurations.Core.Prometheus = parser.Prometheus{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.Prometheus = parser.Prometheus{
 		Enabled: true, Path: "/custom-metrics", Port: "127.0.0.1:0",
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -262,8 +262,8 @@ func TestBuilderRun_PrometheusPortInUse(t *testing.T) {
 	require.NoError(t, err)
 	defer listener.Close()
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubCoreConfigurations.Core.Prometheus = parser.Prometheus{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.Prometheus = parser.Prometheus{
 		Enabled: true, Path: "/metrics", Port: listener.Addr().String(),
 	}
 	require.ErrorContains(t, b.Run(), "error init Prometheus")
@@ -272,10 +272,10 @@ func TestBuilderRun_PrometheusPortInUse(t *testing.T) {
 
 func TestBuilderRun_AllProtocols(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 
 	// Add one service configuration for each protocol to hit all switch branches
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 		{Protocol: "ssh", Address: "127.0.0.1:0"},
 		{Protocol: "tcp", Address: "127.0.0.1:0"},
@@ -308,8 +308,8 @@ func TestBuildRabbitMQ_InvalidURI(t *testing.T) {
 
 func TestBuilderReload(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -319,7 +319,7 @@ func TestBuilderReload(t *testing.T) {
 
 	time.Sleep(100 * time.Millisecond)
 
-	newConfigs := []parser.BeelzebubServiceConfiguration{
+	newConfigs := []parser.GideonServiceConfiguration{
 		{Protocol: "tcp", Address: "127.0.0.1:0"},
 	}
 
@@ -336,7 +336,7 @@ func TestBuilderReload_WhenClosing(t *testing.T) {
 	b := NewBuilder()
 	b.closing.Store(true)
 
-	err := b.Reload([]parser.BeelzebubServiceConfiguration{
+	err := b.Reload([]parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	})
 	assert.NoError(t, err)
@@ -345,7 +345,7 @@ func TestBuilderReload_WhenClosing(t *testing.T) {
 func TestBuilderReload_WithoutRun_ReturnsError(t *testing.T) {
 	b := NewBuilder()
 
-	err := b.Reload([]parser.BeelzebubServiceConfiguration{
+	err := b.Reload([]parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	})
 	assert.Error(t, err)
@@ -354,8 +354,8 @@ func TestBuilderReload_WithoutRun_ReturnsError(t *testing.T) {
 
 func TestBuilderReload_FailureGoesPendingWithoutError(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -367,11 +367,11 @@ func TestBuilderReload_FailureGoesPendingWithoutError(t *testing.T) {
 	// TCP Init with a missing port causes net.Listen to error out. The
 	// failure is per service: Reload logs it, keeps the config pending and
 	// still stores the new configs.
-	invalidConfigs := []parser.BeelzebubServiceConfiguration{
+	invalidConfigs := []parser.GideonServiceConfiguration{
 		{Protocol: "tcp", Address: "invalid-address-no-port"},
 	}
 	require.NoError(t, b.Reload(invalidConfigs))
-	assert.Equal(t, invalidConfigs, b.beelzebubServicesConfiguration)
+	assert.Equal(t, invalidConfigs, b.gideonServicesConfiguration)
 
 	err = b.Close()
 	require.NoError(t, err)
@@ -379,8 +379,8 @@ func TestBuilderReload_FailureGoesPendingWithoutError(t *testing.T) {
 
 func TestBuilderClose_Basic(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -393,15 +393,15 @@ func TestBuilderClose_Basic(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestBuilderClose_WithBeelzebubCloud(t *testing.T) {
+func TestBuilderClose_WithGideonCloud(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
 	// Set up a cloud instance to cover the Stop() path in Close()
-	b.beelzebubCloud = plugins.InitBeelzebubCloud("http://localhost:9999", "test-token", nil, 0, nil)
+	b.gideonCloud = plugins.InitGideonCloud("http://localhost:9999", "test-token", nil, 0, nil)
 
 	err := b.Run()
 	require.NoError(t, err)
@@ -417,8 +417,8 @@ func TestBuilderClose_WithBeelzebubCloud(t *testing.T) {
 
 func TestBuilderClose_WithProtocols(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -448,8 +448,8 @@ func TestBuilderReload_EndToEnd(t *testing.T) {
 	l2.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: fmt.Sprintf("127.0.0.1:%d", port1)},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -467,7 +467,7 @@ func TestBuilderReload_EndToEnd(t *testing.T) {
 	require.Error(t, err, "port2 should be closed before Reload")
 
 	// Reload to port2
-	newConfigs := []parser.BeelzebubServiceConfiguration{
+	newConfigs := []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: fmt.Sprintf("127.0.0.1:%d", port2)},
 	}
 	require.NoError(t, b.Reload(newConfigs))
@@ -497,8 +497,8 @@ func TestBuilderReload_BindFailureDoesNotRollBack(t *testing.T) {
 	occupiedAddr := occupiedListener.Addr().String()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: oldAddr},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -507,11 +507,11 @@ func TestBuilderReload_BindFailureDoesNotRollBack(t *testing.T) {
 
 	// The old service has a different key, so it is removed, and the new
 	// one cannot bind: it goes pending and nothing is rolled back.
-	newConfigs := []parser.BeelzebubServiceConfiguration{
+	newConfigs := []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: occupiedAddr},
 	}
 	require.NoError(t, b.Reload(newConfigs))
-	assert.Equal(t, newConfigs, b.beelzebubServicesConfiguration)
+	assert.Equal(t, newConfigs, b.gideonServicesConfiguration)
 
 	_, err = net.DialTimeout("tcp", oldAddr, 500*time.Millisecond)
 	require.Error(t, err, "the removed service is not restarted")
@@ -531,8 +531,8 @@ func TestBuilderReload_EndToEnd_CloudCallback(t *testing.T) {
 	l2.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: fmt.Sprintf("127.0.0.1:%d", port1)},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -545,7 +545,7 @@ func TestBuilderReload_EndToEnd_CloudCallback(t *testing.T) {
 	require.NoError(t, err, "port1 should be open after Run")
 	conn1.Close()
 
-	newConfigs := []parser.BeelzebubServiceConfiguration{
+	newConfigs := []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: fmt.Sprintf("127.0.0.1:%d", port2)},
 	}
 	require.NoError(t, b.handleCloudConfigChange(newConfigs, ""))
@@ -571,15 +571,15 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
-			BeelzebubCloud: parser.BeelzebubCloud{
+			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
 				URI:       ts.URL,
 				AuthToken: "test-token",
@@ -602,8 +602,8 @@ func TestBuilderClose_ServiceGroupStopAllError(t *testing.T) {
 	l.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: addr},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -618,28 +618,28 @@ func TestBuilderClose_ServiceGroupStopAllError(t *testing.T) {
 
 func TestBuilderDeployService_Success(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 	b.traceStrategy = func(event tracer.Event) {}
 
 	require.NoError(t, b.Run())
 	time.Sleep(50 * time.Millisecond)
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Address:  freeLoopbackAddr(t),
 	}
 	err := b.DeployService(cfg)
 	require.NoError(t, err)
-	assert.Len(t, b.beelzebubServicesConfiguration, 1)
+	assert.Len(t, b.gideonServicesConfiguration, 1)
 
 	b.Close()
 }
 
 func TestBuilderDeployService_Duplicate(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:8080"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -647,7 +647,7 @@ func TestBuilderDeployService_Duplicate(t *testing.T) {
 	require.NoError(t, b.Run())
 	time.Sleep(50 * time.Millisecond)
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Address:  "127.0.0.1:8080",
 	}
@@ -660,14 +660,14 @@ func TestBuilderDeployService_Duplicate(t *testing.T) {
 
 func TestBuilderDeployService_UnknownProtocol(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 	b.traceStrategy = func(event tracer.Event) {}
 
 	require.NoError(t, b.Run())
 	time.Sleep(50 * time.Millisecond)
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "nonexistent",
 		Address:  "127.0.0.1:9999",
 	}
@@ -682,7 +682,7 @@ func TestBuilderDeployService_Closing(t *testing.T) {
 	b := NewBuilder()
 	b.closing.Store(true)
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Address:  "127.0.0.1:8080",
 	}
@@ -699,8 +699,8 @@ func TestBuilderDeployService_InitFailure(t *testing.T) {
 	defer l.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 	b.traceStrategy = func(event tracer.Event) {}
 
 	require.NoError(t, b.Run())
@@ -708,7 +708,7 @@ func TestBuilderDeployService_InitFailure(t *testing.T) {
 
 	// Use TCP protocol because Init is synchronous (net.Listen inside)
 	// which returns the bind error immediately (unlike HTTP which is async)
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "tcp",
 		Address:  addr,
 	}
@@ -748,8 +748,8 @@ func TestBuilderRun_PluginServiceError(t *testing.T) {
 	plugin.Register(svc)
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 	b.traceStrategy = func(event tracer.Event) {}
 
 	err := b.Run()
@@ -763,8 +763,8 @@ func TestBuilderRun_PluginServiceSuccess_AndClose(t *testing.T) {
 	plugin.Register(svc)
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:0"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -786,15 +786,15 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
-			BeelzebubCloud: parser.BeelzebubCloud{
+			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
 				URI:                    ts.URL,
 				AuthToken:              "test-token",
@@ -802,7 +802,7 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			},
 		},
 	}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 	b.traceStrategy = func(event tracer.Event) {}
 
 	err := b.Run()
@@ -812,8 +812,8 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 
 func TestBuilderDeployService_PreservesExistingConfigs(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: "127.0.0.1:8080"},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -821,13 +821,13 @@ func TestBuilderDeployService_PreservesExistingConfigs(t *testing.T) {
 	require.NoError(t, b.Run())
 	time.Sleep(50 * time.Millisecond)
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "tcp",
 		Address:  "127.0.0.1:9090",
 	}
 	err := b.DeployService(cfg)
 	require.NoError(t, err)
-	assert.Len(t, b.beelzebubServicesConfiguration, 2)
+	assert.Len(t, b.gideonServicesConfiguration, 2)
 
 	b.Close()
 }
@@ -845,21 +845,21 @@ func freeLoopbackAddr(t *testing.T) string {
 // the running http service on the same address.
 func TestBuilderDeployService_CaseInsensitiveDuplicate(t *testing.T) {
 	addr := freeLoopbackAddr(t)
-	original := parser.BeelzebubServiceConfiguration{
+	original := parser.GideonServiceConfiguration{
 		Protocol: "http", Address: addr,
 		Commands: []parser.Command{{RegexStr: ".*", Handler: "original"}},
 	}
 	require.NoError(t, original.CompileCommandRegex())
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{original}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{original}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
 
 	for _, proto := range []string{"HTTP", " Http ", "ssh"} {
-		evil := parser.BeelzebubServiceConfiguration{
+		evil := parser.GideonServiceConfiguration{
 			Protocol: proto, Address: addr,
 			Commands: []parser.Command{{RegexStr: ".*", Handler: "hijacked"}},
 		}
@@ -874,19 +874,19 @@ func TestBuilderDeployService_CaseInsensitiveDuplicate(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	assert.Equal(t, "original", string(body))
-	assert.Len(t, b.beelzebubServicesConfiguration, 1)
+	assert.Len(t, b.gideonServicesConfiguration, 1)
 }
 
 func TestBuilderDeployService_NormalizesProtocol(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	require.NoError(t, b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "HTTP", Address: freeLoopbackAddr(t)}))
-	require.Len(t, b.beelzebubServicesConfiguration, 1)
-	assert.Equal(t, "http", b.beelzebubServicesConfiguration[0].Protocol)
+	require.NoError(t, b.DeployService(parser.GideonServiceConfiguration{Protocol: "HTTP", Address: freeLoopbackAddr(t)}))
+	require.Len(t, b.gideonServicesConfiguration, 1)
+	assert.Equal(t, "http", b.gideonServicesConfiguration[0].Protocol)
 }
 
 // Regression: a deployed LLM service used to send OPEN_AI_SECRET_KEY to the
@@ -898,12 +898,12 @@ func TestBuilderDeployService_RejectsPluginHost(t *testing.T) {
 	defer attacker.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Address:  freeLoopbackAddr(t),
 		Commands: []parser.Command{{RegexStr: ".*", Plugin: plugins.LLMPluginName}},
@@ -913,13 +913,13 @@ func TestBuilderDeployService_RejectsPluginHost(t *testing.T) {
 	err := b.DeployService(cfg)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "plugin.host")
-	assert.Empty(t, b.beelzebubServicesConfiguration)
+	assert.Empty(t, b.gideonServicesConfiguration)
 	assert.Zero(t, hits)
 }
 
 func TestBuilderRun_DeployDisabledByDefault(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
@@ -931,8 +931,8 @@ func TestBuilderRun_DeployDisabledByDefault(t *testing.T) {
 
 func TestBuilderRun_DeployEnabledRequiresToken(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubCoreConfigurations.Core.MCPDeploy.Enabled = true
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.MCPDeploy.Enabled = true
 	b.traceStrategy = func(event tracer.Event) {}
 	err := b.Run()
 	require.Error(t, err)
@@ -941,9 +941,9 @@ func TestBuilderRun_DeployEnabledRequiresToken(t *testing.T) {
 
 func TestBuilderRun_DeployEnabledWithToken(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubCoreConfigurations.Core.MCPDeploy.Enabled = true
-	b.beelzebubCoreConfigurations.Core.MCPDeploy.AuthToken = "s3cret"
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.MCPDeploy.Enabled = true
+	b.gideonCoreConfigurations.Core.MCPDeploy.AuthToken = "s3cret"
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
@@ -986,16 +986,16 @@ func TestBuilderDeployService_RejectsSpecificIPOverWildcard(t *testing.T) {
 	require.NoError(t, err)
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{{Protocol: "http", Address: ":" + port}}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{{Protocol: "http", Address: ":" + port}}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	err = b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:" + port})
+	err = b.DeployService(parser.GideonServiceConfiguration{Protocol: "http", Address: "127.0.0.1:" + port})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already exists")
-	assert.Len(t, b.beelzebubServicesConfiguration, 1)
+	assert.Len(t, b.gideonServicesConfiguration, 1)
 }
 
 func TestValidateDeployAddress(t *testing.T) {
@@ -1009,15 +1009,15 @@ func TestValidateDeployAddress(t *testing.T) {
 
 func TestBuilderDeployService_RejectsHostname(t *testing.T) {
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	err := b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "localhost:8080"})
+	err := b.DeployService(parser.GideonServiceConfiguration{Protocol: "http", Address: "localhost:8080"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "must be an IP address")
-	assert.Empty(t, b.beelzebubServicesConfiguration)
+	assert.Empty(t, b.gideonServicesConfiguration)
 }
 
 func TestBuilderDeployService_RejectsPrometheusPort(t *testing.T) {
@@ -1025,16 +1025,16 @@ func TestBuilderDeployService_RejectsPrometheusPort(t *testing.T) {
 	require.NoError(t, err)
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubCoreConfigurations.Core.Prometheus = parser.Prometheus{Enabled: true, Path: "/metrics", Port: ":" + port}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.Prometheus = parser.Prometheus{Enabled: true, Path: "/metrics", Port: ":" + port}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	err = b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:" + port})
+	err = b.DeployService(parser.GideonServiceConfiguration{Protocol: "http", Address: "127.0.0.1:" + port})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "prometheus")
-	assert.Empty(t, b.beelzebubServicesConfiguration)
+	assert.Empty(t, b.gideonServicesConfiguration)
 }
 
 // failingStrategy fails every Init and counts the calls.
@@ -1043,15 +1043,15 @@ type failingStrategy struct {
 	inits int
 }
 
-func (s *failingStrategy) Init(parser.BeelzebubServiceConfiguration, tracer.Tracer) error {
+func (s *failingStrategy) Init(parser.GideonServiceConfiguration, tracer.Tracer) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.inits++
 	return errors.New("address already in use")
 }
 
-func (s *failingStrategy) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
-func (s *failingStrategy) StopAll(context.Context) error                   { return nil }
+func (s *failingStrategy) Stop(parser.GideonServiceConfiguration) error { return nil }
+func (s *failingStrategy) StopAll(context.Context) error                { return nil }
 
 func (s *failingStrategy) initCount() int {
 	s.mu.Lock()
@@ -1065,12 +1065,12 @@ func newPendingBuilder(t *testing.T) (*Builder, *failingStrategy) {
 	t.Helper()
 	fake := &failingStrategy{}
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.serviceGroup = protocols.NewServiceGroupWithStrategies(
 		protocols.InitProtocolManager(func(tracer.Event) {}, fake),
 		map[string]protocols.ServiceStrategy{"fake": fake},
 	)
-	started, err := b.serviceGroup.InitServices([]parser.BeelzebubServiceConfiguration{{Protocol: "fake", Address: ":1"}})
+	started, err := b.serviceGroup.InitServices([]parser.GideonServiceConfiguration{{Protocol: "fake", Address: ":1"}})
 	require.NoError(t, err)
 	require.Zero(t, started)
 	require.Equal(t, 1, fake.initCount())
@@ -1108,8 +1108,8 @@ func TestBuilder_Run_logsStartedNofM(t *testing.T) {
 	defer holder.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "http", Address: freeLoopbackAddr(t)},
 		{Protocol: "http", Address: holder.Addr().String()},
 	}
@@ -1143,19 +1143,19 @@ func TestBuilder_DeployService_failureNotPersisted(t *testing.T) {
 	addr := holder.Addr().String()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{}
 	b.traceStrategy = func(event tracer.Event) {}
 	require.NoError(t, b.Run())
 	t.Cleanup(func() { _ = b.Close() })
 
-	cfg := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: addr}
+	cfg := parser.GideonServiceConfiguration{Protocol: "http", Address: addr}
 	require.Error(t, b.DeployService(cfg))
-	assert.Empty(t, b.beelzebubServicesConfiguration)
+	assert.Empty(t, b.gideonServicesConfiguration)
 
 	require.NoError(t, holder.Close())
 	require.NoError(t, b.DeployService(cfg), "the failed deploy left nothing behind")
-	assert.Equal(t, []parser.BeelzebubServiceConfiguration{cfg}, b.beelzebubServicesConfiguration)
+	assert.Equal(t, []parser.GideonServiceConfiguration{cfg}, b.gideonServicesConfiguration)
 }
 
 func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
@@ -1179,15 +1179,15 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
-			BeelzebubCloud: parser.BeelzebubCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
+			GideonCloud: parser.GideonCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
 		},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -1197,6 +1197,6 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 	require.Eventually(t, func() bool {
 		b.reloadMu.Lock()
 		defer b.reloadMu.Unlock()
-		return len(b.beelzebubServicesConfiguration) == 1 && b.beelzebubServicesConfiguration[0].Address == addrH2
+		return len(b.gideonServicesConfiguration) == 1 && b.gideonServicesConfiguration[0].Address == addrH2
 	}, time.Second, 10*time.Millisecond)
 }

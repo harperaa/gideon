@@ -10,9 +10,9 @@
 # Flags (all optional; the install mode and missing prerequisites may be prompted for on a terminal):
 #   --local | --docker      Install type (default: prompt, else local)
 #   --plugin LINK           Plugin to install (repeatable); added to configurations/plugins.yaml
-#   --token TOKEN           Beelzebub Cloud token; also turns cloud reporting on
-#   --uri URL               Beelzebub Cloud API base (required alongside --token)
-#   --github-token TOKEN    Token for private plugin repos (BEELZEBUB_GITHUB_TOKEN)
+#   --token TOKEN           Gideon Cloud token; also turns cloud reporting on
+#   --uri URL               Gideon Cloud API base (required alongside --token)
+#   --github-token TOKEN    Token for private plugin repos (GIDEON_GITHUB_TOKEN)
 #   --ref REF               Git tag or branch to clone when not inside a checkout
 #   --no-run                Build/install only; do not start the local runtime
 #   -y, --yes               Assume yes to prompts (auto-install prerequisites, fully unattended)
@@ -21,13 +21,13 @@ set -eu
 
 MODE=""
 PLUGINS=""
-TOKEN="${BEELZEBUB_CLOUD_AUTH_TOKEN:-}"
-URI="${BEELZEBUB_CLOUD_URI:-}"
-GH_TOKEN="${BEELZEBUB_GITHUB_TOKEN:-}"
-REF="${BEELZEBUB_INSTALL_REF:-}"
+TOKEN="${GIDEON_CLOUD_AUTH_TOKEN:-}"
+URI="${GIDEON_CLOUD_URI:-}"
+GH_TOKEN="${GIDEON_GITHUB_TOKEN:-}"
+REF="${GIDEON_INSTALL_REF:-}"
 ASSUME_YES=0
 RUN_LOCAL=1
-REPO_URL="https://github.com/beelzebub-labs/beelzebub.git"
+REPO_URL="https://github.com/harperaa/gideon.git"
 MAKE_CMD="${MAKE:-make}"
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -59,7 +59,7 @@ banner() {
     printf '%s[38;2;114;139;245ml%s[38;2;96;157;244mz%s[38;2;78;175;242me' "$E" "$E" "$E"
     printf '%s[38;2;60;193;240mb%s[38;2;47;202;239mu%s[38;2;34;211;238mb%s\n' "$E" "$E" "$E" "$R"
   else
-    printf '  beelzebub\n'
+    printf '  gideon\n'
   fi
   printf '  %sCybersecurity at Machine Speed%s\n\n' "$D" "$R"
 }
@@ -164,9 +164,9 @@ banner
 # Resolve the checkout from the script location so invocation from another
 # directory still updates the intended repository. Piped execution falls back
 # to the current directory and clones when no checkout is present.
-is_beelzebub_checkout() { # is_beelzebub_checkout <dir>
+is_gideon_checkout() { # is_gideon_checkout <dir>
   [ -f "$1/go.mod" ] && [ -f "$1/Makefile" ] \
-    && grep -q '^module github\.com/beelzebub-labs/beelzebub' "$1/go.mod" 2>/dev/null
+    && grep -q '^module github\.com/harperaa/gideon' "$1/go.mod" 2>/dev/null
 }
 
 SCRIPT_DIR=""
@@ -174,22 +174,22 @@ if [ -n "${0:-}" ] && [ "${0#-}" = "$0" ]; then
   SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd) || SCRIPT_DIR=""
 fi
 
-if [ -n "$SCRIPT_DIR" ] && is_beelzebub_checkout "$SCRIPT_DIR"; then
+if [ -n "$SCRIPT_DIR" ] && is_gideon_checkout "$SCRIPT_DIR"; then
   REPO_DIR="$SCRIPT_DIR"
-elif is_beelzebub_checkout "$(pwd)"; then
+elif is_gideon_checkout "$(pwd)"; then
   REPO_DIR=$(pwd)
 else
-  command -v git >/dev/null 2>&1 || die "run this inside a cloned beelzebub repo, or install git so it can be cloned."
-  CLONE_DIR="${BEELZEBUB_INSTALL_DIR:-beelzebub}"
+  command -v git >/dev/null 2>&1 || die "run this inside a cloned gideon repo, or install git so it can be cloned."
+  CLONE_DIR="${GIDEON_INSTALL_DIR:-gideon}"
   case "$CLONE_DIR" in
     *[!A-Za-z0-9._/-]*|/*|..|../*) die "invalid clone directory: $CLONE_DIR" ;;
   esac
   if [ -e "$CLONE_DIR" ]; then
-    is_beelzebub_checkout "$CLONE_DIR" || die "clone directory already exists: $CLONE_DIR"
+    is_gideon_checkout "$CLONE_DIR" || die "clone directory already exists: $CLONE_DIR"
     step "Reusing existing checkout: $CLONE_DIR"
     git -C "$CLONE_DIR" pull --ff-only >/dev/null 2>&1 || true
   else
-    step "Cloning Beelzebub..."
+    step "Cloning Gideon..."
     if [ -n "$REF" ]; then
       git clone --depth 1 --branch "$REF" "$REPO_URL" "$CLONE_DIR"
     else
@@ -202,7 +202,7 @@ fi
 cd "$REPO_DIR"
 
 if [ -z "$MODE" ]; then
-  info "How do you want to run Beelzebub?"
+  info "How do you want to run Gideon?"
   printf '  %s1%s) Local %s(needs Go)%s\n' "$B" "$R" "$D" "$R"
   printf '  %s2%s) Docker %s(needs… Docker)%s\n' "$B" "$R" "$D" "$R"
   case "$(choose 'Choose [1]: ' 1 1 2)" in
@@ -297,7 +297,7 @@ looks_like_host() {
 }
 
 if [ -z "$TOKEN" ] && [ "$HAVE_TTY" -eq 1 ]; then
-  info "Beelzebub Cloud token — https://beelzebub.ai/products/beelzebub-cloud/"
+  info "Gideon Cloud token"
   while :; do
     TOKEN="$(ask 'Token (blank to skip): ')"
     [ -n "$TOKEN" ] || break
@@ -314,7 +314,7 @@ if [ -n "$TOKEN" ] && [ -z "$URI" ]; then
       info "That is not a URL — paste the address you sign in to." >&2
     done
   fi
-  [ -n "$URI" ] || die "a cloud token needs a URL. Pass --uri URL, or set BEELZEBUB_CLOUD_URI."
+  [ -n "$URI" ] || die "a cloud token needs a URL. Pass --uri URL, or set GIDEON_CLOUD_URI."
 fi
 
 if [ -n "$URI" ]; then
@@ -371,15 +371,15 @@ set_env() {
 }
 
 if [ -n "$TOKEN" ]; then
-  set_env BEELZEBUB_CLOUD_ENABLED true
-  set_env BEELZEBUB_CLOUD_URI "$URI"
-  set_env BEELZEBUB_CLOUD_AUTH_TOKEN "$TOKEN"
+  set_env GIDEON_CLOUD_ENABLED true
+  set_env GIDEON_CLOUD_URI "$URI"
+  set_env GIDEON_CLOUD_AUTH_TOKEN "$TOKEN"
 fi
 
 # Pass the GitHub token to both the CLI and Docker build without exposing it in command arguments.
 if [ -n "$GH_TOKEN" ]; then
-  export BEELZEBUB_GITHUB_TOKEN="$GH_TOKEN"
-  set_env BEELZEBUB_GITHUB_TOKEN "$GH_TOKEN"
+  export GIDEON_GITHUB_TOKEN="$GH_TOKEN"
+  set_env GIDEON_GITHUB_TOKEN "$GH_TOKEN"
 fi
 
 if [ "$MODE" = "docker" ]; then
@@ -415,9 +415,9 @@ if [ "$MODE" = "docker" ]; then
   # Desktop, where the bridge stays and the plugin is pinned to a CIDR.
   if [ "$(uname -s)" = "Linux" ]; then
     if compose_can_override; then
-      printf 'services:\n  beelzebub:\n    network_mode: host\n    ports: !reset []\n' > docker-compose.override.yml
+      printf 'services:\n  gideon:\n    network_mode: host\n    ports: !reset []\n' > docker-compose.override.yml
     else
-      printf 'services:\n  beelzebub:\n    network_mode: host\n' > docker-compose.override.yml
+      printf 'services:\n  gideon:\n    network_mode: host\n' > docker-compose.override.yml
       for _p in $(all_ports); do drop_port "$_p"; done
       # An emptied `ports:` is no longer a list, so the key goes too.
       sed -i.bak 's|^\([[:space:]]*\)ports:|\1# ports:|' docker-compose.yml && rm -f docker-compose.yml.bak
@@ -433,7 +433,7 @@ if [ "$MODE" = "docker" ]; then
       info "Ports already in use:$BUSY"
       confirm 'Start without publishing them? [Y/n]: ' y || die "free those ports and re-run."
       if compose_can_override; then
-        { printf 'services:\n  beelzebub:\n    ports: !override\n'; printf '%s' "$FREE"; } > docker-compose.override.yml
+        { printf 'services:\n  gideon:\n    ports: !override\n'; printf '%s' "$FREE"; } > docker-compose.override.yml
       else
         for _p in $BUSY; do drop_port "$_p"; done
       fi
@@ -478,13 +478,13 @@ if [ "$MODE" = "docker" ]; then
   run_step "Build Docker image and start container" compose_up
 
   # Do not direct later plugin commands to Docker if this deployment failed.
-  printf '%s\n' "$MODE" > .beelzebub-mode
+  printf '%s\n' "$MODE" > .gideon-mode
   if command -v go >/dev/null 2>&1 && command -v "$MAKE_CMD" >/dev/null 2>&1 \
      && "$MAKE_CMD" -s build >/dev/null 2>&1; then
     ok "Plugin CLI built"
   else
     # The repo must be mounted at its host path so compose bind mounts resolve.
-    cat > beelzebub <<'WRAP'
+    cat > gideon <<'WRAP'
 #!/bin/sh
 set -eu
 dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -492,47 +492,47 @@ if [ -t 0 ]; then tty=-t; else tty=; fi
 exec docker run --rm -i $tty \
   -v "$dir":"$dir" -w "$dir" \
   -v /var/run/docker.sock:/var/run/docker.sock \
-  -v beelzebub-cli-gocache:/go \
+  -v gideon-cli-gocache:/go \
   -e GOCACHE=/go/.cache \
-  -e BEELZEBUB_GITHUB_TOKEN="${BEELZEBUB_GITHUB_TOKEN:-}" \
+  -e GIDEON_GITHUB_TOKEN="${GIDEON_GITHUB_TOKEN:-}" \
   golang:alpine sh -c 'apk add -q --no-cache git docker-cli docker-cli-compose >/dev/null && exec go run . "$@"' sh "$@"
 WRAP
-    chmod +x beelzebub
+    chmod +x gideon
     ok "Plugin CLI ready"
   fi
   info ""
-  info "Add a plugin with: ./beelzebub plugin install <link>"
+  info "Add a plugin with: ./gideon plugin install <link>"
 else
   if [ -n "$TOKEN" ]; then
-    export BEELZEBUB_CLOUD_ENABLED=true
-    export BEELZEBUB_CLOUD_URI="$URI"
-    export BEELZEBUB_CLOUD_AUTH_TOKEN="$TOKEN"
+    export GIDEON_CLOUD_ENABLED=true
+    export GIDEON_CLOUD_URI="$URI"
+    export GIDEON_CLOUD_AUTH_TOKEN="$TOKEN"
   fi
   run_step "Install declared plugins" sh -c 'go run . plugin install --no-build'
-  run_step "Build ./beelzebub" "$MAKE_CMD" -s build
+  run_step "Build ./gideon" "$MAKE_CMD" -s build
   # The default services include privileged ports, so non-root users finish the
   # build and start the runtime manually with a suitable service directory.
   if [ "$RUN_LOCAL" -eq 0 ]; then
-    printf '%s\n' "$MODE" > .beelzebub-mode
+    printf '%s\n' "$MODE" > .gideon-mode
     info "Local installation complete; runtime start skipped (--no-run)."
     exit 0
   fi
   if [ "$(id -u)" -ne 0 ]; then
-    printf '%s\n' "$MODE" > .beelzebub-mode
+    printf '%s\n' "$MODE" > .gideon-mode
     info "Local installation complete; runtime was not started because the default services include privileged ports."
     info "Start it manually with a suitable service directory, or use --no-run."
     exit 0
   fi
   # Run detached so the installer returns; keep runtime output in a log file.
-  nohup ./beelzebub run > beelzebub.log 2>&1 &
+  nohup ./gideon run > gideon.log 2>&1 &
   _rpid=$!
   sleep 1
-  kill -0 "$_rpid" 2>/dev/null || { cat beelzebub.log >&2; die "runtime exited on startup — see beelzebub.log"; }
+  kill -0 "$_rpid" 2>/dev/null || { cat gideon.log >&2; die "runtime exited on startup — see gideon.log"; }
   # Later plugin commands should target local mode only after startup succeeds.
-  printf '%s\n' "$MODE" > .beelzebub-mode
-  ok "Runtime running (pid $_rpid) · logs: beelzebub.log · stop: kill $_rpid"
+  printf '%s\n' "$MODE" > .gideon-mode
+  ok "Runtime running (pid $_rpid) · logs: gideon.log · stop: kill $_rpid"
   info ""
-  info "Manage plugins with: ./beelzebub plugin install <link>   (or edit configurations/plugins.yaml)"
+  info "Manage plugins with: ./gideon plugin install <link>   (or edit configurations/plugins.yaml)"
 fi
 
 }

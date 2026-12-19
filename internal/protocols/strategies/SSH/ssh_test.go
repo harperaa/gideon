@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/historystore"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
 	"github.com/gliderlabs/ssh"
+	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	gocrypto_ssh "golang.org/x/crypto/ssh"
@@ -84,7 +84,7 @@ func TestSSHStrategy_Init_ValidAddress(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                "127.0.0.1:0",
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -100,7 +100,7 @@ func TestSSHStrategy_Init_ReusesExistingSessions(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                "127.0.0.1:0",
 		DeadlineTimeoutSeconds: 1,
 		PasswordRegex:          ".*",
@@ -120,7 +120,7 @@ func TestSSHStrategy_Init_InvalidAddress(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:       "invalid-address-no-port",
 		PasswordRegex: ".*",
 	}
@@ -133,7 +133,7 @@ func TestSSHStrategy_StopAll(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                "127.0.0.1:0",
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -156,7 +156,7 @@ func TestSSHStrategy_StopAll_MultipleInits(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                "127.0.0.1:0",
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 1,
@@ -248,7 +248,7 @@ func (m *mockContext) Environ() []string                 { return nil }
 func (m *mockContext) Permissions() *ssh.Permissions     { return nil }
 func (m *mockContext) SetValue(k, v interface{})         {}
 func (m *mockContext) ClientVersion() string             { return "SSH-2.0-test" }
-func (m *mockContext) ServerVersion() string             { return "SSH-2.0-beelzebub" }
+func (m *mockContext) ServerVersion() string             { return "SSH-2.0-gideon" }
 func (m *mockContext) Deadline() (time.Time, bool)       { return time.Time{}, false }
 func (m *mockContext) Done() <-chan struct{}             { return nil }
 func (m *mockContext) Err() error                        { return nil }
@@ -298,7 +298,7 @@ func TestHandleSession_RawCommand(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		Commands: []parser.Command{
 			{Regex: rex, Handler: "bin  boot  dev", Name: "ls-cmd", Severity: parser.SeverityHigh},
@@ -319,7 +319,7 @@ func TestHandleSession_RawCommand_NotFound(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -339,7 +339,7 @@ func TestHandleSession_RawCommand_WithExit(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^exit$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -357,7 +357,7 @@ func TestHandleSession_RawCommand_WithExit(t *testing.T) {
 func TestHandlePassword_Match(t *testing.T) {
 	mt := &mockTracer{}
 	ctx := &mockContext{user: "root"}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		PasswordRegex: "^root|admin$",
 	}
 
@@ -371,7 +371,7 @@ func TestHandlePassword_Match(t *testing.T) {
 func TestHandlePassword_NoMatch(t *testing.T) {
 	mt := &mockTracer{}
 	ctx := &mockContext{user: "root"}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		PasswordRegex: "^admin$",
 	}
 
@@ -382,7 +382,7 @@ func TestHandlePassword_NoMatch(t *testing.T) {
 func TestHandlePassword_InvalidRegex(t *testing.T) {
 	mt := &mockTracer{}
 	ctx := &mockContext{user: "root"}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		PasswordRegex: "[invalid",
 	}
 
@@ -394,7 +394,7 @@ func TestHandleSession_PluginCommand(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ping$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		Commands: []parser.Command{
 			{Regex: rex, Plugin: "ssh-test-cmd", Name: "ping-cmd"},
@@ -412,7 +412,7 @@ func TestHandleSession_PluginCommandError(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^fail$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		Commands: []parser.Command{
 			{Regex: rex, Plugin: "ssh-test-cmd-err", Name: "fail-cmd"},
@@ -429,7 +429,7 @@ func TestHandleSession_TerminalCommand(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -463,7 +463,7 @@ func TestHandleSession_TerminalUnknownCommand(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -492,7 +492,7 @@ func TestHandleSession_TerminalUnknownCommand(t *testing.T) {
 func TestHandleSession_EndSession(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 	}
@@ -515,7 +515,7 @@ func TestSSHStrategy_Stop_ServerNotFound(t *testing.T) {
 	strategy := &SSHStrategy{}
 	strategy.servers = map[string]*ssh.Server{"other:0": nil}
 
-	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
 }
 
@@ -567,7 +567,7 @@ func TestHandleSession_TerminalWithPlugin(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ping$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -604,7 +604,7 @@ func TestHandleSession_TerminalWithPluginError(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^fail$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -626,7 +626,7 @@ func TestHandleSession_TerminalWithUnknownPlugin(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^unknown$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -658,7 +658,7 @@ func TestHandleSession_TerminalWithHistory(t *testing.T) {
 	sessions.Append(sessionKey, plugins.Message{Role: plugins.USER.String(), Content: "previous"}, plugins.Message{Role: plugins.ASSISTANT.String(), Content: "output"})
 
 	rex := regexp.MustCompile("^history$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -683,7 +683,7 @@ func TestHandleSession_TerminalRawCommandWithHistory(t *testing.T) {
 	sessions.Append(sessionKey, plugins.Message{Role: plugins.USER.String(), Content: "previous"}, plugins.Message{Role: plugins.ASSISTANT.String(), Content: "output"})
 
 	rex := regexp.MustCompile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		Commands: []parser.Command{
 			{Regex: rex, Handler: "bin  boot  dev", Name: "ls-cmd"},
@@ -702,7 +702,7 @@ func TestSSHStrategy_Stop_ExistingServer(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                "127.0.0.1:0",
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -723,7 +723,7 @@ func TestSSHStrategy_Init_HandlerAndPasswordHandlerInvoked(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                fmt.Sprintf("127.0.0.1:%d", port),
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -780,7 +780,7 @@ func TestSSHStrategy_Init_TerminalSession(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                fmt.Sprintf("127.0.0.1:%d", port),
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -878,7 +878,7 @@ func TestSSHStrategy_Init_PasswordHandlerRejectsInvalidPassword(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                fmt.Sprintf("127.0.0.1:%d", port),
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -924,7 +924,7 @@ func TestSSHStrategy_StopAll_ClearsCleanerOnce(t *testing.T) {
 	strategy := &SSHStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:                "127.0.0.1:0",
 		Description:            "test SSH",
 		DeadlineTimeoutSeconds: 2,
@@ -942,7 +942,7 @@ func TestHandleSession_RawCommandWithUnknownPlugin(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
 	rex := regexp.MustCompile("^ls$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
@@ -985,7 +985,7 @@ func TestSSHStrategy_Stop_ShutdownError(t *testing.T) {
 	strategy.serverReady = map[string]<-chan struct{}{"test:0": ready}
 	strategy.listeners = map[string]net.Listener{"test:0": failL}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address: "test:0",
 	}
 	err = strategy.Stop(servConf)

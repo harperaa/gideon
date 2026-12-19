@@ -12,7 +12,6 @@ const required = [
   'protocols/mcp.mdx',
   'protocols/binary-tcp.mdx',
   'plugins/authoring.mdx',
-  'plugins/blueprint.mdx',
   'operations/production-safety.mdx',
 ];
 
@@ -59,35 +58,17 @@ for (const language of await readdir(i18nRoot)) {
   }
 }
 
-const blueprint = await readFile(join(contentRoot, 'plugins', 'blueprint.mdx'), 'utf8');
-if (!blueprint.includes('https://github.com/beelzebub-labs/beelzebub-plugin-blueprint')) {
-  failures.push('plugin blueprint page must link to the maintained blueprint repository');
-}
-
-for (const file of [
-  'index.mdx',
-  'getting-started/installation.mdx',
-  'protocols/index.mdx',
-  'plugins/authoring.mdx',
-  'operations/integrations.mdx',
-]) {
-  const text = await readFile(join(contentRoot, file), 'utf8');
-  if (!text.includes('## Beyond Beelzebub Runtime\n\n<BeyondRuntime />')) {
-    failures.push(`missing Beyond Beelzebub Runtime section: ${file}`);
-  }
-}
-
 const exampleDir = join(docsRoot, 'examples');
 const serviceExamples = ['http-lab.yaml', 'ssh-llm.yaml', 'mcp-tripwire.yaml', 'tcp-redis.yaml', 'tcp-vnc.yaml'];
-const tempDir = await mkdtemp(join('/tmp', 'beelzebub-docs-'));
+const tempDir = await mkdtemp(join('/tmp', 'gideon-docs-'));
 try {
   const servicesDir = join(tempDir, 'services');
   await mkdir(servicesDir);
   for (const name of serviceExamples) await cp(join(exampleDir, name), join(servicesDir, name));
   const goEnv = {
     ...process.env,
-    GOCACHE: join('/tmp', 'beelzebub-docs-go-cache'),
-    GOMODCACHE: join('/tmp', 'beelzebub-go-mod'),
+    GOCACHE: join('/tmp', 'gideon-docs-go-cache'),
+    GOMODCACHE: join('/tmp', 'gideon-go-mod'),
   };
   const run = (command, args) => spawnSync(command, args, {
     cwd: repoRoot,
@@ -99,7 +80,7 @@ try {
   const schemaResult = run('go', ['run', './cmd/validate-specs', '-configs', servicesDir]);
   if (schemaResult.status !== 0) failures.push(`documentation examples failed schema validation:\n${schemaResult.stdout}${schemaResult.stderr}`);
 
-  const binary = join(tempDir, 'beelzebub');
+  const binary = join(tempDir, 'gideon');
   const buildResult = run('go', ['build', '-o', binary, '.']);
   if (buildResult.status !== 0) {
     failures.push(`could not build the CLI for documentation verification:\n${buildResult.stdout}${buildResult.stderr}`);

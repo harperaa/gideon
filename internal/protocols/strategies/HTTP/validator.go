@@ -3,7 +3,7 @@ package HTTP
 import (
 	"regexp"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 type HTTPValidator struct{}
@@ -12,7 +12,7 @@ func (v *HTTPValidator) Name() string {
 	return "http"
 }
 
-func (v *HTTPValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *HTTPValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if config.Protocol != "http" {
 		return nil
 	}

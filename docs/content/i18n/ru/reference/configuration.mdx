@@ -3,7 +3,7 @@ title: Конфигурация сервисов
 description: Справочник по полям YAML ядра и отдельных сервисов в версии API v1.
 ---
 
-Beelzebub читает один YAML-файл ядра и либо каталог YAML-файлов сервисов, либо JSON-массив из `BEELZEBUB_SERVICES_CONFIG`. Неизвестные ключи сервиса отклоняются. Переменные окружения переопределяют непустые значения ядра после разбора YAML.
+Gideon читает один YAML-файл ядра и либо каталог YAML-файлов сервисов, либо JSON-массив из `GIDEON_SERVICES_CONFIG`. Неизвестные ключи сервиса отклоняются. Переменные окружения переопределяют непустые значения ядра после разбора YAML.
 
 ## Конфигурация ядра [#core-configuration]
 
@@ -20,25 +20,25 @@ Beelzebub читает один YAML-файл ядра и либо катало�
 | `prometheus.enabled` | логический | `false` | Запустить listener метрик; если значение false или не указано, порт метрик не занимается |
 | `prometheus.path` | строка | `/metrics` | HTTP-путь метрик, когда они включены |
 | `prometheus.port` | строка | `:2112` | Адрес прослушивания для метрик |
-| `beelzebub-cloud.enabled` | логический | `false` | Включить отправку отчётов в Beelzebub Cloud |
-| `beelzebub-cloud.uri` | строка | пусто | Endpoint Cloud |
-| `beelzebub-cloud.auth-token` | строка | пусто | Учётные данные Cloud; предпочтительно использовать секрет из окружения |
-| `beelzebub-cloud.pollingIntervalSeconds` | целое число | `15` | Интервал в секундах между опросами конфигурации Cloud; значения меньше или равные нулю заменяются значением по умолчанию |
-| `mcp-deploy.enabled` | логический | `false` | Включить MCP-инструмент `beelzebub:deploy`, доступный только операторам; требует `mcp-deploy.auth-token` |
-| `mcp-deploy.auth-token` | строка | пусто | Токен, который каждый вызов `beelzebub:deploy` должен передавать как `auth_token`; предпочтительно использовать секрет из окружения |
+| `gideon-cloud.enabled` | логический | `false` | Включить отправку отчётов в Gideon Cloud |
+| `gideon-cloud.uri` | строка | пусто | Endpoint Cloud |
+| `gideon-cloud.auth-token` | строка | пусто | Учётные данные Cloud; предпочтительно использовать секрет из окружения |
+| `gideon-cloud.pollingIntervalSeconds` | целое число | `15` | Интервал в секундах между опросами конфигурации Cloud; значения меньше или равные нулю заменяются значением по умолчанию |
+| `mcp-deploy.enabled` | логический | `false` | Включить MCP-инструмент `gideon:deploy`, доступный только операторам; требует `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | строка | пусто | Токен, который каждый вызов `gideon:deploy` должен передавать как `auth_token`; предпочтительно использовать секрет из окружения |
 
 ### Инструмент развёртывания во время работы [#runtime-deploy-tool]
 
-`beelzebub:deploy` запускает новый сервис из YAML-конфигурации без перезапуска runtime. Это функция для операторов: любой, кто может его вызвать, может открывать listeners на хосте. По умолчанию он выключен и никогда не объявляется в поставляемых ловушках.
+`gideon:deploy` запускает новый сервис из YAML-конфигурации без перезапуска runtime. Это функция для операторов: любой, кто может его вызвать, может открывать listeners на хосте. По умолчанию он выключен и никогда не объявляется в поставляемых ловушках.
 
-Чтобы использовать его, задайте `core.mcp-deploy.enabled: true` и длинный случайный `auth-token` (или `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`), а затем объявляйте инструмент только в MCP-сервисе, привязанном к адресу управления, и никогда — в ловушке, доступной из интернета:
+Чтобы использовать его, задайте `core.mcp-deploy.enabled: true` и длинный случайный `auth-token` (или `GIDEON_MCP_DEPLOY_ENABLED` / `GIDEON_MCP_DEPLOY_AUTH_TOKEN`), а затем объявляйте инструмент только в MCP-сервисе, привязанном к адресу управления, и никогда — в ловушке, доступной из интернета:
 
 ```yaml
 protocol: "mcp"
 address: "127.0.0.1:8001"
-description: "Beelzebub management"
+description: "Gideon management"
 tools:
-  - name: "beelzebub:deploy"
+  - name: "gideon:deploy"
     description: "Deploy a honeypot service at runtime"
     params:
       - name: "config_yaml"

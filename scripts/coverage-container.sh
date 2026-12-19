@@ -23,8 +23,8 @@ awk '
     file = location[1]
     line = start[1] + 0
 
-    if (file == "github.com/beelzebub-labs/beelzebub/v3/internal/builder/builder.go" && ((line >= 83 && line <= 102) || (line >= 146 && line <= 155))) next
-    if (file == "github.com/beelzebub-labs/beelzebub/v3/internal/builder/director.go" && ((line >= 33 && line <= 38) || (line >= 76 && line <= 98))) next
+    if (file == "github.com/harperaa/gideon/v3/internal/builder/builder.go" && ((line >= 83 && line <= 102) || (line >= 146 && line <= 155))) next
+    if (file == "github.com/harperaa/gideon/v3/internal/builder/director.go" && ((line >= 33 && line <= 38) || (line >= 76 && line <= 98))) next
 
     print
   }
@@ -93,5 +93,5 @@ echo
 echo "Excluded from denominator:"
 echo "- internal/builder.(*Builder).buildRabbitMQ"
 echo "- internal/builder.(*Director).rabbitMQTraceStrategy"
-echo "- RabbitMQ connection setup/cleanup branches in Builder.Close and Director.BuildBeelzebub"
+echo "- RabbitMQ connection setup/cleanup branches in Builder.Close and Director.BuildGideon"
 echo "- Testcontainers tests are skipped when Docker is unavailable"

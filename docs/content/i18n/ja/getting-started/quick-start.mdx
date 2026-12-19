@@ -14,8 +14,8 @@ description: 許可を得たラボ環境で、リポジトリのサンプルデ�
 ## 実行する [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ cd beelzebub
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus はデフォルトで無効になっており、Compose ファイルはそのポートを公開しません。メトリクスを収集するには、[オブザーバビリティのセットアップ](../../operations/observability)に従ったうえで、`http://localhost:2112/metrics` にクエリを実行してください。

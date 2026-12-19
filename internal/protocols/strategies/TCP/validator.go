@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	pluginapi "github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	pluginapi "github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 type TCPValidator struct{}
@@ -14,7 +14,7 @@ func (v *TCPValidator) Name() string {
 	return "tcp"
 }
 
-func (v *TCPValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *TCPValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if config.Protocol != "tcp" {
 		return nil
 	}

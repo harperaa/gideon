@@ -3,7 +3,7 @@ package TELNET
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -14,7 +14,7 @@ func TestTELNETValidator_Name(t *testing.T) {
 
 func TestTELNETValidator_NotTELNETProtocol(t *testing.T) {
 	v := &TELNETValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "ssh",
 	}
 	issues := v.Validate(config)
@@ -23,7 +23,7 @@ func TestTELNETValidator_NotTELNETProtocol(t *testing.T) {
 
 func TestTELNETValidator_EmptyPasswordRegex(t *testing.T) {
 	v := &TELNETValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "telnet",
 	}
 	issues := v.Validate(config)
@@ -34,7 +34,7 @@ func TestTELNETValidator_EmptyPasswordRegex(t *testing.T) {
 
 func TestTELNETValidator_InvalidPasswordRegex(t *testing.T) {
 	v := &TELNETValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:      "telnet",
 		PasswordRegex: "[",
 	}
@@ -46,7 +46,7 @@ func TestTELNETValidator_InvalidPasswordRegex(t *testing.T) {
 
 func TestTELNETValidator_ValidPasswordRegex(t *testing.T) {
 	v := &TELNETValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:      "telnet",
 		PasswordRegex: "^root$",
 	}

@@ -1,4 +1,4 @@
-module github.com/beelzebub-labs/beelzebub/v3
+module github.com/harperaa/gideon/v3
 
 go 1.26.0
 

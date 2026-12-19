@@ -19,6 +19,6 @@ export const GET: APIRoute = ({ params }) => {
   return new ImageResponse(createElement(DefaultImage, {
     title: page.data.title,
     description: page.data.description,
-    site: 'Beelzebub',
+    site: 'Gideon',
   }), { width: 1200, height: 630, format: 'webp' });
 };

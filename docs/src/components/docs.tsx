@@ -39,13 +39,13 @@ export function Docs({
                 height={28}
                 alt=""
                 aria-hidden="true"
-                className="beelzebub-brand-mark size-7 shrink-0 object-contain"
+                className="gideon-brand-mark size-7 shrink-0 object-contain"
               />
-              <span>Beelzebub</span>
+              <span>Gideon</span>
             </span>
           ),
         }}
-        githubUrl="https://github.com/beelzebub-labs/beelzebub"
+        githubUrl="https://github.com/harperaa/gideon"
       >
         <DocsPage {...page}>{children}</DocsPage>
       </DocsLayout>

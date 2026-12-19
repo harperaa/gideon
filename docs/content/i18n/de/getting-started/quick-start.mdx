@@ -14,8 +14,8 @@ Dieser Weg nutzt den Installer des Repositorys und das eingecheckte Beispiel-Bun
 ## Ausführen [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ Das Standard-Bundle des Repositorys enthält viele Beispiele. Um nur einen einze
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus ist standardmäßig deaktiviert, und die Compose-Datei veröffentlicht seinen Port nicht. Um Metriken zu erfassen, folgen Sie der [Einrichtung der Observability](../../operations/observability) und fragen Sie anschließend `http://localhost:2112/metrics` ab.

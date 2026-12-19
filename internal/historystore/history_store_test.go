@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/stretchr/testify/assert"
 )
 

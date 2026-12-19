@@ -8,14 +8,14 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestRunBeelzebub_InvalidCoreYaml(t *testing.T) {
+func TestRunGideon_InvalidCoreYaml(t *testing.T) {
 	tmpDir := t.TempDir()
 	corePath := filepath.Join(tmpDir, "core.yaml")
 	os.WriteFile(corePath, []byte("invalid: yaml: :"), 0644)
@@ -24,7 +24,7 @@ func TestRunBeelzebub_InvalidCoreYaml(t *testing.T) {
 	rootConfServices = tmpDir
 	runMemLimitMiB = -1 // Disable memory limit for test
 
-	err := runBeelzebub(runCmd, nil)
+	err := runGideon(runCmd, nil)
 	if err == nil {
 		t.Fatal("expected error with invalid core yaml, got nil")
 	}
@@ -35,16 +35,16 @@ func TestRunBeelzebub_InvalidCoreYaml(t *testing.T) {
 }
 
 func TestValidateRuntimeConfigurationRejectsSchemaErrors(t *testing.T) {
-	core := &parser.BeelzebubCoreConfigurations{}
-	services := []parser.BeelzebubServiceConfiguration{{Filename: "invalid.yaml", Protocol: "unknown", Address: ":1"}}
+	core := &parser.GideonCoreConfigurations{}
+	services := []parser.GideonServiceConfiguration{{Filename: "invalid.yaml", Protocol: "unknown", Address: ":1"}}
 	if err := validateRuntimeConfiguration(core, services); err == nil {
 		t.Fatal("expected runtime validation error")
 	}
 }
 
 func TestValidateRuntimeConfigurationAcceptsValidService(t *testing.T) {
-	core := &parser.BeelzebubCoreConfigurations{}
-	services := []parser.BeelzebubServiceConfiguration{{
+	core := &parser.GideonCoreConfigurations{}
+	services := []parser.GideonServiceConfiguration{{
 		Filename: "valid.yaml", ApiVersion: "v1", Protocol: "http", Address: ":8080",
 		Commands: []parser.Command{{RegexStr: ".*", Handler: "ok"}},
 	}}
@@ -53,15 +53,15 @@ func TestValidateRuntimeConfigurationAcceptsValidService(t *testing.T) {
 	}
 }
 
-func TestRunBeelzebub_InvalidServicesYaml(t *testing.T) {
+func TestRunGideon_InvalidServicesYaml(t *testing.T) {
 	tmpDir := t.TempDir()
 	os.WriteFile(filepath.Join(tmpDir, "svc.yaml"), []byte("invalid: yaml: :"), 0644)
 
-	rootConfCore = "../configurations/beelzebub.yaml"
+	rootConfCore = "../configurations/gideon.yaml"
 	rootConfServices = tmpDir
 	runMemLimitMiB = 100 // Test memory limit path
 
-	err := runBeelzebub(runCmd, nil)
+	err := runGideon(runCmd, nil)
 	if err == nil {
 		t.Fatal("expected error with invalid services yaml, got nil")
 	}
@@ -71,18 +71,18 @@ func TestRunBeelzebub_InvalidServicesYaml(t *testing.T) {
 	}
 }
 
-func TestRunBeelzebub_NoServicesConfigured(t *testing.T) {
+func TestRunGideon_NoServicesConfigured(t *testing.T) {
 	tmpDir := t.TempDir() // empty directory, no services
 
-	rootConfCore = "../configurations/beelzebub.yaml"
+	rootConfCore = "../configurations/gideon.yaml"
 	rootConfServices = tmpDir
 	runMemLimitMiB = -1
 
-	// Ensure BEELZEBUB_CLOUD_ENABLED is false to trigger the "no services configured" error
-	os.Setenv("BEELZEBUB_CLOUD_ENABLED", "false")
-	defer os.Unsetenv("BEELZEBUB_CLOUD_ENABLED")
+	// Ensure GIDEON_CLOUD_ENABLED is false to trigger the "no services configured" error
+	os.Setenv("GIDEON_CLOUD_ENABLED", "false")
+	defer os.Unsetenv("GIDEON_CLOUD_ENABLED")
 
-	err := runBeelzebub(runCmd, nil)
+	err := runGideon(runCmd, nil)
 	if err == nil {
 		t.Fatal("expected error for no services configured, got nil")
 	}
@@ -92,10 +92,10 @@ func TestRunBeelzebub_NoServicesConfigured(t *testing.T) {
 	}
 }
 
-func TestRunBeelzebub_RejectsInvalidRuntimeService(t *testing.T) {
+func TestRunGideon_RejectsInvalidRuntimeService(t *testing.T) {
 	tmpDir := t.TempDir()
 	corePath := filepath.Join(tmpDir, "core.yaml")
-	require.NoError(t, os.WriteFile(corePath, []byte("core:\n  beelzebub-cloud:\n    enabled: false\n"), 0o644))
+	require.NoError(t, os.WriteFile(corePath, []byte("core:\n  gideon-cloud:\n    enabled: false\n"), 0o644))
 	servicesDir := filepath.Join(tmpDir, "services")
 	require.NoError(t, os.MkdirAll(servicesDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(servicesDir, "invalid.yaml"), []byte("apiVersion: v1\nprotocol: unknown\naddress: ':1'\n"), 0o644))
@@ -106,7 +106,7 @@ func TestRunBeelzebub_RejectsInvalidRuntimeService(t *testing.T) {
 	})
 	rootConfCore, rootConfServices, runMemLimitMiB = corePath, servicesDir, -1
 
-	err := runBeelzebub(runCmd, nil)
+	err := runGideon(runCmd, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "runtime configuration validation failed")
 }
@@ -133,7 +133,7 @@ func TestPrintVersion_WithBuildInfo(t *testing.T) {
 	assert.Equal(t, "dev", Version)
 }
 
-func TestRunBeelzebub_Success(t *testing.T) {
+func TestRunGideon_Success(t *testing.T) {
 	tmpDir := t.TempDir()
 
 	// Write minimal core config
@@ -143,7 +143,7 @@ func TestRunBeelzebub_Success(t *testing.T) {
     debug: false
     debugReportCaller: false
     logDisableTimestamp: true
-  beelzebub-cloud:
+  gideon-cloud:
     enabled: false
 `), 0644)
 
@@ -163,14 +163,14 @@ commands:
 	rootConfServices = svcDir
 	runMemLimitMiB = -1
 
-	// Inject a pre-filled signal channel so runBeelzebub returns immediately
+	// Inject a pre-filled signal channel so runGideon returns immediately
 	// after starting services and reaching the signal wait.
 	sigCh := make(chan os.Signal, 1)
 	sigCh <- syscall.SIGTERM
 	testShutdownCh = sigCh
 	defer func() { testShutdownCh = nil }()
 
-	err := runBeelzebub(runCmd, nil)
+	err := runGideon(runCmd, nil)
 	assert.NoError(t, err)
 }
 

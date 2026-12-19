@@ -3,15 +3,15 @@ package plugins
 import (
 	"fmt"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	pluginapi "github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	pluginapi "github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 type registryPluginValidator struct{}
 
 func (registryPluginValidator) Name() string { return "plugin-registry" }
 
-func (registryPluginValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (registryPluginValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	var issues []parser.ValidationIssue
 	for i, command := range config.Commands {
 		if command.Plugin == "" || supportsCommand(config.Protocol, command.Plugin) {

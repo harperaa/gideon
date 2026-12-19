@@ -1,44 +1,43 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — Open-Source-Deception-Framework](../public/readme/cover.svg)
+![Gideon — Open-Source-Deception-Framework](../public/readme/cover.svg)
 
-# Beelzebub
+# Gideon
 
 **Open-Source-Deception-Framework.**
 
 Realistische Decoys bereitstellen. Angreiferverhalten beobachten. Interaktionen in Sicherheitsnachweise verwandeln.
 
-**[Beelzebub Platform entdecken](https://beelzebub.ai/products/beelzebub-cloud/)** · [Dokumentation](https://docs.beelzebub.ai/de) · [Schnellstart](#erste-schritte)
+[Schnellstart](#erste-schritte)
 
-[![CI](https://github.com/beelzebub-labs/beelzebub/actions/workflows/main.yml/badge.svg)](https://github.com/beelzebub-labs/beelzebub/actions/workflows/main.yml)
-[![Coverage](https://codecov.io/gh/beelzebub-labs/beelzebub/graph/badge.svg?token=8XTK7D4WHE)](https://codecov.io/gh/beelzebub-labs/beelzebub)
+[![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
-[![Go Reference](https://pkg.go.dev/badge/github.com/beelzebub-labs/beelzebub/v3.svg)](https://pkg.go.dev/github.com/beelzebub-labs/beelzebub/v3)
+[![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
 
-Beelzebub bietet Sicherheitsteams eine konfigurierbare Möglichkeit, Aktivitäten zu untersuchen, die sich gegen Decoy-Dienste richten. Sie legen fest, welche Umgebung ein Angreifer vorfindet, wie sie reagiert, und zeichnen die Interaktion für die Untersuchung auf. Das Framework lässt sich eigenständig betreiben oder an Beelzebub Platform anbinden.
+Gideon bietet Sicherheitsteams eine konfigurierbare Möglichkeit, Aktivitäten zu untersuchen, die sich gegen Decoy-Dienste richten. Sie legen fest, welche Umgebung ein Angreifer vorfindet, wie sie reagiert, und zeichnen die Interaktion für die Untersuchung auf. Das Framework lässt sich eigenständig betreiben oder an Gideon Platform anbinden.
 
-## Warum Beelzebub
+## Warum Gideon
 
 - **Decoys bereitstellen, die zu Ihrer Umgebung passen.** Definieren Sie Dienste, Routen und Antwortregeln in YAML. Nutzen Sie statische Handler für vorhersagbares Verhalten oder LLM-gestützte Antworten für adaptive Interaktionen. Erweitern Sie die Runtime mit vertrauenswürdigen Go-Plugins, wenn Sie eigenes Verhalten benötigen.
 - **Beobachten, was nach dem Erstkontakt geschieht.** Erfassen Sie Nachweise aus Decoy-Interaktionen, je nach Protokoll einschließlich Befehlen, Details der HTTP-Anfragen und Sitzungskontext. Analysten erhalten so eine Aufzeichnung der gegen den Dienst gerichteten Aktivität als Grundlage für ihre Untersuchung.
-- **Nachweise in Ihren Workflow einbinden.** Werten Sie Logs lokal aus, veröffentlichen Sie strukturierte Events an RabbitMQ oder aktivieren Sie das Reporting an Beelzebub Platform. Aktivieren Sie Prometheus-Metriken mit `core.prometheus.enabled: true`, um die Aktivität der Runtime zu überwachen; standardmäßig ist der Metrik-Listener deaktiviert und bindet keinen Port.
+- **Nachweise in Ihren Workflow einbinden.** Werten Sie Logs lokal aus, veröffentlichen Sie strukturierte Events an RabbitMQ oder aktivieren Sie das Reporting an Gideon Platform. Aktivieren Sie Prometheus-Metriken mit `core.prometheus.enabled: true`, um die Aktivität der Runtime zu überwachen; standardmäßig ist der Metrik-Listener deaktiviert und bindet keinen Port.
 
 ## In Aktion erleben
 
 Sehen Sie, wie ein LLM-gestützter Decoy auf Eingaben eines Angreifers reagiert. Die Demo zeigt, wie generierte Antworten eine Interaktion über einen festen Satz von Befehls-Handlern hinaus aufrechterhalten können.
 
-![Demo eines LLM-gestützten Beelzebub-Decoys, der auf Eingaben eines Angreifers reagiert](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
+![Demo eines LLM-gestützten Gideon-Decoys, der auf Eingaben eines Angreifers reagiert](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
 
 ## So funktioniert es
 
-[![Interaktionen erreichen Decoy-Dienste, erhalten Antworten von der Beelzebub-Runtime und erzeugen Sicherheits-Events. Die YAML-Konfiguration gelangt über die Validierung in die Runtime; Go-Plugins werden in die Runtime einkompiliert und erweitern Dienste und Antworten. Events gehen in Logs, optional mit Reporting an RabbitMQ oder Platform, während Prometheus Metriken getrennt bereitstellt.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
+[![Interaktionen erreichen Decoy-Dienste, erhalten Antworten von der Gideon-Runtime und erzeugen Sicherheits-Events. Die YAML-Konfiguration gelangt über die Validierung in die Runtime; Go-Plugins werden in die Runtime einkompiliert und erweitern Dienste und Antworten. Events gehen in Logs, optional mit Reporting an RabbitMQ oder Platform, während Prometheus Metriken getrennt bereitstellt.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 Definieren Sie Dienste und Regeln in YAML, validieren Sie die Konfiguration und starten Sie die Runtime. Vertrauenswürdige Go-Plugins werden in die Runtime einkompiliert und erweitern Dienste und Antworten. Jeder Dienst verarbeitet eingehende Interaktionen und gibt Nachweise über die konfigurierte Event-Ausgabe aus. LLM-Antworten setzen einen konfigurierten Provider voraus; statische Handler kommen ohne aus.
 
 Das Framework unterstützt **SSH, HTTP, TCP, TELNET und MCP**. MCP-Decoys stellen Köder-Tools bereit, die verdächtige Aufrufe bei kontrollierten Agententests beobachtbar machen. Sie können Hinweise auf Prompt-Injection-Versuche liefern; eine Erkennung jedes Versuchs garantieren sie nicht.
 
-Zu den Bereitstellungsoptionen gehören ein lokales Go-Binary, Docker Compose und Kubernetes mit Helm. Das Laufzeitverhalten und die Grenzen der Erweiterbarkeit beschreibt der [Architekturleitfaden](https://docs.beelzebub.ai/de/concepts/architecture).
+Zu den Bereitstellungsoptionen gehören ein lokales Go-Binary, Docker Compose und Kubernetes mit Helm. Das Laufzeitverhalten und die Grenzen der Erweiterbarkeit beschreibt der Architekturleitfaden.
 
 ## Die Decoys erkunden
 
@@ -59,11 +58,11 @@ Die Beispiele reichen von Bannern und ausgewählten Antworten bis hin zu interak
 
 Sie benötigen **Git, eine Shell und Docker Engine mit Compose v2**. Verwenden Sie einen **isolierten Lab-Host**, auf dem alle konfigurierten Listener autorisiert sind: Der Installer startet ein Bündel von Beispieldiensten, darunter auch solche auf privilegierten Ports. Unter Linux kann er **Host-Networking** aktivieren; in diesem Modus bietet Docker keine Netzwerkisolation.
 
-Verwenden Sie synthetische Zugangsdaten und lesen Sie den [Leitfaden zur Produktionssicherheit](https://docs.beelzebub.ai/de/operations/production-safety), bevor Sie Dienste im Internet exponieren.
+Verwenden Sie synthetische Zugangsdaten und lesen Sie den Leitfaden zur Produktionssicherheit, bevor Sie Dienste im Internet exponieren.
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -73,7 +72,7 @@ Testen Sie den standardmäßigen HTTP-Decoy und sehen Sie sich seine Logs an:
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Das mitgelieferte HTTP-Beispiel auf Port 8080 antwortet mit **`401 Unauthorized`**. Das ist die konfigurierte Antwort des Decoys und bestätigt, dass der Listener erreichbar ist. Falls der Installer einen belegten Port übersprungen hat, beheben Sie den Konflikt vor dem Test. Mit `Ctrl+C` beenden Sie die Log-Ausgabe.
@@ -84,23 +83,15 @@ Stoppen Sie das Lab, wenn Sie fertig sind:
 docker compose down
 ```
 
-Für ein Setup mit nur einem Dienst oder eine andere Bereitstellungsmethode folgen Sie der [Installationsanleitung](https://docs.beelzebub.ai/de/getting-started/installation).
-
-## Beelzebub Platform
-
-Das Open-Source-Framework ist das Fundament: Sie können es eigenständig bereitstellen, betreiben und erweitern. **Beelzebub Platform** ist das verwaltete Produkt für Teams, die Deception über mehrere Umgebungen hinweg koordinieren und Nachweise aus der Runtime in einen umfassenderen Sicherheits-Workflow einbinden müssen.
-
-Erkunden Sie die Funktionen der Plattform für Bereitstellung, Untersuchung und Reporting und prüfen Sie, wie sie zu den Anforderungen Ihres Teams passen.
-
-**[Beelzebub Platform entdecken →](https://beelzebub.ai/products/beelzebub-cloud/)**
+Für ein Setup mit nur einem Dienst oder eine andere Bereitstellungsmethode folgen Sie der Installationsanleitung.
 
 ## Ressourcen und Community
 
-- **[Dokumentation](https://docs.beelzebub.ai/de):** Konfiguration, Protokolle, Betrieb, Integrationen und Rezepte.
-- **[Plugin-Entwicklung](https://docs.beelzebub.ai/de/plugins/authoring):** Erstellen Sie Erweiterungen mit dem öffentlichen Go-SDK. Plugins laufen im selben Prozess; prüfen Sie ihren Quellcode und pinnen Sie vertrauenswürdige Versionen.
+- **[Dokumentation](../):** Konfiguration, Protokolle, Betrieb, Integrationen und Rezepte.
+- **Plugin-Entwicklung:** Erstellen Sie Erweiterungen mit dem öffentlichen Go-SDK. Plugins laufen im selben Prozess; prüfen Sie ihren Quellcode und pinnen Sie vertrauenswürdige Versionen.
 - **[Mitwirken](../../CONTRIBUTING.md):** Tragen Sie Code, Beispiele oder Dokumentation gemäß dem [Verhaltenskodex](../../CODE_OF_CONDUCT.md) bei. Melden Sie Schwachstellen vertraulich über [SECURITY.md](../../SECURITY.md).
 
-Für die Entwicklung benötigen Sie die in [go.mod](../../go.mod) deklarierte Go-Version sowie Git und Make. Bauen Sie mit `make build`; führen Sie `make test.unit`, `go vet ./...` und `make validate-all` aus, bevor Sie Änderungen an der Runtime einreichen. Der [Entwicklungs-Workflow](https://docs.beelzebub.ai/de/contributing/development) behandelt Integrationstests und ihre Docker-Abhängigkeiten.
+Für die Entwicklung benötigen Sie die in [go.mod](../../go.mod) deklarierte Go-Version sowie Git und Make. Bauen Sie mit `make build`; führen Sie `make test.unit`, `go vet ./...` und `make validate-all` aus, bevor Sie Änderungen an der Runtime einreichen. Der Entwicklungs-Workflow behandelt Integrationstests und ihre Docker-Abhängigkeiten.
 
 Vielen Dank an [JetBrains](https://jb.gg/OpenSourceSupport) für die Unterstützung der Entwicklung mit Tools im Rahmen des Open-Source-Förderprogramms.
 

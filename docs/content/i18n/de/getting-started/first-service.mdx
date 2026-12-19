@@ -10,7 +10,7 @@ Laden Sie das gepflegte Beispiel herunter oder kopieren Sie es nach `configurati
 Validieren Sie, bevor Sie die Runtime starten:
 
 ```bash
-beelzebub validate
+gideon validate
 ```
 
-Starten Sie die Runtime mit `beelzebub run` und testen Sie anschließend `/` sowie einen unbekannten Pfad. Commands werden der Reihe nach ausgewertet: Platzieren Sie spezifische Routen vor einem Catch-all. Eine Route, deren Regex passt, deren Methodenliste die Anfrage aber ausschließt, antwortet mit `405` und `Allow`; ein Catch-all ohne `methods` akzeptiert jede Methode.
+Starten Sie die Runtime mit `gideon run` und testen Sie anschließend `/` sowie einen unbekannten Pfad. Commands werden der Reihe nach ausgewertet: Platzieren Sie spezifische Routen vor einem Catch-all. Eine Route, deren Regex passt, deren Methodenliste die Anfrage aber ausschließt, antwortet mit `405` und `Allow`; ein Catch-all ohne `methods` akzeptiert jede Methode.

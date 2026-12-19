@@ -6,10 +6,10 @@ import (
 	"net"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/gliderlabs/ssh"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,7 +27,7 @@ func TestSSHStrategy_Init_ServeFailsBeforeAccept(t *testing.T) {
 	wait := expectLog(t, "error during init SSH Protocol")
 
 	strategy := &SSHStrategy{}
-	cfg := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0"}
+	cfg := parser.GideonServiceConfiguration{Address: "127.0.0.1:0"}
 	require.NoError(t, strategy.Init(cfg, &mockTracer{}))
 	wait()
 	require.NoError(t, strategy.Stop(cfg))

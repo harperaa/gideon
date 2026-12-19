@@ -3,8 +3,6 @@ title: Crie um plugin
 description: Estenda respostas de comandos, o comportamento HTTP, trocas TCP binárias ou serviços em segundo plano por meio do SDK Go público.
 ---
 
-Para um repositório pronto para personalizar, comece pelo [Beelzebub Plugin Blueprint](/plugins/blueprint). Ele inclui um módulo Go compatível, um `plugins.yaml`, registro automático e um teste unitário focado.
-
 Implemente uma ou mais interfaces de `pkg/plugin`, retorne os metadados e faça o registro a partir de `init()`:
 
 ```go
@@ -68,7 +66,3 @@ func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error 
 Os hooks de encerramento recebem um contexto com prazo limitado e precisam retornar prontamente. Copie quaisquer slices de bytes que você retiver, limite o estado por conexão, exclua as sessões incompletas e teste conexões simultâneas, além de erros e panics do plugin. A implementação VNC embutida é a referência para correlacionar um desafio e uma resposta sem estado de sessão global ao processo.
 
 Leia o [framework TCP binário](/protocols/binary-tcp) para conhecer o framing, os patches, a ordem das respostas e o comportamento dos eventos.
-
-## Além do Beelzebub Runtime [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />

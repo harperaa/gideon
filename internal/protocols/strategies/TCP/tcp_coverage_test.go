@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -195,7 +195,7 @@ func TestTLSCertificateState_ExpiredCertReloadFailure(t *testing.T) {
 }
 
 func TestNewTLSCertificateState_LoadError(t *testing.T) {
-	_, err := newTLSCertificateState(parser.BeelzebubServiceConfiguration{
+	_, err := newTLSCertificateState(parser.GideonServiceConfiguration{
 		TLSCertPath: "/nonexistent/cert.pem",
 		TLSKeyPath:  "/nonexistent/key.pem",
 	})
@@ -265,7 +265,7 @@ func TestGenerateSelfSignedCert_Failures(t *testing.T) {
 
 func TestTCPStrategy_Init_TLSCertificateError(t *testing.T) {
 	s := &TCPStrategy{}
-	err := s.Init(parser.BeelzebubServiceConfiguration{
+	err := s.Init(parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		TLSCertPath: "/only/cert.pem",
 		Commands:    []parser.Command{{Regex: regexp.MustCompile(`x`), TLSUpgrade: true}},
@@ -276,7 +276,7 @@ func TestTCPStrategy_Init_TLSCertificateError(t *testing.T) {
 func TestHandleTCPConnection_LegacyWrapperClosesOnTLSStateError(t *testing.T) {
 	conn := &fakeConn{}
 	mt := &mockTracer{}
-	handleTCPConnection(conn, parser.BeelzebubServiceConfiguration{
+	handleTCPConnection(conn, parser.GideonServiceConfiguration{
 		TLSCertPath: "/only/cert.pem",
 		Commands:    []parser.Command{{Regex: regexp.MustCompile(`x`), TLSUpgrade: true}},
 	}, mt, newStrategyWithSessions())
@@ -287,7 +287,7 @@ func TestHandleTCPConnection_LegacyWrapperClosesOnTLSStateError(t *testing.T) {
 func TestHandleTCPConnection_LegacyWrapperBuildsTLSState(t *testing.T) {
 	conn := &fakeConn{reads: []readStep{{data: []byte("hi")}}}
 	mt := &mockTracer{}
-	handleTCPConnection(conn, parser.BeelzebubServiceConfiguration{
+	handleTCPConnection(conn, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{
 			{Regex: regexp.MustCompile(`^STARTTLS$`), TLSUpgrade: true},
 			{Regex: regexp.MustCompile(`^hi$`), Handler: "hello"},
@@ -301,7 +301,7 @@ func TestHandleTCPConnection_LegacyWrapperBuildsTLSState(t *testing.T) {
 
 func TestTCPStrategy_Init_RecoversHandlerPanic(t *testing.T) {
 	s := &TCPStrategy{}
-	require.NoError(t, s.Init(parser.BeelzebubServiceConfiguration{
+	require.NoError(t, s.Init(parser.GideonServiceConfiguration{
 		Address:  "127.0.0.1:0",
 		Commands: nonMatching,
 	}, panicTracer{}))
@@ -319,7 +319,7 @@ func TestTCPStrategy_Stop_ListenerAlreadyClosed(t *testing.T) {
 		return &closeErrListener{Listener: l, closeErr: fmt.Errorf("wrapped: %w", net.ErrClosed)}
 	})
 	s := &TCPStrategy{}
-	cfg := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0"}
+	cfg := parser.GideonServiceConfiguration{Address: "127.0.0.1:0"}
 	require.NoError(t, s.Init(cfg, &mockTracer{}))
 	assert.NoError(t, s.Stop(cfg))
 	require.NoError(t, s.StopAll(context.Background()))
@@ -334,7 +334,7 @@ func TestTCPStrategy_StopAll_ReportsListenerAndConnCloseErrors(t *testing.T) {
 		}
 	})
 	s := &TCPStrategy{}
-	require.NoError(t, s.Init(parser.BeelzebubServiceConfiguration{
+	require.NoError(t, s.Init(parser.GideonServiceConfiguration{
 		Address:  "127.0.0.1:0",
 		Banner:   "hello",
 		Commands: nonMatching,
@@ -360,7 +360,7 @@ func TestTCPStrategy_StopAll_ReportsListenerAndConnCloseErrors(t *testing.T) {
 func TestHandleTCPConnection_SetDeadlineFailureIsTolerated(t *testing.T) {
 	conn := &fakeConn{setDeadlineErr: errors.New("deadline failure"), reads: []readStep{{data: []byte("hi")}}}
 	mt := &mockTracer{}
-	handleTCPConnectionWithState(conn, parser.BeelzebubServiceConfiguration{DeadlineTimeoutSeconds: 1}, mt, newStrategyWithSessions(), nil, context.Background())
+	handleTCPConnectionWithState(conn, parser.GideonServiceConfiguration{DeadlineTimeoutSeconds: 1}, mt, newStrategyWithSessions(), nil, context.Background())
 	events := mt.snapshot()
 	require.Len(t, events, 1)
 	assert.Equal(t, "hi", events[0].Command)
@@ -369,7 +369,7 @@ func TestHandleTCPConnection_SetDeadlineFailureIsTolerated(t *testing.T) {
 func TestHandleTCPConnection_BannerWriteFailure(t *testing.T) {
 	conn := &fakeConn{writeErr: errors.New("write failure")}
 	mt := &mockTracer{}
-	handleTCPConnectionWithState(conn, parser.BeelzebubServiceConfiguration{Banner: "hello"}, mt, newStrategyWithSessions(), nil, context.Background())
+	handleTCPConnectionWithState(conn, parser.GideonServiceConfiguration{Banner: "hello"}, mt, newStrategyWithSessions(), nil, context.Background())
 	assert.Empty(t, mt.snapshot())
 	assert.True(t, conn.isClosed())
 }
@@ -377,7 +377,7 @@ func TestHandleTCPConnection_BannerWriteFailure(t *testing.T) {
 func TestHandleTCPConnection_ResponseWriteFailure(t *testing.T) {
 	conn := &fakeConn{writeErr: errors.New("write failure"), reads: []readStep{{data: []byte("hi")}}}
 	mt := &mockTracer{}
-	handleTCPConnectionWithState(conn, parser.BeelzebubServiceConfiguration{
+	handleTCPConnectionWithState(conn, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{Regex: regexp.MustCompile(`^hi$`), Handler: "x"}},
 	}, mt, newStrategyWithSessions(), nil, context.Background())
 	for _, e := range mt.snapshot() {
@@ -388,7 +388,7 @@ func TestHandleTCPConnection_ResponseWriteFailure(t *testing.T) {
 func TestHandleTCPConnection_TLSUpgradeWithoutCertificateCloses(t *testing.T) {
 	conn := &fakeConn{reads: []readStep{{data: []byte("STARTTLS")}, {data: []byte("more")}}}
 	mt := &mockTracer{}
-	handleTCPConnectionWithState(conn, parser.BeelzebubServiceConfiguration{
+	handleTCPConnectionWithState(conn, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{Regex: regexp.MustCompile(`^STARTTLS$`), Handler: "GO", TLSUpgrade: true}},
 	}, mt, newStrategyWithSessions(), nil, context.Background())
 	assert.Equal(t, "GO", conn.written.String())
@@ -397,7 +397,7 @@ func TestHandleTCPConnection_TLSUpgradeWithoutCertificateCloses(t *testing.T) {
 }
 
 func TestUpgradeTLS_SetDeadlineFailureIsTolerated(t *testing.T) {
-	state, err := newTLSCertificateState(parser.BeelzebubServiceConfiguration{ServerName: "svc.local"})
+	state, err := newTLSCertificateState(parser.GideonServiceConfiguration{ServerName: "svc.local"})
 	require.NoError(t, err)
 	s := &tcpSession{tlsState: state, cutoff: time.Now().Add(time.Second)}
 	upgraded, ok := s.upgradeTLS(&fakeConn{setDeadlineErr: errors.New("deadline failure")})
@@ -406,7 +406,7 @@ func TestUpgradeTLS_SetDeadlineFailureIsTolerated(t *testing.T) {
 }
 
 func TestTCPConnection_TLSFramingAppliesAfterUpgrade(t *testing.T) {
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		ServerName: "svc.local",
 		Commands: []parser.Command{
 			{
@@ -446,7 +446,7 @@ func TestTCPSession_LoadHistoryTruncates(t *testing.T) {
 		plugins.Message{Role: "assistant", Content: "2"},
 		plugins.Message{Role: "user", Content: "3"},
 	)
-	s := &tcpSession{strategy: strategy, sessionKey: "key", servConf: parser.BeelzebubServiceConfiguration{MaxHistory: 2}}
+	s := &tcpSession{strategy: strategy, sessionKey: "key", servConf: parser.GideonServiceConfiguration{MaxHistory: 2}}
 	history := s.loadHistory()
 	require.Len(t, history, 2)
 	assert.Equal(t, "2", history[0].Content)

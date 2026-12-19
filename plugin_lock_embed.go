@@ -15,7 +15,7 @@ func persistEmbeddedPluginLockfile() {
 		return
 	}
 
-	path := os.Getenv("BEELZEBUB_PLUGIN_LOCKFILE")
+	path := os.Getenv("GIDEON_PLUGIN_LOCKFILE")
 	if path == "" {
 		path = "/configurations/lockfile.yaml"
 	}

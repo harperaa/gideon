@@ -3,7 +3,7 @@ package plugins
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/require"
 )
 

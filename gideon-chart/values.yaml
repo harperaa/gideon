@@ -1,13 +1,13 @@
-# Default values for beelzebub-chart.
+# Default values for gideon-chart.
 replicaCount: 1
 
 image:
-  repository: m4r10/beelzebub
+  repository: m4r10/gideon
   pullPolicy: IfNotPresent
   tag: v3.9.1
 
 
-beelzebubCoreConfigs: |
+gideonCoreConfigs: |
     core:
       logging:
         debug: false
@@ -62,7 +62,7 @@ fullnameOverride: ""
 serviceAccount:
   create: true
   annotations: {}
-  name: "beelzebub-service-account"
+  name: "gideon-service-account"
 
 podAnnotations: {}
 

@@ -132,32 +132,32 @@ func GetInstance(defaultStrategy Strategy) *tracer {
 				strategy:   defaultStrategy,
 				eventsChan: make(chan Event, Workers),
 				eventsTotal: promauto.NewCounter(prometheus.CounterOpts{
-					Namespace: "beelzebub",
+					Namespace: "gideon",
 					Name:      "events_total",
 					Help:      "The total number of events",
 				}),
 				eventsSSHTotal: promauto.NewCounter(prometheus.CounterOpts{
-					Namespace: "beelzebub",
+					Namespace: "gideon",
 					Name:      "ssh_events_total",
 					Help:      "The total number of SSH events",
 				}),
 				eventsTCPTotal: promauto.NewCounter(prometheus.CounterOpts{
-					Namespace: "beelzebub",
+					Namespace: "gideon",
 					Name:      "tcp_events_total",
 					Help:      "The total number of TCP events",
 				}),
 				eventsHTTPTotal: promauto.NewCounter(prometheus.CounterOpts{
-					Namespace: "beelzebub",
+					Namespace: "gideon",
 					Name:      "http_events_total",
 					Help:      "The total number of HTTP events",
 				}),
 				eventsMCPTotal: promauto.NewCounter(prometheus.CounterOpts{
-					Namespace: "beelzebub",
+					Namespace: "gideon",
 					Name:      "mcp_events_total",
 					Help:      "The total number of MCP events",
 				}),
 				eventsTelnetTotal: promauto.NewCounter(prometheus.CounterOpts{
-					Namespace: "beelzebub",
+					Namespace: "gideon",
 					Name:      "telnet_events_total",
 					Help:      "The total number of TELNET events",
 				}),

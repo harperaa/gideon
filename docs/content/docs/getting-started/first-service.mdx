@@ -10,7 +10,7 @@ Download or copy the maintained example into `configurations/services/http-lab.y
 Validate before starting the runtime:
 
 ```bash
-beelzebub validate
+gideon validate
 ```
 
-Start it with `beelzebub run`, then test `/` and an unknown path. Commands are evaluated in order: put specific routes before a catch-all. A route whose regex matches but whose method list excludes the request returns `405` with `Allow`; a catch-all without `methods` accepts every method.
+Start it with `gideon run`, then test `/` and an unknown path. Commands are evaluated in order: put specific routes before a catch-all. A route whose regex matches but whose method list excludes the request returns `405` with `Allow`; a catch-all without `methods` accepts every method.

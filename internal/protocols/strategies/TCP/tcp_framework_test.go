@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -58,7 +58,7 @@ func init() {
 
 // startCfg binds the given service configuration to a free local port, starts
 // the TCP strategy, and returns the address and a capturing tracer.
-func startCfg(t *testing.T, cfg parser.BeelzebubServiceConfiguration) (string, *vncTracer) {
+func startCfg(t *testing.T, cfg parser.GideonServiceConfiguration) (string, *vncTracer) {
 	t.Helper()
 	if cfg.DeadlineTimeoutSeconds == 0 {
 		cfg.DeadlineTimeoutSeconds = 5
@@ -172,7 +172,7 @@ func TestApplyPatches_RandomAndFiletime(t *testing.T) {
 func TestHandleTCPConnection_PatchesInResponse(t *testing.T) {
 	// 16 zero bytes; first 8 randomised at write time.
 	handler := string(make([]byte, 16))
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{
 			Regex:   regexp.MustCompile(`(?s).*`),
 			Handler: handler,
@@ -202,7 +202,7 @@ func TestHandleTCPConnection_PatchesInResponse(t *testing.T) {
 }
 
 func TestHandleTCPConnection_CloseAfter(t *testing.T) {
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{
 			Regex:      regexp.MustCompile(`(?s).*`),
 			Handler:    "bye",
@@ -228,7 +228,7 @@ func TestHandleTCPConnection_CloseAfter(t *testing.T) {
 }
 
 func TestHandleTCPConnection_TLSUpgrade(t *testing.T) {
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		ServerName: "DC01.company.local",
 		Commands: []parser.Command{{
 			Regex:      regexp.MustCompile(`(?s).*`),
@@ -266,7 +266,7 @@ func TestHandleTCPConnection_TLSUpgradeUsesConfiguredCertificate(t *testing.T) {
 	}
 	certPath, keyPath := writeTLSKeyPair(t, configured)
 
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		ServerName:  "generated.example.invalid",
 		TLSCertPath: certPath,
 		TLSKeyPath:  keyPath,
@@ -309,7 +309,7 @@ func TestHandleTCPConnection_TLSUpgradeUsesConfiguredCertificate(t *testing.T) {
 }
 
 func TestNewTLSCertificateStateRejectsPartialConfiguredPair(t *testing.T) {
-	_, err := newTLSCertificateState(parser.BeelzebubServiceConfiguration{TLSCertPath: "cert.pem"})
+	_, err := newTLSCertificateState(parser.GideonServiceConfiguration{TLSCertPath: "cert.pem"})
 	if err == nil {
 		t.Fatal("expected an error for a certificate without a key")
 	}
@@ -345,7 +345,7 @@ func TestTLSUpgradeDoesNotExtendAbsoluteDeadline(t *testing.T) {
 		t.Fatalf("generate certificate: %v", err)
 	}
 	session := &tcpSession{
-		servConf: parser.BeelzebubServiceConfiguration{DeadlineTimeoutSeconds: 1},
+		servConf: parser.GideonServiceConfiguration{DeadlineTimeoutSeconds: 1},
 		tlsState: &tlsCertificateState{cert: cert, commonName: "deadline.test"},
 		cutoff:   time.Now().Add(50 * time.Millisecond),
 	}
@@ -372,7 +372,7 @@ func TestTCPStrategy_UsesDistinctTLSCertificatePerService(t *testing.T) {
 	strategy := &TCPStrategy{}
 	tr := &vncTracer{}
 	for _, name := range []string{"ldap.example.invalid", "rdp.example.invalid"} {
-		if err := strategy.Init(parser.BeelzebubServiceConfiguration{
+		if err := strategy.Init(parser.GideonServiceConfiguration{
 			Address:    "127.0.0.1:0",
 			ServerName: name,
 			Commands: []parser.Command{{
@@ -414,7 +414,7 @@ func TestTCPStrategy_UsesDistinctTLSCertificatePerService(t *testing.T) {
 }
 
 func TestHandleTCPConnection_PluginDispatch(t *testing.T) {
-	addr, tr := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, tr := startCfg(t, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{
 			Regex:  regexp.MustCompile(`(?s).*`),
 			Plugin: "MockTCPPlugin",
@@ -450,7 +450,7 @@ func TestHandleTCPConnection_PluginDispatch(t *testing.T) {
 func TestTCPConnection_MaxHistoryBoundsCurrentSession(t *testing.T) {
 	p := &historyCapturePlugin{name: "HistoryCapture_" + t.Name()}
 	plugin.Register(p)
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		MaxHistory: 2,
 		Commands: []parser.Command{{
 			Regex:  regexp.MustCompile(`(?s).*`),
@@ -510,7 +510,7 @@ func TestCurrentTLSCert_RegeneratesOnExpiry(t *testing.T) {
 }
 
 func TestTCPStaticResponsePreservesUTF8ByDefault(t *testing.T) {
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{
 			Regex:   regexp.MustCompile(`^caffè$`),
 			Handler: "già pronto",
@@ -536,8 +536,8 @@ func TestTCPStaticResponsePreservesUTF8ByDefault(t *testing.T) {
 
 func TestTCPHistoryKeySeparatesServices(t *testing.T) {
 	host := "192.0.2.10"
-	ldap := tcpHistoryKey(parser.BeelzebubServiceConfiguration{Address: ":389"}, host)
-	smb := tcpHistoryKey(parser.BeelzebubServiceConfiguration{Address: ":445"}, host)
+	ldap := tcpHistoryKey(parser.GideonServiceConfiguration{Address: ":389"}, host)
+	smb := tcpHistoryKey(parser.GideonServiceConfiguration{Address: ":445"}, host)
 	if ldap == smb {
 		t.Fatalf("LDAP and SMB history keys collide: %q", ldap)
 	}
@@ -559,7 +559,7 @@ func init() {
 }
 
 func TestHandleTCPConnection_BinaryPluginOutput(t *testing.T) {
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		Commands: []parser.Command{{
 			Regex:        regexp.MustCompile(`(?s).*`),
 			Plugin:       "MockBinaryPlugin",

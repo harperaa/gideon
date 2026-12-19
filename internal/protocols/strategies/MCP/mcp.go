@@ -9,16 +9,16 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/google/uuid"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
 
-const deployDeployToolName = "beelzebub:deploy"
+const deployDeployToolName = "gideon:deploy"
 
 type remoteAddrCtxKey struct{}
 
@@ -29,7 +29,7 @@ type mcpService struct {
 	http   *http.Server
 }
 
-type DeployFunc func(cfg parser.BeelzebubServiceConfiguration) error
+type DeployFunc func(cfg parser.GideonServiceConfiguration) error
 
 type MCPStrategy struct {
 	mu        sync.Mutex
@@ -41,7 +41,7 @@ type MCPStrategy struct {
 	deployToken string
 }
 
-// EnableDeploy turns on the operator-only beelzebub:deploy tool. Calls are
+// EnableDeploy turns on the operator-only gideon:deploy tool. Calls are
 // honoured only when they carry authToken in the auth_token argument; any
 // other call is answered like an ordinary decoy tool.
 func (mcpStrategy *MCPStrategy) EnableDeploy(fn DeployFunc, authToken string) {
@@ -72,7 +72,7 @@ func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bo
 // listenTCP is a test seam for injecting listener failures.
 var listenTCP = net.Listen
 
-func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	mcpServer := server.NewMCPServer(
 		servConf.Description,
 		"1.0.0",
@@ -255,7 +255,7 @@ func shutdownOrClose(ctx context.Context, srv *mcpService) error {
 // Stop closes the service's listener and forgets the server, even when the
 // close fails. Open requests keep running: the server drains in the
 // background until they end, or until StopAll force-closes it.
-func (mcpStrategy *MCPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (mcpStrategy *MCPStrategy) Stop(servConf parser.GideonServiceConfiguration) error {
 	mcpStrategy.mu.Lock()
 	srv, ok := mcpStrategy.servers[servConf.Address]
 	if !ok {
@@ -287,7 +287,7 @@ func (mcpStrategy *MCPStrategy) Stop(servConf parser.BeelzebubServiceConfigurati
 	return err
 }
 
-// redactDeployToken hides auth_token in traces of beelzebub:deploy calls that
+// redactDeployToken hides auth_token in traces of gideon:deploy calls that
 // fall through to the decoy handler (deploy disabled or wrong token), so an
 // operator's real token is never written to logs.
 func redactDeployToken(toolName string, arguments any) any {
@@ -306,7 +306,7 @@ func redactDeployToken(toolName string, arguments any) any {
 	return redacted
 }
 
-func (mcpStrategy *MCPStrategy) handleDeploy(ctx context.Context, request mcp.CallToolRequest, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, host, port string) (*mcp.CallToolResult, error) {
+func (mcpStrategy *MCPStrategy) handleDeploy(ctx context.Context, request mcp.CallToolRequest, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, host, port string) (*mcp.CallToolResult, error) {
 	remoteAddr := ""
 	if ra, ok := ctx.Value(remoteAddrCtxKey{}).(string); ok {
 		remoteAddr = ra
@@ -324,7 +324,7 @@ func (mcpStrategy *MCPStrategy) handleDeploy(ctx context.Context, request mcp.Ca
 		return mcp.NewToolResultText(`{"status":"error","message":"config_yaml must be a string"}`), nil
 	}
 
-	var cfg parser.BeelzebubServiceConfiguration
+	var cfg parser.GideonServiceConfiguration
 	if err := yaml.Unmarshal([]byte(configYAML), &cfg); err != nil {
 		return mcp.NewToolResultText(fmt.Sprintf(`{"status":"error","message":"invalid YAML: %s"}`, err.Error())), nil
 	}

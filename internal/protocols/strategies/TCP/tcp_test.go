@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/historystore"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -106,7 +106,7 @@ func TestHandleTCPConnection_NoCommands_Legacy(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands:               []parser.Command{},
@@ -139,7 +139,7 @@ func TestServeStateless_PreservesDataReturnedWithEOF(t *testing.T) {
 	conn := &eofWithDataConn{Conn: server, data: []byte("final payload")}
 	mt := &mockTracer{}
 
-	serveStateless(conn, parser.BeelzebubServiceConfiguration{Description: "test"}, mt, "127.0.0.1", "1234")
+	serveStateless(conn, parser.GideonServiceConfiguration{Description: "test"}, mt, "127.0.0.1", "1234")
 
 	events := mt.snapshot()
 	if len(events) != 1 || events[0].Command != "final payload" {
@@ -152,7 +152,7 @@ func TestHandleTCPConnection_WithBanner(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Banner:                 "Welcome to TCP honeypot",
@@ -188,7 +188,7 @@ func TestHandleTCPConnection_WithCommands(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("ping")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{
@@ -231,7 +231,7 @@ func TestHandleTCPConnection_NonUTF8Bytes(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 	}
@@ -262,7 +262,7 @@ func TestTCPStrategy_Init_InvalidAddress(t *testing.T) {
 	strategy := newStrategyWithSessions()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "invalid-address-no-port",
 		Description: "test",
 	}
@@ -275,7 +275,7 @@ func TestTCPStrategy_StopAll(t *testing.T) {
 	strategy := newStrategyWithSessions()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test",
 	}
@@ -296,7 +296,7 @@ func TestTCPStrategy_StopAll_AcceptsReturnsClosed(t *testing.T) {
 	strategy := newStrategyWithSessions()
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test",
 	}
@@ -324,7 +324,7 @@ func TestTCPStrategy_Stop_WaitsOnlyForRequestedListener(t *testing.T) {
 	}
 
 	for _, address := range addresses {
-		require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{
+		require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{
 			Protocol: "tcp",
 			Address:  address,
 		}, &mockTracer{}))
@@ -332,7 +332,7 @@ func TestTCPStrategy_Stop_WaitsOnlyForRequestedListener(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- strategy.Stop(parser.BeelzebubServiceConfiguration{Address: addresses[0]})
+		done <- strategy.Stop(parser.GideonServiceConfiguration{Address: addresses[0]})
 	}()
 
 	select {
@@ -379,7 +379,7 @@ func TestTCPStrategy_Stop_CloseErrorFromListener(t *testing.T) {
 	close(done)
 	strategy.acceptDone = []chan struct{}{done}
 
-	servConf := parser.BeelzebubServiceConfiguration{Address: addr}
+	servConf := parser.GideonServiceConfiguration{Address: addr}
 	err = strategy.Stop(servConf)
 	assert.NoError(t, err)
 	assert.Empty(t, strategy.listeners)
@@ -393,7 +393,7 @@ func TestTCPStrategy_Stop_ServerNotFound(t *testing.T) {
 	close(done)
 	strategy.acceptDone = []chan struct{}{done}
 
-	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
 }
 
@@ -407,13 +407,13 @@ func TestTCPStrategy_Stop_CloseError(t *testing.T) {
 	close(done)
 	strategy.acceptDone = []chan struct{}{done}
 
-	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err = strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.EqualError(t, err, "close failed")
 }
 
 func TestTCPStrategy_Init_OverwriteAndLazySessions(t *testing.T) {
 	strategy := &TCPStrategy{}
-	config := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "tcp"}
+	config := parser.GideonServiceConfiguration{Address: "127.0.0.1:0", Protocol: "tcp"}
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.StopAll(context.Background()))
@@ -429,7 +429,7 @@ func TestTCPStrategy_Init_AcceptErrorAndAcceptedConnection(t *testing.T) {
 	t.Cleanup(func() { listenTCP = oldListen })
 
 	strategy := &TCPStrategy{}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "scripted"}, &mockTracer{}))
+	require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{Address: "scripted"}, &mockTracer{}))
 	time.Sleep(50 * time.Millisecond)
 	require.NoError(t, strategy.StopAll(context.Background()))
 }
@@ -459,7 +459,7 @@ func TestHandleTCPConnection_WithPluginCommand(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("ping")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{
@@ -503,7 +503,7 @@ func TestHandleTCPConnection_UnmatchedCommand(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("^ping$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{
@@ -543,7 +543,7 @@ func TestTCPStrategy_InitMultipleListeners(t *testing.T) {
 	mt := &mockTracer{}
 
 	for i := 0; i < 2; i++ {
-		servConf := parser.BeelzebubServiceConfiguration{
+		servConf := parser.GideonServiceConfiguration{
 			Address:                "127.0.0.1:0",
 			Description:            "test",
 			DeadlineTimeoutSeconds: 2,
@@ -564,7 +564,7 @@ func TestTCPStrategy_InitMultipleListeners(t *testing.T) {
 func TestTCPStrategy_StopAllExpiredClosesActiveConnections(t *testing.T) {
 	strategy := &TCPStrategy{}
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address: "127.0.0.1:0",
 		Commands: []parser.Command{{
 			Regex: regexp.MustCompile(`^never$`),
@@ -617,7 +617,7 @@ func TestHandleTCPConnection_PluginErrorAndExistingHistory(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex := regexp.MustCompile("^ping$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands:               []parser.Command{{Regex: rex, Plugin: "tcp-error-cmd", Handler: "fallback"}},
@@ -647,7 +647,7 @@ func TestHandleTCPConnection_MatchedEmptyOutput(t *testing.T) {
 	client, server := net.Pipe()
 	defer client.Close()
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		DeadlineTimeoutSeconds: 5,
 		Commands:               []parser.Command{{Regex: regexp.MustCompile("^noop$"), Name: "noop"}},
 	}
@@ -673,7 +673,7 @@ func TestHandleTCPConnection_WriteFailureAfterMatch(t *testing.T) {
 
 	mt := &mockTracer{}
 	rex, _ := regexp.Compile("^ping$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{
@@ -720,7 +720,7 @@ func TestHandleTCPConnection_Deadline(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 1,
 		Commands:               []parser.Command{},
@@ -756,7 +756,7 @@ func TestHandleTCPConnection_CommandRaw(t *testing.T) {
 		defer client.Close()
 
 		mt := &mockTracer{}
-		servConf := parser.BeelzebubServiceConfiguration{
+		servConf := parser.GideonServiceConfiguration{
 			Description:            "test",
 			DeadlineTimeoutSeconds: 5,
 			Commands: []parser.Command{

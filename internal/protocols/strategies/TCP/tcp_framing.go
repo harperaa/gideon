@@ -5,7 +5,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 // accumulationGrace is how long the opportunistic reader waits for more bytes

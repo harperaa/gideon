@@ -54,16 +54,6 @@ jobs:
           awk -v total="$tc" -v threshold="$TESTCOVERAGE_THRESHOLD" \
             'BEGIN { exit !(total > threshold) }'
 
-      - name: Upload Coverage Reports To Codecov
-        uses: codecov/codecov-action@v7
-
-        with:
-          files: ./coverage.out
-          fail_ci_if_error: false
-
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-
   integration:
     name: Integration
     timeout-minutes: 20

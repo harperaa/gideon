@@ -3,7 +3,7 @@ title: Configuración de servicios
 description: Referencia de los campos YAML principales y por servicio en la versión v1 de la API.
 ---
 
-Beelzebub lee un archivo YAML principal y, además, un directorio de archivos YAML de servicios o el array JSON de `BEELZEBUB_SERVICES_CONFIG`. Las claves de servicio desconocidas se rechazan. Las variables de entorno sobrescriben los valores principales no vacíos después del análisis del YAML.
+Gideon lee un archivo YAML principal y, además, un directorio de archivos YAML de servicios o el array JSON de `GIDEON_SERVICES_CONFIG`. Las claves de servicio desconocidas se rechazan. Las variables de entorno sobrescriben los valores principales no vacíos después del análisis del YAML.
 
 ## Configuración principal [#core-configuration]
 
@@ -20,25 +20,25 @@ Todos los ajustes principales están anidados bajo `core`.
 | `prometheus.enabled` | booleano | `false` | Inicia el listener de métricas; cuando es false o se omite, no se abre ningún puerto de métricas |
 | `prometheus.path` | cadena | `/metrics` | Ruta HTTP de las métricas cuando está habilitado |
 | `prometheus.port` | cadena | `:2112` | Dirección de escucha de las métricas |
-| `beelzebub-cloud.enabled` | booleano | `false` | Habilita el envío de informes a Beelzebub Cloud |
-| `beelzebub-cloud.uri` | cadena | vacío | Endpoint de Cloud |
-| `beelzebub-cloud.auth-token` | cadena | vacío | Credencial de Cloud; da preferencia a un secreto de entorno |
-| `beelzebub-cloud.pollingIntervalSeconds` | entero | `15` | Segundos entre sondeos de la configuración de Cloud; los valores menores o iguales a cero usan el valor predeterminado |
-| `mcp-deploy.enabled` | booleano | `false` | Habilita la herramienta MCP `beelzebub:deploy`, solo para operadores; requiere `mcp-deploy.auth-token` |
-| `mcp-deploy.auth-token` | cadena | vacío | Token que cada llamada a `beelzebub:deploy` debe enviar como `auth_token`; da preferencia a un secreto de entorno |
+| `gideon-cloud.enabled` | booleano | `false` | Habilita el envío de informes a Gideon Cloud |
+| `gideon-cloud.uri` | cadena | vacío | Endpoint de Cloud |
+| `gideon-cloud.auth-token` | cadena | vacío | Credencial de Cloud; da preferencia a un secreto de entorno |
+| `gideon-cloud.pollingIntervalSeconds` | entero | `15` | Segundos entre sondeos de la configuración de Cloud; los valores menores o iguales a cero usan el valor predeterminado |
+| `mcp-deploy.enabled` | booleano | `false` | Habilita la herramienta MCP `gideon:deploy`, solo para operadores; requiere `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | cadena | vacío | Token que cada llamada a `gideon:deploy` debe enviar como `auth_token`; da preferencia a un secreto de entorno |
 
 ### Herramienta de despliegue en tiempo de ejecución [#runtime-deploy-tool]
 
-`beelzebub:deploy` inicia un nuevo servicio a partir de una configuración YAML sin reiniciar el runtime. Es una función para operadores: cualquiera que pueda llamarla puede abrir listeners en el host. Está desactivada de forma predeterminada y nunca se declara en los señuelos incluidos.
+`gideon:deploy` inicia un nuevo servicio a partir de una configuración YAML sin reiniciar el runtime. Es una función para operadores: cualquiera que pueda llamarla puede abrir listeners en el host. Está desactivada de forma predeterminada y nunca se declara en los señuelos incluidos.
 
-Para usarla, define `core.mcp-deploy.enabled: true` y un `auth-token` largo y aleatorio (o `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`) y después declara la herramienta solo en un servicio MCP vinculado a una dirección de administración, nunca en un señuelo expuesto a internet:
+Para usarla, define `core.mcp-deploy.enabled: true` y un `auth-token` largo y aleatorio (o `GIDEON_MCP_DEPLOY_ENABLED` / `GIDEON_MCP_DEPLOY_AUTH_TOKEN`) y después declara la herramienta solo en un servicio MCP vinculado a una dirección de administración, nunca en un señuelo expuesto a internet:
 
 ```yaml
 protocol: "mcp"
 address: "127.0.0.1:8001"
-description: "Beelzebub management"
+description: "Gideon management"
 tools:
-  - name: "beelzebub:deploy"
+  - name: "gideon:deploy"
     description: "Deploy a honeypot service at runtime"
     params:
       - name: "config_yaml"

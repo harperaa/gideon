@@ -18,7 +18,7 @@ description: ラボ環境または本番環境に合ったデプロイ方式を�
 ```bash
 go run . plugin install --no-build
 make build
-./beelzebub run
+./gideon run
 ```
 
 ローカルモードには Go 1.25.9、Git、Make が必要です。デフォルトのサンプルには特権ポートが含まれるため、適切に隔離されたユーザーで実行するか、非特権ポートのサービス構成を選択してください。
@@ -27,24 +27,20 @@ make build
 
 ```bash
 docker compose up -d --build
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
-Compose は宣言されたプラグインをイメージ内でビルドし、`configurations/` と `state/` をマウントします。プライベートなプラグインソースを使用する場合は、ビルド環境を通じて `BEELZEBUB_GITHUB_TOKEN` を渡してください。
+Compose は宣言されたプラグインをイメージ内でビルドし、`configurations/` と `state/` をマウントします。プライベートなプラグインソースを使用する場合は、ビルド環境を通じて `GIDEON_GITHUB_TOKEN` を渡してください。
 
 ## Helm [#helm]
 
 ```bash
-helm install beelzebub ./beelzebub-chart
-helm upgrade beelzebub ./beelzebub-chart
+helm install gideon ./gideon-chart
+helm upgrade gideon ./gideon-chart
 ```
 
 サービスを公開する前に、チャートの値を確認し、必要に応じて上書きしてください。チャートはコア設定 1 つとサービス設定 1 つを Pod にマウントします。チャートのサービスポートは、設定されたサービスのアドレスと一致している必要があります。
 
 ## アップグレード [#upgrades]
 
-管理された環境では、Git のチェックアウト、Docker イメージのタグ、Helm のイメージタグ、プラグインの ref を固定してください。新しいランタイムにトラフィックを切り替える前に、`beelzebub validate` とスモークテストを実行します。
-
-## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />
+管理された環境では、Git のチェックアウト、Docker イメージのタグ、Helm のイメージタグ、プラグインの ref を固定してください。新しいランタイムにトラフィックを切り替える前に、`gideon validate` とスモークテストを実行します。

@@ -1,7 +1,7 @@
 package TELNET
 
 import (
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 type TELNETValidator struct{}
@@ -10,7 +10,7 @@ func (v *TELNETValidator) Name() string {
 	return "telnet"
 }
 
-func (v *TELNETValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *TELNETValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if config.Protocol != "telnet" {
 		return nil
 	}

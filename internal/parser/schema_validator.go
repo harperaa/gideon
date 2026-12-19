@@ -10,7 +10,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/beelzebub-labs/beelzebub/v3/specs"
+	"github.com/harperaa/gideon/v3/specs"
 )
 
 // SchemaValidator validates service configurations against the per-protocol
@@ -27,7 +27,7 @@ func (v *SchemaValidator) Name() string {
 	return "schema"
 }
 
-func (v *SchemaValidator) Validate(config BeelzebubServiceConfiguration) []ValidationIssue {
+func (v *SchemaValidator) Validate(config GideonServiceConfiguration) []ValidationIssue {
 	return ValidateConfigSchema(config)
 }
 
@@ -43,11 +43,11 @@ var (
 
 // protocolSchemaURLs maps protocol name to the per-protocol schema $id.
 var protocolSchemaURLs = map[string]string{
-	"ssh":    "https://beelzebub-labs.github.io/specs/runtime-ssh.schema.json",
-	"http":   "https://beelzebub-labs.github.io/specs/runtime-http.schema.json",
-	"tcp":    "https://beelzebub-labs.github.io/specs/runtime-tcp.schema.json",
-	"telnet": "https://beelzebub-labs.github.io/specs/runtime-telnet.schema.json",
-	"mcp":    "https://beelzebub-labs.github.io/specs/runtime-mcp.schema.json",
+	"ssh":    "https://harperaa.github.io/gideon/specs/runtime-ssh.schema.json",
+	"http":   "https://harperaa.github.io/gideon/specs/runtime-http.schema.json",
+	"tcp":    "https://harperaa.github.io/gideon/specs/runtime-tcp.schema.json",
+	"telnet": "https://harperaa.github.io/gideon/specs/runtime-telnet.schema.json",
+	"mcp":    "https://harperaa.github.io/gideon/specs/runtime-mcp.schema.json",
 }
 
 // ResetSchemaCache clears the compiled schema cache. Used in tests.
@@ -67,7 +67,7 @@ func compileAllSchemas() error {
 			schemaInitErr = fmt.Errorf("loading base schema: %w", err)
 			return
 		}
-		baseURL := "https://beelzebub-labs.github.io/specs/runtime-config.schema.json"
+		baseURL := "https://harperaa.github.io/gideon/specs/runtime-config.schema.json"
 		if err := compiler.AddResource(baseURL, baseDoc); err != nil {
 			schemaInitErr = fmt.Errorf("registering base schema: %w", err)
 			return
@@ -141,11 +141,11 @@ func SetSchemaDir(dir string) error {
 	return nil
 }
 
-// ValidateConfigSchema validates a BeelzebubServiceConfiguration against
+// ValidateConfigSchema validates a GideonServiceConfiguration against
 // the JSON Schema. For known protocols, validates against the per-protocol
 // schema (which includes the base schema via $ref). For unknown protocols,
 // validates against the base schema only.
-func ValidateConfigSchema(config BeelzebubServiceConfiguration) []ValidationIssue {
+func ValidateConfigSchema(config GideonServiceConfiguration) []ValidationIssue {
 	if err := compileAllSchemas(); err != nil {
 		return []ValidationIssue{{
 			Level:   LevelError,
@@ -183,7 +183,7 @@ func ValidateConfigSchema(config BeelzebubServiceConfiguration) []ValidationIssu
 // explicit zero values and empty collections are preserved; otherwise the Go
 // struct is serialized.
 func configToRawJSONDefault(v any) (any, error) {
-	if cfg, ok := v.(BeelzebubServiceConfiguration); ok && cfg.RawConfig != nil {
+	if cfg, ok := v.(GideonServiceConfiguration); ok && cfg.RawConfig != nil {
 		return marshalToRawJSON(cfg.RawConfig)
 	}
 	return structToRawJSON(v)

@@ -42,7 +42,7 @@ type ValidateResult struct {
 // ServiceValidator is the interface that protocol and plugin validators implement
 type ServiceValidator interface {
 	Name() string
-	Validate(config BeelzebubServiceConfiguration) []ValidationIssue
+	Validate(config GideonServiceConfiguration) []ValidationIssue
 }
 
 var (
@@ -74,7 +74,7 @@ func GetServiceValidators() []ServiceValidator {
 var validProtocols = []string{"http", "ssh", "tcp", "mcp", "telnet"}
 
 // Validate checks service configurations and returns all errors and warnings
-func Validate(services []BeelzebubServiceConfiguration, parseIssues []ValidationIssue) ValidateResult {
+func Validate(services []GideonServiceConfiguration, parseIssues []ValidationIssue) ValidateResult {
 	resultMap := make(map[string]*ValidationResult)
 
 	for _, issue := range parseIssues {
@@ -119,7 +119,7 @@ func Validate(services []BeelzebubServiceConfiguration, parseIssues []Validation
 
 // Validate is also a public entry point, so these invariants must not depend
 // on the file/JSON parser having run first.
-func validateDerivedConfiguration(svc BeelzebubServiceConfiguration) []ValidationIssue {
+func validateDerivedConfiguration(svc GideonServiceConfiguration) []ValidationIssue {
 	var issues []ValidationIssue
 	if svc.Plugin.RateLimitEnabled && (svc.Plugin.RateLimitRequests <= 0 || svc.Plugin.RateLimitWindowSeconds <= 0) {
 		issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0"})
@@ -139,7 +139,7 @@ func getResult(resultMap map[string]*ValidationResult, filename string) *Validat
 	return r
 }
 
-func validateProtocol(svc BeelzebubServiceConfiguration) []ValidationIssue {
+func validateProtocol(svc GideonServiceConfiguration) []ValidationIssue {
 	if slices.Contains(validProtocols, strings.ToLower(svc.Protocol)) {
 		return nil
 	}
@@ -149,7 +149,7 @@ func validateProtocol(svc BeelzebubServiceConfiguration) []ValidationIssue {
 		Message: fmt.Sprintf("invalid protocol %q, valid: %s", svc.Protocol, strings.Join(validProtocols, ", ")),
 	}}
 }
-func validateAddress(svc BeelzebubServiceConfiguration) []ValidationIssue {
+func validateAddress(svc GideonServiceConfiguration) []ValidationIssue {
 	address := svc.Address
 	if address == "" {
 		return []ValidationIssue{{Level: LevelError, Message: "address is empty"}}
@@ -177,7 +177,7 @@ func validateAddress(svc BeelzebubServiceConfiguration) []ValidationIssue {
 	return nil
 }
 
-func validateCommands(svc BeelzebubServiceConfiguration) []ValidationIssue {
+func validateCommands(svc GideonServiceConfiguration) []ValidationIssue {
 	var issues []ValidationIssue
 	for j, cmd := range svc.Commands {
 		if cmd.RegexStr == "" {
@@ -213,7 +213,7 @@ func validateCommands(svc BeelzebubServiceConfiguration) []ValidationIssue {
 	return issues
 }
 
-func validateFallbackCommand(svc BeelzebubServiceConfiguration) []ValidationIssue {
+func validateFallbackCommand(svc GideonServiceConfiguration) []ValidationIssue {
 	var issues []ValidationIssue
 	fb := svc.FallbackCommand
 	if fb.Handler == "" && fb.Plugin == "" {
@@ -238,7 +238,7 @@ func validateFallbackCommand(svc BeelzebubServiceConfiguration) []ValidationIssu
 	return issues
 }
 
-func validatePluginConfig(svc BeelzebubServiceConfiguration) []ValidationIssue {
+func validatePluginConfig(svc GideonServiceConfiguration) []ValidationIssue {
 	var issues []ValidationIssue
 	if svc.Protocol == "tcp" && svc.DeadlineTimeoutSeconds == 0 && len(svc.Commands) > 0 {
 		issues = append(issues, ValidationIssue{
@@ -266,7 +266,7 @@ func validatePluginConfig(svc BeelzebubServiceConfiguration) []ValidationIssue {
 	return issues
 }
 
-func isIntentionalHTTPEmptyResponse(svc BeelzebubServiceConfiguration, cmd Command) bool {
+func isIntentionalHTTPEmptyResponse(svc GideonServiceConfiguration, cmd Command) bool {
 	if svc.Protocol != "http" || cmd.Handler != "" || cmd.Plugin != "" {
 		return false
 	}
@@ -288,7 +288,7 @@ func hasHeader(headers []string, name string) bool {
 	return false
 }
 
-func detectCollisions(services []BeelzebubServiceConfiguration, resultMap map[string]*ValidationResult) {
+func detectCollisions(services []GideonServiceConfiguration, resultMap map[string]*ValidationResult) {
 	collisionMap := make(map[string][]int)
 	for i, svc := range services {
 		key := svc.Protocol + " " + strings.TrimSpace(svc.Address)
@@ -373,7 +373,7 @@ func (r ValidateResult) ExitCode() int {
 }
 
 // ValidateCore checks the core configuration and returns all errors and warnings
-func ValidateCore(config *BeelzebubCoreConfigurations, filename string) ValidateResult {
+func ValidateCore(config *GideonCoreConfigurations, filename string) ValidateResult {
 	var issues []ValidationIssue
 
 	if config.Core.Tracings.RabbitMQ.Enabled && config.Core.Tracings.RabbitMQ.URI == "" {
@@ -384,18 +384,18 @@ func ValidateCore(config *BeelzebubCoreConfigurations, filename string) Validate
 		})
 	}
 
-	if config.Core.BeelzebubCloud.Enabled {
-		if config.Core.BeelzebubCloud.URI == "" {
+	if config.Core.GideonCloud.Enabled {
+		if config.Core.GideonCloud.URI == "" {
 			issues = append(issues, ValidationIssue{
 				Level:    LevelError,
-				Message:  "beelzebub-cloud is enabled but URI is empty",
+				Message:  "gideon-cloud is enabled but URI is empty",
 				Filename: filename,
 			})
 		}
-		if config.Core.BeelzebubCloud.AuthToken == "" {
+		if config.Core.GideonCloud.AuthToken == "" {
 			issues = append(issues, ValidationIssue{
 				Level:    LevelError,
-				Message:  "beelzebub-cloud is enabled but auth-token is empty",
+				Message:  "gideon-cloud is enabled but auth-token is empty",
 				Filename: filename,
 			})
 		}

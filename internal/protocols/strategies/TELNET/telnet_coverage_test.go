@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -65,7 +65,7 @@ func (panicTracer) TraceEvent(tracer.Event) { panic("tracer panic") }
 func TestHandleTelnetConnection_WrongPasswordIsRejected(t *testing.T) {
 	conn := newScriptedConn("user\nwrong\n")
 	mt := &mockTracer{}
-	handleTelnetConnection(conn, parser.BeelzebubServiceConfiguration{PasswordRegex: "^secret$"}, mt, newTelnetStrategy())
+	handleTelnetConnection(conn, parser.GideonServiceConfiguration{PasswordRegex: "^secret$"}, mt, newTelnetStrategy())
 
 	assert.Contains(t, conn.output(), "Login incorrect")
 	for _, e := range mt.events {
@@ -76,7 +76,7 @@ func TestHandleTelnetConnection_WrongPasswordIsRejected(t *testing.T) {
 func TestHandleTelnetConnection_ReadErrorEndsCommandLoop(t *testing.T) {
 	conn := newScriptedConn("user\npass\n")
 	mt := &mockTracer{}
-	handleTelnetConnection(conn, parser.BeelzebubServiceConfiguration{PasswordRegex: ".*", ServerName: "srv"}, mt, newTelnetStrategy())
+	handleTelnetConnection(conn, parser.GideonServiceConfiguration{PasswordRegex: ".*", ServerName: "srv"}, mt, newTelnetStrategy())
 
 	assert.True(t, strings.HasSuffix(conn.output(), "user@srv:~$ "), "the loop must stop after the prompt when the read fails")
 	require.NotEmpty(t, mt.events)
@@ -92,7 +92,7 @@ func TestTelnetStrategy_Init_RecoversTracerPanic(t *testing.T) {
 	wait := expectLog(t, "panic in TELNET handler")
 
 	strategy := &TelnetStrategy{}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "panic-tracer", PasswordRegex: ".*"}, panicTracer{}))
+	require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{Address: "panic-tracer", PasswordRegex: ".*"}, panicTracer{}))
 	wait()
 	require.NoError(t, strategy.StopAll(context.Background()))
 }

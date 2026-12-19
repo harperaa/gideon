@@ -3,7 +3,7 @@ package TCP
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -20,52 +20,52 @@ func validationMessages(issues []parser.ValidationIssue) []string {
 
 func TestTCPValidator_SchemaBlockedConfigurations(t *testing.T) {
 	cases := map[string]struct {
-		config parser.BeelzebubServiceConfiguration
+		config parser.GideonServiceConfiguration
 		want   string
 		level  string
 	}{
 		"invalid wire encoding": {
-			config: parser.BeelzebubServiceConfiguration{WireEncoding: "utf16"},
+			config: parser.GideonServiceConfiguration{WireEncoding: "utf16"},
 			want:   `wireEncoding "utf16" is invalid, valid: utf8, latin1`,
 			level:  parser.LevelError,
 		},
 		"tlsFraming without tlsUpgrade": {
-			config: parser.BeelzebubServiceConfiguration{Commands: []parser.Command{{TLSFraming: &parser.Framing{Mode: "ber"}}}},
+			config: parser.GideonServiceConfiguration{Commands: []parser.Command{{TLSFraming: &parser.Framing{Mode: "ber"}}}},
 			want:   "command[0] declares tlsFraming without tlsUpgrade",
 			level:  parser.LevelError,
 		},
 		"tlsUpgrade with closeAfter": {
-			config: parser.BeelzebubServiceConfiguration{Commands: []parser.Command{{TLSUpgrade: true, CloseAfter: true}}},
+			config: parser.GideonServiceConfiguration{Commands: []parser.Command{{TLSUpgrade: true, CloseAfter: true}}},
 			want:   "command[0] enables tlsUpgrade and closeAfter; the TLS connection will close immediately after the handshake",
 			level:  parser.LevelWarning,
 		},
 		"patch with empty type": {
-			config: parser.BeelzebubServiceConfiguration{Commands: []parser.Command{{Patches: []parser.Patch{{Type: " "}}}}},
+			config: parser.GideonServiceConfiguration{Commands: []parser.Command{{Patches: []parser.Patch{{Type: " "}}}}},
 			want:   "command[0].patches[0] has empty type",
 			level:  parser.LevelError,
 		},
 		"patch with negative offset": {
-			config: parser.BeelzebubServiceConfiguration{Commands: []parser.Command{{Patches: []parser.Patch{{Type: "random", Offset: -1}}}}},
+			config: parser.GideonServiceConfiguration{Commands: []parser.Command{{Patches: []parser.Patch{{Type: "random", Offset: -1}}}}},
 			want:   "command[0].patches[0] has a negative offset or length",
 			level:  parser.LevelError,
 		},
 		"invalid fixed size": {
-			config: parser.BeelzebubServiceConfiguration{Framing: &parser.Framing{Mode: "fixed"}},
+			config: parser.GideonServiceConfiguration{Framing: &parser.Framing{Mode: "fixed"}},
 			want:   "framing fixedSize is invalid",
 			level:  parser.LevelError,
 		},
 		"invalid varint fields": {
-			config: parser.BeelzebubServiceConfiguration{Framing: &parser.Framing{Mode: "varint-length-prefix"}},
+			config: parser.GideonServiceConfiguration{Framing: &parser.Framing{Mode: "varint-length-prefix"}},
 			want:   "framing varint-length-prefix fields are invalid",
 			level:  parser.LevelError,
 		},
 		"invalid length-prefix fields": {
-			config: parser.BeelzebubServiceConfiguration{Framing: &parser.Framing{Mode: "length-prefix", LengthSize: 9}},
+			config: parser.GideonServiceConfiguration{Framing: &parser.Framing{Mode: "length-prefix", LengthSize: 9}},
 			want:   "framing length-prefix fields are invalid",
 			level:  parser.LevelError,
 		},
 		"unknown framing mode": {
-			config: parser.BeelzebubServiceConfiguration{Framing: &parser.Framing{Mode: "bogus"}},
+			config: parser.GideonServiceConfiguration{Framing: &parser.Framing{Mode: "bogus"}},
 			want:   `framing mode "bogus" is invalid`,
 			level:  parser.LevelError,
 		},
@@ -91,7 +91,7 @@ func TestTCPValidator_ValidFramingModes(t *testing.T) {
 		{Mode: "ber"},
 		{Mode: "length-prefix", LengthSize: 2},
 	} {
-		issues := v.Validate(parser.BeelzebubServiceConfiguration{
+		issues := v.Validate(parser.GideonServiceConfiguration{
 			Protocol:     "tcp",
 			WireEncoding: "latin1",
 			Framing:      framing,

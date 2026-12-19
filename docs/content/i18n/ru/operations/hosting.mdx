@@ -9,7 +9,7 @@ description: Публикуйте сгенерированный сайт на �
 cd docs
 corepack enable
 pnpm install --frozen-lockfile
-SITE_URL=https://docs.beelzebub.ai pnpm build
+SITE_URL=https://harperaa.github.io/gideon pnpm build
 ```
 
 Загрузите содержимое `docs/dist/` на свой статический хостинг. Настройте его так, чтобы запросы с «чистыми» URL, например `/getting-started/quick-start`, отдавали `index.html` из соответствующего каталога, сохраните сгенерированный `404.html` и отдавайте `sitemap-index.xml`, `llms.txt`, схемы и примеры как обычные статические файлы.

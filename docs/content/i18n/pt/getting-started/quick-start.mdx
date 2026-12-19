@@ -14,8 +14,8 @@ Este caminho usa o instalador do repositório e o conjunto de exemplos versionad
 ## Execute [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ O conjunto padrão do repositório inclui muitos exemplos. Para executar apenas 
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 O Prometheus fica desabilitado por padrão e o arquivo do Compose não publica a porta dele. Para coletar métricas, siga a [configuração de observabilidade](../../operations/observability) e depois consulte `http://localhost:2112/metrics`.

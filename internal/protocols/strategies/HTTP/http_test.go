@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -43,7 +43,7 @@ func (m *mockTracer) TraceEvent(event tracer.Event) {
 
 func TestBuildHTTPResponse_Basic(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 
 	cmd := parser.Command{
 		Handler:    "Hello World",
@@ -69,7 +69,7 @@ func TestBuildHTTPResponse_Basic(t *testing.T) {
 
 func TestBuildHTTPResponse_WithStatusCode(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 
 	cmd := parser.Command{
 		Handler:    "Not Found",
@@ -238,7 +238,7 @@ func TestHTTPStrategy_Init_Valid(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test HTTP",
 	}
@@ -252,7 +252,7 @@ func TestHTTPStrategy_Init_WithTLS(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test HTTPS",
 		TLSKeyPath:  "/nonexistent/key.pem",
@@ -270,7 +270,7 @@ func TestHTTPStrategy_Init_BindError(t *testing.T) {
 	defer listener.Close()
 
 	strategy := &HTTPStrategy{}
-	err = strategy.Init(parser.BeelzebubServiceConfiguration{Address: listener.Addr().String()}, &mockTracer{})
+	err = strategy.Init(parser.GideonServiceConfiguration{Address: listener.Addr().String()}, &mockTracer{})
 	assert.Error(t, err)
 	assert.Empty(t, strategy.servers)
 }
@@ -279,7 +279,7 @@ func TestHTTPStrategy_StopAll(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test HTTP",
 	}
@@ -303,7 +303,7 @@ func TestHTTPStrategy_Init_WithCommands_Matching(t *testing.T) {
 	rex, err := regexp.Compile("/test")
 	require.NoError(t, err)
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test HTTP with commands",
 		Commands: []parser.Command{
@@ -336,7 +336,7 @@ func TestHTTPStrategy_Init_FallbackCommand(t *testing.T) {
 	}
 	strategy.servers = map[string]*http.Server{"test:0": srv}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test HTTP",
 		FallbackCommand: parser.Command{
@@ -408,7 +408,7 @@ func TestHTTPStrategy_Stop_ShutdownError(t *testing.T) {
 	strategy.servers = map[string]*http.Server{"test:0": srv}
 	strategy.listeners = map[string]net.Listener{"test:0": failL}
 
-	servConf := parser.BeelzebubServiceConfiguration{Address: "test:0"}
+	servConf := parser.GideonServiceConfiguration{Address: "test:0"}
 	err = strategy.Stop(servConf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
@@ -420,7 +420,7 @@ func TestHTTPStrategy_Stop_ServerNotFound(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	strategy.servers = map[string]*http.Server{"other:0": {}}
 
-	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
 }
 
@@ -439,7 +439,7 @@ func TestHTTPStrategy_Init_RequiresStopBeforeReuse(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address: fmt.Sprintf("127.0.0.1:%d", port),
 	}
 
@@ -498,7 +498,7 @@ func TestBuildHTTPResponse_PluginCommand(t *testing.T) {
 	plugin.Register(&testCommandPlugin{})
 
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 	cmd := parser.Command{Plugin: "http-test-cmd"}
 	req := httptest.NewRequest("GET", "http://localhost/", nil)
 
@@ -511,7 +511,7 @@ func TestBuildHTTPResponse_PluginCommandError(t *testing.T) {
 	plugin.Register(&testCommandPluginError{})
 
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 	cmd := parser.Command{Plugin: "http-test-cmd-err"}
 	req := httptest.NewRequest("GET", "http://localhost/", nil)
 
@@ -524,7 +524,7 @@ func TestBuildHTTPResponse_HTTPPlugin(t *testing.T) {
 	plugin.Register(&testHTTPPlugin{})
 
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 	cmd := parser.Command{Plugin: "http-test-http"}
 	req := httptest.NewRequest("GET", "http://localhost/", nil)
 
@@ -536,7 +536,7 @@ func TestBuildHTTPResponse_HTTPPlugin(t *testing.T) {
 
 func TestBuildHTTPResponse_UnknownPlugin(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 
 	cmd := parser.Command{
 		Plugin:     "nonexistent-plugin",
@@ -559,7 +559,7 @@ func (r *errReader) Read(p []byte) (int, error) {
 
 func TestBuildHTTPResponse_BodyReadError(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 	cmd := parser.Command{Handler: "fallback-body", StatusCode: 200}
 	req := httptest.NewRequest("POST", "http://localhost/", io.NopCloser(&errReader{}))
 
@@ -601,7 +601,7 @@ func TestHTTPStrategy_HandleRequest_StaticResponse(t *testing.T) {
 	mt := &mockTracer{}
 
 	rex := regexp.MustCompile("^/test$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     addr,
 		Description: "test HTTP",
 		Commands: []parser.Command{
@@ -634,7 +634,7 @@ func TestHTTPStrategy_HandleRequest_Fallback(t *testing.T) {
 	mt := &mockTracer{}
 
 	rex := regexp.MustCompile("^/test$")
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     addr,
 		Description: "test HTTP",
 		Commands: []parser.Command{
@@ -662,7 +662,7 @@ func TestHTTPStrategy_HandleRequest_Fallback(t *testing.T) {
 
 func TestBuildHTTPResponse_WithBody(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 
 	cmd := parser.Command{
 		Handler:    "Echo",
@@ -684,7 +684,7 @@ func TestBuildHTTPResponse_WithBody(t *testing.T) {
 
 func TestBuildHTTPResponse_UnknownPluginTest(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{}
+	servConf := parser.GideonServiceConfiguration{}
 
 	cmd := parser.Command{
 		Handler:    "Default",
@@ -707,7 +707,7 @@ func TestBuildHTTPResponse_UnknownPluginTest(t *testing.T) {
 
 func TestBuildHTTPResponse_LLMPlugin(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		Plugin: parser.Plugin{
 			LLMProvider: "openai", // Need a fake provider to cause an error or empty
@@ -737,7 +737,7 @@ func TestBuildHTTPResponse_LLMPlugin(t *testing.T) {
 
 func TestBuildHTTPResponse_MazePlugin(t *testing.T) {
 	tr := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		ServerName:    "TestServer",
 		ServerVersion: "1.0",
 	}
@@ -886,7 +886,7 @@ func TestNewHTTPHandler_Severity(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			mt := &mockTracer{}
-			newHTTPHandler(parser.BeelzebubServiceConfiguration{
+			newHTTPHandler(parser.GideonServiceConfiguration{
 				Commands:        commands,
 				FallbackCommand: tt.fallback,
 			}, mt).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tt.method, tt.path, nil))
@@ -918,7 +918,7 @@ func TestBuildHTTPResponse_StaticHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.RemoteAddr = "127.0.0.1:1234"
 
-	servConf := parser.BeelzebubServiceConfiguration{Description: "test"}
+	servConf := parser.GideonServiceConfiguration{Description: "test"}
 	cmd := parser.Command{
 		Handler:    "Hello World",
 		StatusCode: http.StatusOK,
@@ -1230,7 +1230,7 @@ func TestHTTPHandler_MethodRouting(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			request := httptest.NewRequest(tt.method, tt.path, nil)
 			mt := &mockTracer{}
-			newHTTPHandler(parser.BeelzebubServiceConfiguration{
+			newHTTPHandler(parser.GideonServiceConfiguration{
 				Commands:        tt.commands,
 				FallbackCommand: tt.fallback,
 			}, mt).ServeHTTP(recorder, request)
@@ -1248,7 +1248,7 @@ func TestInit_Basic(t *testing.T) {
 	tr := &mockTracer{}
 
 	// Just use a random high port for the test, or an invalid one to ensure we hit the error branch in the go func
-	conf := parser.BeelzebubServiceConfiguration{
+	conf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test init",
 	}
@@ -1266,7 +1266,7 @@ func TestInit_TLS(t *testing.T) {
 	strategy := HTTPStrategy{}
 	tr := &mockTracer{}
 
-	conf := parser.BeelzebubServiceConfiguration{
+	conf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test tls",
 		TLSKeyPath:  "invalid-key.pem",
@@ -1283,7 +1283,7 @@ func TestInit_HandlerFunc(t *testing.T) {
 	strategy := HTTPStrategy{}
 	tr := &mockTracer{}
 
-	conf := parser.BeelzebubServiceConfiguration{
+	conf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test handler",
 		Commands: []parser.Command{

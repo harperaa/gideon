@@ -17,7 +17,7 @@ func fakeManager(t *testing.T, module, manifest string) (*Manager, *fakeCalls) {
 	root := t.TempDir()
 	calls := &fakeCalls{}
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"),
-		[]byte("module github.com/beelzebub-labs/beelzebub/v3\n\ngo 1.25\n"), 0o644))
+		[]byte("module github.com/harperaa/gideon/v3\n\ngo 1.25\n"), 0o644))
 
 	run := func(_ context.Context, dir, name string, args ...string) (string, error) {
 		switch {
@@ -35,7 +35,7 @@ func fakeManager(t *testing.T, module, manifest string) (*Manager, *fakeCalls) {
 		case name == "go" && len(args) >= 2 && args[0] == "mod" && args[1] == "edit":
 			calls.goModEdits = append(calls.goModEdits, strings.Join(args, " "))
 			require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"),
-				[]byte("module github.com/beelzebub-labs/beelzebub/v3\n\ngo 1.25\n\nreplace "+module+" => ./plugins/scanner\n"), 0o644))
+				[]byte("module github.com/harperaa/gideon/v3\n\ngo 1.25\n\nreplace "+module+" => ./plugins/scanner\n"), 0o644))
 			return "", nil
 		case name == "go" && len(args) >= 2 && args[0] == "mod" && args[1] == "tidy":
 			if calls.failTidy {
@@ -57,7 +57,7 @@ func fakeManager(t *testing.T, module, manifest string) (*Manager, *fakeCalls) {
 
 	m := &Manager{
 		moduleRoot:  root,
-		coreModule:  "github.com/beelzebub-labs/beelzebub/v3",
+		coreModule:  "github.com/harperaa/gideon/v3",
 		coreVersion: "dev",
 		run:         run,
 	}
@@ -76,13 +76,13 @@ func TestNewManager_SuccessAndNoModuleRoot(t *testing.T) {
 	root := t.TempDir()
 
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"),
-		[]byte("module github.com/beelzebub-labs/beelzebub/v3\n"), 0o644))
+		[]byte("module github.com/harperaa/gideon/v3\n"), 0o644))
 	t.Chdir(root)
 
 	m, err := NewManager("dev", "token")
 	require.NoError(t, err)
 	assert.Equal(t, root, m.moduleRoot)
-	assert.Equal(t, "github.com/beelzebub-labs/beelzebub/v3", m.coreModule)
+	assert.Equal(t, "github.com/harperaa/gideon/v3", m.coreModule)
 	assert.Equal(t, "token", m.token)
 
 	empty := t.TempDir()

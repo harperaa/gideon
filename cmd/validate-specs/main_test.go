@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/beelzebub-labs/beelzebub/v3/specs"
+	"github.com/harperaa/gideon/v3/specs"
 )
 
 func writeTestFile(t *testing.T, path, content string) {

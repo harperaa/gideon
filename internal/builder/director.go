@@ -3,9 +3,9 @@ package builder
 import (
 	"context"
 	"encoding/json"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 	log "github.com/sirupsen/logrus"
@@ -21,25 +21,25 @@ func NewDirector(builder *Builder) *Director {
 	}
 }
 
-func (d *Director) BuildBeelzebub(beelzebubCoreConfigurations *parser.BeelzebubCoreConfigurations, beelzebubServicesConfiguration []parser.BeelzebubServiceConfiguration) (*Builder, error) {
-	d.builder.beelzebubServicesConfiguration = beelzebubServicesConfiguration
-	d.builder.beelzebubCoreConfigurations = beelzebubCoreConfigurations
-	if err := d.builder.buildLogger(beelzebubCoreConfigurations.Core.Logging); err != nil {
+func (d *Director) BuildGideon(gideonCoreConfigurations *parser.GideonCoreConfigurations, gideonServicesConfiguration []parser.GideonServiceConfiguration) (*Builder, error) {
+	d.builder.gideonServicesConfiguration = gideonServicesConfiguration
+	d.builder.gideonCoreConfigurations = gideonCoreConfigurations
+	if err := d.builder.buildLogger(gideonCoreConfigurations.Core.Logging); err != nil {
 		return nil, err
 	}
 
 	d.builder.setTraceStrategy(d.standardOutStrategy)
 
-	if beelzebubCoreConfigurations.Core.Tracings.RabbitMQ.Enabled {
+	if gideonCoreConfigurations.Core.Tracings.RabbitMQ.Enabled {
 		d.builder.setTraceStrategy(d.rabbitMQTraceStrategy)
-		err := d.builder.buildRabbitMQ(beelzebubCoreConfigurations.Core.Tracings.RabbitMQ.URI)
+		err := d.builder.buildRabbitMQ(gideonCoreConfigurations.Core.Tracings.RabbitMQ.URI)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	if beelzebubCoreConfigurations.Core.BeelzebubCloud.Enabled {
-		d.builder.setTraceStrategy(d.beelzebubCloudStrategy)
+	if gideonCoreConfigurations.Core.GideonCloud.Enabled {
+		d.builder.setTraceStrategy(d.gideonCloudStrategy)
 	}
 
 	return d.builder.build(), nil
@@ -52,24 +52,24 @@ func (d *Director) standardOutStrategy(event tracer.Event) {
 	}).Info("New Event")
 }
 
-func (d *Director) beelzebubCloudStrategy(event tracer.Event) {
+func (d *Director) gideonCloudStrategy(event tracer.Event) {
 	log.WithFields(log.Fields{
 		"status": event.Status,
 		"event":  event,
 	}).Info("New Event")
 
-	conf := d.builder.beelzebubCoreConfigurations.Core.BeelzebubCloud
+	conf := d.builder.gideonCoreConfigurations.Core.GideonCloud
 
-	beelzebubCloud := plugins.InitBeelzebubCloud(conf.URI, conf.AuthToken, nil, 0, nil)
+	gideonCloud := plugins.InitGideonCloud(conf.URI, conf.AuthToken, nil, 0, nil)
 
-	result, err := beelzebubCloud.SendEvent(event)
+	result, err := gideonCloud.SendEvent(event)
 	if err != nil {
 		log.Error(err.Error())
 	} else {
 		log.WithFields(log.Fields{
 			"status": result,
 			"event":  event,
-		}).Debug("Event published on beelzebub cloud")
+		}).Debug("Event published on gideon cloud")
 	}
 }
 

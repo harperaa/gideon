@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://beelzebub-labs.github.io/specs/runtime-config.schema.json",
-  "title": "Beelzebub Runtime Service Configuration",
-  "description": "Base schema for Beelzebub runtime service configurations. Extended per-protocol via allOf + $ref.",
+  "$id": "https://harperaa.github.io/gideon/specs/runtime-config.schema.json",
+  "title": "Gideon Runtime Service Configuration",
+  "description": "Base schema for Gideon runtime service configurations. Extended per-protocol via allOf + $ref.",
   "type": "object",
   "properties": {
     "apiVersion": {

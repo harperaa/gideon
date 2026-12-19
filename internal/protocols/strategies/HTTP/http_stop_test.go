@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -48,8 +48,8 @@ func newBlockingPlugin() *blockingHTTPPlugin {
 	return p
 }
 
-func stopTestConfig(addr, body string, blocker *blockingHTTPPlugin) parser.BeelzebubServiceConfiguration {
-	return parser.BeelzebubServiceConfiguration{
+func stopTestConfig(addr, body string, blocker *blockingHTTPPlugin) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
 		Address: addr,
 		Commands: []parser.Command{
 			{Regex: regexp.MustCompile(`^/block$`), Plugin: blocker.name},
@@ -207,7 +207,7 @@ func TestHTTP_Stop_listenerAlreadyClosed(t *testing.T) {
 		servers:   map[string]*http.Server{"a": {}},
 		listeners: map[string]net.Listener{"a": l},
 	}
-	require.NoError(t, s.Stop(parser.BeelzebubServiceConfiguration{Address: "a"}))
+	require.NoError(t, s.Stop(parser.GideonServiceConfiguration{Address: "a"}))
 	assert.Empty(t, s.servers)
 }
 

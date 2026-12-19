@@ -4,12 +4,12 @@ import (
 	"os"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
-func makeLLMService(provider, model, secretKey string) parser.BeelzebubServiceConfiguration {
-	return parser.BeelzebubServiceConfiguration{
+func makeLLMService(provider, model, secretKey string) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
 		Commands: []parser.Command{
 			{RegexStr: "^(.+)$", Plugin: LLMPluginName},
 		},
@@ -29,7 +29,7 @@ func TestLLMPluginValidator_Name(t *testing.T) {
 func TestLLMPluginValidator_NotUsed(t *testing.T) {
 	validator := &LLMPluginValidator{}
 
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Commands: []parser.Command{
 			{RegexStr: "^(.+)$", Plugin: "SomeOtherPlugin"},
 		},
@@ -121,7 +121,7 @@ func TestLLMPluginValidator_OllamaEmptySecretKey(t *testing.T) {
 func TestLLMPluginValidator_FallbackCommand(t *testing.T) {
 	validator := &LLMPluginValidator{}
 
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		FallbackCommand: parser.Command{
 			Plugin: LLMPluginName,
 		},

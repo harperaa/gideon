@@ -1,6 +1,6 @@
 ---
 title: Docker e Compose
-description: Gestisci Beelzebub in un deployment containerizzato e riproducibile.
+description: Gestisci Gideon in un deployment containerizzato e riproducibile.
 ---
 
 L'immagine viene compilata in due stadi ed esegue da un'immagine scratch minimale. Il builder installa i plugin dichiarati e compila un unico binario; Compose monta `configurations/` e `state/` e pubblica le porte configurate.
@@ -8,7 +8,7 @@ L'immagine viene compilata in due stadi ed esegue da un'immagine scratch minimal
 ```bash
 docker compose up -d --build
 docker compose ps
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 docker compose down
 ```
 

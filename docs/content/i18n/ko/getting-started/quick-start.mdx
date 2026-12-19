@@ -14,8 +14,8 @@ description: 승인된 랩 환경에서 Docker로 저장소의 예제 디셉션 
 ## 실행하기 [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ cd beelzebub
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus는 기본적으로 비활성화되어 있으며 Compose 파일은 해당 포트를 게시하지 않습니다. 메트릭을 수집하려면 [옵저버빌리티 설정](../../operations/observability)을 따른 다음 `http://localhost:2112/metrics`를 조회하세요.

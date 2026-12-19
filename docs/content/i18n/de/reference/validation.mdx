@@ -10,7 +10,7 @@ Die Validierung für binäres TCP überprüft zusätzlich die Framing-Grenzen, v
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 Bei Fehlern lässt sich die Runtime nicht sicher starten. Warnungen verhindern den Start nicht zwingend, sollten aber im Hinblick auf Timeouts, Inline-Secrets, fehlende Fallbacks, fehlerhaft aufgebaute Header und Routen ohne Handler geprüft werden.

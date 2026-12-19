@@ -3,7 +3,7 @@ title: 服务配置
 description: API 版本 v1 中核心 YAML 字段与各服务 YAML 字段的参考。
 ---
 
-Beelzebub 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件的目录或 `BEELZEBUB_SERVICES_CONFIG` JSON 数组。未知的服务键会被拒绝。YAML 解析完成后，环境变量会覆盖非空的核心值。
+Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件的目录或 `GIDEON_SERVICES_CONFIG` JSON 数组。未知的服务键会被拒绝。YAML 解析完成后，环境变量会覆盖非空的核心值。
 
 ## 核心配置 [#core-configuration]
 
@@ -20,25 +20,25 @@ Beelzebub 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文�
 | `prometheus.enabled` | 布尔值 | `false` | 启动指标监听器；为 false 或省略时，不绑定任何指标端口 |
 | `prometheus.path` | 字符串 | `/metrics` | 启用时指标的 HTTP 路径 |
 | `prometheus.port` | 字符串 | `:2112` | 指标监听地址 |
-| `beelzebub-cloud.enabled` | 布尔值 | `false` | 启用 Beelzebub Cloud 上报 |
-| `beelzebub-cloud.uri` | 字符串 | 空 | Cloud 端点 |
-| `beelzebub-cloud.auth-token` | 字符串 | 空 | Cloud 凭据；建议通过环境密钥提供 |
-| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | 两次轮询 Cloud 配置之间的秒数；小于或等于零的值使用默认值 |
-| `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `beelzebub:deploy`；需要 `mcp-deploy.auth-token` |
-| `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `beelzebub:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
+| `gideon-cloud.enabled` | 布尔值 | `false` | 启用 Gideon Cloud 上报 |
+| `gideon-cloud.uri` | 字符串 | 空 | Cloud 端点 |
+| `gideon-cloud.auth-token` | 字符串 | 空 | Cloud 凭据；建议通过环境密钥提供 |
+| `gideon-cloud.pollingIntervalSeconds` | 整数 | `15` | 两次轮询 Cloud 配置之间的秒数；小于或等于零的值使用默认值 |
+| `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `gideon:deploy`；需要 `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `gideon:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 
 ### 运行时部署工具 [#runtime-deploy-tool]
 
-`beelzebub:deploy` 可以根据 YAML 配置启动新服务，而无需重启运行时。这是一项面向运维人员的功能：任何能够调用它的人都可以在主机上打开监听器。它默认处于关闭状态，并且从不在随附的诱饵中声明。
+`gideon:deploy` 可以根据 YAML 配置启动新服务，而无需重启运行时。这是一项面向运维人员的功能：任何能够调用它的人都可以在主机上打开监听器。它默认处于关闭状态，并且从不在随附的诱饵中声明。
 
-要使用它，请设置 `core.mcp-deploy.enabled: true` 和一个足够长的随机 `auth-token`（或 `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`），然后只在绑定到管理地址的 MCP 服务上声明该工具，切勿在面向互联网的诱饵上声明：
+要使用它，请设置 `core.mcp-deploy.enabled: true` 和一个足够长的随机 `auth-token`（或 `GIDEON_MCP_DEPLOY_ENABLED` / `GIDEON_MCP_DEPLOY_AUTH_TOKEN`），然后只在绑定到管理地址的 MCP 服务上声明该工具，切勿在面向互联网的诱饵上声明：
 
 ```yaml
 protocol: "mcp"
 address: "127.0.0.1:8001"
-description: "Beelzebub management"
+description: "Gideon management"
 tools:
-  - name: "beelzebub:deploy"
+  - name: "gideon:deploy"
     description: "Deploy a honeypot service at runtime"
     params:
       - name: "config_yaml"

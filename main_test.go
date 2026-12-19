@@ -9,7 +9,7 @@ import (
 
 func TestPersistEmbeddedPluginLockfile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "lockfile.yaml")
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", path)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", path)
 
 	persistEmbeddedPluginLockfile()
 
@@ -28,7 +28,7 @@ func TestPersistEmbeddedPluginLockfile(t *testing.T) {
 
 func TestPersistEmbeddedPluginLockfile_MissingDirectory(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing", "lockfile.yaml")
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", path)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", path)
 
 	persistEmbeddedPluginLockfile()
 
@@ -47,7 +47,7 @@ func TestMain_ReportsCLIError(t *testing.T) {
 
 	exitCode := 0
 	exitProcess = func(code int) { exitCode = code }
-	os.Args = []string{"beelzebub", "--definitely-invalid"}
+	os.Args = []string{"gideon", "--definitely-invalid"}
 
 	main()
 
@@ -59,7 +59,7 @@ func TestMain_ReportsCLIError(t *testing.T) {
 func TestMain_VersionSuccess(t *testing.T) {
 	oldArgs := os.Args
 	t.Cleanup(func() { os.Args = oldArgs })
-	os.Args = []string{"beelzebub", "version"}
+	os.Args = []string{"gideon", "version"}
 	main()
 }
 
@@ -69,7 +69,7 @@ func TestPersistEmbeddedPluginLockfile_WriteError(t *testing.T) {
 	if err := os.Mkdir(path, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", path)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", path)
 	persistEmbeddedPluginLockfile()
 }
 
@@ -90,9 +90,9 @@ func TestMain_RunPersistsLockfileBeforeCLI(t *testing.T) {
 	})
 
 	lockfile := filepath.Join(t.TempDir(), "lockfile.yaml")
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", lockfile)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", lockfile)
 	exitProcess = func(int) {}
-	os.Args = []string{"beelzebub", "run", "--help"}
+	os.Args = []string{"gideon", "run", "--help"}
 
 	main()
 
@@ -102,6 +102,6 @@ func TestMain_RunPersistsLockfileBeforeCLI(t *testing.T) {
 }
 
 func TestPersistEmbeddedPluginLockfile_DefaultPath(t *testing.T) {
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", "")
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", "")
 	persistEmbeddedPluginLockfile()
 }

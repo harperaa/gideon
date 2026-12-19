@@ -9,7 +9,7 @@ Build the deployable artifact:
 cd docs
 corepack enable
 pnpm install --frozen-lockfile
-SITE_URL=https://docs.beelzebub.ai pnpm build
+SITE_URL=https://harperaa.github.io/gideon pnpm build
 ```
 
 Upload the contents of `docs/dist/` to your static host. Configure clean URL requests such as `/getting-started/quick-start` to serve that directory’s `index.html`, preserve the generated `404.html`, and serve `sitemap-index.xml`, `llms.txt`, schemas, and examples as ordinary static files.

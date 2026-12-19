@@ -3,11 +3,11 @@ title: Troubleshooting
 description: Diagnose the common installation, configuration, port, and plugin failures.
 ---
 
-1. Run `beelzebub validate` before debugging a listener. It reports parse errors, schema errors, procedural errors, and quality warnings.
+1. Run `gideon validate` before debugging a listener. It reports parse errors, schema errors, procedural errors, and quality warnings.
 2. Confirm the effective paths passed to `--conf-core` and `--conf-services`.
 3. Check for port conflicts with `ss -lnt`, `lsof -iTCP`, or Docker port mappings.
-4. If no service starts, confirm the service directory is not empty and that `BEELZEBUB_SERVICES_CONFIG` is not overriding it.
+4. If no service starts, confirm the service directory is not empty and that `GIDEON_SERVICES_CONFIG` is not overriding it.
 5. For LLM services, verify the provider, model, endpoint, and key: `OPEN_AI_SECRET_KEY` for OpenAI, or the provider variable referenced by `openAISecretKey` (for example `${OPENROUTER_API_KEY}`) for another OpenAI-compatible `host`. Never commit a key in YAML.
-6. For plugins, run `beelzebub plugin list`, inspect `configurations/lockfile.yaml`, and rebuild after install/update/remove.
+6. For plugins, run `gideon plugin list`, inspect `configurations/lockfile.yaml`, and rebuild after install/update/remove.
 
 See [validation](../../reference/validation), [plugins](../../plugins/management), and [production safety](../../operations/production-safety) for deeper checks.

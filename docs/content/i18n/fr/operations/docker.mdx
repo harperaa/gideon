@@ -1,6 +1,6 @@
 ---
 title: Docker et Compose
-description: Exploitez Beelzebub dans un déploiement conteneurisé reproductible.
+description: Exploitez Gideon dans un déploiement conteneurisé reproductible.
 ---
 
 L'image est construite en deux étapes et s'exécute à partir d'une image scratch minimale. Le builder installe les plugins déclarés et compile un binaire unique ; Compose monte `configurations/` et `state/` et publie les ports configurés.
@@ -8,7 +8,7 @@ L'image est construite en deux étapes et s'exécute à partir d'une image scrat
 ```bash
 docker compose up -d --build
 docker compose ps
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 docker compose down
 ```
 

@@ -5,7 +5,7 @@ export const GET: APIRoute = async () => {
   const pages = (await getCollection('docs')).sort((a, b) => a.id.localeCompare(b.id));
   const pageUrl = (id: string) => id === 'index' ? '/' : `/${id.replace(/\.(md|mdx)$/, '')}`;
   const body = [
-    '# Beelzebub Documentation',
+    '# Gideon Documentation',
     '',
     '> Open-source deception runtime for SSH, HTTP, TCP, TELNET, and MCP.',
     '',

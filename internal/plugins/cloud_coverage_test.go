@@ -6,16 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/require"
 )
 
-func TestBeelzebubCloud_NetworkAndHeaderPaths(t *testing.T) {
+func TestGideonCloud_NetworkAndHeaderPaths(t *testing.T) {
 	client := resty.New()
-	cloud := InitBeelzebubCloud("http://127.0.0.1:1", "token", nil, time.Second, client)
+	cloud := InitGideonCloud("http://127.0.0.1:1", "token", nil, time.Second, client)
 	_, err := cloud.SendEvent(tracer.Event{Headers: "X-Test: value"})
 	require.Error(t, err)
 
@@ -23,8 +23,8 @@ func TestBeelzebubCloud_NetworkAndHeaderPaths(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestBeelzebubCloud_InitCallbackError(t *testing.T) {
-	cloud := InitBeelzebubCloud("", "", func([]parser.BeelzebubServiceConfiguration, string) error {
+func TestGideonCloud_InitCallbackError(t *testing.T) {
+	cloud := InitGideonCloud("", "", func([]parser.GideonServiceConfiguration, string) error {
 		return errors.New("callback failed")
 	}, time.Millisecond, resty.New())
 	cloud.StartPolling("", nil)
@@ -32,7 +32,7 @@ func TestBeelzebubCloud_InitCallbackError(t *testing.T) {
 	cloud.Stop()
 }
 
-func TestBeelzebubCloud_InvalidRemoteConfigurations(t *testing.T) {
+func TestGideonCloud_InvalidRemoteConfigurations(t *testing.T) {
 	client := resty.New()
 	httpmock.ActivateNonDefault(client.GetClient())
 	defer httpmock.DeactivateAndReset()
@@ -50,7 +50,7 @@ func TestBeelzebubCloud_InvalidRemoteConfigurations(t *testing.T) {
 			httpmock.RegisterResponder("GET", "http://cloud.test/honeypots", func(*http.Request) (*http.Response, error) {
 				return httpmock.NewJsonResponse(200, []HoneypotConfigResponseDTO{{Config: tt.config}})
 			})
-			cloud := InitBeelzebubCloud("http://cloud.test", "token", nil, time.Second, client)
+			cloud := InitGideonCloud("http://cloud.test", "token", nil, time.Second, client)
 			_, _, err := cloud.GetHoneypotsConfigurations()
 			require.Error(t, err)
 			require.Contains(t, err.Error(), tt.want)

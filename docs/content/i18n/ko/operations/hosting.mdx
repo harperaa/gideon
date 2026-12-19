@@ -9,7 +9,7 @@ description: Astro 서버 어댑터 없이 생성된 사이트를 어떤 정적 
 cd docs
 corepack enable
 pnpm install --frozen-lockfile
-SITE_URL=https://docs.beelzebub.ai pnpm build
+SITE_URL=https://harperaa.github.io/gideon pnpm build
 ```
 
 `docs/dist/`의 내용을 정적 호스트에 업로드하세요. `/getting-started/quick-start`와 같은 클린 URL 요청이 해당 디렉터리의 `index.html`을 제공하도록 설정하고, 생성된 `404.html`을 유지하며, `sitemap-index.xml`, `llms.txt`, 스키마, 예제를 일반 정적 파일로 제공하세요.

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/assert"
@@ -33,7 +33,7 @@ func TestMCPStrategy_Init_NoTools(t *testing.T) {
 	strategy := &MCPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test MCP server",
 		Protocol:    "mcp",
@@ -48,7 +48,7 @@ func TestMCPStrategy_Init_ToolWithNoParams(t *testing.T) {
 	strategy := &MCPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test MCP server",
 		Protocol:    "mcp",
@@ -71,7 +71,7 @@ func TestMCPStrategy_Init_ToolWithParams(t *testing.T) {
 	strategy := &MCPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test MCP server",
 		Protocol:    "mcp",
@@ -100,7 +100,7 @@ func TestMCPStrategy_Init_BindError(t *testing.T) {
 	defer listener.Close()
 
 	strategy := &MCPStrategy{}
-	err = strategy.Init(parser.BeelzebubServiceConfiguration{Address: listener.Addr().String()}, &mockTracer{})
+	err = strategy.Init(parser.GideonServiceConfiguration{Address: listener.Addr().String()}, &mockTracer{})
 	assert.Error(t, err)
 	assert.Empty(t, strategy.servers)
 }
@@ -113,7 +113,7 @@ func TestMCPStrategy_Init_ToolWithAnnotations(t *testing.T) {
 	idempotent := true
 	openWorld := false
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test MCP server with annotations",
 		Protocol:    "mcp",
@@ -145,7 +145,7 @@ func TestMCPStrategy_Init_ToolWithAnnotations(t *testing.T) {
 
 func TestMCPStrategy_Stop_Success(t *testing.T) {
 	strategy := &MCPStrategy{}
-	config := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "mcp"}
+	config := parser.GideonServiceConfiguration{Address: "127.0.0.1:0", Protocol: "mcp"}
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.Stop(config))
 	assert.Empty(t, strategy.servers)
@@ -157,7 +157,7 @@ func TestMCPStrategy_handleDeploy_InvalidRegexAndTrustedProxies(t *testing.T) {
 	request := func(config string) string {
 		req := mcp.CallToolRequest{}
 		req.Params.Arguments = map[string]interface{}{"config_yaml": config}
-		result, err := strategy.handleDeploy(context.Background(), req, parser.BeelzebubServiceConfiguration{}, tr, "", "")
+		result, err := strategy.handleDeploy(context.Background(), req, parser.GideonServiceConfiguration{}, tr, "", "")
 		require.NoError(t, err)
 		return result.Content[0].(mcp.TextContent).Text
 	}
@@ -170,7 +170,7 @@ func TestMCPStrategy_StopAll(t *testing.T) {
 	strategy := &MCPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test MCP server",
 		Protocol:    "mcp",
@@ -193,7 +193,7 @@ func TestMCPStrategy_StopAll_MultipleInits(t *testing.T) {
 	strategy := &MCPStrategy{}
 	mt := &mockTracer{}
 
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "test MCP server",
 		Protocol:    "mcp",
@@ -262,7 +262,7 @@ func TestMCPStrategy_Stop_ShutdownError(t *testing.T) {
 	strategy.servers = map[string]*mcpService{"test:0": {stream: httpServer, http: rawSrv}}
 	strategy.listeners = map[string]net.Listener{"test:0": failL}
 
-	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err = strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
 	// Stop forgets the server even when closing its listener fails.
@@ -273,7 +273,7 @@ func TestMCPStrategy_Stop_ServerNotFound(t *testing.T) {
 	strategy := &MCPStrategy{}
 	strategy.servers = map[string]*mcpService{"other:0": nil}
 
-	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
+	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
 }
 
@@ -285,7 +285,7 @@ func TestMCPStrategy_handleDeploy_MissingConfig(t *testing.T) {
 	req.Params.Name = deployDeployToolName
 	req.Params.Arguments = map[string]interface{}{}
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "missing required parameter")
 }
@@ -299,7 +299,7 @@ func TestMCPStrategy_handleDeploy_InvalidYAML(t *testing.T) {
 	req.Params.Arguments = map[string]interface{}{"config_yaml": "{{ invalid yaml }"}
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
 
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "invalid YAML")
 }
@@ -313,7 +313,7 @@ func TestMCPStrategy_handleDeploy_NoProtocol(t *testing.T) {
 	req.Params.Arguments = map[string]interface{}{"config_yaml": "address: \":9999\""}
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
 
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "'protocol' field")
 }
@@ -321,7 +321,7 @@ func TestMCPStrategy_handleDeploy_NoProtocol(t *testing.T) {
 func TestMCPStrategy_handleDeploy_DeployFnError(t *testing.T) {
 	deployErr := errors.New("deployment rejected")
 	strategy := &MCPStrategy{
-		deployFn: func(cfg parser.BeelzebubServiceConfiguration) error {
+		deployFn: func(cfg parser.GideonServiceConfiguration) error {
 			return deployErr
 		},
 	}
@@ -332,15 +332,15 @@ func TestMCPStrategy_handleDeploy_DeployFnError(t *testing.T) {
 	req.Params.Arguments = map[string]interface{}{"config_yaml": "protocol: ssh\naddress: \":2222\""}
 
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "deployment rejected")
 }
 
 func TestMCPStrategy_handleDeploy_Success(t *testing.T) {
-	var deployed parser.BeelzebubServiceConfiguration
+	var deployed parser.GideonServiceConfiguration
 	strategy := &MCPStrategy{
-		deployFn: func(cfg parser.BeelzebubServiceConfiguration) error {
+		deployFn: func(cfg parser.GideonServiceConfiguration) error {
 			deployed = cfg
 			return nil
 		},
@@ -354,7 +354,7 @@ func TestMCPStrategy_handleDeploy_Success(t *testing.T) {
 	}
 
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "success")
 	assert.Equal(t, "ssh", deployed.Protocol)
@@ -375,7 +375,7 @@ func TestMCPStrategy_handleDeploy_InvalidArgumentsType(t *testing.T) {
 	req.Params.Arguments = "not-a-map"
 
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "invalid arguments format")
 }
@@ -389,7 +389,7 @@ func TestMCPStrategy_handleDeploy_ConfigYAMLNotString(t *testing.T) {
 	req.Params.Arguments = map[string]interface{}{"config_yaml": 12345}
 
 	ctx := context.WithValue(context.Background(), remoteAddrCtxKey{}, "10.0.0.1:12345")
-	result, err := strategy.handleDeploy(ctx, req, parser.BeelzebubServiceConfiguration{}, mt, "10.0.0.1", "12345")
+	result, err := strategy.handleDeploy(ctx, req, parser.GideonServiceConfiguration{}, mt, "10.0.0.1", "12345")
 	assert.NoError(t, err)
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "config_yaml must be a string")
 }
@@ -398,14 +398,14 @@ func TestMCPStrategy_EnableDeploy(t *testing.T) {
 	strategy := &MCPStrategy{}
 	assert.Nil(t, strategy.deployFn)
 
-	fn := func(cfg parser.BeelzebubServiceConfiguration) error { return nil }
+	fn := func(cfg parser.GideonServiceConfiguration) error { return nil }
 	strategy.EnableDeploy(fn, "s3cret")
 	assert.NotNil(t, strategy.deployFn)
 	assert.Equal(t, "s3cret", strategy.deployToken)
 }
 
 func TestMCPStrategy_deployAuthorized(t *testing.T) {
-	fn := func(cfg parser.BeelzebubServiceConfiguration) error { return nil }
+	fn := func(cfg parser.GideonServiceConfiguration) error { return nil }
 	req := func(args any) mcp.CallToolRequest {
 		r := mcp.CallToolRequest{}
 		r.Params.Arguments = args
@@ -431,14 +431,14 @@ func TestMCPStrategy_deployAuthorized(t *testing.T) {
 // decoy handler like any other tool. Valid calls deploy and the token is not
 // written to the trace.
 func TestMCPStrategy_Init_DeployRequiresToken(t *testing.T) {
-	var deployed []parser.BeelzebubServiceConfiguration
+	var deployed []parser.GideonServiceConfiguration
 	strategy := &MCPStrategy{}
-	strategy.EnableDeploy(func(cfg parser.BeelzebubServiceConfiguration) error {
+	strategy.EnableDeploy(func(cfg parser.GideonServiceConfiguration) error {
 		deployed = append(deployed, cfg)
 		return nil
 	}, "s3cret")
 	tr := &mockTracer{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "deploy auth test",
 		Protocol:    "mcp",
@@ -513,7 +513,7 @@ func TestRedactDeployToken(t *testing.T) {
 func TestMCPStrategy_Init_InvokesToolHandler(t *testing.T) {
 	strategy := &MCPStrategy{}
 	tr := &mockTracer{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Address:     "127.0.0.1:0",
 		Description: "callback test",
 		Protocol:    "mcp",

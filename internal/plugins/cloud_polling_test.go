@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -47,7 +47,7 @@ func (m *cloudMock) set(status int, address string) {
 }
 
 func (m *cloudMock) hash(t *testing.T) string {
-	c := InitBeelzebubCloud(m.URL, "token", nil, 0, nil)
+	c := InitGideonCloud(m.URL, "token", nil, 0, nil)
 	defer c.Stop()
 	_, h, err := c.GetHoneypotsConfigurations()
 	require.NoError(t, err)
@@ -56,10 +56,10 @@ func (m *cloudMock) hash(t *testing.T) string {
 
 type changeRecorder struct {
 	mu      sync.Mutex
-	configs [][]parser.BeelzebubServiceConfiguration
+	configs [][]parser.GideonServiceConfiguration
 }
 
-func (r *changeRecorder) onChange(c []parser.BeelzebubServiceConfiguration, _ string) error {
+func (r *changeRecorder) onChange(c []parser.GideonServiceConfiguration, _ string) error {
 	r.mu.Lock()
 	r.configs = append(r.configs, c)
 	r.mu.Unlock()
@@ -78,7 +78,7 @@ func TestCloud_StartPolling_detectsChangeMadeDuringStartup(t *testing.T) {
 	m.set(http.StatusOK, ":2222") // H2 published while services were starting
 
 	rec := &changeRecorder{}
-	c := InitBeelzebubCloud(m.URL, "token", rec.onChange, 20*time.Millisecond, nil)
+	c := InitGideonCloud(m.URL, "token", rec.onChange, 20*time.Millisecond, nil)
 	defer c.Stop()
 	var polls atomic.Int32
 	c.StartPolling(h1, func() { polls.Add(1) })
@@ -93,7 +93,7 @@ func TestCloud_StartPolling_noChangeNoCallback(t *testing.T) {
 	h1 := m.hash(t)
 
 	rec := &changeRecorder{}
-	c := InitBeelzebubCloud(m.URL, "token", rec.onChange, 20*time.Millisecond, nil)
+	c := InitGideonCloud(m.URL, "token", rec.onChange, 20*time.Millisecond, nil)
 	defer c.Stop()
 	var polls atomic.Int32
 	c.StartPolling(h1, func() { polls.Add(1) })
@@ -108,7 +108,7 @@ func TestCloud_StartPolling_fetchErrorKeepsBaseline(t *testing.T) {
 	m.set(http.StatusInternalServerError, ":2222")
 
 	rec := &changeRecorder{}
-	c := InitBeelzebubCloud(m.URL, "token", rec.onChange, 20*time.Millisecond, nil)
+	c := InitGideonCloud(m.URL, "token", rec.onChange, 20*time.Millisecond, nil)
 	defer c.Stop()
 	var polls atomic.Int32
 	c.StartPolling(h1, func() { polls.Add(1) })
@@ -124,7 +124,7 @@ func TestCloud_StartPolling_fetchErrorKeepsBaseline(t *testing.T) {
 
 func TestCloud_StartPolling_noopWithoutOnChange(t *testing.T) {
 	m := newCloudMock(t, ":2222")
-	c := InitBeelzebubCloud(m.URL, "token", nil, 10*time.Millisecond, nil)
+	c := InitGideonCloud(m.URL, "token", nil, 10*time.Millisecond, nil)
 	defer c.Stop()
 	c.StartPolling("", func() { t.Error("onPoll must not run without onChange") })
 	time.Sleep(50 * time.Millisecond)
@@ -134,7 +134,7 @@ func TestCloud_StartPolling_noopWithoutOnChange(t *testing.T) {
 func TestCloud_InitDoesNotPoll(t *testing.T) {
 	m := newCloudMock(t, ":2222")
 	rec := &changeRecorder{}
-	c := InitBeelzebubCloud(m.URL, "token", rec.onChange, 10*time.Millisecond, nil)
+	c := InitGideonCloud(m.URL, "token", rec.onChange, 10*time.Millisecond, nil)
 	defer c.Stop()
 
 	time.Sleep(100 * time.Millisecond)

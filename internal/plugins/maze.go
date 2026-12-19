@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
+	"html"
 	"math/rand"
 	"net/http"
 	"path"
@@ -338,7 +339,8 @@ func (m *MazeHoneypot) generateDirectoryListing(reqPath string) MazeResponse {
 		ContentType: "text/html; charset=UTF-8",
 		Body:        sb.String(),
 		Headers: map[string]string{
-			"Server": serverVersion,
+			"Server":                 serverVersion,
+			"X-Content-Type-Options": "nosniff",
 		},
 	}
 }
@@ -456,8 +458,9 @@ func (m *MazeHoneypot) generateFileResponse(reqPath string) MazeResponse {
 		ContentType: contentType,
 		Body:        body,
 		Headers: map[string]string{
-			"Server":         serverVersion,
-			"Content-Length": fmt.Sprintf("%d", len(body)),
+			"Server":                 serverVersion,
+			"Content-Length":         fmt.Sprintf("%d", len(body)),
+			"X-Content-Type-Options": "nosniff",
 		},
 	}
 }
@@ -1470,7 +1473,7 @@ func genBinaryPlaceholder(r *rand.Rand, fullPath string) string {
 
 func genGenericFile(r *rand.Rand, fullPath string) string {
 	return fmt.Sprintf("# Auto-generated file\n# Path: %s\n# Last modified: %d-%02d-%02d\n\n%s\n",
-		fullPath, 2023+r.Intn(3), 1+r.Intn(12), 1+r.Intn(28),
+		html.EscapeString(fullPath), 2023+r.Intn(3), 1+r.Intn(12), 1+r.Intn(28),
 		pickOne(r, []string{
 			"Configuration data placeholder",
 			"Internal service documentation",
@@ -1561,9 +1564,5 @@ func iconForFile(name string) string {
 }
 
 func htmlEscape(s string) string {
-	s = strings.ReplaceAll(s, "&", "&amp;")
-	s = strings.ReplaceAll(s, "<", "&lt;")
-	s = strings.ReplaceAll(s, ">", "&gt;")
-	s = strings.ReplaceAll(s, "\"", "&quot;")
-	return s
+	return html.EscapeString(s)
 }

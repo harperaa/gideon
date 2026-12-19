@@ -3,12 +3,12 @@ package plugins
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
-func makeMazeService(protocol string) parser.BeelzebubServiceConfiguration {
-	return parser.BeelzebubServiceConfiguration{
+func makeMazeService(protocol string) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
 		Protocol: protocol,
 		Commands: []parser.Command{
 			{RegexStr: "^(.+)$", Plugin: MazePluginName},
@@ -24,7 +24,7 @@ func TestMazePluginValidator_Name(t *testing.T) {
 func TestMazePluginValidator_NotUsed(t *testing.T) {
 	validator := &MazePluginValidator{}
 
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Commands: []parser.Command{
 			{RegexStr: "^(.+)$", Plugin: "SomeOtherPlugin"},
 		},

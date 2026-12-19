@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	pluginapi "github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	pluginapi "github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 type registryValidatorTestPlugin struct{}
@@ -22,7 +22,7 @@ func TestRegistryPluginValidatorAcceptsRegisteredExternalCommandPlugin(t *testin
 	if _, ok := pluginapi.Get("registry-validator-test"); !ok {
 		pluginapi.Register(registryValidatorTestPlugin{})
 	}
-	issues := registryPluginValidator{}.Validate(parser.BeelzebubServiceConfiguration{
+	issues := registryPluginValidator{}.Validate(parser.GideonServiceConfiguration{
 		Protocol: "tcp",
 		Commands: []parser.Command{{Plugin: "registry-validator-test"}},
 	})
@@ -32,7 +32,7 @@ func TestRegistryPluginValidatorAcceptsRegisteredExternalCommandPlugin(t *testin
 }
 
 func TestRegistryPluginValidatorRejectsUnknownPlugin(t *testing.T) {
-	issues := registryPluginValidator{}.Validate(parser.BeelzebubServiceConfiguration{
+	issues := registryPluginValidator{}.Validate(parser.GideonServiceConfiguration{
 		Protocol: "tcp",
 		Commands: []parser.Command{{Plugin: "definitely-not-registered"}},
 	})

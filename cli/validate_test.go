@@ -66,7 +66,7 @@ func TestPrintSectionAndField(t *testing.T) {
 }
 
 func TestValidateConfigurations_Success(t *testing.T) {
-	rootConfCore = "../configurations/beelzebub.yaml"
+	rootConfCore = "../configurations/gideon.yaml"
 	rootConfServices = "../configurations/services/"
 
 	oldStdout := os.Stdout
@@ -101,7 +101,7 @@ func TestValidateConfigurations_InvalidServicesYaml(t *testing.T) {
 	tmpDir := t.TempDir()
 	os.WriteFile(filepath.Join(tmpDir, "svc.yaml"), []byte("invalid: yaml: :"), 0644)
 
-	rootConfCore = "../configurations/beelzebub.yaml"
+	rootConfCore = "../configurations/gideon.yaml"
 	rootConfServices = tmpDir
 
 	err := validateConfigurations(nil, nil)
@@ -119,7 +119,7 @@ address: ":8080"
 `
 	os.WriteFile(filepath.Join(tmpDir, "svc.yaml"), []byte(yamlContent), 0644)
 
-	rootConfCore = "../configurations/beelzebub.yaml"
+	rootConfCore = "../configurations/gideon.yaml"
 	rootConfServices = tmpDir
 
 	err := validateConfigurations(nil, nil)
@@ -139,7 +139,7 @@ core:
   logging:
     debug: false
 `
-	assert.NoError(t, os.WriteFile(tmpDir+"/beelzebub.yaml", []byte(coreYAML), 0644))
+	assert.NoError(t, os.WriteFile(tmpDir+"/gideon.yaml", []byte(coreYAML), 0644))
 
 	svcYAML := `
 apiVersion: v1
@@ -156,7 +156,7 @@ fallbackCommand:
 
 	var err error
 	output := captureOutput(t, func() {
-		err = runValidate(tmpDir+"/beelzebub.yaml", servicesDir)
+		err = runValidate(tmpDir+"/gideon.yaml", servicesDir)
 	})
 
 	assert.NoError(t, err)
@@ -172,7 +172,7 @@ core:
   logging:
     debug: false
 `
-	assert.NoError(t, os.WriteFile(tmpDir+"/beelzebub.yaml", []byte(coreYAML), 0644))
+	assert.NoError(t, os.WriteFile(tmpDir+"/gideon.yaml", []byte(coreYAML), 0644))
 
 	svcYAML := `
 apiVersion: v1
@@ -183,7 +183,7 @@ address: ":8080"
 
 	var err error
 	output := captureOutput(t, func() {
-		err = runValidate(tmpDir+"/beelzebub.yaml", servicesDir)
+		err = runValidate(tmpDir+"/gideon.yaml", servicesDir)
 	})
 
 	assert.Error(t, err)
@@ -200,11 +200,11 @@ core:
   logging:
     debug: [this is not valid yaml
 `
-	assert.NoError(t, os.WriteFile(tmpDir+"/beelzebub.yaml", []byte(malformedYAML), 0644))
+	assert.NoError(t, os.WriteFile(tmpDir+"/gideon.yaml", []byte(malformedYAML), 0644))
 
 	var err error
 	output := captureOutput(t, func() {
-		err = runValidate(tmpDir+"/beelzebub.yaml", servicesDir)
+		err = runValidate(tmpDir+"/gideon.yaml", servicesDir)
 	})
 
 	assert.Error(t, err)
@@ -217,7 +217,7 @@ func TestValidateConfigurations_MissingCoreConfig(t *testing.T) {
 
 	var err error
 	output := captureOutput(t, func() {
-		err = runValidate("/nonexistent/path/beelzebub.yaml", servicesDir)
+		err = runValidate("/nonexistent/path/gideon.yaml", servicesDir)
 	})
 
 	assert.NoError(t, err)
@@ -233,7 +233,7 @@ core:
   logging:
     debug: false
 `
-	assert.NoError(t, os.WriteFile(tmpDir+"/beelzebub.yaml", []byte(coreYAML), 0644))
+	assert.NoError(t, os.WriteFile(tmpDir+"/gideon.yaml", []byte(coreYAML), 0644))
 
 	badSvcYAML := `
 apiVersion: v1
@@ -245,7 +245,7 @@ address: ":22"
 
 	var err error
 	output := captureOutput(t, func() {
-		err = runValidate(tmpDir+"/beelzebub.yaml", servicesDir)
+		err = runValidate(tmpDir+"/gideon.yaml", servicesDir)
 	})
 
 	assert.Error(t, err)
@@ -261,11 +261,11 @@ core:
   logging:
     debug: false
 `
-	assert.NoError(t, os.WriteFile(tmpDir+"/beelzebub.yaml", []byte(coreYAML), 0644))
+	assert.NoError(t, os.WriteFile(tmpDir+"/gideon.yaml", []byte(coreYAML), 0644))
 
 	var err error
 	output := captureOutput(t, func() {
-		err = runValidate(tmpDir+"/beelzebub.yaml", servicesDir)
+		err = runValidate(tmpDir+"/gideon.yaml", servicesDir)
 	})
 
 	assert.NoError(t, err)
@@ -280,10 +280,10 @@ core:
   logging:
     debug: false
 `
-	assert.NoError(t, os.WriteFile(tmpDir+"/beelzebub.yaml", []byte(coreYAML), 0644))
+	assert.NoError(t, os.WriteFile(tmpDir+"/gideon.yaml", []byte(coreYAML), 0644))
 	assert.NoError(t, os.WriteFile(tmpDir+"/services.yaml", []byte("not a directory"), 0644))
 
-	err := runValidate(tmpDir+"/beelzebub.yaml", tmpDir+"/services.yaml")
+	err := runValidate(tmpDir+"/gideon.yaml", tmpDir+"/services.yaml")
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "services config")
 }

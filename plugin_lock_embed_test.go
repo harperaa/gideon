@@ -9,7 +9,7 @@ import (
 
 func TestPersistEmbeddedPluginLockfileWritesConfiguredPath(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "lockfile.yaml")
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", dst)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", dst)
 
 	persistEmbeddedPluginLockfile()
 
@@ -30,7 +30,7 @@ func TestPersistEmbeddedPluginLockfileWritesConfiguredPath(t *testing.T) {
 
 func TestPersistEmbeddedPluginLockfileSkipsMissingDirectory(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "missing", "lockfile.yaml")
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", dst)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", dst)
 
 	persistEmbeddedPluginLockfile()
 
@@ -45,7 +45,7 @@ func TestPersistEmbeddedPluginLockfileSkipsMissingEmbeddedFile(t *testing.T) {
 	t.Cleanup(func() { embeddedConfigurations = oldEmbedded })
 
 	dst := filepath.Join(t.TempDir(), "lockfile.yaml")
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", dst)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", dst)
 
 	persistEmbeddedPluginLockfile()
 
@@ -56,7 +56,7 @@ func TestPersistEmbeddedPluginLockfileSkipsMissingEmbeddedFile(t *testing.T) {
 
 func TestPersistEmbeddedPluginLockfileIgnoresWriteError(t *testing.T) {
 	dst := t.TempDir()
-	t.Setenv("BEELZEBUB_PLUGIN_LOCKFILE", dst)
+	t.Setenv("GIDEON_PLUGIN_LOCKFILE", dst)
 
 	persistEmbeddedPluginLockfile()
 

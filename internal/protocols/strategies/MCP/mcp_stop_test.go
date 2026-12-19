@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/assert"
@@ -20,7 +20,7 @@ import (
 )
 
 // blockingDeploy is a deploy hook that blocks until released, which keeps a
-// beelzebub:deploy tool call in flight.
+// gideon:deploy tool call in flight.
 type blockingDeploy struct {
 	entered     chan struct{}
 	release     chan struct{}
@@ -33,7 +33,7 @@ func newBlockingDeploy(t *testing.T) *blockingDeploy {
 	return d
 }
 
-func (d *blockingDeploy) deploy(parser.BeelzebubServiceConfiguration) error {
+func (d *blockingDeploy) deploy(parser.GideonServiceConfiguration) error {
 	d.entered <- struct{}{}
 	<-d.release
 	return nil
@@ -49,8 +49,8 @@ func newStopTestStrategy(t *testing.T) (*MCPStrategy, *blockingDeploy) {
 	return s, d
 }
 
-func stopTestConfig(addr, description string) parser.BeelzebubServiceConfiguration {
-	return parser.BeelzebubServiceConfiguration{
+func stopTestConfig(addr, description string) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
 		Address:     addr,
 		Protocol:    "mcp",
 		Description: description,
@@ -108,7 +108,7 @@ func initialize(t *testing.T, addr string) (string, string) {
 	return resp.Header.Get("Mcp-Session-Id"), string(out)
 }
 
-// openToolCall sends a beelzebub:deploy call that blocks in the deploy hook
+// openToolCall sends a gideon:deploy call that blocks in the deploy hook
 // and returns its conn once the call is in flight.
 func openToolCall(t *testing.T, addr string, d *blockingDeploy) net.Conn {
 	t.Helper()
@@ -230,7 +230,7 @@ func TestMCP_Stop_listenerAlreadyClosed(t *testing.T) {
 		servers:   map[string]*mcpService{"a": unstartedMCPServer()},
 		listeners: map[string]net.Listener{"a": l},
 	}
-	require.NoError(t, s.Stop(parser.BeelzebubServiceConfiguration{Address: "a"}))
+	require.NoError(t, s.Stop(parser.GideonServiceConfiguration{Address: "a"}))
 	assert.Empty(t, s.servers)
 }
 

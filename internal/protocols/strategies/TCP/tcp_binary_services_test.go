@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 )
 
 // TestMQTTCompat_FragmentedConnect verifies that the broker does not dispatch
@@ -67,7 +67,7 @@ func TestMQTTCompat_FragmentedConnect(t *testing.T) {
 }
 
 func TestTCPFramingTransitionPreservesPipelinedBytes(t *testing.T) {
-	addr, _ := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, _ := startCfg(t, parser.GideonServiceConfiguration{
 		Framing: &parser.Framing{Mode: "fixed", FixedSize: 2},
 		Commands: []parser.Command{
 			{
@@ -104,7 +104,7 @@ func TestTCPFramingTransitionPreservesPipelinedBytes(t *testing.T) {
 }
 
 func TestTCPTruncatedFramedMessageIsNotDispatched(t *testing.T) {
-	addr, tr := startCfg(t, parser.BeelzebubServiceConfiguration{
+	addr, tr := startCfg(t, parser.GideonServiceConfiguration{
 		Framing: &parser.Framing{Mode: "fixed", FixedSize: 4},
 		Commands: []parser.Command{{
 			Regex:   regexp.MustCompile(`(?s).*`),

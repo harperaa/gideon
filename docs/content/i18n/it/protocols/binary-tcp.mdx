@@ -3,7 +3,7 @@ title: Framework TCP binario
 description: Delimita in frame i messaggi applicativi, preserva i byte, gestisci le transizioni di stato del protocollo, esegui l'upgrade a TLS ed estendi gli scambi con i wire plugin.
 ---
 
-I protocolli binari non possono considerare in modo sicuro le singole letture TCP come richieste complete. Il framework TCP di Beelzebub ricompone prima un frame applicativo di dimensione limitata, quindi esegue il matching dei comandi e la generazione della risposta preservando i byte. Conserva per lo scambio successivo i byte letti oltre il frame corrente.
+I protocolli binari non possono considerare in modo sicuro le singole letture TCP come richieste complete. Il framework TCP di Gideon ricompone prima un frame applicativo di dimensione limitata, quindi esegue il matching dei comandi e la generazione della risposta preservando i byte. Conserva per lo scambio successivo i byte letti oltre il frame corrente.
 
 <BinaryTcpFlow />
 
@@ -73,7 +73,7 @@ Una patch generica fuori intervallo viene saltata e registrata nei log. I tipi d
 
 ## Esegui l'upgrade di una connessione a TLS [#upgrade-a-connection-to-tls]
 
-Imposta `tlsUpgrade: true` sul comando in chiaro che precede un handshake TLS guidato dal protocollo. Viene prima scritta la risposta, poi Beelzebub esegue un handshake TLS lato server con versione 1.2 o successiva.
+Imposta `tlsUpgrade: true` sul comando in chiaro che precede un handshake TLS guidato dal protocollo. Viene prima scritta la risposta, poi Gideon esegue un handshake TLS lato server con versione 1.2 o successiva.
 
 ```yaml
 - name: "start_tls"

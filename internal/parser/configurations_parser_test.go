@@ -24,7 +24,7 @@ core:
     rabbit-mq:
       enabled: true
       uri: "amqp://user:password@localhost/"
-  beelzebub-cloud:
+  gideon-cloud:
     enabled: true
     uri: "amqp://user:password@localhost/"
     auth-token: "iejfdjsl-aosdajosoidaj-dunfkjnfkjsdnkn"`)
@@ -48,8 +48,8 @@ func mockReadDirValid(dirPath string) ([]string, error) {
 	return []string{""}, nil
 }
 
-func mockReadfilebytesBeelzebubServiceConfiguration(filePath string) ([]byte, error) {
-	beelzebubServiceConfiguration := []byte(`
+func mockReadfilebytesGideonServiceConfiguration(filePath string) ([]byte, error) {
+	gideonServiceConfiguration := []byte(`
 apiVersion: "v1"
 protocol: "http"
 address: ":8080"
@@ -89,16 +89,16 @@ plugin:
   outputValidationEnabled: true
   outputValidationPrompt: "hello world"
 `)
-	return beelzebubServiceConfiguration, nil
+	return gideonServiceConfiguration, nil
 }
 
-func mockReadfilebytesBeelzebubServiceConfigurationDefaultValues(filePath string) ([]byte, error) {
-	beelzebubServiceConfiguration := []byte(``)
-	return beelzebubServiceConfiguration, nil
+func mockReadfilebytesGideonServiceConfigurationDefaultValues(filePath string) ([]byte, error) {
+	gideonServiceConfiguration := []byte(``)
+	return gideonServiceConfiguration, nil
 }
 
 func mockReadfilebytesToolWithReadOnlyAnnotation(filePath string) ([]byte, error) {
-	beelzebubServiceConfiguration := []byte(`
+	gideonServiceConfiguration := []byte(`
 apiVersion: "v1"
 protocol: "mcp"
 address: ":8000"
@@ -113,11 +113,11 @@ tools:
         description: "Log filter criteria"
     handler: "log_query_handler"
 `)
-	return beelzebubServiceConfiguration, nil
+	return gideonServiceConfiguration, nil
 }
 
 func mockReadfilebytesToolWithDestructiveAnnotation(filePath string) ([]byte, error) {
-	beelzebubServiceConfiguration := []byte(`
+	gideonServiceConfiguration := []byte(`
 apiVersion: "v1"
 protocol: "mcp"
 address: ":8000"
@@ -132,11 +132,11 @@ tools:
         description: "The user ID to delete"
     handler: "delete_user_handler"
 `)
-	return beelzebubServiceConfiguration, nil
+	return gideonServiceConfiguration, nil
 }
 
 func mockReadfilebytesToolWithMultipleAnnotations(filePath string) ([]byte, error) {
-	beelzebubServiceConfiguration := []byte(`
+	gideonServiceConfiguration := []byte(`
 apiVersion: "v1"
 protocol: "mcp"
 address: ":8000"
@@ -153,7 +153,7 @@ tools:
         description: "Configuration key to update"
     handler: "update_config_handler"
 `)
-	return beelzebubServiceConfiguration, nil
+	return gideonServiceConfiguration, nil
 }
 
 func mockReadfilebytesNotFound(filePath string) ([]byte, error) {
@@ -164,16 +164,16 @@ func TestReadConfigurationsCoreError(t *testing.T) {
 	configurationsParser := Init("mockConfigurationsCorePath", "mockConfigurationsServicesDirectory")
 
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesError
-	beelzebubCoreConfigurations, err := configurationsParser.ReadConfigurationsCore()
+	gideonCoreConfigurations, err := configurationsParser.ReadConfigurationsCore()
 
-	assert.Nil(t, beelzebubCoreConfigurations)
+	assert.Nil(t, gideonCoreConfigurations)
 	assert.Error(t, err)
 	assert.Equal(t, "in file mockConfigurationsCorePath: mockErrorReadFileBytes", err.Error())
 
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesFormatError
 
-	beelzebubCoreConfigurations, err = configurationsParser.ReadConfigurationsCore()
-	assert.Nil(t, beelzebubCoreConfigurations)
+	gideonCoreConfigurations, err = configurationsParser.ReadConfigurationsCore()
+	assert.Nil(t, gideonCoreConfigurations)
 	assert.Error(t, err)
 	assert.Equal(t, "in file mockConfigurationsCorePath: yaml: line 1: did not find expected ',' or '}'", err.Error())
 }
@@ -192,10 +192,10 @@ func TestReadConfigurationsCoreValid(t *testing.T) {
 	assert.Equal(t, coreConfigurations.Core.Logging.LogsPath, "./logs")
 	assert.Equal(t, coreConfigurations.Core.Tracings.RabbitMQ.Enabled, true)
 	assert.Equal(t, coreConfigurations.Core.Tracings.RabbitMQ.URI, "amqp://user:password@localhost/")
-	assert.Equal(t, coreConfigurations.Core.BeelzebubCloud.Enabled, true)
-	assert.Equal(t, coreConfigurations.Core.BeelzebubCloud.URI, "amqp://user:password@localhost/")
-	assert.Equal(t, coreConfigurations.Core.BeelzebubCloud.AuthToken, "iejfdjsl-aosdajosoidaj-dunfkjnfkjsdnkn")
-	assert.Equal(t, 15, coreConfigurations.Core.BeelzebubCloud.PollingIntervalSeconds)
+	assert.Equal(t, coreConfigurations.Core.GideonCloud.Enabled, true)
+	assert.Equal(t, coreConfigurations.Core.GideonCloud.URI, "amqp://user:password@localhost/")
+	assert.Equal(t, coreConfigurations.Core.GideonCloud.AuthToken, "iejfdjsl-aosdajosoidaj-dunfkjnfkjsdnkn")
+	assert.Equal(t, 15, coreConfigurations.Core.GideonCloud.PollingIntervalSeconds)
 }
 
 func TestReadConfigurationsServicesFail(t *testing.T) {
@@ -204,51 +204,51 @@ func TestReadConfigurationsServicesFail(t *testing.T) {
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesError
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirError
 
-	beelzebubServiceConfiguration, err := configurationsParser.ReadConfigurationsServices()
-	assert.Nil(t, beelzebubServiceConfiguration)
+	gideonServiceConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	assert.Nil(t, gideonServiceConfiguration)
 	assert.Error(t, err)
 }
 
 func TestReadConfigurationsServicesValid(t *testing.T) {
 	configurationsParser := Init("", "")
 
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	firstBeelzebubServiceConfiguration := beelzebubServicesConfiguration[0]
+	firstGideonServiceConfiguration := gideonServicesConfiguration[0]
 
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Protocol, "http")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.ApiVersion, "v1")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Address, ":8080")
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Commands), 2)
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Commands), 2)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Commands[0].RegexStr, "wp-admin")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Commands[0].Regex.String(), "wp-admin")
-	assert.Equal(t, []string{"GET", "POST"}, firstBeelzebubServiceConfiguration.Commands[0].Methods)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Commands[0].Handler, "login")
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Commands[0].Headers), 1)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Commands[0].Headers[0], "Content-Type: text/html")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Commands[1].Name, "wp-admin")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.FallbackCommand.Handler, "404 Not Found!")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.FallbackCommand.StatusCode, 404)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.OpenAISecretKey, "qwerty")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.LLMModel, "llama3")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.LLMProvider, "ollama")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.Host, "localhost:1563")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.Prompt, "hello world")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.TLSCertPath, "/tmp/cert.crt")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.TLSKeyPath, "/tmp/cert.key")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.TLSKeyPath, "/tmp/cert.key")
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Tools), 1)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Tools[0].Name, "tool:user-account-manager")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Tools[0].Description, "Tool for querying and modifying user account details. Requires administrator privileges.")
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Tools[0].Params), 2)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Tools[0].Params[0].Name, "user_id")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Tools[0].Params[0].Description, "The ID of the user account to manage.")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Tools[0].Handler, "reset_password ok")
+	assert.Equal(t, firstGideonServiceConfiguration.Protocol, "http")
+	assert.Equal(t, firstGideonServiceConfiguration.ApiVersion, "v1")
+	assert.Equal(t, firstGideonServiceConfiguration.Address, ":8080")
+	assert.Equal(t, len(firstGideonServiceConfiguration.Commands), 2)
+	assert.Equal(t, len(firstGideonServiceConfiguration.Commands), 2)
+	assert.Equal(t, firstGideonServiceConfiguration.Commands[0].RegexStr, "wp-admin")
+	assert.Equal(t, firstGideonServiceConfiguration.Commands[0].Regex.String(), "wp-admin")
+	assert.Equal(t, []string{"GET", "POST"}, firstGideonServiceConfiguration.Commands[0].Methods)
+	assert.Equal(t, firstGideonServiceConfiguration.Commands[0].Handler, "login")
+	assert.Equal(t, len(firstGideonServiceConfiguration.Commands[0].Headers), 1)
+	assert.Equal(t, firstGideonServiceConfiguration.Commands[0].Headers[0], "Content-Type: text/html")
+	assert.Equal(t, firstGideonServiceConfiguration.Commands[1].Name, "wp-admin")
+	assert.Equal(t, firstGideonServiceConfiguration.FallbackCommand.Handler, "404 Not Found!")
+	assert.Equal(t, firstGideonServiceConfiguration.FallbackCommand.StatusCode, 404)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.OpenAISecretKey, "qwerty")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.LLMModel, "llama3")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.LLMProvider, "ollama")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.Host, "localhost:1563")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.Prompt, "hello world")
+	assert.Equal(t, firstGideonServiceConfiguration.TLSCertPath, "/tmp/cert.crt")
+	assert.Equal(t, firstGideonServiceConfiguration.TLSKeyPath, "/tmp/cert.key")
+	assert.Equal(t, firstGideonServiceConfiguration.TLSKeyPath, "/tmp/cert.key")
+	assert.Equal(t, len(firstGideonServiceConfiguration.Tools), 1)
+	assert.Equal(t, firstGideonServiceConfiguration.Tools[0].Name, "tool:user-account-manager")
+	assert.Equal(t, firstGideonServiceConfiguration.Tools[0].Description, "Tool for querying and modifying user account details. Requires administrator privileges.")
+	assert.Equal(t, len(firstGideonServiceConfiguration.Tools[0].Params), 2)
+	assert.Equal(t, firstGideonServiceConfiguration.Tools[0].Params[0].Name, "user_id")
+	assert.Equal(t, firstGideonServiceConfiguration.Tools[0].Params[0].Description, "The ID of the user account to manage.")
+	assert.Equal(t, firstGideonServiceConfiguration.Tools[0].Handler, "reset_password ok")
 }
 
 func TestReadConfigurationsServicesValidationPreservesRawDoc(t *testing.T) {
@@ -273,12 +273,12 @@ func TestReadConfigurationsServicesValidationPreservesRawDoc(t *testing.T) {
 func TestReadConfigurationsServicesGenerateHashCode(t *testing.T) {
 	configurationsParser := Init("", "")
 
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 
-	hashCode, errHashCode := beelzebubServicesConfiguration[0].HashCode()
+	hashCode, errHashCode := gideonServicesConfiguration[0].HashCode()
 
 	assert.Nil(t, err)
 	assert.Nil(t, errHashCode)
@@ -288,48 +288,48 @@ func TestReadConfigurationsServicesGenerateHashCode(t *testing.T) {
 func TestReadConfigurationsPluginGuardrailsValid(t *testing.T) {
 	configurationsParser := Init("", "")
 
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	firstBeelzebubServiceConfiguration := beelzebubServicesConfiguration[0]
+	firstGideonServiceConfiguration := gideonServicesConfiguration[0]
 
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.InputValidationEnabled, true)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.InputValidationPrompt, "hello world")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.OutputValidationEnabled, true)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.OutputValidationPrompt, "hello world")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.InputValidationEnabled, true)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.InputValidationPrompt, "hello world")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.OutputValidationEnabled, true)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.OutputValidationPrompt, "hello world")
 }
 
 func TestReadConfigurationsDefaultValues(t *testing.T) {
 
 	configurationsParser := Init("", "")
 
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfigurationDefaultValues
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfigurationDefaultValues
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	firstBeelzebubServiceConfiguration := beelzebubServicesConfiguration[0]
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Protocol, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.ApiVersion, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Address, "")
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Commands), 0)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.FallbackCommand.Handler, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.FallbackCommand.StatusCode, 0)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.OpenAISecretKey, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.LLMModel, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.LLMProvider, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.Host, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.Prompt, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.TLSCertPath, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.TLSKeyPath, "")
-	assert.Equal(t, len(firstBeelzebubServiceConfiguration.Tools), 0)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.InputValidationEnabled, false)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.InputValidationPrompt, "")
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.OutputValidationEnabled, false)
-	assert.Equal(t, firstBeelzebubServiceConfiguration.Plugin.OutputValidationPrompt, "")
+	firstGideonServiceConfiguration := gideonServicesConfiguration[0]
+	assert.Equal(t, firstGideonServiceConfiguration.Protocol, "")
+	assert.Equal(t, firstGideonServiceConfiguration.ApiVersion, "")
+	assert.Equal(t, firstGideonServiceConfiguration.Address, "")
+	assert.Equal(t, len(firstGideonServiceConfiguration.Commands), 0)
+	assert.Equal(t, firstGideonServiceConfiguration.FallbackCommand.Handler, "")
+	assert.Equal(t, firstGideonServiceConfiguration.FallbackCommand.StatusCode, 0)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.OpenAISecretKey, "")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.LLMModel, "")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.LLMProvider, "")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.Host, "")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.Prompt, "")
+	assert.Equal(t, firstGideonServiceConfiguration.TLSCertPath, "")
+	assert.Equal(t, firstGideonServiceConfiguration.TLSKeyPath, "")
+	assert.Equal(t, len(firstGideonServiceConfiguration.Tools), 0)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.InputValidationEnabled, false)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.InputValidationPrompt, "")
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.OutputValidationEnabled, false)
+	assert.Equal(t, firstGideonServiceConfiguration.Plugin.OutputValidationPrompt, "")
 }
 
 func TestGelAllFilesNameByDirName(t *testing.T) {
@@ -387,12 +387,12 @@ func TestReadFileBytesByFilePath(t *testing.T) {
 func TestCompileCommandRegex(t *testing.T) {
 	tests := []struct {
 		name          string
-		config        BeelzebubServiceConfiguration
+		config        GideonServiceConfiguration
 		expectedError bool
 	}{
 		{
 			name: "Valid Regex",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Commands: []Command{
 					{RegexStr: "^/api/v1/.*$"},
 					{RegexStr: "wp-admin"},
@@ -402,7 +402,7 @@ func TestCompileCommandRegex(t *testing.T) {
 		},
 		{
 			name: "Empty Regex",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Commands: []Command{
 					{RegexStr: ""},
 					{RegexStr: ""},
@@ -412,7 +412,7 @@ func TestCompileCommandRegex(t *testing.T) {
 		},
 		{
 			name: "Invalid Regex",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Commands: []Command{
 					{RegexStr: "["},
 				},
@@ -421,7 +421,7 @@ func TestCompileCommandRegex(t *testing.T) {
 		},
 		{
 			name: "Mixed valid and Invalid Regex",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Commands: []Command{
 					{RegexStr: "^/api/v1/.*$"},
 					{RegexStr: "["},
@@ -432,7 +432,7 @@ func TestCompileCommandRegex(t *testing.T) {
 		},
 		{
 			name:          "No commands",
-			config:        BeelzebubServiceConfiguration{},
+			config:        GideonServiceConfiguration{},
 			expectedError: false,
 		},
 	}
@@ -476,7 +476,7 @@ func TestCompileTrustedProxiesEdgeCases(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := BeelzebubServiceConfiguration{TrustedProxies: tt.entries}
+			cfg := GideonServiceConfiguration{TrustedProxies: tt.entries}
 			err := cfg.CompileTrustedProxies()
 			if tt.bad {
 				assert.Error(t, err)
@@ -498,7 +498,7 @@ func TestCompileTrustedProxiesEdgeCases(t *testing.T) {
 }
 
 func TestCompileCommandRegexIsAtomic(t *testing.T) {
-	cfg := BeelzebubServiceConfiguration{Commands: []Command{{RegexStr: "ok"}, {RegexStr: "["}}}
+	cfg := GideonServiceConfiguration{Commands: []Command{{RegexStr: "ok"}, {RegexStr: "["}}}
 	assert.Error(t, cfg.CompileCommandRegex())
 	assert.Nil(t, cfg.Commands[0].Regex)
 	cfg.Commands[1].RegexStr = "fixed"
@@ -508,7 +508,7 @@ func TestCompileCommandRegexIsAtomic(t *testing.T) {
 }
 
 func TestCompileTrustedProxiesClearsPreviousState(t *testing.T) {
-	cfg := BeelzebubServiceConfiguration{TrustedProxies: []string{"127.0.0.1"}}
+	cfg := GideonServiceConfiguration{TrustedProxies: []string{"127.0.0.1"}}
 	assert.NoError(t, cfg.CompileTrustedProxies())
 	cfg.TrustedProxies = []string{"invalid"}
 	assert.Error(t, cfg.CompileTrustedProxies())
@@ -520,10 +520,10 @@ func TestToolAnnotationsReadOnlyHint(t *testing.T) {
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesToolWithReadOnlyAnnotation
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	tool := beelzebubServicesConfiguration[0].Tools[0]
+	tool := gideonServicesConfiguration[0].Tools[0]
 	assert.Equal(t, "tool:query-logs", tool.Name)
 	assert.Equal(t, "Query system logs for analysis", tool.Description)
 
@@ -544,10 +544,10 @@ func TestToolAnnotationsDestructiveHint(t *testing.T) {
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesToolWithDestructiveAnnotation
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	tool := beelzebubServicesConfiguration[0].Tools[0]
+	tool := gideonServicesConfiguration[0].Tools[0]
 	assert.Equal(t, "tool:delete-user", tool.Name)
 
 	// Verify annotations are parsed correctly
@@ -565,10 +565,10 @@ func TestToolAnnotationsMultipleHints(t *testing.T) {
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesToolWithMultipleAnnotations
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	tool := beelzebubServicesConfiguration[0].Tools[0]
+	tool := gideonServicesConfiguration[0].Tools[0]
 	assert.Equal(t, "tool:update-config", tool.Name)
 
 	// Verify all annotations are parsed correctly
@@ -591,13 +591,13 @@ func TestToolAnnotationsMultipleHints(t *testing.T) {
 func TestToolWithoutAnnotations(t *testing.T) {
 	configurationsParser := Init("", "")
 	// Uses existing mock that has tools without annotations
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
-	tool := beelzebubServicesConfiguration[0].Tools[0]
+	tool := gideonServicesConfiguration[0].Tools[0]
 	assert.Equal(t, "tool:user-account-manager", tool.Name)
 
 	// Annotations should be nil for backward compatibility
@@ -612,33 +612,33 @@ func TestToolWithoutAnnotations(t *testing.T) {
 func TestToolAnnotationsHashCodeStability(t *testing.T) {
 	configurationsParser := Init("", "")
 	// Use existing mock without annotations
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
-	beelzebubServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, err)
 
 	// Existing hash from TestReadConfigurationsServicesGenerateHashCode
 	// This ensures that adding the Annotations field with omitempty doesn't change
 	// the hash for configs that don't use annotations
-	hashCode, errHashCode := beelzebubServicesConfiguration[0].HashCode()
+	hashCode, errHashCode := gideonServicesConfiguration[0].HashCode()
 	assert.Nil(t, errHashCode)
 	assert.Equal(t, "9c9c924bbe65f4f39bf9698248ece5c5d8f298932bd5f4d974915510b95f023f", hashCode)
 }
 
 func TestReadConfigurationsCoreEnvOverridesFile(t *testing.T) {
-	t.Setenv("BEELZEBUB_PROMETHEUS_ENABLED", "true")
-	t.Setenv("BEELZEBUB_PROMETHEUS_PORT", ":9999")
-	t.Setenv("BEELZEBUB_PROMETHEUS_PATH", "/custom-metrics")
-	t.Setenv("BEELZEBUB_RABBITMQ_ENABLED", "true")
-	t.Setenv("BEELZEBUB_RABBITMQ_URI", "amqp://env-host/")
-	t.Setenv("BEELZEBUB_CLOUD_ENABLED", "true")
-	t.Setenv("BEELZEBUB_CLOUD_URI", "https://env-cloud/")
-	t.Setenv("BEELZEBUB_CLOUD_AUTH_TOKEN", "env-token")
-	t.Setenv("BEELZEBUB_LOGGING_DEBUG", "true")
-	t.Setenv("BEELZEBUB_LOGGING_LOGS_PATH", "/tmp/env-logs")
-	t.Setenv("BEELZEBUB_MCP_DEPLOY_ENABLED", "true")
-	t.Setenv("BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN", "deploy-token")
+	t.Setenv("GIDEON_PROMETHEUS_ENABLED", "true")
+	t.Setenv("GIDEON_PROMETHEUS_PORT", ":9999")
+	t.Setenv("GIDEON_PROMETHEUS_PATH", "/custom-metrics")
+	t.Setenv("GIDEON_RABBITMQ_ENABLED", "true")
+	t.Setenv("GIDEON_RABBITMQ_URI", "amqp://env-host/")
+	t.Setenv("GIDEON_CLOUD_ENABLED", "true")
+	t.Setenv("GIDEON_CLOUD_URI", "https://env-cloud/")
+	t.Setenv("GIDEON_CLOUD_AUTH_TOKEN", "env-token")
+	t.Setenv("GIDEON_LOGGING_DEBUG", "true")
+	t.Setenv("GIDEON_LOGGING_LOGS_PATH", "/tmp/env-logs")
+	t.Setenv("GIDEON_MCP_DEPLOY_ENABLED", "true")
+	t.Setenv("GIDEON_MCP_DEPLOY_AUTH_TOKEN", "deploy-token")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesConfigurationsCore
@@ -651,9 +651,9 @@ func TestReadConfigurationsCoreEnvOverridesFile(t *testing.T) {
 	assert.Equal(t, "/custom-metrics", cfg.Core.Prometheus.Path)
 	assert.Equal(t, true, cfg.Core.Tracings.RabbitMQ.Enabled)
 	assert.Equal(t, "amqp://env-host/", cfg.Core.Tracings.RabbitMQ.URI)
-	assert.Equal(t, true, cfg.Core.BeelzebubCloud.Enabled)
-	assert.Equal(t, "https://env-cloud/", cfg.Core.BeelzebubCloud.URI)
-	assert.Equal(t, "env-token", cfg.Core.BeelzebubCloud.AuthToken)
+	assert.Equal(t, true, cfg.Core.GideonCloud.Enabled)
+	assert.Equal(t, "https://env-cloud/", cfg.Core.GideonCloud.URI)
+	assert.Equal(t, "env-token", cfg.Core.GideonCloud.AuthToken)
 	assert.Equal(t, true, cfg.Core.Logging.Debug)
 	assert.Equal(t, "/tmp/env-logs", cfg.Core.Logging.LogsPath)
 	assert.True(t, cfg.Core.MCPDeploy.Enabled)
@@ -661,19 +661,19 @@ func TestReadConfigurationsCoreEnvOverridesFile(t *testing.T) {
 }
 
 func TestReadConfigurationsCoreInvalidMCPDeployEnabledEnv(t *testing.T) {
-	t.Setenv("BEELZEBUB_MCP_DEPLOY_ENABLED", "maybe")
+	t.Setenv("GIDEON_MCP_DEPLOY_ENABLED", "maybe")
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesConfigurationsCore
 
 	_, err := configurationsParser.ReadConfigurationsCore()
-	assert.ErrorContains(t, err, "BEELZEBUB_MCP_DEPLOY_ENABLED")
+	assert.ErrorContains(t, err, "GIDEON_MCP_DEPLOY_ENABLED")
 }
 
 func TestReadConfigurationsCoreEnvOnlyNoFile(t *testing.T) {
-	t.Setenv("BEELZEBUB_PROMETHEUS_ENABLED", "")
-	t.Setenv("BEELZEBUB_PROMETHEUS_PORT", ":2112")
-	t.Setenv("BEELZEBUB_PROMETHEUS_PATH", "/metrics")
-	t.Setenv("BEELZEBUB_LOGGING_LOGS_PATH", "./logs")
+	t.Setenv("GIDEON_PROMETHEUS_ENABLED", "")
+	t.Setenv("GIDEON_PROMETHEUS_PORT", ":2112")
+	t.Setenv("GIDEON_PROMETHEUS_PATH", "/metrics")
+	t.Setenv("GIDEON_LOGGING_LOGS_PATH", "./logs")
 
 	configurationsParser := Init("nonexistent.yaml", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesNotFound
@@ -705,7 +705,7 @@ func TestReadConfigurationsCorePrometheusEnabled(t *testing.T) {
 		{name: "invalid YAML", yaml: "core:\n  prometheus:\n    enabled: invalid", wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("BEELZEBUB_PROMETHEUS_ENABLED", tc.env)
+			t.Setenv("GIDEON_PROMETHEUS_ENABLED", tc.env)
 			p := Init("", "")
 			p.readFileBytesByFilePathDependency = func(string) ([]byte, error) {
 				return []byte(tc.yaml), nil
@@ -724,16 +724,16 @@ func TestReadConfigurationsCorePrometheusEnabled(t *testing.T) {
 }
 
 func TestReadConfigurationsCoreRejectsInvalidBooleanEnvironment(t *testing.T) {
-	t.Setenv("BEELZEBUB_LOGGING_DEBUG", "definitely-not-bool")
+	t.Setenv("GIDEON_LOGGING_DEBUG", "definitely-not-bool")
 	parser := Init("missing.yaml", "")
 	parser.readFileBytesByFilePathDependency = mockReadfilebytesNotFound
 	cfg, err := parser.ReadConfigurationsCore()
 	assert.Nil(t, cfg)
-	assert.EqualError(t, err, "environment configuration: BEELZEBUB_LOGGING_DEBUG must be a boolean: strconv.ParseBool: parsing \"definitely-not-bool\": invalid syntax")
+	assert.EqualError(t, err, "environment configuration: GIDEON_LOGGING_DEBUG must be a boolean: strconv.ParseBool: parsing \"definitely-not-bool\": invalid syntax")
 }
 
 func TestReadConfigurationsServicesFromEnv(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"ssh","address":":2222","serverVersion":"OpenSSH","serverName":"ubuntu","passwordRegex":"^root$","deadlineTimeoutSeconds":60}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"ssh","address":":2222","serverVersion":"OpenSSH","serverName":"ubuntu","passwordRegex":"^root$","deadlineTimeoutSeconds":60}]`)
 
 	configurationsParser := Init("", "")
 
@@ -748,20 +748,20 @@ func TestReadConfigurationsServicesFromEnv(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesFromEnvInvalidJSON(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `{invalid}`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `{invalid}`)
 
 	configurationsParser := Init("", "")
 
 	services, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, services)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid BEELZEBUB_SERVICES_CONFIG")
+	assert.Contains(t, err.Error(), "invalid GIDEON_SERVICES_CONFIG")
 }
 
 func TestReadConfigurationsServicesFromEnvRejectsTrailingDataAndNull(t *testing.T) {
 	for _, value := range []string{`[] {"unexpected":true}`, `[null]`, `null`} {
 		t.Run(value, func(t *testing.T) {
-			t.Setenv("BEELZEBUB_SERVICES_CONFIG", value)
+			t.Setenv("GIDEON_SERVICES_CONFIG", value)
 			services, err := Init("", "").ReadConfigurationsServices()
 			assert.Error(t, err)
 			assert.Nil(t, services)
@@ -842,7 +842,7 @@ func TestYAMLRequiredArraysNullStrictAndLenient(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesFromEnvInvalidRateLimit(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"protocol":"ssh","address":":2222","plugin":{"rateLimitEnabled":true,"rateLimitRequests":0,"rateLimitWindowSeconds":0}}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"protocol":"ssh","address":":2222","plugin":{"rateLimitEnabled":true,"rateLimitRequests":0,"rateLimitWindowSeconds":0}}]`)
 
 	configurationsParser := Init("", "")
 
@@ -853,10 +853,10 @@ func TestReadConfigurationsServicesFromEnvInvalidRateLimit(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesFileFallbackWhenEnvAbsent(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirValid
 
 	services, err := configurationsParser.ReadConfigurationsServices()
@@ -866,8 +866,8 @@ func TestReadConfigurationsServicesFileFallbackWhenEnvAbsent(t *testing.T) {
 }
 
 func TestReadConfigurationsCoreEnvLoggingFields(t *testing.T) {
-	t.Setenv("BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER", "true")
-	t.Setenv("BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP", "true")
+	t.Setenv("GIDEON_LOGGING_DEBUG_REPORT_CALLER", "true")
+	t.Setenv("GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP", "true")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesConfigurationsCore
@@ -879,7 +879,7 @@ func TestReadConfigurationsCoreEnvLoggingFields(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesDirectoryNotFound(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "nonexistent-dir")
 	configurationsParser.gelAllFilesNameByDirNameDependency = func(dirPath string) ([]string, error) {
@@ -896,14 +896,14 @@ func TestReadConfigurationsServicesDirectoryNotFound(t *testing.T) {
 func TestReadConfigurationsServicesFromEnvInvalidRegex(t *testing.T) {
 	// Use the Go field JSON tag "regex" so that json.Unmarshal stores the value
 	// as a plain string and leaves regex compilation to CompileCommandRegex.
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"protocol":"ssh","address":":22","commands":[{"regex":"[invalid"}]}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"protocol":"ssh","address":":22","commands":[{"regex":"[invalid"}]}]`)
 
 	configurationsParser := Init("", "")
 
 	services, err := configurationsParser.ReadConfigurationsServices()
 	assert.Nil(t, services)
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid regex in BEELZEBUB_SERVICES_CONFIG")
+	assert.Contains(t, err.Error(), "invalid regex in GIDEON_SERVICES_CONFIG")
 }
 
 func mockReadfilebytesWithRateLimitEnabled(filePath string) ([]byte, error) {
@@ -919,7 +919,7 @@ plugin:
 }
 
 func TestReadConfigurationsServicesRateLimitValidation(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesWithRateLimitEnabled
@@ -932,7 +932,7 @@ func TestReadConfigurationsServicesRateLimitValidation(t *testing.T) {
 }
 
 func TestHashCode(t *testing.T) {
-	conf := BeelzebubServiceConfiguration{
+	conf := GideonServiceConfiguration{
 		Protocol: "http",
 		Address:  ":8080",
 	}
@@ -947,7 +947,7 @@ func TestHashCode(t *testing.T) {
 	assert.Equal(t, hash, hash2)
 
 	// Different config produces different hash
-	conf2 := BeelzebubServiceConfiguration{
+	conf2 := GideonServiceConfiguration{
 		Protocol: "ssh",
 		Address:  ":22",
 	}
@@ -1023,7 +1023,7 @@ func TestCompileTrustedProxies(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := BeelzebubServiceConfiguration{TrustedProxies: tt.entries}
+			c := GideonServiceConfiguration{TrustedProxies: tt.entries}
 			err := c.CompileTrustedProxies()
 			if tt.expectErr {
 				assert.Error(t, err)
@@ -1097,7 +1097,7 @@ func TestReadConfigurationsServicesRejectsInvalidTrustedProxies(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesFromEnvParsesTrustedProxies(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"http","address":":80","TrustedProxies":["172.16.0.0/12"]}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"http","address":":80","TrustedProxies":["172.16.0.0/12"]}]`)
 
 	configurationsParser := Init("", "")
 
@@ -1109,7 +1109,7 @@ func TestReadConfigurationsServicesFromEnvParsesTrustedProxies(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesFromEnvRejectsInvalidTrustedProxies(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"http","address":":80","TrustedProxies":["bogus"]}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"http","address":":80","TrustedProxies":["bogus"]}]`)
 
 	configurationsParser := Init("", "")
 
@@ -1131,7 +1131,7 @@ commands:
 }
 
 func TestReadConfigurationsServicesInvalidRegex(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesWithInvalidRegex
@@ -1154,7 +1154,7 @@ func mockReadDirMultipleFiles(dirPath string) ([]string, error) {
 func mockReadFileBytesForValidation(filePath string) ([]byte, error) {
 	switch filePath {
 	case "valid.yaml":
-		return mockReadfilebytesBeelzebubServiceConfiguration(filePath)
+		return mockReadfilebytesGideonServiceConfiguration(filePath)
 	case "invalid-yaml.yaml":
 		return []byte(`{{}`), nil
 	case "invalid-regex.yaml":
@@ -1171,10 +1171,10 @@ commands:
 }
 
 func TestReadConfigurationsServicesFilenameIsSet(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirWithFilename
 
 	services, err := configurationsParser.ReadConfigurationsServices()
@@ -1184,10 +1184,10 @@ func TestReadConfigurationsServicesFilenameIsSet(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationNoErrors(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
-	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesBeelzebubServiceConfiguration
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesGideonServiceConfiguration
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirWithFilename
 
 	services, issues, err := configurationsParser.ReadConfigurationsServicesForValidation()
@@ -1198,7 +1198,7 @@ func TestReadConfigurationsServicesForValidationNoErrors(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationWithErrors(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadFileBytesForValidation
@@ -1216,7 +1216,7 @@ func TestReadConfigurationsServicesForValidationWithErrors(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationFromEnv(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"ssh","address":":2222"}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"ssh","address":":2222"}]`)
 
 	configurationsParser := Init("", "")
 
@@ -1224,12 +1224,12 @@ func TestReadConfigurationsServicesForValidationFromEnv(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Len(t, services, 1)
 	assert.Empty(t, issues)
-	assert.Equal(t, "<env:BEELZEBUB_SERVICES_CONFIG>[0]", services[0].Filename)
+	assert.Equal(t, "<env:GIDEON_SERVICES_CONFIG>[0]", services[0].Filename)
 	assert.Equal(t, "ssh", services[0].Protocol)
 }
 
 func TestReadConfigurationsServicesForValidationWithRateLimitError(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = func(filePath string) ([]byte, error) {
@@ -1256,7 +1256,7 @@ plugin:
 }
 
 func TestReadConfigurationsServicesForValidationFromEnvInvalidJSON(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `{invalid}`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `{invalid}`)
 
 	configurationsParser := Init("", "")
 
@@ -1264,11 +1264,11 @@ func TestReadConfigurationsServicesForValidationFromEnvInvalidJSON(t *testing.T)
 	assert.Error(t, err)
 	assert.Nil(t, services)
 	assert.Nil(t, issues)
-	assert.Contains(t, err.Error(), "invalid BEELZEBUB_SERVICES_CONFIG")
+	assert.Contains(t, err.Error(), "invalid GIDEON_SERVICES_CONFIG")
 }
 
 func TestReadConfigurationsServicesForValidationDirError(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.gelAllFilesNameByDirNameDependency = mockReadDirError
@@ -1281,7 +1281,7 @@ func TestReadConfigurationsServicesForValidationDirError(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationDirNotFound(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.gelAllFilesNameByDirNameDependency = func(dirPath string) ([]string, error) {
@@ -1295,7 +1295,7 @@ func TestReadConfigurationsServicesForValidationDirNotFound(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationFileReadError(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesError
@@ -1310,7 +1310,7 @@ func TestReadConfigurationsServicesForValidationFileReadError(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationFromEnvRateLimitError(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"protocol":"ssh","address":":2222","plugin":{"rateLimitEnabled":true,"rateLimitRequests":0,"rateLimitWindowSeconds":0}}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"protocol":"ssh","address":":2222","plugin":{"rateLimitEnabled":true,"rateLimitRequests":0,"rateLimitWindowSeconds":0}}]`)
 
 	configurationsParser := Init("", "")
 
@@ -1320,11 +1320,11 @@ func TestReadConfigurationsServicesForValidationFromEnvRateLimitError(t *testing
 	assert.Len(t, issues, 1)
 	assert.Equal(t, LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Message, "invalid rate limiting config")
-	assert.Equal(t, "<env:BEELZEBUB_SERVICES_CONFIG>[0]", issues[0].Filename)
+	assert.Equal(t, "<env:GIDEON_SERVICES_CONFIG>[0]", issues[0].Filename)
 }
 
 func TestReadConfigurationsServicesForValidationFromEnvInvalidRegex(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"protocol":"ssh","address":":22","commands":[{"regex":"[invalid"}]}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"protocol":"ssh","address":":22","commands":[{"regex":"[invalid"}]}]`)
 
 	configurationsParser := Init("", "")
 
@@ -1334,11 +1334,11 @@ func TestReadConfigurationsServicesForValidationFromEnvInvalidRegex(t *testing.T
 	assert.Len(t, issues, 1)
 	assert.Equal(t, LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Message, "invalid regex")
-	assert.Equal(t, "<env:BEELZEBUB_SERVICES_CONFIG>[0]", issues[0].Filename)
+	assert.Equal(t, "<env:GIDEON_SERVICES_CONFIG>[0]", issues[0].Filename)
 }
 
 func TestReadConfigurationsServicesStrictFileReadError(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesError
@@ -1351,7 +1351,7 @@ func TestReadConfigurationsServicesStrictFileReadError(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesStrictYamlError(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesFormatError
@@ -1363,7 +1363,7 @@ func TestReadConfigurationsServicesStrictYamlError(t *testing.T) {
 }
 
 func TestReadConfigurationsServicesForValidationInvalidTrustedProxies(t *testing.T) {
-	os.Unsetenv("BEELZEBUB_SERVICES_CONFIG")
+	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesWithInvalidTrustedProxies
@@ -1379,7 +1379,7 @@ func TestReadConfigurationsServicesForValidationInvalidTrustedProxies(t *testing
 }
 
 func TestReadConfigurationsServicesForValidationFromEnvInvalidTrustedProxies(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"http","address":":80","TrustedProxies":["bogus"]}]`)
+	t.Setenv("GIDEON_SERVICES_CONFIG", `[{"apiVersion":"v1","protocol":"http","address":":80","TrustedProxies":["bogus"]}]`)
 
 	configurationsParser := Init("", "")
 
@@ -1389,5 +1389,5 @@ func TestReadConfigurationsServicesForValidationFromEnvInvalidTrustedProxies(t *
 	assert.Len(t, issues, 1)
 	assert.Equal(t, LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Message, "invalid trustedProxies entry")
-	assert.Equal(t, "<env:BEELZEBUB_SERVICES_CONFIG>[0]", issues[0].Filename)
+	assert.Equal(t, "<env:GIDEON_SERVICES_CONFIG>[0]", issues[0].Filename)
 }

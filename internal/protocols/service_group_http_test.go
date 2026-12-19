@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
@@ -40,12 +40,12 @@ func TestServiceGroup_RetryPending_realPortFreed(t *testing.T) {
 	)
 	t.Cleanup(func() { _ = strategy.StopAll(t.Context()) })
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "http",
 		Address:  addr,
 		Commands: []parser.Command{{Regex: regexp.MustCompile("^/$"), StatusCode: http.StatusOK, Handler: "ok"}},
 	}
-	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{cfg})
+	started, err := sg.InitServices([]parser.GideonServiceConfiguration{cfg})
 	require.NoError(t, err)
 	require.Zero(t, started)
 

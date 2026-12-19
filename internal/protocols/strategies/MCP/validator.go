@@ -3,7 +3,7 @@ package MCP
 import (
 	"fmt"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 type MCPValidator struct{}
@@ -12,7 +12,7 @@ func (v *MCPValidator) Name() string {
 	return "mcp"
 }
 
-func (v *MCPValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *MCPValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if config.Protocol != "mcp" {
 		return nil
 	}

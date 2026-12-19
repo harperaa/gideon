@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
 
 const root = resolve(new URL('../dist', import.meta.url).pathname);
-const siteOrigin = new URL(process.env.SITE_URL || 'https://docs.beelzebub.ai').origin;
+const siteOrigin = new URL(process.env.SITE_URL || 'https://harperaa.github.io/gideon').origin;
 const failures = [];
 
 async function walk(dir) {
@@ -48,7 +48,7 @@ for (const file of await walk(root)) {
 }
 
 const firstService = await readFile(join(root, 'getting-started', 'first-service', 'index.html'), 'utf8');
-if (!firstService.includes('https://github.com/beelzebub-labs/beelzebub/blob/main/docs/content/docs/getting-started/first-service.mdx')) {
+if (!firstService.includes('https://github.com/harperaa/gideon/blob/main/docs/content/docs/getting-started/first-service.mdx')) {
   failures.push('first service page -> invalid or missing Edit on GitHub link');
 }
 if (!firstService.includes('href="/examples/http-lab.yaml"')) failures.push('first service page -> missing maintained example download');
@@ -59,14 +59,6 @@ if (!architecture.includes('class="runtime-architecture not-prose"')) {
 }
 if (architecture.includes('Rendering diagram') || architecture.includes('data-mermaid-chart')) {
   failures.push('runtime architecture page -> contains a client-rendered diagram placeholder');
-}
-
-const blueprint = await readFile(join(root, 'plugins', 'blueprint', 'index.html'), 'utf8');
-if (!blueprint.includes('href="https://github.com/beelzebub-labs/beelzebub-plugin-blueprint"')) {
-  failures.push('plugin blueprint page -> missing maintained repository link');
-}
-if (!blueprint.includes('id="beyond-beelzebub-runtime"')) {
-  failures.push('plugin blueprint page -> missing Beyond Beelzebub Runtime section');
 }
 
 // Language switching: a translated page, an English fallback page, and the alternates that connect them.

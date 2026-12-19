@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 // VNC Authentication (RFB security type 2) is a DES challenge-response scheme:
@@ -15,7 +15,7 @@ import (
 // the challenge/response pair lets the password be cracked offline.
 //
 // This wire-plugin demonstrates the WirePlugin seam on a non-Windows binary
-// protocol already shipped with beelzebub (configurations/services/tcp-5900-vnc.yaml):
+// protocol already shipped with gideon (configurations/services/tcp-5900-vnc.yaml):
 //   - On the "vnc_challenge" exchange it stores the 16-byte challenge the
 //     random patch just generated (keyed by session).
 //   - On the "vnc_auth_response" exchange it pairs the client's 16-byte response
@@ -40,7 +40,7 @@ func (*vncWirePlugin) Metadata() plugin.Metadata {
 	return plugin.Metadata{
 		Name:        "vnc",
 		Version:     "1.0.0",
-		Author:      "Beelzebub Labs",
+		Author:      "Gideon Labs",
 		Description: "Captures RFB VNC challenge-response material from TCP exchanges.",
 	}
 }

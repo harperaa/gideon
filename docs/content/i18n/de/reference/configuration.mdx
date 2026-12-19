@@ -3,7 +3,7 @@ title: Dienstkonfiguration
 description: Referenz der Core- und dienstspezifischen YAML-Felder in API-Version v1.
 ---
 
-Beelzebub liest eine Core-YAML-Datei sowie entweder ein Verzeichnis mit Dienst-YAML-Dateien oder das JSON-Array aus `BEELZEBUB_SERVICES_CONFIG`. Unbekannte Schlüssel in Diensten werden abgelehnt. Umgebungsvariablen überschreiben nach dem YAML-Parsing nicht leere Core-Werte.
+Gideon liest eine Core-YAML-Datei sowie entweder ein Verzeichnis mit Dienst-YAML-Dateien oder das JSON-Array aus `GIDEON_SERVICES_CONFIG`. Unbekannte Schlüssel in Diensten werden abgelehnt. Umgebungsvariablen überschreiben nach dem YAML-Parsing nicht leere Core-Werte.
 
 ## Core-Konfiguration [#core-configuration]
 
@@ -20,25 +20,25 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `prometheus.enabled` | Boolean | `false` | Den Metrik-Listener starten; bei false oder fehlendem Wert wird kein Metrik-Port gebunden |
 | `prometheus.path` | String | `/metrics` | HTTP-Pfad für Metriken, wenn aktiviert |
 | `prometheus.port` | String | `:2112` | Listen-Adresse für Metriken |
-| `beelzebub-cloud.enabled` | Boolean | `false` | Reporting an Beelzebub Cloud aktivieren |
-| `beelzebub-cloud.uri` | String | leer | Cloud-Endpunkt |
-| `beelzebub-cloud.auth-token` | String | leer | Cloud-Zugangsdaten; bevorzugen Sie ein Secret aus der Umgebung |
-| `beelzebub-cloud.pollingIntervalSeconds` | Integer | `15` | Sekunden zwischen Abfragen der Cloud-Konfiguration; Werte kleiner oder gleich null verwenden den Standardwert |
-| `mcp-deploy.enabled` | Boolean | `false` | Das nur für Betreiber bestimmte MCP-Tool `beelzebub:deploy` aktivieren; erfordert `mcp-deploy.auth-token` |
-| `mcp-deploy.auth-token` | String | leer | Token, das jeder `beelzebub:deploy`-Aufruf als `auth_token` senden muss; bevorzugen Sie ein Secret aus der Umgebung |
+| `gideon-cloud.enabled` | Boolean | `false` | Reporting an Gideon Cloud aktivieren |
+| `gideon-cloud.uri` | String | leer | Cloud-Endpunkt |
+| `gideon-cloud.auth-token` | String | leer | Cloud-Zugangsdaten; bevorzugen Sie ein Secret aus der Umgebung |
+| `gideon-cloud.pollingIntervalSeconds` | Integer | `15` | Sekunden zwischen Abfragen der Cloud-Konfiguration; Werte kleiner oder gleich null verwenden den Standardwert |
+| `mcp-deploy.enabled` | Boolean | `false` | Das nur für Betreiber bestimmte MCP-Tool `gideon:deploy` aktivieren; erfordert `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | String | leer | Token, das jeder `gideon:deploy`-Aufruf als `auth_token` senden muss; bevorzugen Sie ein Secret aus der Umgebung |
 
 ### Runtime-Deploy-Tool [#runtime-deploy-tool]
 
-`beelzebub:deploy` startet einen neuen Dienst aus einer YAML-Konfiguration, ohne die Runtime neu zu starten. Es ist eine Funktion für Betreiber: Wer es aufrufen kann, kann Listener auf dem Host öffnen. Es ist standardmäßig deaktiviert und in den mitgelieferten Decoys nie deklariert.
+`gideon:deploy` startet einen neuen Dienst aus einer YAML-Konfiguration, ohne die Runtime neu zu starten. Es ist eine Funktion für Betreiber: Wer es aufrufen kann, kann Listener auf dem Host öffnen. Es ist standardmäßig deaktiviert und in den mitgelieferten Decoys nie deklariert.
 
-Um es zu verwenden, setzen Sie `core.mcp-deploy.enabled: true` und ein langes, zufälliges `auth-token` (oder `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`) und deklarieren Sie das Tool dann nur auf einem MCP-Dienst, der an eine Management-Adresse gebunden ist, niemals auf einem aus dem Internet erreichbaren Decoy:
+Um es zu verwenden, setzen Sie `core.mcp-deploy.enabled: true` und ein langes, zufälliges `auth-token` (oder `GIDEON_MCP_DEPLOY_ENABLED` / `GIDEON_MCP_DEPLOY_AUTH_TOKEN`) und deklarieren Sie das Tool dann nur auf einem MCP-Dienst, der an eine Management-Adresse gebunden ist, niemals auf einem aus dem Internet erreichbaren Decoy:
 
 ```yaml
 protocol: "mcp"
 address: "127.0.0.1:8001"
-description: "Beelzebub management"
+description: "Gideon management"
 tools:
-  - name: "beelzebub:deploy"
+  - name: "gideon:deploy"
     description: "Deploy a honeypot service at runtime"
     params:
       - name: "config_yaml"

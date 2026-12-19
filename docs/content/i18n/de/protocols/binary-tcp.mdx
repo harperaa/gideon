@@ -3,7 +3,7 @@ title: Binary-TCP-Framework
 description: Anwendungsnachrichten in Frames fassen, Bytes erhalten, Protokollzustände wechseln, auf TLS upgraden und Exchanges mit Wire-Plugins erweitern.
 ---
 
-Binärprotokolle können einzelne TCP-Reads nicht gefahrlos als vollständige Requests behandeln. Das TCP-Framework von Beelzebub setzt zunächst einen größenbegrenzten Anwendungs-Frame wieder zusammen und führt erst dann das byteerhaltende Command-Matching und die Antworterzeugung durch. Bytes, die über den aktuellen Frame hinaus gelesen wurden, bleiben für den nächsten Exchange erhalten.
+Binärprotokolle können einzelne TCP-Reads nicht gefahrlos als vollständige Requests behandeln. Das TCP-Framework von Gideon setzt zunächst einen größenbegrenzten Anwendungs-Frame wieder zusammen und führt erst dann das byteerhaltende Command-Matching und die Antworterzeugung durch. Bytes, die über den aktuellen Frame hinaus gelesen wurden, bleiben für den nächsten Exchange erhalten.
 
 <BinaryTcpFlow />
 
@@ -73,7 +73,7 @@ Ein generischer Patch außerhalb des gültigen Bereichs wird übersprungen und p
 
 ## Eine Verbindung auf TLS upgraden [#upgrade-a-connection-to-tls]
 
-Setzen Sie `tlsUpgrade: true` auf dem Klartext-Command, das einem protokollgesteuerten TLS-Handshake vorausgeht. Zuerst wird die Antwort geschrieben, anschließend führt Beelzebub einen serverseitigen Handshake mit TLS 1.2 oder neuer durch.
+Setzen Sie `tlsUpgrade: true` auf dem Klartext-Command, das einem protokollgesteuerten TLS-Handshake vorausgeht. Zuerst wird die Antwort geschrieben, anschließend führt Gideon einen serverseitigen Handshake mit TLS 1.2 oder neuer durch.
 
 ```yaml
 - name: "start_tls"

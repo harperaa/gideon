@@ -10,7 +10,7 @@ description: スキーマエラー、手続き的なチェック、警告、CI �
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 エラーがある場合、ランタイムを起動することは安全ではありません。警告は必ずしも起動を妨げませんが、タイムアウト、インラインのシークレット、フォールバックの欠如、不正な形式のヘッダー、ハンドラーのないルートについて確認する必要があります。

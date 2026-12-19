@@ -14,8 +14,8 @@ description: 在已获授权的实验环境中，使用 Docker 启动仓库自�
 ## 运行 [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ cd beelzebub
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus 默认处于禁用状态，Compose 文件也不会发布其端口。如需采集指标，请按照[可观测性配置](../../operations/observability)进行设置，然后查询 `http://localhost:2112/metrics`。

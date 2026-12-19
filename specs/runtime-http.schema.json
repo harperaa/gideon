@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://beelzebub-labs.github.io/specs/runtime-http.schema.json",
-  "title": "Beelzebub HTTP Honeypot Configuration",
+  "$id": "https://harperaa.github.io/gideon/specs/runtime-http.schema.json",
+  "title": "Gideon HTTP Honeypot Configuration",
   "allOf": [
     {
       "$ref": "runtime-config.schema.json"

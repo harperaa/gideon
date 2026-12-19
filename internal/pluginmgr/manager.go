@@ -223,7 +223,7 @@ func (m *Manager) List() ([]LockedPlugin, error) {
 
 // ModeFileName records how this checkout is deployed ("local" or "docker"),
 // written by install.sh so `plugin install` can apply changes the right way.
-const ModeFileName = ".beelzebub-mode"
+const ModeFileName = ".gideon-mode"
 
 // installMode returns the recorded deploy mode, defaulting to "local".
 func (m *Manager) installMode() string {
@@ -237,10 +237,10 @@ func (m *Manager) installMode() string {
 	return "local"
 }
 
-// Build compiles the beelzebub binary so freshly installed plugins are compiled
+// Build compiles the gideon binary so freshly installed plugins are compiled
 // in. It is the same `go build` the Makefile runs (without version stamping).
 func (m *Manager) Build(ctx context.Context) error {
-	if _, err := m.run(ctx, m.moduleRoot, "go", "build", "-o", "beelzebub", "."); err != nil {
+	if _, err := m.run(ctx, m.moduleRoot, "go", "build", "-o", "gideon", "."); err != nil {
 		return fmt.Errorf("go build: %w", err)
 	}
 	return nil
@@ -390,7 +390,7 @@ func findModuleRoot(start string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no go.mod found above %s (run inside the beelzebub source tree)", start)
+			return "", fmt.Errorf("no go.mod found above %s (run inside the gideon source tree)", start)
 		}
 		dir = parent
 	}

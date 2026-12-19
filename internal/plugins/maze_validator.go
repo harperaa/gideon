@@ -1,7 +1,7 @@
 package plugins
 
 import (
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 type MazePluginValidator struct{}
@@ -10,7 +10,7 @@ func (v *MazePluginValidator) Name() string {
 	return MazePluginName
 }
 
-func (v *MazePluginValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *MazePluginValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if !usesPlugin(config, MazePluginName) {
 		return nil
 	}

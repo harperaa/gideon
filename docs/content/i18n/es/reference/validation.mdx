@@ -10,7 +10,7 @@ La validación de TCP binario verifica además los límites del entramado, exige
 ```bash
 make validate-specs
 make validate-all
-beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
 Los errores hacen que no sea seguro iniciar el runtime. Las advertencias no detienen necesariamente el arranque, pero deben revisarse por si hay tiempos de espera, secretos en línea, alternativas ausentes, cabeceras mal formadas y rutas sin handler.

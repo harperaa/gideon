@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -42,7 +42,7 @@ func TestMCPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
 	wait := expectLog(t, "Failed to start MCP server")
 
 	strategy := &MCPStrategy{}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "mcp"}, &mockTracer{}))
+	require.NoError(t, strategy.Init(parser.GideonServiceConfiguration{Address: "127.0.0.1:0", Protocol: "mcp"}, &mockTracer{}))
 	wait()
 	require.NoError(t, strategy.StopAll(context.Background()))
 }
@@ -67,7 +67,7 @@ func TestMCPStrategy_Stop_ListenerCloseError(t *testing.T) {
 		servers:   map[string]*mcpService{"a": unstartedMCPServer()},
 		listeners: map[string]net.Listener{"a": &failOnCloseListener{Listener: l, closeErr: errors.New("close error")}},
 	}
-	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "a"})
+	err = strategy.Stop(parser.GideonServiceConfiguration{Address: "a"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "close error")
 	assert.Empty(t, strategy.servers, "a failed close still forgets the server")

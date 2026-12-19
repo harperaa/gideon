@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 // llmPlugin is the registry adapter for LLMHoneypot.
@@ -17,7 +17,7 @@ func (l *llmPlugin) Metadata() plugin.Metadata {
 		Name:        LLMPluginName,
 		Description: "LLM-powered response generator — emulates realistic system behaviour via OpenAI or Ollama",
 		Version:     "1.0.0",
-		Author:      "beelzebub",
+		Author:      "gideon",
 	}
 }
 

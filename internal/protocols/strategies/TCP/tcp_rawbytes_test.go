@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -40,7 +40,7 @@ func TestHandleTCPConnection_NonUTF8_PopulatesCommandRaw(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{
@@ -88,7 +88,7 @@ func TestHandleTCPConnection_ASCII_LeavesCommandRawEmpty(t *testing.T) {
 	defer client.Close()
 
 	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{

@@ -18,7 +18,7 @@ description: Выберите режим развёртывания, подхо�
 ```bash
 go run . plugin install --no-build
 make build
-./beelzebub run
+./gideon run
 ```
 
 Для локального режима требуются Go 1.25.9, Git и Make. Примеры по умолчанию используют привилегированные порты; запускайте от имени надлежащим образом изолированного пользователя или выберите набор сервисов на непривилегированных портах.
@@ -27,24 +27,20 @@ make build
 
 ```bash
 docker compose up -d --build
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
-Compose собирает объявленные плагины внутри образа и монтирует `configurations/` и `state/`. Для приватных источников плагинов передайте `BEELZEBUB_GITHUB_TOKEN` через окружение сборки.
+Compose собирает объявленные плагины внутри образа и монтирует `configurations/` и `state/`. Для приватных источников плагинов передайте `GIDEON_GITHUB_TOKEN` через окружение сборки.
 
 ## Helm [#helm]
 
 ```bash
-helm install beelzebub ./beelzebub-chart
-helm upgrade beelzebub ./beelzebub-chart
+helm install gideon ./gideon-chart
+helm upgrade gideon ./gideon-chart
 ```
 
 Прежде чем публиковать сервис, проверьте и переопределите значения chart. Chart монтирует в pod одну конфигурацию ядра и одну конфигурацию сервиса; порт его service должен совпадать с адресом, указанным в конфигурации сервиса.
 
 ## Обновления [#upgrades]
 
-В контролируемых окружениях фиксируйте Git-ревизии, теги Docker-образов, теги образов в Helm и ref-ы плагинов. Перед переключением трафика на новый runtime выполните `beelzebub validate` и smoke-тест.
-
-## За пределами Beelzebub Runtime [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />
+В контролируемых окружениях фиксируйте Git-ревизии, теги Docker-образов, теги образов в Helm и ref-ы плагинов. Перед переключением трафика на новый runtime выполните `gideon validate` и smoke-тест.

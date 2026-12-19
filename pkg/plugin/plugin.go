@@ -1,10 +1,10 @@
-// Package plugin defines the public SDK for beelzebub plugins.
+// Package plugin defines the public SDK for gideon plugins.
 //
 // External plugins implement one of the interfaces below and register
 // themselves via Register() inside their package init() function.
 // The main binary then loads them via a blank import:
 //
-//	import _ "github.com/someone/beelzebub-myplugin"
+//	import _ "github.com/someone/gideon-myplugin"
 package plugin
 
 import (
@@ -50,7 +50,7 @@ type ServicePlugin interface {
 }
 
 // WirePlugin observes and may rewrite one matched TCP request/response
-// exchange. Wire plugins are compiled into Beelzebub and registered through
+// exchange. Wire plugins are compiled into Gideon and registered through
 // Register, exactly like CommandPlugin and HTTPPlugin implementations.
 //
 // Implementations may be called concurrently for different connections and

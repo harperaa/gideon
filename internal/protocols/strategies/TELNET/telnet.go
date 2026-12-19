@@ -13,11 +13,11 @@ import (
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/historystore"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 const (
@@ -55,7 +55,7 @@ const handlerGrace = 100 * time.Millisecond
 
 var listenTCP = net.Listen
 
-func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (telnetStrategy *TelnetStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	if oldListener, ok := telnetStrategy.listeners[servConf.Address]; ok {
 		oldListener.Close()
 		if oldWg, ok := telnetStrategy.listenerWgs[servConf.Address]; ok {
@@ -207,7 +207,7 @@ func (telnetStrategy *TelnetStrategy) closeActiveConns() []error {
 	return errs
 }
 
-func (telnetStrategy *TelnetStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (telnetStrategy *TelnetStrategy) Stop(servConf parser.GideonServiceConfiguration) error {
 	listener, ok := telnetStrategy.listeners[servConf.Address]
 	if !ok {
 		return nil
@@ -229,7 +229,7 @@ func (telnetStrategy *TelnetStrategy) Stop(servConf parser.BeelzebubServiceConfi
 	return nil
 }
 
-func handleTelnetConnection(conn net.Conn, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, telnetStrategy *TelnetStrategy) {
+func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, telnetStrategy *TelnetStrategy) {
 	defer conn.Close()
 
 	host, port, _ := net.SplitHostPort(conn.RemoteAddr().String())
@@ -282,7 +282,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.BeelzebubServiceConfi
 
 	matched, err := regexp.MatchString(servConf.PasswordRegex, password)
 	if err != nil {
-		log.Errorf("error regex: %s, %s", servConf.PasswordRegex, err.Error())
+		log.Errorf("error compiling password regex: %v", err)
 		conn.Write([]byte("Login incorrect\r\n"))
 		return
 	}

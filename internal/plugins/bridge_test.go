@@ -3,8 +3,8 @@ package plugins
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -60,7 +60,7 @@ func TestMessagesToPlugin_RoundTrip(t *testing.T) {
 }
 
 func TestConfigFromServiceConf(t *testing.T) {
-	servConf := parser.BeelzebubServiceConfiguration{
+	servConf := parser.GideonServiceConfiguration{
 		ServerVersion: "Apache/2.4.41",
 		ServerName:    "test-server",
 		Plugin: parser.Plugin{
@@ -98,7 +98,7 @@ func TestConfigFromServiceConf(t *testing.T) {
 }
 
 func TestConfigFromServiceConf_Defaults(t *testing.T) {
-	cfg := ConfigFromServiceConf(parser.BeelzebubServiceConfiguration{})
+	cfg := ConfigFromServiceConf(parser.GideonServiceConfiguration{})
 
 	assert.Equal(t, "", cfg.LLMProvider)
 	assert.Equal(t, "", cfg.LLMModel)

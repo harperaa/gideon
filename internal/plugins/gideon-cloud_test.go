@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/jarcoal/httpmock"
 	log "github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
@@ -26,9 +26,9 @@ func validSSHConfig(address string) string {
 }
 
 func TestBuildSendEventFailValidation(t *testing.T) {
-	beelzebubCloud := InitBeelzebubCloud("", "", nil, 0, nil)
+	gideonCloud := InitGideonCloud("", "", nil, 0, nil)
 
-	_, err := beelzebubCloud.SendEvent(tracer.Event{})
+	_, err := gideonCloud.SendEvent(tracer.Event{})
 
 	assert.Equal(t, "authToken is empty", err.Error())
 }
@@ -51,11 +51,11 @@ func TestBuildSendEventWithResults(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	//When
-	result, err := beelzebubCloud.SendEvent(tracer.Event{})
+	result, err := gideonCloud.SendEvent(tracer.Event{})
 
 	//Then
 	assert.Equal(t, true, result)
@@ -76,11 +76,11 @@ func TestBuildSendEventErro(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	//When
-	result, _ := beelzebubCloud.SendEvent(tracer.Event{})
+	result, _ := gideonCloud.SendEvent(tracer.Event{})
 
 	//Then
 	assert.Equal(t, false, result)
@@ -110,14 +110,14 @@ func TestGetHoneypotsConfigurationsWithResults(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	//When
-	result, configurationsHash, err := beelzebubCloud.GetHoneypotsConfigurations()
+	result, configurationsHash, err := gideonCloud.GetHoneypotsConfigurations()
 
 	//Then
-	assert.Equal(t, &[]parser.BeelzebubServiceConfiguration{
+	assert.Equal(t, &[]parser.GideonServiceConfiguration{
 		{
 			ApiVersion:  "v1",
 			Protocol:    "ssh",
@@ -148,10 +148,10 @@ func TestGetHoneypotsConfigurationsWithResults(t *testing.T) {
 
 func TestGetHoneypotsConfigurationsWithErrorValidation(t *testing.T) {
 	//Given
-	beelzebubCloud := InitBeelzebubCloud("", "", nil, 0, nil)
+	gideonCloud := InitGideonCloud("", "", nil, 0, nil)
 
 	//When
-	result, _, err := beelzebubCloud.GetHoneypotsConfigurations()
+	result, _, err := gideonCloud.GetHoneypotsConfigurations()
 
 	//Then
 	assert.Nil(t, result)
@@ -172,11 +172,11 @@ func TestGetHoneypotsConfigurationsWithErrorAPI(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	//When
-	result, _, err := beelzebubCloud.GetHoneypotsConfigurations()
+	result, _, err := gideonCloud.GetHoneypotsConfigurations()
 
 	//Then
 	assert.Nil(t, result)
@@ -201,11 +201,11 @@ func TestGetHoneypotsConfigurationsWithErrorUnmarshal(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	//When
-	result, _, err := beelzebubCloud.GetHoneypotsConfigurations()
+	result, _, err := gideonCloud.GetHoneypotsConfigurations()
 
 	//Then
 	assert.Nil(t, result)
@@ -236,15 +236,15 @@ func TestGetHoneypotsConfigurationsWithErrorDeserializeYaml(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	//When
-	result, _, err := beelzebubCloud.GetHoneypotsConfigurations()
+	result, _, err := gideonCloud.GetHoneypotsConfigurations()
 
 	//Then
 	assert.Nil(t, result)
-	assert.Equal(t, "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `error` into parser.BeelzebubServiceConfiguration", err.Error())
+	assert.Equal(t, "yaml: unmarshal errors:\n  line 1: cannot unmarshal !!str `error` into parser.GideonServiceConfiguration", err.Error())
 }
 
 func TestCheckConfigurationsChanged_FirstCall(t *testing.T) {
@@ -267,10 +267,10 @@ func TestCheckConfigurationsChanged_FirstCall(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
-	_, newHash, changed, err := beelzebubCloud.checkConfigurationsChanged("")
+	_, newHash, changed, err := gideonCloud.checkConfigurationsChanged("")
 	assert.Nil(t, err)
 	assert.False(t, changed)
 	assert.NotEmpty(t, newHash)
@@ -301,15 +301,15 @@ func TestCheckConfigurationsChanged_ConfigsChanged(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
-	_, firstHash, changed, err := beelzebubCloud.checkConfigurationsChanged("")
+	_, firstHash, changed, err := gideonCloud.checkConfigurationsChanged("")
 	assert.Nil(t, err)
 	assert.False(t, changed)
 	assert.NotEmpty(t, firstHash)
 
-	_, secondHash, changed, err := beelzebubCloud.checkConfigurationsChanged(firstHash)
+	_, secondHash, changed, err := gideonCloud.checkConfigurationsChanged(firstHash)
 	assert.Nil(t, err)
 	assert.True(t, changed)
 	assert.NotEqual(t, firstHash, secondHash)
@@ -328,10 +328,10 @@ func TestCheckConfigurationsChanged_HTTPError(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
-	_, newHash, changed, err := beelzebubCloud.checkConfigurationsChanged("")
+	_, newHash, changed, err := gideonCloud.checkConfigurationsChanged("")
 	assert.NotNil(t, err)
 	assert.Empty(t, newHash)
 	assert.False(t, changed)
@@ -363,11 +363,11 @@ func TestVerifyConfigurationsChanged_StopsOnDone(t *testing.T) {
 
 	onChangeCalled := make(chan struct{}, 1)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", func(configs []parser.BeelzebubServiceConfiguration, hash string) error {
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", func(configs []parser.GideonServiceConfiguration, hash string) error {
 		onChangeCalled <- struct{}{}
 		return nil
 	}, 50*time.Millisecond, client)
-	beelzebubCloud.StartPolling("startup-hash", nil)
+	gideonCloud.StartPolling("startup-hash", nil)
 
 	select {
 	case <-onChangeCalled:
@@ -376,7 +376,7 @@ func TestVerifyConfigurationsChanged_StopsOnDone(t *testing.T) {
 		t.Fatal("timeout waiting for onChange callback")
 	}
 
-	beelzebubCloud.Stop()
+	gideonCloud.Stop()
 
 	// Verify the goroutine stops: no more callbacks after Stop()
 	time.Sleep(100 * time.Millisecond)
@@ -407,12 +407,12 @@ func TestVerifyConfigurationsChanged_RetriesHTTPError(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", func([]parser.BeelzebubServiceConfiguration, string) error {
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", func([]parser.GideonServiceConfiguration, string) error {
 		changed <- struct{}{}
 		return nil
 	}, 10*time.Millisecond, client)
-	defer beelzebubCloud.Stop()
-	beelzebubCloud.StartPolling("startup-hash", nil)
+	defer gideonCloud.Stop()
+	gideonCloud.StartPolling("startup-hash", nil)
 
 	select {
 	case <-changed:
@@ -441,7 +441,7 @@ func TestVerifyConfigurationsChanged_RetriesFailedCallback(t *testing.T) {
 		}})
 	})
 
-	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", func([]parser.BeelzebubServiceConfiguration, string) error {
+	cloud := InitGideonCloud("http://localhost:8081", "test-token", func([]parser.GideonServiceConfiguration, string) error {
 		callbackCount++
 		if callbackCount == 1 {
 			return errors.New("reload failed")
@@ -481,7 +481,7 @@ func TestGetHoneypotsConfigurations_ValidationIssuesDoNotBlock(t *testing.T) {
 		}})
 	})
 
-	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", nil, 0, client)
+	cloud := InitGideonCloud("http://localhost:8081", "test-token", nil, 0, client)
 	configs, _, err := cloud.GetHoneypotsConfigurations()
 	require.NoError(t, err)
 	require.Len(t, configs, 3)
@@ -514,7 +514,7 @@ func TestGetHoneypotsConfigurations_ValidationWarningOncePerChange(t *testing.T)
 		return n
 	}
 
-	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", nil, 0, client)
+	cloud := InitGideonCloud("http://localhost:8081", "test-token", nil, 0, client)
 	for i := 0; i < 3; i++ {
 		_, _, err := cloud.GetHoneypotsConfigurations()
 		require.NoError(t, err)
@@ -537,7 +537,7 @@ func TestGetHoneypotsConfigurations_InvalidYAMLStillFails(t *testing.T) {
 		return httpmock.NewJsonResponse(200, []HoneypotConfigResponseDTO{{Config: "protocol: [unclosed"}})
 	})
 
-	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", nil, 0, client)
+	cloud := InitGideonCloud("http://localhost:8081", "test-token", nil, 0, client)
 	_, _, err := cloud.GetHoneypotsConfigurations()
 	assert.Error(t, err)
 }
@@ -559,7 +559,7 @@ func TestVerifyConfigurationsChanged_DetectsEmptyToNonEmpty(t *testing.T) {
 	})
 
 	changed := make(chan struct{}, 1)
-	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", func([]parser.BeelzebubServiceConfiguration, string) error {
+	cloud := InitGideonCloud("http://localhost:8081", "test-token", func([]parser.GideonServiceConfiguration, string) error {
 		changed <- struct{}{}
 		return nil
 	}, 10*time.Millisecond, client)
@@ -593,16 +593,16 @@ func TestVerifyConfigurationsChanged_StopsOnContextAtTopOfLoop(t *testing.T) {
 		},
 	)
 
-	beelzebubCloud := InitBeelzebubCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
-	beelzebubCloud.client = client
+	gideonCloud := InitGideonCloud(uri, "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud.client = client
 
 	// Stop before verifyConfigurationsChanged starts.
 	// The goroutine hits the ctx.Done() check at the top of the first loop iteration.
-	beelzebubCloud.Stop()
+	gideonCloud.Stop()
 
 	done := make(chan error, 1)
 	go func() {
-		done <- beelzebubCloud.verifyConfigurationsChanged("", nil)
+		done <- gideonCloud.verifyConfigurationsChanged("", nil)
 	}()
 
 	select {
@@ -618,8 +618,8 @@ func TestMapToEventDTO_WithHeaders(t *testing.T) {
 		DateTime: "2025-05-01T16:18:13Z",
 		Headers:  `[Key: Content-Type, values: application/json]`,
 	}
-	beelzebubCloud := InitBeelzebubCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
-	eventDTO, err := beelzebubCloud.mapToEventDTO(event)
+	gideonCloud := InitGideonCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
+	eventDTO, err := gideonCloud.mapToEventDTO(event)
 
 	assert.Nil(t, err)
 	assert.NotEmpty(t, eventDTO.Headers)
@@ -643,19 +643,19 @@ func TestMapToEventDTO(t *testing.T) {
 		Client:          "ssh",
 		Cookies:         "qwerty",
 		UserAgent:       "qwerty",
-		HostHTTPRequest: "beelzebub-honeypot.com",
+		HostHTTPRequest: "gideon.example.com",
 		Body:            "qwerty",
 		HTTPMethod:      "GET",
 		RequestURI:      "/qwerty",
 		Description:     "qwerty",
 		SourceIp:        "1.1.1.1",
 		SourcePort:      "12345",
-		TLSServerName:   "beelzebub-honeypot.com",
+		TLSServerName:   "gideon.example.com",
 		Severity:        "high",
 		Metadata:        map[string]string{"credential": "captured"},
 	}
-	beelzebubCloud := InitBeelzebubCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
-	eventDTO, err := beelzebubCloud.mapToEventDTO(event)
+	gideonCloud := InitGideonCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
+	eventDTO, err := gideonCloud.mapToEventDTO(event)
 	assert.Nil(t, err)
 
 	assert.Equal(t, EventDTO{
@@ -674,48 +674,48 @@ func TestMapToEventDTO(t *testing.T) {
 		Client:          "ssh",
 		Cookies:         "qwerty",
 		UserAgent:       "qwerty",
-		HostHTTPRequest: "beelzebub-honeypot.com",
+		HostHTTPRequest: "gideon.example.com",
 		Body:            "qwerty",
 		HTTPMethod:      "GET",
 		RequestURI:      "/qwerty",
 		Description:     "qwerty",
 		SourceIp:        "1.1.1.1",
 		SourcePort:      "12345",
-		TLSServerName:   "beelzebub-honeypot.com",
+		TLSServerName:   "gideon.example.com",
 		Severity:        "high",
 		Metadata:        map[string]string{"credential": "captured"},
 	}, eventDTO)
 }
 
 func TestEventDTOSeverityJSON(t *testing.T) {
-	beelzebubCloud := InitBeelzebubCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
+	gideonCloud := InitGideonCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
 
-	unclassified, err := beelzebubCloud.mapToEventDTO(tracer.Event{Protocol: "HTTP"})
+	unclassified, err := gideonCloud.mapToEventDTO(tracer.Event{Protocol: "HTTP"})
 	require.NoError(t, err)
 	body, err := json.Marshal(unclassified)
 	require.NoError(t, err)
 	assert.NotContains(t, string(body), `"Severity"`, "events without severity keep their previous shape")
 
-	classified, err := beelzebubCloud.mapToEventDTO(tracer.Event{Protocol: "HTTP", Severity: parser.SeverityHigh})
+	classified, err := gideonCloud.mapToEventDTO(tracer.Event{Protocol: "HTTP", Severity: parser.SeverityHigh})
 	require.NoError(t, err)
 	body, err = json.Marshal(classified)
 	require.NoError(t, err)
 	assert.Contains(t, string(body), `"Severity":"high"`)
 }
 
-func TestInitBeelzebubCloud_WithCustomClientAndInterval(t *testing.T) {
+func TestInitGideonCloud_WithCustomClientAndInterval(t *testing.T) {
 	client := resty.New()
 	pollingInterval := 5 * time.Second
 
-	bc := InitBeelzebubCloud("http://localhost:9999", "test-token", nil, pollingInterval, client)
+	bc := InitGideonCloud("http://localhost:9999", "test-token", nil, pollingInterval, client)
 	defer bc.Stop()
 
 	assert.Equal(t, pollingInterval, bc.PollingInterval)
 	assert.NotNil(t, bc.client)
 }
 
-func TestInitBeelzebubCloud_NilOnChange(t *testing.T) {
-	bc := InitBeelzebubCloud("http://localhost:9999", "test-token", nil, 0, nil)
+func TestInitGideonCloud_NilOnChange(t *testing.T) {
+	bc := InitGideonCloud("http://localhost:9999", "test-token", nil, 0, nil)
 	defer bc.Stop()
 
 	assert.Equal(t, 15*time.Second, bc.PollingInterval)

@@ -18,15 +18,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/builder"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/SSH"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TCP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TELNET"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/builder"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TELNET"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/melbahja/goph"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/stretchr/testify/suite"
@@ -35,7 +35,7 @@ import (
 
 type IntegrationTestSuite struct {
 	suite.Suite
-	beelzebubBuilder   *builder.Builder
+	gideonBuilder      *builder.Builder
 	prometheusHost     string
 	httpHoneypotHost   string
 	tcpHoneypotHost    string
@@ -156,26 +156,26 @@ func (suite *IntegrationTestSuite) SetupSuite() {
 
 	suite.tlsCertPath, suite.tlsKeyPath, suite.tlsCleanup = generateTLSCertInCertsDir(suite.T())
 
-	beelzebubConfigPath := "./configurations/beelzebub.yaml"
+	gideonConfigPath := "./configurations/gideon.yaml"
 	servicesConfigDirectory := "./configurations/services/"
 
-	parser := parser.Init(beelzebubConfigPath, servicesConfigDirectory)
+	parser := parser.Init(gideonConfigPath, servicesConfigDirectory)
 
 	coreConfigurations, err := parser.ReadConfigurationsCore()
 	suite.Require().NoError(err)
 	suite.rabbitMQURI = coreConfigurations.Core.Tracings.RabbitMQ.URI
 
-	beelzebubServicesConfiguration, err := parser.ReadConfigurationsServices()
+	gideonServicesConfiguration, err := parser.ReadConfigurationsServices()
 	suite.Require().NoError(err)
 
-	suite.beelzebubBuilder = builder.NewBuilder()
+	suite.gideonBuilder = builder.NewBuilder()
 
-	director := builder.NewDirector(suite.beelzebubBuilder)
+	director := builder.NewDirector(suite.gideonBuilder)
 
-	suite.beelzebubBuilder, err = director.BuildBeelzebub(coreConfigurations, beelzebubServicesConfiguration)
+	suite.gideonBuilder, err = director.BuildGideon(coreConfigurations, gideonServicesConfiguration)
 	suite.Require().NoError(err)
 
-	suite.Require().NoError(suite.beelzebubBuilder.Run())
+	suite.Require().NoError(suite.gideonBuilder.Run())
 
 	suite.Require().Eventually(func() bool {
 		conn, err := net.DialTimeout("tcp", "localhost:8080", time.Second)
@@ -744,7 +744,7 @@ func (suite *IntegrationTestSuite) TestPrometheus() {
 }
 
 func (suite *IntegrationTestSuite) TearDownSuite() {
-	suite.Require().NoError(suite.beelzebubBuilder.Close())
+	suite.Require().NoError(suite.gideonBuilder.Close())
 	if suite.tlsCleanup != nil {
 		suite.tlsCleanup()
 	}

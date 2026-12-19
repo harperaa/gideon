@@ -14,8 +14,8 @@ Ce parcours utilise l'installateur du dépôt et le lot d'exemples versionné. I
 ## Lancement [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ Le lot par défaut du dépôt comprend de nombreux exemples. Pour n'exécuter qu
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus est désactivé par défaut et le fichier Compose ne publie pas son port. Pour collecter des métriques, suivez la [mise en place de l'observabilité](../../operations/observability), puis interrogez `http://localhost:2112/metrics`.

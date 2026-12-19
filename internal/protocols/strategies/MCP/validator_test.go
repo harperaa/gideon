@@ -3,7 +3,7 @@ package MCP
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -14,7 +14,7 @@ func TestMCPValidator_Name(t *testing.T) {
 
 func TestMCPValidator_NotMCPProtocol(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 	}
 	issues := v.Validate(config)
@@ -23,7 +23,7 @@ func TestMCPValidator_NotMCPProtocol(t *testing.T) {
 
 func TestMCPValidator_ToolWithParams(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools: []parser.Tool{
 			{
@@ -40,7 +40,7 @@ func TestMCPValidator_ToolWithParams(t *testing.T) {
 
 func TestMCPValidator_ToolWithoutParams(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools: []parser.Tool{
 			{
@@ -58,7 +58,7 @@ func TestMCPValidator_ToolWithoutParams(t *testing.T) {
 
 func TestMCPValidator_MultipleToolsOneEmpty(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools: []parser.Tool{
 			{
@@ -81,7 +81,7 @@ func TestMCPValidator_MultipleToolsOneEmpty(t *testing.T) {
 
 func TestMCPValidator_NoTools(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools:    []parser.Tool{},
 	}
@@ -93,7 +93,7 @@ func TestMCPValidator_NoTools(t *testing.T) {
 
 func TestMCPValidator_ToolEmptyName(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools: []parser.Tool{
 			{
@@ -110,7 +110,7 @@ func TestMCPValidator_ToolEmptyName(t *testing.T) {
 
 func TestMCPValidator_WithTools(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools: []parser.Tool{
 			{
@@ -129,7 +129,7 @@ func TestMCPValidator_WithTools(t *testing.T) {
 
 func TestMCPValidator_ToolEmptyNameAndNoParams(t *testing.T) {
 	v := &MCPValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Tools: []parser.Tool{
 			{

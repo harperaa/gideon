@@ -24,7 +24,7 @@ const DeclaredConfigDir = ConfigurationsDirName + "/plugins"
 const declaredHeader = `# Plugins to compile into this deployment.
 #
 # Add a plugin by writing its repository here, or run:
-#     beelzebub plugin install <github-link>
+#     gideon plugin install <github-link>
 # which appends it to this file for you.
 #
 # Future per-plugin runtime configuration can live under configurations/plugins/

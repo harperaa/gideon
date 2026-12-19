@@ -11,7 +11,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/beelzebub-labs/beelzebub/v3/specs"
+	"github.com/harperaa/gideon/v3/specs"
 )
 
 func TestSchemaValidator_Name(t *testing.T) {
@@ -24,7 +24,7 @@ func TestSchemaValidator_Validate(t *testing.T) {
 	defer ResetSchemaCache()
 
 	v := &SchemaValidator{}
-	config := BeelzebubServiceConfiguration{
+	config := GideonServiceConfiguration{
 		Protocol:      "ssh",
 		Address:       ":22",
 		ServerVersion: "OpenSSH",
@@ -44,12 +44,12 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		config  BeelzebubServiceConfiguration
+		config  GideonServiceConfiguration
 		wantErr bool
 	}{
 		{
 			name: "valid SSH",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "ssh", Address: ":22",
 				ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
@@ -58,7 +58,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "valid HTTP",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "http", Address: ":8080",
 				Commands: []Command{{RegexStr: ".*", Methods: []string{"GET", "custom!#$%&'*+-.^_`|~"}, Handler: "ok"}},
@@ -66,7 +66,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "valid HTTP with severities",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "http", Address: ":8080",
 				Commands: []Command{
@@ -79,7 +79,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "valid SSH with severity",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "ssh", Address: ":22",
 				ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
@@ -88,7 +88,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "valid TCP no commands",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "tcp", Address: ":3306",
 				Banner: "8.0",
@@ -96,7 +96,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "TCP binary framework fields",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion:   "v1",
 				Protocol:     "tcp",
 				Address:      ":5900",
@@ -124,7 +124,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "external command plugin name",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "tcp",
 				Address:    ":19090",
@@ -133,7 +133,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "BER framed TCP service",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "tcp",
 				Address:    ":389",
@@ -143,7 +143,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "stateful fixed framed TCP service",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "tcp", Address: ":5901", WireEncoding: "latin1",
 				Framing: &Framing{Mode: "fixed", FixedSize: 12},
 				Commands: []Command{{
@@ -154,7 +154,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "varint framed TCP service",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "tcp", Address: ":1883", WireEncoding: "latin1",
 				Framing:  &Framing{Mode: "varint-length-prefix", LengthOffset: 1, MaxLengthBytes: 4},
 				Commands: []Command{{RegexStr: ".*", Handler: "ok"}},
@@ -162,7 +162,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "valid MCP",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "mcp", Address: ":8000",
 				Tools: []Tool{
@@ -172,7 +172,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "valid TELNET",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "telnet", Address: ":23",
 				PasswordRegex: "^(.+)$",
@@ -181,7 +181,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "SSH with LLM",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "ssh", Address: ":2222",
 				ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
@@ -191,7 +191,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "HTTP with Maze",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "http", Address: ":8888",
 				Commands: []Command{{RegexStr: ".*", Plugin: "MazeHoneypot"}},
@@ -199,7 +199,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 		},
 		{
 			name: "with rate limit",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1",
 				Protocol:   "ssh", Address: ":22",
 				ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
@@ -226,7 +226,7 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 }
 
 func TestValidateConfigSchema_PublicServiceConfigurations(t *testing.T) {
-	t.Setenv("BEELZEBUB_SERVICES_CONFIG", "")
+	t.Setenv("GIDEON_SERVICES_CONFIG", "")
 	servicesDir := filepath.Join("..", "..", "configurations", "services")
 	services, err := Init("", servicesDir).ReadConfigurationsServices()
 	assert.NoError(t, err)
@@ -246,22 +246,22 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		config BeelzebubServiceConfiguration
+		config GideonServiceConfiguration
 		msg    string
 	}{
 		{
 			name:   "missing protocol",
-			config: BeelzebubServiceConfiguration{Address: ":22"},
+			config: GideonServiceConfiguration{Address: ":22"},
 			msg:    "value must be one of",
 		},
 		{
 			name:   "missing address",
-			config: BeelzebubServiceConfiguration{Protocol: "ssh"},
+			config: GideonServiceConfiguration{Protocol: "ssh"},
 			msg:    "missing propert",
 		},
 		{
 			name: "missing apiVersion",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "ssh", Address: ":22",
 				ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
 				Commands: []Command{{RegexStr: "^ls$", Handler: "files"}},
@@ -270,7 +270,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "SSH missing passwordRegex",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "ssh", Address: ":22",
 				ServerVersion: "OpenSSH",
 				Commands:      []Command{{RegexStr: "^ls$", Handler: "files"}},
@@ -279,7 +279,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "SSH missing serverVersion",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "ssh", Address: ":22",
 				PasswordRegex: "^(.+)$",
 				Commands:      []Command{{RegexStr: "^ls$", Handler: "files"}},
@@ -288,7 +288,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "LLM without plugin object",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "http", Address: ":80",
 				Commands: []Command{{RegexStr: ".*", Plugin: "LLMHoneypot"}},
 			},
@@ -296,7 +296,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "LLM without llmProvider",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "http", Address: ":80",
 				Commands: []Command{{RegexStr: ".*", Plugin: "LLMHoneypot"}},
 				Plugin:   Plugin{LLMModel: "gpt-4"},
@@ -305,7 +305,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "Maze on wrong protocol",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "tcp", Address: ":8888",
 				Commands: []Command{{RegexStr: ".*", Plugin: "MazeHoneypot"}},
 			},
@@ -313,7 +313,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "MCP with commands instead of tools",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "mcp", Address: ":8000",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok"}},
 			},
@@ -321,7 +321,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "TCP tlsFraming without tlsUpgrade",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "tcp", Address: ":19000",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok", TLSFraming: &Framing{Mode: "ber"}}},
 			},
@@ -329,7 +329,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "TCP random patch without positive length",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "tcp", Address: ":19001",
 				Commands: []Command{{
 					RegexStr: ".*", Handler: "ok",
@@ -340,7 +340,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "TCP latin1 without framing",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "tcp", Address: ":19002", WireEncoding: "latin1",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok"}},
 			},
@@ -348,7 +348,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "HTTP command with TCP nextFraming",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "http", Address: ":8081",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok", NextFraming: &Framing{Mode: "fixed", FixedSize: 1}}},
 			},
@@ -356,7 +356,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "SSH with TCP wire encoding",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "ssh", Address: ":22",
 				ServerVersion: "OpenSSH", PasswordRegex: ".+", WireEncoding: "latin1",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok"}},
@@ -365,7 +365,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "HTTP command with TCP closeAfter",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "http", Address: ":8080",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok", CloseAfter: true}},
 			},
@@ -373,7 +373,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "TELNET missing passwordRegex",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				Protocol: "telnet", Address: ":23",
 				Commands: []Command{{RegexStr: "^ls$", Handler: "files"}},
 			},
@@ -381,7 +381,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "duplicate HTTP methods",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "http", Address: ":8080",
 				Commands: []Command{{RegexStr: ".*", Methods: []string{"GET", "GET"}, Handler: "ok"}},
 			},
@@ -389,7 +389,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "HTTP method with delimiter",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "http", Address: ":8080",
 				Commands: []Command{{RegexStr: ".*", Methods: []string{"GET/POST"}, Handler: "ok"}},
 			},
@@ -397,7 +397,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "command severity outside the enum",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "http", Address: ":8080",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok", Severity: "critical"}},
 			},
@@ -405,7 +405,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "command severity is case-sensitive",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "tcp", Address: ":3306",
 				Commands: []Command{{RegexStr: ".*", Handler: "ok", Severity: "High"}},
 			},
@@ -413,7 +413,7 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 		},
 		{
 			name: "fallbackCommand severity outside the enum",
-			config: BeelzebubServiceConfiguration{
+			config: GideonServiceConfiguration{
 				ApiVersion: "v1", Protocol: "http", Address: ":8080",
 				Commands:        []Command{{RegexStr: ".*", Handler: "ok"}},
 				FallbackCommand: Command{Handler: "not found", Severity: "urgent"},
@@ -444,7 +444,7 @@ func TestValidateConfigSchema_UnknownProtocol(t *testing.T) {
 	ResetSchemaCache()
 	defer ResetSchemaCache()
 
-	config := BeelzebubServiceConfiguration{
+	config := GideonServiceConfiguration{
 		ApiVersion: "v1",
 		Protocol:   "ftp", Address: ":21",
 	}
@@ -604,14 +604,14 @@ func TestValidateConfigSchema_InitializationAndConversionErrors(t *testing.T) {
 	withSchemaDependencies(t, func(string) (any, error) {
 		return nil, errors.New("embedded schema unavailable")
 	}, &schemaCompilerStub{})
-	issues := ValidateConfigSchema(BeelzebubServiceConfiguration{})
+	issues := ValidateConfigSchema(GideonServiceConfiguration{})
 	assert.Contains(t, issues[0].Message, "schema initialization: loading base schema")
 
 	withSchemaDependencies(t, func(string) (any, error) {
 		return map[string]any{"type": "object"}, nil
 	}, &schemaCompilerStub{})
 	configToRawJSON = func(any) (any, error) { return nil, errors.New("conversion failed") }
-	issues = ValidateConfigSchema(BeelzebubServiceConfiguration{})
+	issues = ValidateConfigSchema(GideonServiceConfiguration{})
 	assert.Equal(t, "schema: converting config: conversion failed", issues[0].Message)
 }
 
@@ -642,7 +642,7 @@ func TestSetSchemaDir(t *testing.T) {
 
 	t.Run("empty dir restores embedded schemas", func(t *testing.T) {
 		assert.NoError(t, SetSchemaDir(""))
-		issues := ValidateConfigSchema(BeelzebubServiceConfiguration{
+		issues := ValidateConfigSchema(GideonServiceConfiguration{
 			ApiVersion: "v1",
 			Protocol:   "ssh", Address: ":22",
 			ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
@@ -671,7 +671,7 @@ func TestSetSchemaDir(t *testing.T) {
 		}
 		writeBaseSchemaWithRequired(t, dir, []string{"protocol", "address", "banner"})
 
-		config := BeelzebubServiceConfiguration{
+		config := GideonServiceConfiguration{
 			ApiVersion: "v1",
 			Protocol:   "ssh", Address: ":22",
 			ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
@@ -693,7 +693,7 @@ func TestValidateConfigSchema_RawConfig(t *testing.T) {
 	defer ResetSchemaCache()
 
 	t.Run("valid raw doc", func(t *testing.T) {
-		config := BeelzebubServiceConfiguration{
+		config := GideonServiceConfiguration{
 			Protocol: "ssh", Address: ":22",
 			RawConfig: map[string]any{
 				"apiVersion":    "v1",
@@ -708,7 +708,7 @@ func TestValidateConfigSchema_RawConfig(t *testing.T) {
 	})
 
 	t.Run("unknown property preserved", func(t *testing.T) {
-		config := BeelzebubServiceConfiguration{
+		config := GideonServiceConfiguration{
 			Protocol: "ssh", Address: ":22",
 			RawConfig: map[string]any{
 				"apiVersion":    "v1",
@@ -725,7 +725,7 @@ func TestValidateConfigSchema_RawConfig(t *testing.T) {
 	})
 
 	t.Run("explicit zero value preserved", func(t *testing.T) {
-		config := BeelzebubServiceConfiguration{
+		config := GideonServiceConfiguration{
 			Protocol: "http", Address: ":8080",
 			RawConfig: map[string]any{
 				"apiVersion": "v1",
@@ -744,7 +744,7 @@ func TestValidateConfigSchema_RawConfig(t *testing.T) {
 	})
 
 	t.Run("explicit empty collection preserved", func(t *testing.T) {
-		config := BeelzebubServiceConfiguration{
+		config := GideonServiceConfiguration{
 			Protocol: "http", Address: ":8080",
 			RawConfig: map[string]any{
 				"apiVersion": "v1",
@@ -779,11 +779,11 @@ func TestValidateConfigSchema_UnknownProtocolBaseSuccess(t *testing.T) {
 		return map[string]any{"type": "object"}, nil
 	}, jsonschema.NewCompiler())
 
-	assert.Empty(t, ValidateConfigSchema(BeelzebubServiceConfiguration{
+	assert.Empty(t, ValidateConfigSchema(GideonServiceConfiguration{
 		Protocol: "unknown",
 		Address:  ":1",
 	}))
-	issues := ValidateConfigSchema(BeelzebubServiceConfiguration{Protocol: "unknown"})
+	issues := ValidateConfigSchema(GideonServiceConfiguration{Protocol: "unknown"})
 	assert.NotEmpty(t, issues)
 	assert.Contains(t, issues[0].Message, "minLength")
 }

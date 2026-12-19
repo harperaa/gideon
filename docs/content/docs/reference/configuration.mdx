@@ -3,7 +3,7 @@ title: Service Configuration
 description: Reference for core and per-service YAML fields in API version v1.
 ---
 
-Beelzebub reads one core YAML file and either a directory of service YAML files or the `BEELZEBUB_SERVICES_CONFIG` JSON array. Unknown service keys are rejected. Environment variables override non-empty core values after YAML parsing.
+Gideon reads one core YAML file and either a directory of service YAML files or the `GIDEON_SERVICES_CONFIG` JSON array. Unknown service keys are rejected. Environment variables override non-empty core values after YAML parsing.
 
 ## Core Configuration
 
@@ -20,25 +20,25 @@ All core settings are nested below `core`.
 | `prometheus.enabled` | boolean | `false` | Start the metrics listener; when false or omitted, no metrics port is bound |
 | `prometheus.path` | string | `/metrics` | HTTP path for metrics when enabled |
 | `prometheus.port` | string | `:2112` | Metrics listen address |
-| `beelzebub-cloud.enabled` | boolean | `false` | Enable Beelzebub Cloud reporting |
-| `beelzebub-cloud.uri` | string | empty | Cloud endpoint |
-| `beelzebub-cloud.auth-token` | string | empty | Cloud credential; prefer an environment secret |
-| `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Seconds between Cloud configuration polls; values less than or equal to zero use the default |
-| `mcp-deploy.enabled` | boolean | `false` | Enable the operator-only `beelzebub:deploy` MCP tool; requires `mcp-deploy.auth-token` |
-| `mcp-deploy.auth-token` | string | empty | Token every `beelzebub:deploy` call must send as `auth_token`; prefer an environment secret |
+| `gideon-cloud.enabled` | boolean | `false` | Enable Gideon Cloud reporting |
+| `gideon-cloud.uri` | string | empty | Cloud endpoint |
+| `gideon-cloud.auth-token` | string | empty | Cloud credential; prefer an environment secret |
+| `gideon-cloud.pollingIntervalSeconds` | integer | `15` | Seconds between Cloud configuration polls; values less than or equal to zero use the default |
+| `mcp-deploy.enabled` | boolean | `false` | Enable the operator-only `gideon:deploy` MCP tool; requires `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | string | empty | Token every `gideon:deploy` call must send as `auth_token`; prefer an environment secret |
 
 ### Runtime Deploy Tool
 
-`beelzebub:deploy` starts a new service from a YAML configuration without restarting the runtime. It is an operator feature: anyone who can call it can open listeners on the host. It is off by default and never declared in the shipped decoys.
+`gideon:deploy` starts a new service from a YAML configuration without restarting the runtime. It is an operator feature: anyone who can call it can open listeners on the host. It is off by default and never declared in the shipped decoys.
 
-To use it, set `core.mcp-deploy.enabled: true` and a long random `auth-token` (or `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`), then declare the tool only on an MCP service bound to a management address, never on an internet-facing decoy:
+To use it, set `core.mcp-deploy.enabled: true` and a long random `auth-token` (or `GIDEON_MCP_DEPLOY_ENABLED` / `GIDEON_MCP_DEPLOY_AUTH_TOKEN`), then declare the tool only on an MCP service bound to a management address, never on an internet-facing decoy:
 
 ```yaml
 protocol: "mcp"
 address: "127.0.0.1:8001"
-description: "Beelzebub management"
+description: "Gideon management"
 tools:
-  - name: "beelzebub:deploy"
+  - name: "gideon:deploy"
     description: "Deploy a honeypot service at runtime"
     params:
       - name: "config_yaml"

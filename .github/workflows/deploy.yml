@@ -38,8 +38,8 @@ jobs:
           file: ./Dockerfile
 
           tags: |
-            m4r10/beelzebub:${{  github.ref_name }}
-            m4r10/beelzebub:latest
+            m4r10/gideon:${{  github.ref_name }}
+            m4r10/gideon:latest
 
           platforms: linux/amd64,linux/arm64
           cache-from: type=gha

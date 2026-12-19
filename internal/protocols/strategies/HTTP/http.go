@@ -12,10 +12,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
@@ -38,7 +38,7 @@ type httpResponse struct {
 	Body       string
 }
 
-func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	serverMux := http.NewServeMux()
 
 	serverMux.HandleFunc("/", newHTTPHandler(servConf, tr))
@@ -158,7 +158,7 @@ func shutdownOrClose(ctx context.Context, srv *http.Server) error {
 // Stop closes the service's listener and forgets the server, even when the
 // close fails. Open requests keep running: the server drains in the
 // background until they end, or until StopAll force-closes it.
-func (httpStrategy *HTTPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (httpStrategy *HTTPStrategy) Stop(servConf parser.GideonServiceConfiguration) error {
 	httpStrategy.mu.Lock()
 	srv, ok := httpStrategy.servers[servConf.Address]
 	if !ok {
@@ -190,7 +190,7 @@ func (httpStrategy *HTTPStrategy) Stop(servConf parser.BeelzebubServiceConfigura
 	return err
 }
 
-func newHTTPHandler(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) http.HandlerFunc {
+func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) http.HandlerFunc {
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
 		var resp httpResponse
 		var err error
@@ -244,7 +244,7 @@ func matchHTTPCommand(commands []parser.Command, request *http.Request) (*parser
 	return nil, allowedMethods
 }
 
-func buildHTTPResponse(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, command parser.Command, request *http.Request) (httpResponse, error) {
+func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, command parser.Command, request *http.Request) (httpResponse, error) {
 	resp := httpResponse{
 		Body:       command.Handler,
 		Headers:    command.Headers,
@@ -348,7 +348,7 @@ func traceRequest(request *http.Request, tr tracer.Tracer, command parser.Comman
 // Algorithm:
 //   - If trustedProxies is empty OR the immediate peer is not in trustedProxies,
 //     headers are ignored entirely and the peer address is returned. This
-//     protects deployments where beelzebub is exposed directly: an attacker
+//     protects deployments where gideon is exposed directly: an attacker
 //     setting "X-Forwarded-For: 8.8.8.8" cannot make us log 8.8.8.8.
 //   - If the peer is a trusted proxy, X-Forwarded-For is parsed right-to-left
 //     and the first entry that is NOT itself a trusted hop is treated as the

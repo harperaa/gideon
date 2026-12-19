@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"gopkg.in/yaml.v3"
 )
 
@@ -82,7 +82,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			continue
 		}
 
-		var svc parser.BeelzebubServiceConfiguration
+		var svc parser.GideonServiceConfiguration
 		if err := yaml.Unmarshal(data, &svc); err != nil {
 			results = append(results, result{File: entry.Name(), Errors: []string{fmt.Sprintf("parsing YAML: %v", err)}})
 			continue

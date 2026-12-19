@@ -2,11 +2,11 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 
-.beelzebub-brand-mark {
+.gideon-brand-mark {
   filter: brightness(0);
 }
 
-.dark .beelzebub-brand-mark {
+.dark .gideon-brand-mark {
   filter: none;
 }
 

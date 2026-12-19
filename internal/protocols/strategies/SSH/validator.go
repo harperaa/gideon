@@ -1,7 +1,7 @@
 package SSH
 
 import (
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
 type SSHValidator struct{}
@@ -10,7 +10,7 @@ func (v *SSHValidator) Name() string {
 	return "ssh"
 }
 
-func (v *SSHValidator) Validate(config parser.BeelzebubServiceConfiguration) []parser.ValidationIssue {
+func (v *SSHValidator) Validate(config parser.GideonServiceConfiguration) []parser.ValidationIssue {
 	if config.Protocol != "ssh" {
 		return nil
 	}

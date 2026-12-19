@@ -9,14 +9,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
 
-type OnConfigChanged func(newConfigs []parser.BeelzebubServiceConfiguration, hash string) error
+type OnConfigChanged func(newConfigs []parser.GideonServiceConfiguration, hash string) error
 
 type EventDTO struct {
 	DateTime        string
@@ -48,7 +48,7 @@ type EventDTO struct {
 	Metadata        map[string]string `json:",omitempty"`
 }
 
-type BeelzebubCloud struct {
+type GideonCloud struct {
 	URI             string
 	AuthToken       string
 	client          *resty.Client
@@ -70,7 +70,7 @@ type HoneypotConfigResponseDTO struct {
 	LastUpdatedOn string `json:"lastUpdatedOn"`
 }
 
-func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, pollingInterval time.Duration, client *resty.Client) *BeelzebubCloud {
+func InitGideonCloud(uri, authToken string, onChange OnConfigChanged, pollingInterval time.Duration, client *resty.Client) *GideonCloud {
 	ctx, cancel := context.WithCancel(context.Background())
 	if pollingInterval <= 0 {
 		pollingInterval = 15 * time.Second
@@ -78,7 +78,7 @@ func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, polling
 	if client == nil {
 		client = resty.New()
 	}
-	beelzebubCloud := &BeelzebubCloud{
+	gideonCloud := &GideonCloud{
 		URI:             uri,
 		AuthToken:       authToken,
 		client:          client,
@@ -87,7 +87,7 @@ func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, polling
 		cancel:          cancel,
 		onChange:        onChange,
 	}
-	return beelzebubCloud
+	return gideonCloud
 }
 
 // StartPolling starts the change-detection loop seeded with baselineHash, the
@@ -95,19 +95,19 @@ func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, polling
 // while they were starting is detected on the first poll. onPoll (optional)
 // runs after every successful fetch, after onChange when there was a change.
 // It does nothing when there is no onChange callback.
-func (beelzebubCloud *BeelzebubCloud) StartPolling(baselineHash string, onPoll func()) {
-	if beelzebubCloud.onChange == nil {
+func (gideonCloud *GideonCloud) StartPolling(baselineHash string, onPoll func()) {
+	if gideonCloud.onChange == nil {
 		return
 	}
 	go func() {
-		if err := beelzebubCloud.verifyConfigurationsChanged(baselineHash, onPoll); err != nil {
+		if err := gideonCloud.verifyConfigurationsChanged(baselineHash, onPoll); err != nil {
 			log.Errorf("Error verify configurations changed: %s", err.Error())
 		}
 	}()
 }
 
-func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error) {
-	eventDTO, err := beelzebubCloud.mapToEventDTO(event)
+func (gideonCloud *GideonCloud) SendEvent(event tracer.Event) (bool, error) {
+	eventDTO, err := gideonCloud.mapToEventDTO(event)
 	if err != nil {
 		return false, err
 	}
@@ -117,16 +117,16 @@ func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error
 		return false, err
 	}
 
-	if beelzebubCloud.AuthToken == "" {
+	if gideonCloud.AuthToken == "" {
 		return false, errors.New("authToken is empty")
 	}
 
-	response, err := beelzebubCloud.client.R().
+	response, err := gideonCloud.client.R().
 		SetHeader("Content-Type", "application/json").
 		SetBody(requestJson).
-		SetHeader("Authorization", beelzebubCloud.AuthToken).
+		SetHeader("Authorization", gideonCloud.AuthToken).
 		SetResult(&tracer.Event{}).
-		Post(fmt.Sprintf("%s/events", beelzebubCloud.URI))
+		Post(fmt.Sprintf("%s/events", gideonCloud.URI))
 
 	log.Debug(response)
 
@@ -137,16 +137,16 @@ func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error
 	return response.StatusCode() == 200, nil
 }
 
-func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.BeelzebubServiceConfiguration, string, error) {
-	if beelzebubCloud.AuthToken == "" {
+func (gideonCloud *GideonCloud) GetHoneypotsConfigurations() ([]parser.GideonServiceConfiguration, string, error) {
+	if gideonCloud.AuthToken == "" {
 		return nil, "", errors.New("authToken is empty")
 	}
 
-	response, err := beelzebubCloud.client.R().
+	response, err := gideonCloud.client.R().
 		SetHeader("Content-Type", "application/json").
-		SetHeader("Authorization", beelzebubCloud.AuthToken).
+		SetHeader("Authorization", gideonCloud.AuthToken).
 		SetResult([]HoneypotConfigResponseDTO{}).
-		Get(fmt.Sprintf("%s/honeypots", beelzebubCloud.URI))
+		Get(fmt.Sprintf("%s/honeypots", gideonCloud.URI))
 
 	if err != nil {
 		return nil, "", err
@@ -162,12 +162,12 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 		return nil, "", fmt.Errorf("failed to parse honeypots response: %w, body: %s", err, string(response.Body()))
 	}
 
-	var servicesConfiguration = make([]parser.BeelzebubServiceConfiguration, 0)
+	var servicesConfiguration = make([]parser.GideonServiceConfiguration, 0)
 	var localHashBuilder strings.Builder
 	warnedNow := make(map[string]struct{})
 
 	for _, honeypotConfig := range honeypotsConfig {
-		var honeypotsConfig parser.BeelzebubServiceConfiguration
+		var honeypotsConfig parser.GideonServiceConfiguration
 
 		if err = yaml.Unmarshal([]byte(honeypotConfig.Config), &honeypotsConfig); err != nil {
 			return nil, "", err
@@ -181,7 +181,7 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 		// Validation findings are reported but do not block loading: Cloud
 		// configs were never validated before, and rejecting one would drop
 		// the whole set (startup failure or no further reloads).
-		if validation := parser.Validate([]parser.BeelzebubServiceConfiguration{honeypotsConfig}, nil); validation.TotalErrors > 0 {
+		if validation := parser.Validate([]parser.GideonServiceConfiguration{honeypotsConfig}, nil); validation.TotalErrors > 0 {
 			var messages []string
 			for _, result := range validation.Results {
 				for _, issue := range result.Issues {
@@ -192,7 +192,7 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 			}
 			key := honeypotConfig.ID + "\x00" + honeypotConfig.Config
 			warnedNow[key] = struct{}{}
-			if !beelzebubCloud.alreadyWarned(key) {
+			if !gideonCloud.alreadyWarned(key) {
 				log.Warnf("cloud service config %s %s (id %s) has validation issues, loading it anyway: %s",
 					honeypotsConfig.Protocol, honeypotsConfig.Address, honeypotConfig.ID, strings.Join(messages, "; "))
 			}
@@ -207,62 +207,62 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 
 	}
 
-	beelzebubCloud.warnedMu.Lock()
-	beelzebubCloud.warned = warnedNow
-	beelzebubCloud.warnedMu.Unlock()
+	gideonCloud.warnedMu.Lock()
+	gideonCloud.warned = warnedNow
+	gideonCloud.warnedMu.Unlock()
 
 	return servicesConfiguration, localHashBuilder.String(), nil
 }
 
 // alreadyWarned reports whether the last successful fetch already logged the
 // validation issues of the config identified by key.
-func (beelzebubCloud *BeelzebubCloud) alreadyWarned(key string) bool {
-	beelzebubCloud.warnedMu.Lock()
-	defer beelzebubCloud.warnedMu.Unlock()
-	_, ok := beelzebubCloud.warned[key]
+func (gideonCloud *GideonCloud) alreadyWarned(key string) bool {
+	gideonCloud.warnedMu.Lock()
+	defer gideonCloud.warnedMu.Unlock()
+	_, ok := gideonCloud.warned[key]
 	return ok
 }
 
-func (beelzebubCloud *BeelzebubCloud) Stop() {
-	beelzebubCloud.cancel()
+func (gideonCloud *GideonCloud) Stop() {
+	gideonCloud.cancel()
 }
 
 // checkConfigurationsChanged fetches the configurations and reports whether
 // their hash differs from lastHash. An empty lastHash never counts as a change.
-func (beelzebubCloud *BeelzebubCloud) checkConfigurationsChanged(lastHash string) (configs []parser.BeelzebubServiceConfiguration, newHash string, changed bool, err error) {
-	configs, configurationsHash, err := beelzebubCloud.GetHoneypotsConfigurations()
+func (gideonCloud *GideonCloud) checkConfigurationsChanged(lastHash string) (configs []parser.GideonServiceConfiguration, newHash string, changed bool, err error) {
+	configs, configurationsHash, err := gideonCloud.GetHoneypotsConfigurations()
 	if err != nil {
 		return nil, "", false, err
 	}
 	return configs, configurationsHash, lastHash != "" && lastHash != configurationsHash, nil
 }
 
-func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash string, onPoll func()) error {
+func (gideonCloud *GideonCloud) verifyConfigurationsChanged(baselineHash string, onPoll func()) error {
 	lastHash := baselineHash
 	for {
 		select {
-		case <-beelzebubCloud.ctx.Done():
+		case <-gideonCloud.ctx.Done():
 			return nil
 		default:
 		}
 
 		// The poller is seeded with the startup hash, so any difference,
 		// even from an empty baseline, is a change.
-		configs, newHash, err := beelzebubCloud.GetHoneypotsConfigurations()
+		configs, newHash, err := gideonCloud.GetHoneypotsConfigurations()
 		changed := err == nil && lastHash != newHash
 		if err != nil {
 			log.Errorf("Error verifying configurations changed: %s", err.Error())
-			if !beelzebubCloud.waitForPollingInterval() {
+			if !gideonCloud.waitForPollingInterval() {
 				return nil
 			}
 			continue
 		}
 		if changed {
 			log.Debug("Configurations changed.")
-			if beelzebubCloud.onChange != nil {
-				if err := beelzebubCloud.onChange(configs, newHash); err != nil {
+			if gideonCloud.onChange != nil {
+				if err := gideonCloud.onChange(configs, newHash); err != nil {
 					log.Errorf("Error applying cloud configuration: %s", err.Error())
-					if !beelzebubCloud.waitForPollingInterval() {
+					if !gideonCloud.waitForPollingInterval() {
 						return nil
 					}
 					continue
@@ -273,25 +273,25 @@ func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash s
 		if onPoll != nil {
 			onPoll()
 		}
-		if !beelzebubCloud.waitForPollingInterval() {
+		if !gideonCloud.waitForPollingInterval() {
 			return nil
 		}
 	}
 }
 
-func (beelzebubCloud *BeelzebubCloud) waitForPollingInterval() bool {
-	timer := time.NewTimer(beelzebubCloud.PollingInterval)
+func (gideonCloud *GideonCloud) waitForPollingInterval() bool {
+	timer := time.NewTimer(gideonCloud.PollingInterval)
 	defer timer.Stop()
 
 	select {
 	case <-timer.C:
 		return true
-	case <-beelzebubCloud.ctx.Done():
+	case <-gideonCloud.ctx.Done():
 		return false
 	}
 }
 
-func (beelzebubCloud *BeelzebubCloud) mapToEventDTO(event tracer.Event) (EventDTO, error) {
+func (gideonCloud *GideonCloud) mapToEventDTO(event tracer.Event) (EventDTO, error) {
 	eventDTO := EventDTO{
 		DateTime:        event.DateTime,
 		RemoteAddr:      event.RemoteAddr,

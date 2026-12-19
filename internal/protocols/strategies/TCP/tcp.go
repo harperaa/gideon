@@ -19,11 +19,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/historystore"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
@@ -214,7 +214,7 @@ func (state *tlsCertificateState) load() (*tls.Certificate, error) {
 	return generateSelfSignedCert(state.commonName)
 }
 
-func newTLSCertificateState(servConf parser.BeelzebubServiceConfiguration) (*tlsCertificateState, error) {
+func newTLSCertificateState(servConf parser.GideonServiceConfiguration) (*tlsCertificateState, error) {
 	if (servConf.TLSCertPath == "") != (servConf.TLSKeyPath == "") {
 		return nil, errors.New("both tlsCertPath and tlsKeyPath must be set for TLS, or neither")
 	}
@@ -311,7 +311,7 @@ var (
 	loadX509KeyPair   = tls.LoadX509KeyPair
 )
 
-func (tcpStrategy *TCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (tcpStrategy *TCPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	if tcpStrategy.Sessions == nil {
 		tcpStrategy.Sessions = historystore.NewHistoryStore()
 	}
@@ -400,7 +400,7 @@ func (tcpStrategy *TCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 // Stop closes only the listener associated with the requested service.
 // It deliberately waits for that accept loop only, so hot-reload of one
 // service does not block on unrelated TCP listeners.
-func (tcpStrategy *TCPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+func (tcpStrategy *TCPStrategy) Stop(servConf parser.GideonServiceConfiguration) error {
 	tcpStrategy.lifecycleMu.Lock()
 	index := -1
 	for i := len(tcpStrategy.listenerAddresses) - 1; i >= 0; i-- {
@@ -521,7 +521,7 @@ func (tcpStrategy *TCPStrategy) closeActiveConns() error {
 // tcpSession holds the immutable per-connection context shared by the helpers
 // that handle one interactive TCP connection.
 type tcpSession struct {
-	servConf   parser.BeelzebubServiceConfiguration
+	servConf   parser.GideonServiceConfiguration
 	tr         tracer.Tracer
 	strategy   *TCPStrategy
 	tlsState   *tlsCertificateState
@@ -534,11 +534,11 @@ type tcpSession struct {
 	cutoff     time.Time
 }
 
-func tcpHistoryKey(servConf parser.BeelzebubServiceConfiguration, host string) string {
+func tcpHistoryKey(servConf parser.GideonServiceConfiguration, host string) string {
 	return "TCP|" + servConf.Address + "|" + host
 }
 
-func handleTCPConnection(conn net.Conn, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, tcpStrategy *TCPStrategy) {
+func handleTCPConnection(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, tcpStrategy *TCPStrategy) {
 	var tlsState *tlsCertificateState
 	for _, command := range servConf.Commands {
 		if !command.TLSUpgrade {
@@ -556,7 +556,7 @@ func handleTCPConnection(conn net.Conn, servConf parser.BeelzebubServiceConfigur
 	handleTCPConnectionWithState(conn, servConf, tr, tcpStrategy, tlsState, context.Background())
 }
 
-func handleTCPConnectionWithState(conn net.Conn, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, tcpStrategy *TCPStrategy, tlsState *tlsCertificateState, ctx context.Context) {
+func handleTCPConnectionWithState(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, tcpStrategy *TCPStrategy, tlsState *tlsCertificateState, ctx context.Context) {
 	// Closure form (not `defer conn.Close()`): conn is reassigned to the
 	// TLS-wrapped connection on upgrade, and the closure captures it by
 	// reference, so this closes the encrypted connection, not the original.
@@ -613,7 +613,7 @@ func handleTCPConnectionWithState(conn net.Conn, servConf parser.BeelzebubServic
 
 // serveStateless handles the legacy no-commands path: read one buffer, emit a
 // single stateless attempt event, and return.
-func serveStateless(conn net.Conn, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, host, port string) {
+func serveStateless(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, host, port string) {
 	buffer := make([]byte, 1024)
 	command := ""
 	commandRaw := ""

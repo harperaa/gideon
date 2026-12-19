@@ -8,11 +8,11 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/pluginmgr"
-	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
+	"github.com/harperaa/gideon/v3/internal/pluginmgr"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	// Blank imports ensure built-in plugins self-register before the command runs.
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
+	_ "github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/spf13/cobra"
 )
 
@@ -54,8 +54,8 @@ var pluginInstallCmd = &cobra.Command{
 	Short: "Install plugins (rebuild to compile them in)",
 	Long: "Install a plugin from a git repository, or with no argument install every\n" +
 		"plugin declared in " + pluginmgr.DeclaredConfigPath + ". Installing by link also adds it to that file.",
-	Example: "  beelzebub plugin install github.com/acme/foo --token $GITHUB_TOKEN\n" +
-		"  beelzebub plugin install    # install everything in " + pluginmgr.DeclaredConfigPath,
+	Example: "  gideon plugin install github.com/acme/foo --token $GITHUB_TOKEN\n" +
+		"  gideon plugin install    # install everything in " + pluginmgr.DeclaredConfigPath,
 	Args: cobra.MaximumNArgs(1),
 	RunE: installPlugin,
 }
@@ -77,10 +77,10 @@ var pluginRemoveCmd = &cobra.Command{
 
 func init() {
 	pluginInstallCmd.Flags().StringVar(&pluginInstallRef, "ref", "", "Git tag, branch, or commit to install (defaults to the repo default branch)")
-	pluginInstallCmd.Flags().StringVar(&pluginInstallToken, "token", "", "Git token for private HTTPS repos (or set BEELZEBUB_GITHUB_TOKEN)")
+	pluginInstallCmd.Flags().StringVar(&pluginInstallToken, "token", "", "Git token for private HTTPS repos (or set GIDEON_GITHUB_TOKEN)")
 	pluginInstallCmd.Flags().BoolVar(&pluginInstallForce, "force", false, "Replace an existing install of the same plugin")
 	pluginInstallCmd.Flags().BoolVar(&pluginInstallNoBuild, "no-build", false, "Wire the plugin in but skip the rebuild")
-	pluginUpdateCmd.Flags().StringVar(&pluginUpdateToken, "token", "", "Git token for private HTTPS repos (or set BEELZEBUB_GITHUB_TOKEN)")
+	pluginUpdateCmd.Flags().StringVar(&pluginUpdateToken, "token", "", "Git token for private HTTPS repos (or set GIDEON_GITHUB_TOKEN)")
 
 	pluginCmd.AddCommand(pluginListCmd)
 	pluginCmd.AddCommand(pluginInstallCmd)
@@ -92,7 +92,7 @@ func resolveToken(flagValue string) string {
 	if flagValue != "" {
 		return flagValue
 	}
-	return os.Getenv("BEELZEBUB_GITHUB_TOKEN")
+	return os.Getenv("GIDEON_GITHUB_TOKEN")
 }
 
 func installPlugin(cmd *cobra.Command, args []string) error {
@@ -186,7 +186,7 @@ func finishInstall(cmd *cobra.Command, mgr pluginManager) error {
 	if mode == "docker" {
 		fmt.Fprintf(out, "%s Rebuilt the image and restarted the container.\n", green("✓"))
 	} else {
-		fmt.Fprintf(out, "%s Built ./beelzebub %s\n", green("✓"), dim("— restart to load it"))
+		fmt.Fprintf(out, "%s Built ./gideon %s\n", green("✓"), dim("— restart to load it"))
 	}
 
 	return nil

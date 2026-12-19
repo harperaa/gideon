@@ -14,8 +14,8 @@ Questo percorso usa l'installer del repository e il bundle di esempio incluso. N
 ## Esecuzione [#run-it]
 
 ```bash
-git clone https://github.com/beelzebub-labs/beelzebub.git
-cd beelzebub
+git clone https://github.com/harperaa/gideon.git
+cd gideon
 ./install.sh --docker
 ```
 
@@ -27,7 +27,7 @@ Il bundle predefinito del repository contiene molti esempi. Per eseguire un solo
 
 ```bash
 curl -i http://localhost:8080/
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
 Prometheus è disabilitato per impostazione predefinita e il file Compose non ne pubblica la porta. Per raccogliere le metriche, segui la [configurazione dell'osservabilità](../../operations/observability), quindi interroga `http://localhost:2112/metrics`.

@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/SSH"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TCP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TELNET"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TELNET"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/rabbitmq/amqp091-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -252,20 +252,20 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
 					URI: uri,
 				},
 			},
-			BeelzebubCloud: parser.BeelzebubCloud{
+			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
 				URI:                    ts.URL,
 				AuthToken:              "test-token",
@@ -276,7 +276,7 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 	b.traceStrategy = func(event tracer.Event) {}
 
 	require.NoError(t, b.Run())
-	require.Len(t, b.beelzebubServicesConfiguration, 1)
+	require.Len(t, b.gideonServicesConfiguration, 1)
 
 	err := b.Close()
 	assert.NoError(t, err)
@@ -292,15 +292,15 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
-			BeelzebubCloud: parser.BeelzebubCloud{
+			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
 				URI:                    ts.URL,
 				AuthToken:              "test-token",
@@ -312,8 +312,8 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 
 	err := b.Run()
 	require.NoError(t, err)
-	require.Len(t, b.beelzebubServicesConfiguration, 1)
-	require.Equal(t, "http", b.beelzebubServicesConfiguration[0].Protocol)
+	require.Len(t, b.gideonServicesConfiguration, 1)
+	require.Equal(t, "http", b.gideonServicesConfiguration[0].Protocol)
 
 	b.Close()
 }
@@ -321,8 +321,8 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 func TestBuilderMCP_DeployCallback(t *testing.T) {
 	addr := freeLoopbackAddr(t)
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "mcp", Address: addr},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -331,7 +331,7 @@ func TestBuilderMCP_DeployCallback(t *testing.T) {
 	require.NoError(t, err)
 	time.Sleep(50 * time.Millisecond)
 
-	cfg := parser.BeelzebubServiceConfiguration{
+	cfg := parser.GideonServiceConfiguration{
 		Protocol: "mcp",
 		Address:  addr,
 	}
@@ -362,8 +362,8 @@ func TestBuilderRun_InitServicesError(t *testing.T) {
 	addr := l.Addr().String()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
-	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{
 		{Protocol: "tcp", Address: addr},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
@@ -401,15 +401,15 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
-			BeelzebubCloud: parser.BeelzebubCloud{
+			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
 				URI:                    ts.URL,
 				AuthToken:              "test-token",
@@ -445,11 +445,11 @@ func (f *failOnStopAllStrategy) StopAll(context.Context) error {
 
 type noopStrategy struct{}
 
-func (n *noopStrategy) Init(_ parser.BeelzebubServiceConfiguration, _ tracer.Tracer) error {
+func (n *noopStrategy) Init(_ parser.GideonServiceConfiguration, _ tracer.Tracer) error {
 	return nil
 }
-func (n *noopStrategy) Stop(_ parser.BeelzebubServiceConfiguration) error { return nil }
-func (n *noopStrategy) StopAll(context.Context) error                     { return nil }
+func (n *noopStrategy) Stop(_ parser.GideonServiceConfiguration) error { return nil }
+func (n *noopStrategy) StopAll(context.Context) error                  { return nil }
 
 func TestBuilderClose_StopAllError(t *testing.T) {
 	pm := protocols.InitProtocolManager(func(event tracer.Event) {}, &failOnStopAllStrategy{})
@@ -490,20 +490,20 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 	defer ts.Close()
 
 	b := NewBuilder()
-	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{
 		Core: struct {
-			Logging        parser.Logging        `yaml:"logging"`
-			Tracings       parser.Tracings       `yaml:"tracings"`
-			Prometheus     parser.Prometheus     `yaml:"prometheus"`
-			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
-			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+			Logging     parser.Logging     `yaml:"logging"`
+			Tracings    parser.Tracings    `yaml:"tracings"`
+			Prometheus  parser.Prometheus  `yaml:"prometheus"`
+			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
+			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
 					URI: uri,
 				},
 			},
-			BeelzebubCloud: parser.BeelzebubCloud{
+			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
 				URI:                    ts.URL,
 				AuthToken:              "test-token",
@@ -521,11 +521,11 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 
 	// A bind failure is per service: the cloud callback gets no error and
 	// the new configs are stored with the failed service pending.
-	newConfigs := []parser.BeelzebubServiceConfiguration{
+	newConfigs := []parser.GideonServiceConfiguration{
 		{Protocol: "tcp", Address: occupiedAddr},
 	}
 	require.NoError(t, b.handleCloudConfigChange(newConfigs, ""))
-	assert.Equal(t, newConfigs, b.beelzebubServicesConfiguration)
+	assert.Equal(t, newConfigs, b.gideonServicesConfiguration)
 
 	l.Close()
 	b.Close()

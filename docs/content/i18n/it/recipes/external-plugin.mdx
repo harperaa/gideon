@@ -1,14 +1,12 @@
 ---
 title: Plugin esterno
-description: Installa il blueprint hello-demon, collegalo a una route e verifica un'estensione compilata.
+description: Installa un plugin esterno, collegalo a una route e verifica un'estensione compilata.
 ---
 
-Usa questa ricetta per verificare il flusso di installazione con il [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) mantenuto. Per trasformarlo prima in una tua estensione, segui [Partire dal Plugin Blueprint](/plugins/blueprint).
-
 ```bash
-beelzebub plugin install https://github.com/beelzebub-labs/beelzebub-plugin-blueprint --no-build
-beelzebub plugin list
+gideon plugin install https://github.com/your-org/my-gideon-plugin --no-build
+gideon plugin list
 make build
 ```
 
-Aggiungi una route con `plugin: "hello-demon"`, posizionala prima di una catch-all, riavvia il runtime e invia una richiesta alla route. Esamina il repository del plugin e il lockfile prima di usare qualsiasi estensione di terze parti.
+Aggiungi una route con `plugin: "my-gideon-plugin"`, posizionala prima di una catch-all, riavvia il runtime e invia una richiesta alla route. Esamina il repository del plugin e il lockfile prima di usare qualsiasi estensione di terze parti.

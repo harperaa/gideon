@@ -5,15 +5,15 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 )
 
 type ServiceStrategy interface {
-	Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tracer tracer.Tracer) error
+	Init(gideonServiceConfiguration parser.GideonServiceConfiguration, tracer tracer.Tracer) error
 	// Stop closes the service's listener before returning and removes it
 	// from the strategy's maps; open sessions keep running (draining).
-	Stop(servConf parser.BeelzebubServiceConfiguration) error
+	Stop(servConf parser.GideonServiceConfiguration) error
 	// StopAll closes every listener at once, lets live and draining
 	// sessions end until ctx is done, then force-closes what is left.
 	// A forced close at the deadline is not an error.
@@ -39,8 +39,8 @@ func (pm *ProtocolManager) SetProtocolStrategy(strategy ServiceStrategy) {
 	pm.strategies = append(pm.strategies, strategy)
 }
 
-func (pm *ProtocolManager) InitService(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) error {
-	return strategy.Init(beelzebubServiceConfiguration, pm.tracer)
+func (pm *ProtocolManager) InitService(gideonServiceConfiguration parser.GideonServiceConfiguration, strategy ServiceStrategy) error {
+	return strategy.Init(gideonServiceConfiguration, pm.tracer)
 }
 
 // StopAll stops every strategy concurrently under the same ctx, waits for all
@@ -59,6 +59,6 @@ func (pm *ProtocolManager) StopAll(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-func (pm *ProtocolManager) StopService(servConf parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) error {
+func (pm *ProtocolManager) StopService(servConf parser.GideonServiceConfiguration, strategy ServiceStrategy) error {
 	return strategy.Stop(servConf)
 }

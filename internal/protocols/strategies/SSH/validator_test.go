@@ -3,7 +3,7 @@ package SSH
 import (
 	"testing"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -14,7 +14,7 @@ func TestSSHValidator_Name(t *testing.T) {
 
 func TestSSHValidator_NotSSHProtocol(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol: "http",
 	}
 	issues := v.Validate(config)
@@ -23,7 +23,7 @@ func TestSSHValidator_NotSSHProtocol(t *testing.T) {
 
 func TestSSHValidator_EmptyPasswordRegex(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:               "ssh",
 		PasswordRegex:          "",
 		DeadlineTimeoutSeconds: 60,
@@ -36,7 +36,7 @@ func TestSSHValidator_EmptyPasswordRegex(t *testing.T) {
 
 func TestSSHValidator_InvalidPasswordRegex(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:               "ssh",
 		PasswordRegex:          "[",
 		DeadlineTimeoutSeconds: 60,
@@ -49,7 +49,7 @@ func TestSSHValidator_InvalidPasswordRegex(t *testing.T) {
 
 func TestSSHValidator_ValidPasswordRegex(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:               "ssh",
 		PasswordRegex:          "^root$",
 		DeadlineTimeoutSeconds: 60,
@@ -60,7 +60,7 @@ func TestSSHValidator_ValidPasswordRegex(t *testing.T) {
 
 func TestSSHValidator_ZeroDeadline(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:               "ssh",
 		PasswordRegex:          "^root$",
 		DeadlineTimeoutSeconds: 0,
@@ -71,7 +71,7 @@ func TestSSHValidator_ZeroDeadline(t *testing.T) {
 
 func TestSSHValidator_ValidDeadline(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:               "ssh",
 		PasswordRegex:          "^root$",
 		DeadlineTimeoutSeconds: 60,
@@ -82,7 +82,7 @@ func TestSSHValidator_ValidDeadline(t *testing.T) {
 
 func TestSSHValidator_MultipleIssues(t *testing.T) {
 	v := &SSHValidator{}
-	config := parser.BeelzebubServiceConfiguration{
+	config := parser.GideonServiceConfiguration{
 		Protocol:      "ssh",
 		PasswordRegex: "",
 	}

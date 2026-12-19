@@ -18,7 +18,7 @@ L'installer può essere eseguito anche in modalità interattiva con `./install.s
 ```bash
 go run . plugin install --no-build
 make build
-./beelzebub run
+./gideon run
 ```
 
 La modalità locale richiede Go 1.25.9, Git e Make. Gli esempi predefiniti includono porte privilegiate; esegui il runtime con un utente adeguatamente isolato oppure seleziona un insieme di servizi non privilegiati.
@@ -27,24 +27,20 @@ La modalità locale richiede Go 1.25.9, Git e Make. Gli esempi predefiniti inclu
 
 ```bash
 docker compose up -d --build
-docker compose logs -f beelzebub
+docker compose logs -f gideon
 ```
 
-Compose compila i plugin dichiarati all'interno dell'immagine e monta `configurations/` e `state/`. Per le sorgenti di plugin private, passa `BEELZEBUB_GITHUB_TOKEN` attraverso l'ambiente di build.
+Compose compila i plugin dichiarati all'interno dell'immagine e monta `configurations/` e `state/`. Per le sorgenti di plugin private, passa `GIDEON_GITHUB_TOKEN` attraverso l'ambiente di build.
 
 ## Helm [#helm]
 
 ```bash
-helm install beelzebub ./beelzebub-chart
-helm upgrade beelzebub ./beelzebub-chart
+helm install gideon ./gideon-chart
+helm upgrade gideon ./gideon-chart
 ```
 
 Esamina i valori del chart e sovrascrivili prima di esporre un servizio. Il chart monta nel pod una configurazione core e una configurazione di servizio; la porta del suo service deve corrispondere all'indirizzo del servizio configurato.
 
 ## Aggiornamenti [#upgrades]
 
-Negli ambienti controllati, fissa i checkout Git, i tag delle immagini Docker, i tag delle immagini Helm e i ref dei plugin. Esegui `beelzebub validate` e uno smoke test prima di spostare il traffico su un nuovo runtime.
-
-## Oltre Beelzebub Runtime [#beyond-beelzebub-runtime]
-
-<BeyondRuntime />
+Negli ambienti controllati, fissa i checkout Git, i tag delle immagini Docker, i tag delle immagini Helm e i ref dei plugin. Esegui `gideon validate` e uno smoke test prima di spostare il traffico su un nuovo runtime.
