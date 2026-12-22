@@ -42,6 +42,13 @@ func (d *deferredTracer) TraceEvent(event tracer.Event) {
 // in front of the trace strategy. They only observe events and trace new ones:
 // neither is connected to a protocol strategy.
 func (b *Builder) startOperatorFeatures() error {
+	// The detonation API belongs to another process, but no decoy may answer in
+	// its place.
+	if address := detonationAPIAddress(b.gideonCoreConfigurations); address != "" {
+		if err := b.checkServiceAddresses(detonationAPIName, address); err != nil {
+			return err
+		}
+	}
 	target := &deferredTracer{}
 	if err := b.startEnrichment(target); err != nil {
 		return err
@@ -111,11 +118,14 @@ func (b *Builder) startAnalyst(trace tracer.Tracer) error {
 	}
 
 	a, err := analyst.New(analyst.Config{
-		Provider:          config.Provider,
-		Host:              config.Host,
-		Model:             config.Model,
-		APIKey:            config.APIKey,
-		ReportsDirectory:  config.ReportsDirectory,
+		Provider:         config.Provider,
+		Host:             config.Host,
+		Model:            config.Model,
+		APIKey:           config.APIKey,
+		ReportsDirectory: config.ReportsDirectory,
+
+		DetonationReportsDirectory: config.DetonationReportsDirectory,
+
 		MaxInteractions:   config.MaxInteractions,
 		IdleTimeout:       time.Duration(config.IdleTimeoutSeconds) * time.Second,
 		MaxPerMinute:      config.MaxAnalysesPerMinute,
@@ -182,6 +192,9 @@ func (b *Builder) operatorAddresses() []operatorAddress {
 	}
 	if b.analyst != nil && b.analystModelAddress != "" {
 		used = append(used, operatorAddress{analystModelName, b.analystModelAddress})
+	}
+	if address := detonationAPIAddress(b.gideonCoreConfigurations); address != "" {
+		used = append(used, operatorAddress{detonationAPIName, address})
 	}
 	return used
 }

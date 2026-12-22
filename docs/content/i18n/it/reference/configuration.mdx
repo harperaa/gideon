@@ -41,6 +41,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `analyst.model` | stringa | `${GIDEON_ANALYST_MODEL}` | Nome del modello; obbligatorio per `openai`. Vuoto con `local`: `llama3` |
 | `analyst.apiKey` | stringa | `${GIDEON_ANALYST_API_KEY}` | Chiave del provider; obbligatoria per `openai`. Qui non viene espansa nessun'altra variabile |
 | `analyst.reportsDirectory` | stringa | vuoto | Directory dei report di [`gideon analyze`](../../operations/static-analysis); se è vuota, i file non vengono spiegati |
+| `analyst.detonationReportsDirectory` | stringa | vuoto | Directory dei report di [`gideon detonate`](../../operations/dynamic-analysis); se è vuota, le detonazioni non vengono spiegate |
 | `analyst.maxInteractions` | intero | `50` | Comandi o richieste dopo i quali una sessione viene analizzata senza attenderne la fine |
 | `analyst.idleTimeoutSeconds` | intero | `300` | Tempo senza input dopo il quale una sessione viene analizzata |
 | `analyst.maxAnalysesPerMinute` | intero | `6` | Analisi avviate al minuto |
@@ -58,6 +59,24 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `enrichment.cacheTTLSeconds` | intero | `86400` | Tempo prima che un indirizzo venga cercato di nuovo |
 | `enrichment.lookupsPerMinute` | intero | `30` | Indirizzi elaborati al minuto |
 | `enrichment.queueSize` | intero | `256` | Indirizzi che possono attendere prima che altri vengano saltati |
+| `detonation.enabled` | booleano | `false` | Consente a `gideon detonate` di eseguire artefatti in una sandbox fornita da te; vedi [analisi dinamica](../../operations/dynamic-analysis) |
+| `detonation.runner` | stringa | `wrapper` | `wrapper` oppure `fake`, che non esegue nulla |
+| `detonation.wrapperPath` | stringa | `${GIDEON_DETONATION_WRAPPER_PATH}` | Percorso assoluto del tuo wrapper; il gruppo e gli altri utenti non devono avere accesso in scrittura |
+| `detonation.reportsDirectory` | stringa | `./detonation/reports` | Directory dei report; privata e fuori dalla quarantena |
+| `detonation.outputDirectory` | stringa | `./detonation/output` | Directory di lavoro per l'output della sandbox; privata e fuori dalla quarantena |
+| `detonation.networkMode` | stringa | `none` | `none`, `simulated` o `filtered`; copiato nei report, non imposto |
+| `detonation.timeoutSeconds` | intero | `90` | Tempo di osservazione di un campione, da 5 a 600 |
+| `detonation.maxConcurrent` | intero | `1` | Detonazioni contemporanee, al massimo 8 |
+| `detonation.maxPerHour` | intero | `10` | Detonazioni avviate in qualsiasi intervallo di 60 minuti |
+| `detonation.maxOutputBytes` | intero | `67108864` | Output di un'esecuzione oltre il quale viene interrotta |
+| `detonation.maxReportsBytes` | intero | `268435456` | Dimensione della directory dei report oltre la quale non si avvia alcuna detonazione |
+| `detonation.auto.enabled` | booleano | `false` | Fa detonare i nuovi artefatti senza una richiesta |
+| `detonation.auto.mimeTypes` | array di stringhe | vuoto | Tipi rilevati accettati dalla modalità automatica; obbligatorio per usarla |
+| `detonation.auto.maxPerHour` | intero | `5` | Detonazioni avviate dalla modalità automatica in qualsiasi intervallo di 60 minuti |
+| `detonation.api.enabled` | booleano | `false` | Avvia l'[API di detonazione](../../operations/dynamic-analysis#operator-api); richiede un token bearer |
+| `detonation.api.listenAddress` | stringa | `127.0.0.1:2115` | Indirizzo di ascolto dell'API; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |
+| `detonation.api.bearerToken` | stringa | `${GIDEON_DETONATION_TOKEN}` | Token che ogni richiesta deve inviare; qui non viene espansa nessun'altra variabile |
+| `detonation.api.requestsPerMinute` | intero | `30` | Richieste API accettate al minuto |
 | `mcp-deploy.enabled` | booleano | `false` | Abilita il tool MCP `gideon:deploy` riservato agli operatori; richiede `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | stringa | vuoto | Token che ogni chiamata a `gideon:deploy` deve inviare come `auth_token`; preferisci un segreto fornito dall'ambiente |
 

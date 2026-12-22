@@ -41,6 +41,7 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `analyst.model` | chaîne | `${GIDEON_ANALYST_MODEL}` | Nom du modèle ; obligatoire pour `openai`. Vide avec `local` : `llama3` |
 | `analyst.apiKey` | chaîne | `${GIDEON_ANALYST_API_KEY}` | Clé du fournisseur ; obligatoire pour `openai`. Aucune autre variable n'est développée ici |
 | `analyst.reportsDirectory` | chaîne | vide | Répertoire des rapports de [`gideon analyze`](../../operations/static-analysis) ; s'il est vide, les fichiers ne sont pas expliqués |
+| `analyst.detonationReportsDirectory` | chaîne | vide | Répertoire des rapports de [`gideon detonate`](../../operations/dynamic-analysis) ; s'il est vide, les détonations ne sont pas expliquées |
 | `analyst.maxInteractions` | entier | `50` | Commandes ou requêtes après lesquelles une session est analysée sans attendre sa fin |
 | `analyst.idleTimeoutSeconds` | entier | `300` | Durée sans saisie après laquelle une session est analysée |
 | `analyst.maxAnalysesPerMinute` | entier | `6` | Analyses lancées par minute |
@@ -58,6 +59,24 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `enrichment.cacheTTLSeconds` | entier | `86400` | Durée avant une nouvelle recherche sur une adresse |
 | `enrichment.lookupsPerMinute` | entier | `30` | Adresses traitées par minute |
 | `enrichment.queueSize` | entier | `256` | Adresses pouvant attendre avant que les suivantes soient ignorées |
+| `detonation.enabled` | booléen | `false` | Autorise `gideon detonate` à exécuter des artefacts dans un sandbox que vous fournissez ; voir l'[analyse dynamique](../../operations/dynamic-analysis) |
+| `detonation.runner` | chaîne | `wrapper` | `wrapper`, ou `fake`, qui n'exécute rien |
+| `detonation.wrapperPath` | chaîne | `${GIDEON_DETONATION_WRAPPER_PATH}` | Chemin absolu de votre wrapper ; le groupe et les autres ne doivent pas avoir d'accès en écriture |
+| `detonation.reportsDirectory` | chaîne | `./detonation/reports` | Répertoire des rapports ; privé et hors de la quarantaine |
+| `detonation.outputDirectory` | chaîne | `./detonation/output` | Répertoire de travail pour la sortie du sandbox ; privé et hors de la quarantaine |
+| `detonation.networkMode` | chaîne | `none` | `none`, `simulated` ou `filtered` ; copié dans les rapports, non imposé |
+| `detonation.timeoutSeconds` | entier | `90` | Durée d'observation d'un échantillon, de 5 à 600 |
+| `detonation.maxConcurrent` | entier | `1` | Détonations simultanées, 8 au maximum |
+| `detonation.maxPerHour` | entier | `10` | Détonations lancées par période de 60 minutes |
+| `detonation.maxOutputBytes` | entier | `67108864` | Sortie d'une exécution à partir de laquelle elle est arrêtée |
+| `detonation.maxReportsBytes` | entier | `268435456` | Taille du répertoire des rapports à partir de laquelle aucune détonation ne démarre |
+| `detonation.auto.enabled` | booléen | `false` | Fait détoner les nouveaux artefacts sans requête |
+| `detonation.auto.mimeTypes` | tableau de chaînes | vide | Types détectés pris en charge par le mode automatique ; obligatoire pour l'utiliser |
+| `detonation.auto.maxPerHour` | entier | `5` | Détonations lancées par le mode automatique par période de 60 minutes |
+| `detonation.api.enabled` | booléen | `false` | Démarre l'[API de détonation](../../operations/dynamic-analysis#operator-api) ; requiert un jeton bearer |
+| `detonation.api.listenAddress` | chaîne | `127.0.0.1:2115` | Adresse d'écoute de l'API ; ne doit pas recouvrir celle d'un service ni d'un autre listener de l'opérateur |
+| `detonation.api.bearerToken` | chaîne | `${GIDEON_DETONATION_TOKEN}` | Jeton que chaque requête doit envoyer ; aucune autre variable n'est développée ici |
+| `detonation.api.requestsPerMinute` | entier | `30` | Requêtes d'API acceptées par minute |
 | `mcp-deploy.enabled` | booléen | `false` | Active l'outil MCP `gideon:deploy` réservé aux opérateurs ; requiert `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | chaîne | vide | Jeton que chaque appel à `gideon:deploy` doit envoyer comme `auth_token` ; préférez un secret fourni par l'environnement |
 

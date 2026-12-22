@@ -217,6 +217,44 @@ var (
 	errNoReport  = errors.New("report not found")
 )
 
+// staticEvidence returns "" when the artifact has no static analysis report.
+func (a *Analyst) staticEvidence(sha256 string) (string, error) {
+	if a.config.ReportsDirectory == "" {
+		return "", nil
+	}
+	report, err := a.readReport(sha256)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading report: %w", err)
+	}
+	evidence, err := artifactMaterial(report)
+	if err != nil {
+		return "", fmt.Errorf("preparing report: %w", err)
+	}
+	return evidence.content, nil
+}
+
+// detonationEvidence returns "" when the artifact has no detonation report.
+func (a *Analyst) detonationEvidence(sha256 string) (string, error) {
+	if a.config.DetonationReportsDirectory == "" {
+		return "", nil
+	}
+	report, err := a.readDetonation(sha256)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("reading detonation report: %w", err)
+	}
+	evidence, err := detonationMaterial(report)
+	if err != nil {
+		return "", fmt.Errorf("preparing detonation report: %w", err)
+	}
+	return evidence.content, nil
+}
+
 // answer asks the model about the given context. The question is trusted, the
 // context is not.
 func (a *Analyst) answer(ctx context.Context, ask askRequest) (string, error) {
@@ -241,22 +279,25 @@ func (a *Analyst) answer(ctx context.Context, ask askRequest) (string, error) {
 		parts = append(parts, sessionMaterial(&s).content)
 	}
 	if ask.SHA256 != "" {
-		if a.config.ReportsDirectory == "" {
+		static, err := a.staticEvidence(ask.SHA256)
+		if err != nil {
+			return "", err
+		}
+		detonation, err := a.detonationEvidence(ask.SHA256)
+		if err != nil {
+			return "", err
+		}
+		if static == "" && detonation == "" {
 			return "", errNoReport
 		}
-		report, err := a.readReport(ask.SHA256)
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", errNoReport
+		if static != "" {
+			previous(ask.SHA256)
+			parts = append(parts, static)
 		}
-		if err != nil {
-			return "", fmt.Errorf("reading report: %w", err)
+		if detonation != "" {
+			previous(detonationKey(ask.SHA256))
+			parts = append(parts, detonation)
 		}
-		evidence, err := artifactMaterial(report)
-		if err != nil {
-			return "", fmt.Errorf("preparing report: %w", err)
-		}
-		previous(ask.SHA256)
-		parts = append(parts, evidence.content)
 	}
 
 	var user strings.Builder

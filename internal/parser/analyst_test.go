@@ -15,6 +15,7 @@ func clearOperatorEnv(t *testing.T) {
 		"GIDEON_ANALYST_ENABLED", "GIDEON_ANALYST_PROVIDER", "GIDEON_ANALYST_HOST", "GIDEON_ANALYST_MODEL",
 		"GIDEON_ANALYST_API_KEY", "GIDEON_ANALYSIS_REPORTS_DIRECTORY", "GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE",
 		"GIDEON_ANALYST_CHAT_ENABLED", "GIDEON_ANALYST_CHAT_LISTEN_ADDRESS", "GIDEON_ANALYST_TOKEN",
+		"GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY",
 		"GIDEON_ENRICHMENT_ENABLED", "GIDEON_ENRICHMENT_ASN_DATABASE", "GIDEON_ENRICHMENT_REVERSE_DNS",
 		AbuseIPDBKeyEnvVar, GreyNoiseKeyEnvVar,
 	} {
@@ -63,6 +64,7 @@ core:
 	t.Setenv("GIDEON_ANALYST_MODEL", "example/model")
 	t.Setenv("GIDEON_ANALYST_API_KEY", "synthetic-key")
 	t.Setenv("GIDEON_ANALYSIS_REPORTS_DIRECTORY", "/reports")
+	t.Setenv("GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY", "/detonations")
 	t.Setenv("GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE", "3")
 	t.Setenv("GIDEON_ANALYST_CHAT_ENABLED", "true")
 	t.Setenv("GIDEON_ANALYST_CHAT_LISTEN_ADDRESS", "127.0.0.1:9001")
@@ -71,7 +73,7 @@ core:
 	require.NoError(t, err)
 	assert.Equal(t, Analyst{
 		Enabled: true, Provider: "openai", Host: "https://llm.example.com/v1/chat/completions", Model: "example/model",
-		APIKey: "synthetic-key", ReportsDirectory: "/reports", MaxAnalysesPerMinute: 3,
+		APIKey: "synthetic-key", ReportsDirectory: "/reports", DetonationReportsDirectory: "/detonations", MaxAnalysesPerMinute: 3,
 		Chat: AnalystChat{Enabled: true, ListenAddress: "127.0.0.1:9001", BearerToken: "synthetic-token"},
 	}, core.Core.Analyst)
 	assert.Zero(t, ValidateCore(core, "gideon.yaml").TotalErrors)

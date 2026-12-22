@@ -14,6 +14,7 @@ Before exposure:
 - Configure `trustedProxies` only for known proxy CIDRs, and protect TLS keys and captured logs.
 - If you enable [artifact capture](../artifact-capture), keep the quarantine on a separate volume mounted `noexec,nosuid,nodev`, and treat its content as live malware. Run [`gideon analyze`](../static-analysis) in a container without a network.
 - If you enable the [operator analyst](../analyst), decide whether captured input may leave the host before you choose a provider, and keep its chat API on a loopback or management address.
+- Keep [dynamic analysis](../dynamic-analysis) off unless you provide strong isolation for it. It executes live malware. Never run it on a host, network, or volume that a decoy uses.
 - Monitor metrics and event delivery, test shutdown, and rehearse data deletion.
 
 The runtime is a research and detection component, not a security boundary. Validate every configuration with `gideon validate` and perform an authenticated, authorized smoke test before enabling ingress.

@@ -1,0 +1,354 @@
+---
+title: Dynamic Analysis
+description: Run captured artifacts in an isolated sandbox that you provide, and get a report of what they did.
+---
+
+`gideon detonate` takes an artifact from the quarantine that [artifact capture](../artifact-capture) fills, hands a copy to a sandbox, and writes a report: processes, changed files, dropped files, and connection attempts.
+
+It is a separate command and off by default. `gideon run` never executes an artifact, whatever the configuration says, and the Gideon image does not contain the agent that does.
+
+<Callout type="warn" title="This executes live malware">
+Gideon contains no sandbox. It calls a program of yours, the wrapper, and that program has to provide the isolation. An ordinary container shares the kernel of its host, so one kernel flaw is enough to escape from it. Strong isolation is your responsibility. Keep this feature off unless everything under [Required Isolation](#required-isolation) is in place.
+</Callout>
+
+## How It Works
+
+1. You name an artifact by its SHA-256, on the command line or through the API.
+2. The controller checks the limits, copies the artifact out of the quarantine, and verifies its hash.
+3. The runner starts a new sandbox. In it, the agent executes the sample and watches it until the time is up.
+4. The runner destroys the sandbox. The controller checks the output, writes the report, and traces a `Detonation` event.
+5. Files that the sample dropped go into the quarantine like any other capture, with the source `detonation_drop`.
+
+### Safety Model
+
+| Part | What it may do |
+| --- | --- |
+| Decoys (`gideon run`) | Capture only. They have no code path to a runner |
+| Controller (`gideon detonate`) | Reads the quarantine, starts the runner, writes reports. It never executes or opens a sample for anything but copying and hashing |
+| Runner | Creates and destroys the sandbox. It gets no secrets from Gideon |
+| Sandbox | Runs one sample once. Everything that comes out of it counts as hostile |
+
+The controller accepts only `report.json` and a flat `files` directory. It refuses links, devices, unknown entries, invalid JSON, unknown fields, values out of range, files that are too large, and files whose hash does not match. If one rule is broken, nothing of the output is used and the report has the status `invalid_output`. Text is stripped of control characters and defanged. New artifacts enter the quarantine only through artifact capture, with its size limits and without the execute permission.
+
+## Set It Up
+
+Run the controller on a machine that hosts no decoys, with its own configuration file and under the user that owns the quarantine:
+
+```yaml
+core:
+  artifacts:
+    directory: "/srv/quarantine/artifacts"
+  detonation:
+    enabled: true
+    runner: "wrapper"
+    wrapperPath: "/usr/local/libexec/detonation-wrapper"
+    reportsDirectory: "/srv/detonation/reports"
+    outputDirectory: "/srv/detonation/output"
+```
+
+```bash
+gideon detonate --conf-core ./detonation.yaml --sha256 <hash>
+```
+
+The command prints where the report is. It fails when the detonation has the status `failed` or `invalid_output`, or was refused. An artifact with a report is not detonated again unless you add `--force`, which replaces the report.
+
+Without `--sha256`, the command keeps running and serves the [API](#operator-api), the [auto mode](#auto-mode), or both. Only one controller can use a report directory at a time. While one runs, send requests to its API.
+
+To try out an integration without a sandbox, set `runner: "fake"`. It executes nothing and writes synthetic reports.
+
+Gideon refuses to start the controller when:
+
+- `wrapperPath` is missing, relative, a link, not executable, or writable by group or others, or lies in a directory that everybody can write.
+- A report or output directory overlaps the quarantine or the other one, or gives any access to group or others.
+- The API has no token, or its address overlaps a honeypot service, the Prometheus listener, or another operator listener in the configuration.
+
+### Limits
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `timeoutSeconds` | `90` | How long a sample is observed, from 5 to 600. The runner is stopped 30 seconds later |
+| `maxConcurrent` | `1` | Detonations at the same time, at most 8 |
+| `maxPerHour` | `10` | All detonations in any 60 minutes, also across restarts |
+| `maxOutputBytes` | `67108864` | The runner is stopped when one output grows beyond this or 1000 entries |
+| `maxReportsBytes` | `268435456` | No detonation starts when the report directory reaches this size |
+
+Up to 32 requests may wait. If an output directory cannot be removed after a run, nothing else is detonated until it can.
+
+### Auto Mode
+
+Auto mode detonates new artifacts without a request. It is off by default and takes only the MIME types you list, as detected from the content:
+
+```yaml
+core:
+  detonation:
+    auto:
+      enabled: true
+      mimeTypes: ["application/x-elf", "text/x-shellscript"]
+      maxPerHour: 5
+```
+
+Attackers decide what arrives, so they decide what runs. Files that only a sandbox has produced are left out, so that one sample cannot start a chain.
+
+## Wrapper Contract
+
+The wrapper is an executable file that you install. Gideon calls it without a shell and with exactly four arguments:
+
+```text
+<wrapper> <job ID> <sample path> <output directory> <timeout seconds>
+```
+
+| Argument | Content |
+| --- | --- |
+| Job ID | A UUID, safe to use in the name of the sandbox |
+| Sample path | Absolute path of a read-only copy (mode `0400`), named by its SHA-256. It is never a path in the quarantine |
+| Output directory | Absolute path of an empty directory (mode `0700`) for this job |
+| Timeout seconds | How long the sample may be observed |
+
+No argument contains text from an attacker. The wrapper starts in `/`, with only `PATH` and `LANG` in its environment and with no standard input. The sample copy and the output directory belong to the user of the controller, so map that user if the sandbox uses another one.
+
+| Event | Behavior |
+| --- | --- |
+| Exit code `0` | The output is complete and is read |
+| Any other exit code, or a signal | The status is `failed`, and the output is ignored |
+| Timeout plus 30 seconds, output limit, or shutdown | The process group of the wrapper gets `SIGTERM`, and `SIGKILL` 10 seconds later |
+
+Exit with `0` only after the sandbox is destroyed. Processes still in the group of the wrapper are killed when it ends. A sandbox that runs outside of this group survives, so handle `SIGTERM`, and give each sandbox a time limit of its own. The last 4 KiB that the wrapper prints go into the report as `runnerLog`, so print no secrets.
+
+### Output Layout
+
+```text
+<output directory>/
+  report.json
+  files/<sha256>
+```
+
+The [agent](#the-agent) writes this layout. Nothing else may be in the directory, apart from the optional `files`. The limits are 4 MiB for `report.json`, and 32 files of at most 8 MiB each and 32 MiB in total.
+
+`report.json` is one JSON object. Unknown fields are refused:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schemaVersion` | integer | `1` |
+| `sha256` | string | Hash of the sample that was executed; must match the request |
+| `execution` | string | `started`, `unsupported` when nothing in the sandbox can run it, or `failed` |
+| `method` | string | `elf`, `shell`, `python`, or `perl`; optional |
+| `durationMs` | integer | Time observed |
+| `timedOut` | boolean | The sample still ran at the end |
+| `exitCode`, `signal` | integer | How the sample ended; optional |
+| `processes` | object array | Up to 200 with `pid`, `ppid`, and `command` |
+| `files` | object array | Up to 200 with `path`, `operation` (`created` or `modified`), `size`, and optionally `sha256` and `collected`. Each hash with `collected` set has a file in `files`, and no other file may be there |
+| `connections` | object array | Up to 200 with `protocol` (`tcp` or `udp`), `address`, `port`, `state` (`attempted` or `established`), and optionally `pid` |
+| `truncated` | boolean | A limit left something out; optional |
+| `errors` | string array | Up to 20; optional |
+
+## Required Isolation
+
+Your wrapper must guarantee all of this. Gideon cannot check it.
+
+- **One disposable sandbox per run.** Start from a clean image, and destroy the sandbox and its storage after every run, also after an error or timeout.
+- **A strong boundary.** Prefer a sandbox with its own kernel. A plain container is a shared-kernel boundary and not enough for live malware.
+- **No network by default.** The sample must not reach the internet, your network, the host, or cloud metadata addresses. If you simulate or filter a network, keep it separate from everything else, and set `networkMode` accordingly.
+- **Read-only input.** Mount the sample read-only. The agent copies it to private, executable scratch space inside the sandbox.
+- **One-way output.** The output directory is the only thing that leaves the sandbox. Mount nothing else that is writable, and never the quarantine or the report directory.
+- **No privileges.** Use an unprivileged user, no capabilities, no way to gain privileges, and a system call filter.
+- **Hard limits** on CPU, memory, number of processes, disk space, and run time.
+- **Nothing shared with decoys:** no sandbox, network, secret, volume, or host.
+- **No secrets** in the image, the environment, or the reach of the sandbox.
+
+`networkMode` is `none`, `simulated`, or `filtered`. Gideon copies it to reports and events, and does not enforce it.
+
+### Other Runners
+
+The runner is an interface in the code. A runner that starts microVMs directly could be added behind it, with the same limits, output format, and checks. There is none today. A wrapper can already start such a virtual machine.
+
+## The Agent
+
+`cmd/detonation-agent` is a small static program for Linux that you put into the sandbox image as its entrypoint. No release contains it. Build it from the source:
+
+```bash
+CGO_ENABLED=0 go build -trimpath -o detonation-agent ./cmd/detonation-agent
+```
+
+<Callout type="warn" title="Never start the agent on a normal machine">
+The agent executes the file you give it, without any isolation. It refuses to work without `--sandboxed`.
+</Callout>
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `--sandboxed` | off | Required; confirms that this is a disposable sandbox |
+| `--input` | `/input/sample` | The sample, only read |
+| `--output` | `/output` | Output directory; anything the sample puts there is removed |
+| `--scratch` | `/tmp` | Where the executable copy is made |
+| `--timeout` | `90` | Seconds to observe the sample. Pass the fourth argument of the wrapper |
+| `--watch` | common writable directories | Directories to compare before and after, separated by commas |
+| `--all-processes` | on as process 1 | Count every new process as part of the sample |
+
+It runs ELF files directly, and shell, Python, and Perl scripts when the image has an interpreter for them. It exits with `0` when it wrote a report, `1` when it failed, and `2` for wrong usage.
+
+The agent observes from the outside of the sample, by reading the process and socket tables and comparing files. That has limits:
+
+- Processes and connections that end within a fraction of a second can be missed, and so can files that are deleted before the end.
+- The sample runs with the same rights as the agent, so it can stop the agent or forge the report.
+- A sample can notice the sandbox and do nothing.
+
+## Reports
+
+Reports are named `<sha256>.json`. Everything a sample could influence is untrusted, even though it is cleaned and defanged.
+
+| Field | Content |
+| --- | --- |
+| `schemaVersion` | `1`. It changes when a field changes its meaning or goes away |
+| `jobId`, `sha256`, `mimeType`, `trigger` | What was detonated and why: `cli`, `api`, or `auto` |
+| `sampleTruncated` | The capture was cut, so the sample may not work |
+| `status` | `completed`, `timed_out` when the runner had to be stopped, `failed`, or `invalid_output` |
+| `verdict`, `verdictReasons` | See below |
+| `runner`, `networkMode` | From the configuration |
+| `startedAt`, `durationSeconds`, `timeoutSeconds`, `timedOut` | `timedOut` is also set when only the sample was stopped at the end of the observation |
+| `execution`, `method`, `exitCode`, `signal` | From the agent |
+| `processes`, `filesWritten`, `connectionAttempts` | From the agent |
+| `droppedFiles` | Collected files with `sha256`, `size`, `mimeType`, and `stored` |
+| `truncated`, `errors`, `runnerLog` | What is missing, and why |
+
+The verdict is a hint for triage:
+
+| `verdict` | Meaning |
+| --- | --- |
+| `suspicious` | At least one reason: `network_attempt`, `dropped_executable`, or `persistence_path` |
+| `no_indicators` | The sample ran and none of these was seen. This does not mean that it is harmless |
+| `inconclusive` | The sample did not run, or the observation is not complete |
+
+### Explain Reports
+
+Set `core.analyst.detonationReportsDirectory` to let the [operator analyst](../analyst) explain new detonation reports. It traces a separate `Detonation analysis` event, and `/analyst/ask` with a `sha256` also uses the detonation report. Give the honeypot process the report directory read-only. The analyst reads the report as untrusted data and never sees the sample.
+
+## Event Contract: Detonation
+
+Events gain one optional field, `Detonation`. It is omitted from all other events, so existing consumers see no change. There is one event per report, with these values:
+
+| Field | Value |
+| --- | --- |
+| `Msg` | `Detonation` |
+| `Status` | `Stateless` |
+| `ID` | The job ID |
+| `Artifact` | The detonated artifact. Join on `Artifact.SHA256` |
+| `Detonation` | The object below |
+
+| `Detonation` field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `JobID` | string | always | Same as `ID` |
+| `Status` | string | always | `completed`, `timed_out`, `failed`, or `invalid_output` |
+| `Verdict` | string | always | `suspicious`, `no_indicators`, or `inconclusive` |
+| `VerdictReasons` | string array | when any | `network_attempt`, `dropped_executable`, `persistence_path` |
+| `Trigger` | string | always | `cli`, `api`, or `auto` |
+| `Runner` | string | always | `wrapper` or `fake` |
+| `NetworkMode` | string | always | `none`, `simulated`, or `filtered` |
+| `DurationSeconds` | number | always | Whole run, including the sandbox |
+| `TimedOut` | boolean | always | The sample or the runner was stopped |
+| `ExitCode` | integer | when known | Exit code of the sample |
+| `Processes` | object array | when any | `PID`, `PPID`, `Command` |
+| `FilesWritten` | object array | when any | `Path`, `Operation`, `Size`, `SHA256` |
+| `DroppedSHA256` | string array | when any | Hashes of the collected files. Those that were stored have their own `Artifact captured` event with the source `detonation_drop` and the job ID as `ID` |
+| `ConnectionAttempts` | object array | when any | `Protocol`, `Address` (defanged), `Port`, `State` |
+| `Truncated` | boolean | when true | A list is not complete. Each has at most 50 entries here; the report has more |
+| `Errors` | string array | when any | What went wrong |
+
+```json
+{
+  "Msg": "Detonation",
+  "Status": "Stateless",
+  "ID": "3b0c1f5e-6c1d-4a52-9f0e-2f6f4d1f7c20",
+  "Artifact": {
+    "SHA256": "0f5a4c3e9b1d7f2a6c8e0b4d1a3f5c7e9b2d4f6a8c0e1b3d5f7a9c2e4b6d8f01",
+    "MimeType": "text/x-shellscript",
+    "Source": "http_upload"
+  },
+  "Detonation": {
+    "JobID": "3b0c1f5e-6c1d-4a52-9f0e-2f6f4d1f7c20",
+    "Status": "completed",
+    "Verdict": "suspicious",
+    "VerdictReasons": ["network_attempt", "persistence_path"],
+    "Trigger": "api",
+    "Runner": "wrapper",
+    "NetworkMode": "none",
+    "DurationSeconds": 12.4,
+    "TimedOut": false,
+    "ExitCode": 1,
+    "Processes": [{ "PID": 7, "PPID": 1, "Command": "wget hxxp://198[.]51[.]100[.]7/a" }],
+    "FilesWritten": [{ "Path": "/etc/cron.d/update", "Operation": "created", "Size": 42 }],
+    "ConnectionAttempts": [{ "Protocol": "tcp", "Address": "198[.]51[.]100[.]7", "Port": 80, "State": "attempted" }]
+  }
+}
+```
+
+The example is shortened. New fields may be added. Escape all values before you display them.
+
+The controller sends its events to the outputs in its own configuration: logs, RabbitMQ, and Cloud reporting. They do not appear in the [live event stream](../live-events), which belongs to the honeypot process. A dashboard can get them from one of these outputs or read reports through the API.
+
+## Operator API
+
+The API lets your dashboard request a detonation. It has its own listener in the `gideon detonate` process, and is off by default:
+
+```bash
+export GIDEON_DETONATION_TOKEN="$(openssl rand -hex 32)"
+```
+
+```yaml
+core:
+  detonation:
+    enabled: true
+    api:
+      enabled: true
+      listenAddress: "127.0.0.1:2115"
+      bearerToken: "${GIDEON_DETONATION_TOKEN}"
+```
+
+Keep it on a loopback or management address, and put a TLS reverse proxy in front of it before crossing a network. There are no CORS headers: call it from the backend of your dashboard, not from the browser. Every request needs `Authorization: Bearer <token>`.
+
+### Request A Detonation
+
+`POST /detonations` with `Content-Type: application/json`:
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `sha256` | string | yes | An artifact in the quarantine, 64 lowercase hex digits |
+| `force` | boolean | no | Detonate it again when it has a report |
+
+```bash
+curl -s http://127.0.0.1:2115/detonations \
+  -H "Authorization: Bearer $GIDEON_DETONATION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"sha256": "0f5a4c3e9b1d7f2a6c8e0b4d1a3f5c7e9b2d4f6a8c0e1b3d5f7a9c2e4b6d8f01"}'
+```
+
+The answer is `202` with the job. A request for an artifact that is already waiting or running returns that job:
+
+```json
+{
+  "id": "3b0c1f5e-6c1d-4a52-9f0e-2f6f4d1f7c20",
+  "sha256": "0f5a4c3e9b1d7f2a6c8e0b4d1a3f5c7e9b2d4f6a8c0e1b3d5f7a9c2e4b6d8f01",
+  "status": "queued",
+  "trigger": "api",
+  "requestedAt": "2026-01-01T12:00:00Z"
+}
+```
+
+### Read The Result
+
+`GET /detonations/<sha256>` returns `202` with the job while its `status` is `queued` or `running`, then `200` with the report. It is `404` when there is neither.
+
+### Errors
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Invalid JSON, an unknown field, or an invalid `sha256` |
+| `401` | The token is missing or wrong |
+| `404` | The artifact is not in the quarantine, there is no report, or the path is wrong |
+| `405` | The method is not allowed |
+| `409` | The artifact already has a report; send `force` to repeat it |
+| `413` | The body is larger than 4 KiB |
+| `415` | The content type is not `application/json` |
+| `429` | More than `api.requestsPerMinute` requests, or `maxPerHour` is reached; retry after the `Retry-After` seconds |
+| `503` | 32 requests are waiting, or the controller is stopping; retry after the `Retry-After` seconds |
+| `507` | The report directory reached `maxReportsBytes` |
+
+Except for `401`, errors have a JSON body with one `error` string.

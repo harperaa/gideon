@@ -24,3 +24,4 @@ package-lock.json
 # Captured artifacts: never commit them
 /quarantine/
 /reports/
+/detonation/

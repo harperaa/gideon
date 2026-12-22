@@ -89,8 +89,11 @@ type Config struct {
 	// ReportsDirectory holds the reports of the static analyzer. Artifacts are
 	// not explained when it is empty.
 	ReportsDirectory string
+	// DetonationReportsDirectory holds the reports of `gideon detonate`. They
+	// are not explained when it is empty.
+	DetonationReportsDirectory string
 
-	MaxInteractions   int
+	MaxInteractions  int
 	IdleTimeout       time.Duration
 	MaxPerMinute      int
 	SourceCooldown    time.Duration
@@ -111,6 +114,8 @@ type model interface {
 type job struct {
 	session *session
 	sha256  string
+	// detonation is set when the report comes from a sandbox.
+	detonation bool
 }
 
 // Analyst analyzes sessions and reports in the background.
@@ -150,7 +155,10 @@ func New(config Config, trace tracer.Tracer) (*Analyst, error) {
 	a.workers.Go(a.run)
 	a.workers.Go(a.sweepSessions)
 	if config.ReportsDirectory != "" {
-		a.workers.Go(a.watchReports)
+		a.workers.Go(func() { a.watchReports(config.ReportsDirectory, a.queueReport) })
+	}
+	if config.DetonationReportsDirectory != "" {
+		a.workers.Go(func() { a.watchReports(config.DetonationReportsDirectory, a.queueDetonation) })
 	}
 	return a, nil
 }
@@ -263,7 +271,7 @@ func (a *Analyst) Wrap(next tracer.Strategy) tracer.Strategy {
 
 // Observe adds event to its session. It never blocks.
 func (a *Analyst) Observe(event tracer.Event) {
-	if event.Analysis != nil || event.Enrichment != nil || a.ctx.Err() != nil {
+	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
 		return
 	}
 	closed, evicted := a.sessions.observe(event)
@@ -309,8 +317,8 @@ func (a *Analyst) sweepSessions() {
 
 // watchReports queues the reports that appear after the start. Older ones are
 // not explained again; the operator chat can still use them.
-func (a *Analyst) watchReports() {
-	watcher := reportWatcher{directory: a.config.ReportsDirectory}
+func (a *Analyst) watchReports(directory string, queue func(sha256 string) bool) {
+	watcher := reportWatcher{directory: directory}
 	watcher.start()
 	ticker := time.NewTicker(reportPollInterval)
 	defer ticker.Stop()
@@ -319,19 +327,27 @@ func (a *Analyst) watchReports() {
 		case <-a.ctx.Done():
 			return
 		case <-ticker.C:
-			watcher.poll(a.queueReport)
+			watcher.poll(queue)
 		}
 	}
 }
 
-// queueReport leaves half of the queue to sessions. A report that is refused is
-// offered again at the next poll.
 func (a *Analyst) queueReport(sha256 string) bool {
+	return a.offer(job{sha256: sha256})
+}
+
+func (a *Analyst) queueDetonation(sha256 string) bool {
+	return a.offer(job{sha256: sha256, detonation: true})
+}
+
+// offer leaves half of the queue to sessions. A report that is refused is
+// offered again at the next poll.
+func (a *Analyst) offer(report job) bool {
 	if len(a.queue) >= max(cap(a.queue)/2, 1) {
 		return false
 	}
 	select {
-	case a.queue <- job{sha256: sha256}:
+	case a.queue <- report:
 		return true
 	default:
 		return false
@@ -407,6 +423,9 @@ func (a *Analyst) run() {
 func (a *Analyst) process(next job) (tracer.Event, error) {
 	if next.session != nil {
 		return a.analyzeSession(next.session), nil
+	}
+	if next.detonation {
+		return a.analyzeDetonation(next.sha256)
 	}
 	return a.analyzeArtifact(next.sha256)
 }

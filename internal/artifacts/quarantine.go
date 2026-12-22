@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	log "github.com/sirupsen/logrus"
 )
 
 const (
@@ -32,9 +34,13 @@ const (
 	// blockSize is the unit in which files count towards the total, so that
 	// many tiny artifacts cannot use far more disk space than the limit.
 	blockSize = 4096
-	// rescanInterval limits how often a full quarantine checks whether the
-	// operator made room.
+	// rescanInterval limits how often the space in use is measured again. The
+	// operator may have made room, and the detonation controller may have added
+	// files.
 	rescanInterval = time.Minute
+	// staleTempAge is the age at which a temporary file counts as left behind.
+	// A younger one can belong to another process that shares the quarantine.
+	staleTempAge = time.Minute
 )
 
 var (
@@ -136,10 +142,15 @@ func (q *quarantine) prepare(checked fs.FileInfo) error {
 	}
 	// Temporary files are left behind only when a write was interrupted.
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), tempPrefix) {
-			if err := q.root.Remove(entry.Name()); err != nil {
-				return fmt.Errorf("removing interrupted artifact write: %w", err)
-			}
+		if !strings.HasPrefix(entry.Name(), tempPrefix) {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || q.now().Sub(info.ModTime()) < staleTempAge {
+			continue
+		}
+		if err := q.root.Remove(entry.Name()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("removing interrupted artifact write: %w", err)
 		}
 	}
 	return q.scan()
@@ -172,16 +183,15 @@ func diskSize(size int64) int64 {
 	return (size + blockSize - 1) / blockSize * blockSize
 }
 
-// reserve reports whether size more bytes fit. When they do not, it looks at
-// most once per rescanInterval whether files were removed.
+// reserve reports whether size more bytes fit. At most once per rescanInterval,
+// it measures the space in use again, because others can add or remove files.
 func (q *quarantine) reserve(size int64) bool {
-	if q.used+size <= q.maxTotal {
-		return true
+	if q.now().Sub(q.scanned) >= rescanInterval {
+		if err := q.scan(); err != nil {
+			log.Warnf("artifact quarantine: %s", err.Error()) // the last count stays in use
+		}
 	}
-	if q.now().Sub(q.scanned) < rescanInterval {
-		return false
-	}
-	return q.scan() == nil && q.used+size <= q.maxTotal
+	return q.used+size <= q.maxTotal
 }
 
 // put stores the sample unless the same content is already there, and updates

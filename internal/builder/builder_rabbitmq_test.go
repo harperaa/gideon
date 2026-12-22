@@ -262,6 +262,7 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
@@ -305,6 +306,7 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -417,6 +419,7 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -509,6 +512,7 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{

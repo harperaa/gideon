@@ -30,6 +30,7 @@ type GideonCoreConfigurations struct {
 		Artifacts   Artifacts   `yaml:"artifacts"`
 		Analyst     Analyst     `yaml:"analyst"`
 		Enrichment  Enrichment  `yaml:"enrichment"`
+		Detonation  Detonation  `yaml:"detonation"`
 	}
 }
 
@@ -384,7 +385,8 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_ANALYST_* and GIDEON_ANALYSIS_REPORTS_DIRECTORY (see
 //	Analyst.applyEnv),
 //	GIDEON_ENRICHMENT_*, ABUSEIPDB_API_KEY, GREYNOISE_API_KEY (see
-//	Enrichment.applyEnv)
+//	Enrichment.applyEnv),
+//	GIDEON_DETONATION_* (see Detonation.applyEnv)
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	if err := cfg.Core.Artifacts.applyEnv(); err != nil {
 		return err
@@ -393,6 +395,9 @@ func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 		return err
 	}
 	if err := cfg.Core.Enrichment.applyEnv(); err != nil {
+		return err
+	}
+	if err := cfg.Core.Detonation.applyEnv(); err != nil {
 		return err
 	}
 	parse := func(name, value string) (bool, error) {

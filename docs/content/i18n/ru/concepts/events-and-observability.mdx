@@ -11,6 +11,8 @@ description: Собирайте свидетельства взаимодейс�
 
 [Аналитик оператора](../../operations/analyst) и [обогащение IP-адресов](../../operations/ip-enrichment), по умолчанию отключённые, добавляют отдельные события с объектом `Analysis` или `Enrichment`. Все остальные события не меняются.
 
+[Динамический анализ](../../operations/dynamic-analysis), также отключённый по умолчанию, — это отдельный процесс. Он добавляет одно событие с объектом `Detonation` для каждого артефакта, который запускает в предоставленной вами песочнице.
+
 Prometheus по умолчанию отключён и не занимает порт метрик, пока `core.prometheus.enabled` не равно `true` (или `GIDEON_PROMETHEUS_ENABLED=true`). Во включённом состоянии он публикует `gideon_events_total`, а также счётчики по протоколам, такие как `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total` и `gideon_mcp_events_total`, на настроенном endpoint (`:2112/metrics` в конфигурации из репозитория).
 
 RabbitMQ, если он включён, публикует структурированный JSON в очередь `event`. Необязательный [поток событий](../../operations/live-events) передаёт тот же JSON на панели мониторинга в реальном времени. Отправка отчётов в Cloud необязательна; прежде чем передавать собранные данные за пределы хоста, прочитайте раздел [интеграция с Cloud](../../operations/integrations).

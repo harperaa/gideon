@@ -25,6 +25,7 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | `core.artifacts.rateLimitWindowSeconds`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | `core.artifacts.queueSize`를 재정의합니다 |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | `gideon analyze`의 보고서 디렉터리(기본값 `./reports`). `core.analyst.reportsDirectory`도 재정의합니다 |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | `core.analyst.detonationReportsDirectory`를 재정의합니다 |
 | `GIDEON_ANALYST_ENABLED` | boolean | [운영자 분석가](../../operations/analyst)를 활성화합니다. `core.analyst.enabled`를 재정의합니다 |
 | `GIDEON_ANALYST_PROVIDER` | string | `local` 또는 `openai`. `core.analyst.provider`를 재정의합니다 |
 | `GIDEON_ANALYST_HOST` | string | 모델의 전체 요청 URL. `core.analyst.host`를 재정의합니다 |
@@ -39,6 +40,21 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | boolean | `core.enrichment.reverseDNS`를 재정의합니다 |
 | `ABUSEIPDB_API_KEY` | secret string | IP 보강에 AbuseIPDB를 사용합니다 |
 | `GREYNOISE_API_KEY` | secret string | IP 보강에 GreyNoise를 사용합니다 |
+| `GIDEON_DETONATION_ENABLED` | boolean | `gideon detonate`([동적 분석](../../operations/dynamic-analysis))를 허용합니다. `core.detonation.enabled`를 재정의합니다 |
+| `GIDEON_DETONATION_RUNNER` | string | `wrapper` 또는 `fake`. `core.detonation.runner`를 재정의합니다 |
+| `GIDEON_DETONATION_WRAPPER_PATH` | string | 래퍼의 절대 경로 |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | string | `gideon detonate`의 보고서 디렉터리(기본값 `./detonation/reports`) |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | string | 샌드박스 출력용 작업 디렉터리(기본값 `./detonation/output`) |
+| `GIDEON_DETONATION_NETWORK_MODE` | string | `core.detonation.networkMode`를 재정의합니다 |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | integer | `core.detonation.timeoutSeconds`를 재정의합니다 |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | integer | `core.detonation.maxConcurrent`를 재정의합니다 |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | integer | `core.detonation.maxPerHour`를 재정의합니다 |
+| `GIDEON_DETONATION_AUTO_ENABLED` | boolean | `core.detonation.auto.enabled`를 재정의합니다 |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | string | 쉼표로 구분한 MIME 유형. `core.detonation.auto.mimeTypes`를 재정의합니다 |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | integer | `core.detonation.auto.maxPerHour`를 재정의합니다 |
+| `GIDEON_DETONATION_API_ENABLED` | boolean | 디토네이션 API를 활성화합니다. `core.detonation.api.enabled`를 재정의합니다 |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | string | API 수신 주소(기본값 `127.0.0.1:2115`) |
+| `GIDEON_DETONATION_TOKEN` | secret string | 디토네이션 API에 필요한 Bearer 토큰 |
 | `GIDEON_CLOUD_ENABLED` | boolean | 선택적 Cloud 리포팅을 활성화합니다 |
 | `GIDEON_CLOUD_URI` | string | Cloud 엔드포인트 |
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud 자격 증명 |

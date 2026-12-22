@@ -41,6 +41,7 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `analyst.model` | 字符串 | `${GIDEON_ANALYST_MODEL}` | 模型名称；`openai` 必填。`local` 留空时为 `llama3` |
 | `analyst.apiKey` | 字符串 | `${GIDEON_ANALYST_API_KEY}` | 提供商密钥；`openai` 必填。此处不会展开其他变量 |
 | `analyst.reportsDirectory` | 字符串 | 空 | [`gideon analyze`](../../operations/static-analysis) 的报告目录；为空时不解释文件 |
+| `analyst.detonationReportsDirectory` | 字符串 | 空 | [`gideon detonate`](../../operations/dynamic-analysis) 的报告目录；为空时不解释引爆结果 |
 | `analyst.maxInteractions` | 整数 | `50` | 达到此命令数或请求数后立即分析会话，不等待其结束 |
 | `analyst.idleTimeoutSeconds` | 整数 | `300` | 无输入达到此时长（秒）后分析会话 |
 | `analyst.maxAnalysesPerMinute` | 整数 | `6` | 每分钟启动的分析数 |
@@ -58,6 +59,24 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `enrichment.cacheTTLSeconds` | 整数 | `86400` | 再次查询同一地址前的时长（秒） |
 | `enrichment.lookupsPerMinute` | 整数 | `30` | 每分钟处理的地址数 |
 | `enrichment.queueSize` | 整数 | `256` | 可等待的地址数，超出的会被跳过 |
+| `detonation.enabled` | 布尔值 | `false` | 允许 `gideon detonate` 在您提供的沙箱中运行工件；参见[动态分析](../../operations/dynamic-analysis) |
+| `detonation.runner` | 字符串 | `wrapper` | `wrapper`，或不执行任何内容的 `fake` |
+| `detonation.wrapperPath` | 字符串 | `${GIDEON_DETONATION_WRAPPER_PATH}` | 包装程序的绝对路径；用户组和其他用户不得拥有写权限 |
+| `detonation.reportsDirectory` | 字符串 | `./detonation/reports` | 报告目录；必须为私有，且位于隔离目录之外 |
+| `detonation.outputDirectory` | 字符串 | `./detonation/output` | 沙箱输出的工作目录；必须为私有，且位于隔离目录之外 |
+| `detonation.networkMode` | 字符串 | `none` | `none`、`simulated` 或 `filtered`；仅复制到报告中，不会强制执行 |
+| `detonation.timeoutSeconds` | 整数 | `90` | 观察样本的时长（秒），5 至 600 |
+| `detonation.maxConcurrent` | 整数 | `1` | 同时进行的引爆数，最多 8 |
+| `detonation.maxPerHour` | 整数 | `10` | 任意 60 分钟内启动的引爆数 |
+| `detonation.maxOutputBytes` | 整数 | `67108864` | 单次运行的输出达到此大小时将被停止 |
+| `detonation.maxReportsBytes` | 整数 | `268435456` | 报告目录达到此大小后不再启动引爆 |
+| `detonation.auto.enabled` | 布尔值 | `false` | 无需请求即引爆新工件 |
+| `detonation.auto.mimeTypes` | 字符串数组 | 空 | 自动模式接受的检测类型；使用自动模式时必填 |
+| `detonation.auto.maxPerHour` | 整数 | `5` | 自动模式在任意 60 分钟内启动的引爆数 |
+| `detonation.api.enabled` | 布尔值 | `false` | 启动[引爆 API](../../operations/dynamic-analysis#operator-api)；需要 Bearer 令牌 |
+| `detonation.api.listenAddress` | 字符串 | `127.0.0.1:2115` | API 的监听地址；不得与服务或其他运维监听器重叠 |
+| `detonation.api.bearerToken` | 字符串 | `${GIDEON_DETONATION_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
+| `detonation.api.requestsPerMinute` | 整数 | `30` | 每分钟接受的 API 请求数 |
 | `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `gideon:deploy`；需要 `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `gideon:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 

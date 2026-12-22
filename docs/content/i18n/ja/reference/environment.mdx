@@ -25,6 +25,7 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | 整数 | `core.artifacts.rateLimitWindowSeconds` を上書きする |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | 整数 | `core.artifacts.queueSize` を上書きする |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | 文字列 | `gideon analyze` のレポートディレクトリ (既定値 `./reports`)。`core.analyst.reportsDirectory` も上書きする |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | 文字列 | `core.analyst.detonationReportsDirectory` を上書きする |
 | `GIDEON_ANALYST_ENABLED` | 真偽値 | [オペレーターアナリスト](../../operations/analyst)を有効にする。`core.analyst.enabled` を上書きする |
 | `GIDEON_ANALYST_PROVIDER` | 文字列 | `local` または `openai`。`core.analyst.provider` を上書きする |
 | `GIDEON_ANALYST_HOST` | 文字列 | モデルへの完全なリクエスト URL。`core.analyst.host` を上書きする |
@@ -39,6 +40,21 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | 真偽値 | `core.enrichment.reverseDNS` を上書きする |
 | `ABUSEIPDB_API_KEY` | シークレット文字列 | IP エンリッチメントに AbuseIPDB を使用する |
 | `GREYNOISE_API_KEY` | シークレット文字列 | IP エンリッチメントに GreyNoise を使用する |
+| `GIDEON_DETONATION_ENABLED` | 真偽値 | `gideon detonate` ([動的解析](../../operations/dynamic-analysis)) を許可する。`core.detonation.enabled` を上書きする |
+| `GIDEON_DETONATION_RUNNER` | 文字列 | `wrapper` または `fake`。`core.detonation.runner` を上書きする |
+| `GIDEON_DETONATION_WRAPPER_PATH` | 文字列 | ラッパーの絶対パス |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | 文字列 | `gideon detonate` のレポートディレクトリ (既定値 `./detonation/reports`) |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | 文字列 | サンドボックスの出力用の作業ディレクトリ (既定値 `./detonation/output`) |
+| `GIDEON_DETONATION_NETWORK_MODE` | 文字列 | `core.detonation.networkMode` を上書きする |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | 整数 | `core.detonation.timeoutSeconds` を上書きする |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | 整数 | `core.detonation.maxConcurrent` を上書きする |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | 整数 | `core.detonation.maxPerHour` を上書きする |
+| `GIDEON_DETONATION_AUTO_ENABLED` | 真偽値 | `core.detonation.auto.enabled` を上書きする |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | 文字列 | カンマ区切りの MIME タイプ。`core.detonation.auto.mimeTypes` を上書きする |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | 整数 | `core.detonation.auto.maxPerHour` を上書きする |
+| `GIDEON_DETONATION_API_ENABLED` | 真偽値 | デトネーション API を有効にする。`core.detonation.api.enabled` を上書きする |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | 文字列 | API の待ち受けアドレス (既定値 `127.0.0.1:2115`) |
+| `GIDEON_DETONATION_TOKEN` | シークレット文字列 | デトネーション API が要求する Bearer トークン |
 | `GIDEON_CLOUD_ENABLED` | 真偽値 | オプションの Cloud レポートを有効にする |
 | `GIDEON_CLOUD_URI` | 文字列 | Cloud のエンドポイント |
 | `GIDEON_CLOUD_AUTH_TOKEN` | シークレット文字列 | Cloud の認証情報 |

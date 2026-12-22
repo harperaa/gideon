@@ -58,6 +58,8 @@ core:
     apiKey: "${GIDEON_ANALYST_API_KEY}"
     # Where `gideon analyze` writes its reports. Empty: artifacts are not explained.
     reportsDirectory: ""
+    # Where `gideon detonate` writes its reports. Empty: they are not explained.
+    detonationReportsDirectory: ""
     maxInteractions: 50
     idleTimeoutSeconds: 300
     maxAnalysesPerMinute: 6
@@ -85,3 +87,37 @@ core:
     cacheTTLSeconds: 86400
     lookupsPerMinute: 30
     queueSize: 256
+  # Settings of `gideon detonate`, which runs captured artifacts, so live malware,
+  # in a sandbox. Gideon contains no sandbox: runner "wrapper" calls a program of
+  # yours that has to provide it. Read the page "Dynamic Analysis" of the
+  # documentation first, and keep this off unless strong isolation is in place.
+  # `gideon run` never executes anything, whatever is set here.
+  detonation:
+    enabled: false
+    # "wrapper", or "fake", which executes nothing and writes synthetic reports.
+    runner: "wrapper"
+    # Absolute path of your program. Group and others must not have write access.
+    wrapperPath: "${GIDEON_DETONATION_WRAPPER_PATH}"
+    # Private directories (0700) outside the quarantine.
+    reportsDirectory: "./detonation/reports"
+    outputDirectory: "./detonation/output"
+    # What your sandbox gives a sample: none, simulated or filtered. It is only
+    # copied to the reports: Gideon does not enforce it.
+    networkMode: "none"
+    timeoutSeconds: 90
+    maxConcurrent: 1
+    maxPerHour: 10
+    maxOutputBytes: 67108864
+    maxReportsBytes: 268435456
+    # Detonate new artifacts of these types without a request.
+    auto:
+      enabled: false
+      mimeTypes: []
+      maxPerHour: 5
+    # Operator-only POST /detonations. Keep it on a loopback or management
+    # address. It refuses to start without a token.
+    api:
+      enabled: false
+      listenAddress: "127.0.0.1:2115"
+      bearerToken: "${GIDEON_DETONATION_TOKEN}"
+      requestsPerMinute: 30

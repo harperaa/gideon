@@ -66,6 +66,65 @@ type Event struct {
 	// Enrichment is set only on the separate "IP enrichment" event, which is
 	// joined to other events by SourceIp.
 	Enrichment *Enrichment `json:",omitempty"`
+	// Detonation is set only on the separate "Detonation" event, which is joined
+	// to other events by Artifact.SHA256. The honeypot never traces it: it comes
+	// from the detonation controller, a process of its own.
+	Detonation *Detonation `json:",omitempty"`
+}
+
+// Detonation is what a captured artifact did in the operator's sandbox. The
+// artifact itself could have forged any of the observations, so consumers must
+// treat them as untrusted. URLs, addresses and domains are defanged.
+type Detonation struct {
+	// JobID is also the ID of the event.
+	JobID string
+	// Status is completed, timed_out, failed or invalid_output.
+	Status string
+	// Verdict is suspicious, no_indicators or inconclusive. It is a hint for
+	// triage: no value means that the artifact is harmless.
+	Verdict        string
+	VerdictReasons []string `json:",omitempty"`
+	// Trigger is cli, api or auto.
+	Trigger string
+	Runner  string
+	// NetworkMode is what the operator configured: none, simulated or filtered.
+	NetworkMode     string
+	DurationSeconds float64
+	// TimedOut is set when the artifact or its sandbox had to be stopped.
+	TimedOut           bool
+	ExitCode           *int                   `json:",omitempty"`
+	Processes          []DetonationProcess    `json:",omitempty"`
+	FilesWritten       []DetonationFile       `json:",omitempty"`
+	DroppedSHA256      []string               `json:",omitempty"`
+	ConnectionAttempts []DetonationConnection `json:",omitempty"`
+	// Truncated is set when a list is not complete.
+	Truncated bool     `json:",omitempty"`
+	Errors    []string `json:",omitempty"`
+}
+
+// DetonationProcess is a process seen in the sandbox.
+type DetonationProcess struct {
+	PID     int
+	PPID    int
+	Command string
+}
+
+// DetonationFile is a file created or modified in the sandbox.
+type DetonationFile struct {
+	Path string
+	// Operation is created or modified.
+	Operation string
+	Size      int64
+	SHA256    string `json:",omitempty"`
+}
+
+// DetonationConnection is a remote address the artifact tried to reach.
+type DetonationConnection struct {
+	Protocol string
+	Address  string
+	Port     int
+	// State is attempted or established.
+	State string
 }
 
 // Values of Analysis.Status.

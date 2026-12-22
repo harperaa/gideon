@@ -25,6 +25,7 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | целое число | Переопределяет `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | целое число | Переопределяет `core.artifacts.queueSize` |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | строка | Каталог отчётов `gideon analyze` (по умолчанию `./reports`); также переопределяет `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | строка | Переопределяет `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | логический | Включает [аналитика оператора](../../operations/analyst); переопределяет `core.analyst.enabled` |
 | `GIDEON_ANALYST_PROVIDER` | строка | `local` или `openai`; переопределяет `core.analyst.provider` |
 | `GIDEON_ANALYST_HOST` | строка | Полный URL запроса к модели; переопределяет `core.analyst.host` |
@@ -39,6 +40,21 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | логический | Переопределяет `core.enrichment.reverseDNS` |
 | `ABUSEIPDB_API_KEY` | секретная строка | Использовать AbuseIPDB для обогащения IP-адресов |
 | `GREYNOISE_API_KEY` | секретная строка | Использовать GreyNoise для обогащения IP-адресов |
+| `GIDEON_DETONATION_ENABLED` | логический | Разрешает `gideon detonate` ([динамический анализ](../../operations/dynamic-analysis)); переопределяет `core.detonation.enabled` |
+| `GIDEON_DETONATION_RUNNER` | строка | `wrapper` или `fake`; переопределяет `core.detonation.runner` |
+| `GIDEON_DETONATION_WRAPPER_PATH` | строка | Абсолютный путь к вашей обёртке |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | строка | Каталог отчётов `gideon detonate` (по умолчанию `./detonation/reports`) |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | строка | Рабочий каталог для вывода песочницы (по умолчанию `./detonation/output`) |
+| `GIDEON_DETONATION_NETWORK_MODE` | строка | Переопределяет `core.detonation.networkMode` |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | целое число | Переопределяет `core.detonation.timeoutSeconds` |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | целое число | Переопределяет `core.detonation.maxConcurrent` |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | целое число | Переопределяет `core.detonation.maxPerHour` |
+| `GIDEON_DETONATION_AUTO_ENABLED` | логический | Переопределяет `core.detonation.auto.enabled` |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | строка | MIME-типы через запятую; переопределяет `core.detonation.auto.mimeTypes` |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | целое число | Переопределяет `core.detonation.auto.maxPerHour` |
+| `GIDEON_DETONATION_API_ENABLED` | логический | Включает API детонации; переопределяет `core.detonation.api.enabled` |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | строка | Адрес прослушивания API (по умолчанию `127.0.0.1:2115`) |
+| `GIDEON_DETONATION_TOKEN` | секретная строка | Bearer-токен, который требует API детонации |
 | `GIDEON_CLOUD_ENABLED` | логический | Включить необязательную отправку отчётов в Cloud |
 | `GIDEON_CLOUD_URI` | строка | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | секретная строка | Учётные данные Cloud |

@@ -25,6 +25,7 @@ Os valores não vazios do ambiente do runtime sobrescrevem o YAML core. Os valor
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | Sobrescreve `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | Sobrescreve `core.artifacts.queueSize` |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | Diretório de relatórios do `gideon analyze` (padrão `./reports`); também sobrescreve `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | Sobrescreve `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | boolean | Habilita o [analista do operador](../../operations/analyst); sobrescreve `core.analyst.enabled` |
 | `GIDEON_ANALYST_PROVIDER` | string | `local` ou `openai`; sobrescreve `core.analyst.provider` |
 | `GIDEON_ANALYST_HOST` | string | URL completa da requisição ao modelo; sobrescreve `core.analyst.host` |
@@ -39,6 +40,21 @@ Os valores não vazios do ambiente do runtime sobrescrevem o YAML core. Os valor
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | boolean | Sobrescreve `core.enrichment.reverseDNS` |
 | `ABUSEIPDB_API_KEY` | string secreta | Usa o AbuseIPDB para o enriquecimento de IP |
 | `GREYNOISE_API_KEY` | string secreta | Usa o GreyNoise para o enriquecimento de IP |
+| `GIDEON_DETONATION_ENABLED` | boolean | Permite o `gideon detonate` ([análise dinâmica](../../operations/dynamic-analysis)); sobrescreve `core.detonation.enabled` |
+| `GIDEON_DETONATION_RUNNER` | string | `wrapper` ou `fake`; sobrescreve `core.detonation.runner` |
+| `GIDEON_DETONATION_WRAPPER_PATH` | string | Caminho absoluto do seu wrapper |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | string | Diretório de relatórios do `gideon detonate` (padrão `./detonation/reports`) |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | string | Diretório de trabalho para a saída do sandbox (padrão `./detonation/output`) |
+| `GIDEON_DETONATION_NETWORK_MODE` | string | Sobrescreve `core.detonation.networkMode` |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | integer | Sobrescreve `core.detonation.timeoutSeconds` |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | integer | Sobrescreve `core.detonation.maxConcurrent` |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | integer | Sobrescreve `core.detonation.maxPerHour` |
+| `GIDEON_DETONATION_AUTO_ENABLED` | boolean | Sobrescreve `core.detonation.auto.enabled` |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | string | Tipos MIME separados por vírgulas; sobrescreve `core.detonation.auto.mimeTypes` |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | integer | Sobrescreve `core.detonation.auto.maxPerHour` |
+| `GIDEON_DETONATION_API_ENABLED` | boolean | Habilita a API de detonação; sobrescreve `core.detonation.api.enabled` |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | string | Endereço de escuta da API (padrão `127.0.0.1:2115`) |
+| `GIDEON_DETONATION_TOKEN` | string secreta | Token bearer exigido pela API de detonação |
 | `GIDEON_CLOUD_ENABLED` | boolean | Habilita o envio opcional de relatórios ao Cloud |
 | `GIDEON_CLOUD_URI` | string | Endpoint do Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | string secreta | Credencial do Cloud |
