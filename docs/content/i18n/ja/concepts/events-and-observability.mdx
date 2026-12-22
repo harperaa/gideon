@@ -7,6 +7,8 @@ description: ログ、Prometheus、RabbitMQ、オプションの Cloud レポー
 
 マッチしたコマンドが [`severity`](../../reference/configuration#commands-and-fallbacks) を設定している場合、イベントはその値を `Severity`（`low`、`medium`、`high`）に保持します。コマンドが設定していない場合や、どのコマンドにもマッチしなかった場合、このフィールドはログ、RabbitMQ、Cloud の JSON から省略されるため、既存の利用側には変更のないイベントが届きます。
 
+[アーティファクトの取得](../../operations/artifact-capture)を有効にすると、アップロードされたファイルとペイロードごとに `Artifact` オブジェクトを持つイベントが追加され、コマンド内で見つかったダウンロード URL は `ArtifactURLs` に記録されます。それ以外の場合、どちらのフィールドも省略されます。
+
 Prometheus はデフォルトで無効になっており、`core.prometheus.enabled` が `true` (または `GIDEON_PROMETHEUS_ENABLED=true`) でない限り、メトリクス用のポートをバインドしません。有効にすると、設定されたエンドポイント (リポジトリの設定では `:2112/metrics`) で、`gideon_events_total` に加えて、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_mcp_events_total` といったプロトコル別のカウンターを公開します。
 
 RabbitMQ を有効にすると、構造化された JSON が `event` キューにパブリッシュされます。オプションの[ライブイベントストリーム](../../operations/live-events)は、同じ JSON をリアルタイムでダッシュボードに送信します。Cloud レポートはオプションです。取得したデータをホストの外部に送信する前に、[Cloud 連携](../../operations/integrations)を読んでください。

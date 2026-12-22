@@ -16,6 +16,14 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_PROMETHEUS_ENABLED` | boolean | Enable the metrics listener (default `false`); overrides `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | string | Metrics HTTP path; does not enable the listener |
 | `GIDEON_PROMETHEUS_PORT` | string | Metrics listen address, such as `:2112` |
+| `GIDEON_ARTIFACTS_ENABLED` | boolean | Enable [artifact capture](../../operations/artifact-capture); overrides `core.artifacts.enabled` |
+| `GIDEON_ARTIFACTS_DIRECTORY` | string | Quarantine directory (default `./quarantine`) |
+| `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | integer | Overrides `core.artifacts.minBodyBytes` |
+| `GIDEON_ARTIFACTS_MAX_ARTIFACT_BYTES` | integer | Overrides `core.artifacts.maxArtifactBytes` |
+| `GIDEON_ARTIFACTS_MAX_TOTAL_BYTES` | integer | Overrides `core.artifacts.maxTotalBytes` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | integer | Overrides `core.artifacts.rateLimitRequests` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | Overrides `core.artifacts.rateLimitWindowSeconds` |
+| `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | Overrides `core.artifacts.queueSize` |
 | `GIDEON_CLOUD_ENABLED` | boolean | Enable optional Cloud reporting |
 | `GIDEON_CLOUD_URI` | string | Cloud endpoint |
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |

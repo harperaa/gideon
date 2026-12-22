@@ -16,6 +16,14 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_PROMETHEUS_ENABLED` | Boolean | Den Metrik-Listener aktivieren (Standard `false`); überschreibt `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | String | HTTP-Pfad für Metriken; aktiviert den Listener nicht |
 | `GIDEON_PROMETHEUS_PORT` | String | Listen-Adresse für Metriken, etwa `:2112` |
+| `GIDEON_ARTIFACTS_ENABLED` | Boolean | Aktiviert die [Artefakterfassung](../../operations/artifact-capture); überschreibt `core.artifacts.enabled` |
+| `GIDEON_ARTIFACTS_DIRECTORY` | String | Quarantäneverzeichnis (Standard `./quarantine`) |
+| `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | Integer | Überschreibt `core.artifacts.minBodyBytes` |
+| `GIDEON_ARTIFACTS_MAX_ARTIFACT_BYTES` | Integer | Überschreibt `core.artifacts.maxArtifactBytes` |
+| `GIDEON_ARTIFACTS_MAX_TOTAL_BYTES` | Integer | Überschreibt `core.artifacts.maxTotalBytes` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | Integer | Überschreibt `core.artifacts.rateLimitRequests` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | Integer | Überschreibt `core.artifacts.rateLimitWindowSeconds` |
+| `GIDEON_ARTIFACTS_QUEUE_SIZE` | Integer | Überschreibt `core.artifacts.queueSize` |
 | `GIDEON_CLOUD_ENABLED` | Boolean | Optionales Cloud-Reporting aktivieren |
 | `GIDEON_CLOUD_URI` | String | Cloud-Endpunkt |
 | `GIDEON_CLOUD_AUTH_TOKEN` | Secret-String | Cloud-Zugangsdaten |

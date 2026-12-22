@@ -3,6 +3,7 @@ module github.com/harperaa/gideon/v3
 go 1.26.0
 
 require (
+	github.com/glaslos/ssdeep v1.2.0
 	github.com/gliderlabs/ssh v0.3.8
 	github.com/go-resty/resty/v2 v2.17.2
 	github.com/google/uuid v1.6.0

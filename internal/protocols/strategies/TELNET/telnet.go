@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
@@ -45,6 +46,14 @@ type TelnetStrategy struct {
 	// StopAll. Each StopAll takes it and the next Init starts a new one, so
 	// a handler StopAll left behind never shares a WaitGroup with new ones.
 	handlers *sync.WaitGroup
+	// capture is nil unless artifact capture is enabled.
+	capture *artifacts.Capturer
+}
+
+// SetArtifactCapture makes the strategy record download URLs and capture
+// payloads found in commands. It must be called before Init.
+func (telnetStrategy *TelnetStrategy) SetArtifactCapture(capture *artifacts.Capturer) {
+	telnetStrategy.capture = capture
 }
 
 // handlerGrace bounds how long StopAll waits for handlers once their
@@ -294,6 +303,16 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 
 	uuidSession := uuid.New()
 	sessionKey := "TELNET" + host + username
+	capture := telnetStrategy.capture
+	origin := artifacts.Origin{
+		Protocol:       tracer.TELNET.String(),
+		Service:        servConf.Description,
+		ServiceAddress: servConf.Address,
+		SessionID:      uuidSession.String(),
+		RemoteAddr:     conn.RemoteAddr().String(),
+		SourceIP:       host,
+		SourcePort:     port,
+	}
 
 	tr.TraceEvent(tracer.Event{
 		Msg:         "New TELNET Terminal Session",
@@ -384,6 +403,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 					Description:   servConf.Description,
 					Handler:       handlerName,
 					Severity:      command.Severity,
+					ArtifactURLs:  capture.Command(origin, commandInput),
 				})
 
 				break
@@ -410,6 +430,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 				User:          username,
 				Description:   servConf.Description,
 				Handler:       "not_found",
+				ArtifactURLs:  capture.Command(origin, commandInput),
 			})
 		}
 	}

@@ -7,6 +7,8 @@ Ogni interazione diventa un evento tracer con protocollo, indirizzo sorgente, da
 
 Quando il comando che trova corrispondenza imposta una [`severity`](../../reference/configuration#commands-and-fallbacks), l'evento la riporta nel campo `Severity` (`low`, `medium` o `high`). Se il comando non la imposta o nessun comando trova corrispondenza, il campo viene omesso dal JSON di log, RabbitMQ e Cloud, così i consumer esistenti ricevono eventi invariati.
 
+Con la [cattura degli artefatti](../../operations/artifact-capture) abilitata, i file caricati e i payload aggiungono eventi con un oggetto `Artifact`, e gli URL di download trovati nei comandi compaiono in `ArtifactURLs`. Negli altri casi entrambi i campi vengono omessi.
+
 Prometheus è disabilitato per impostazione predefinita e non apre alcuna porta per le metriche, a meno che `core.prometheus.enabled` non sia `true` (oppure `GIDEON_PROMETHEUS_ENABLED=true`). Quando è abilitato, espone `gideon_events_total` oltre ai contatori per protocollo, come `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total` e `gideon_mcp_events_total`, sull'endpoint configurato (`:2112/metrics` nella configurazione del repository).
 
 Quando è abilitato, RabbitMQ pubblica JSON strutturato sulla coda `event`. Lo [stream di eventi in tempo reale](../../operations/live-events), opzionale, invia lo stesso JSON alle dashboard in tempo reale. Il reporting Cloud è opzionale; leggi [integrazione Cloud](../../operations/integrations) prima di inviare i dati acquisiti all'esterno dell'host.

@@ -1,0 +1,176 @@
+---
+title: Artifact Capture
+description: Keep uploaded files and inline payloads in a locked-down quarantine, and record download URLs without fetching them.
+---
+
+Attackers often bring files: a web shell in an upload form, a dropper piped into a shell, a binary copied with `scp`. Artifact capture hashes those files, stores them in a quarantine directory, and adds their hashes to the event stream.
+
+It is capture-only. Gideon never executes, unpacks, or opens an artifact, and never resolves or fetches a URL it finds. The feature is off by default, and events are unchanged until you enable it.
+
+<Callout type="warn" title="The quarantine holds live malware">
+Treat every file in the directory as malicious, and as possible personal data. Restrict who can read it, set a retention period, and never open a sample on a workstation.
+</Callout>
+
+## What Is Captured
+
+| `Source` | Captured from |
+| --- | --- |
+| `http_body` | Bodies of `POST`, `PUT`, and `PATCH` requests of at least `minBodyBytes`, and multipart form fields of that size |
+| `http_upload` | Every non-empty file part of a multipart body, whatever its size, up to 16 parts per request |
+| `inline_payload` | Payloads fully contained in an SSH or Telnet command: heredocs and `echo` base64 blobs |
+| `scp_upload` | Files sent to the SSH service with `scp` in its original protocol (`scp -O` on current OpenSSH clients) |
+
+Download targets in SSH and Telnet commands are recorded as text in `ArtifactURLs`. Gideon recognizes `wget`, `curl`, `tftp`, `ftp`, `fetch`, and their BusyBox forms, including in chained commands, `sh -c` strings, and base64-encoded commands piped to a shell.
+
+These are not covered:
+
+- SFTP uploads, which current `scp` clients use by default.
+- Heredocs typed line by line in an interactive session. Each line is inspected on its own.
+- URLs inside HTTP requests, and payloads sent to TCP or MCP services.
+- URLs that depend on the output of another command. Variables set in the same command are resolved.
+
+When capture is enabled, the SSH service accepts `scp` uploads itself, before your `commands` are matched. It also traces an interactive command that matches no rule if that command contains a download URL.
+
+## Enable It
+
+```yaml
+core:
+  artifacts:
+    enabled: true
+    directory: "/quarantine/artifacts"
+```
+
+`GIDEON_ARTIFACTS_ENABLED=true` and `GIDEON_ARTIFACTS_DIRECTORY` do the same. All settings are in the [configuration reference](../../reference/configuration) and the [environment reference](../../reference/environment).
+
+Gideon creates the directory with mode `0700`. It refuses to start if an existing directory is a symbolic link or gives any access to group or others.
+
+### Mount A Separate Volume
+
+Put the quarantine on its own volume, mounted `noexec,nosuid,nodev`. A full quarantine then cannot fill the disk that the runtime and its logs use, and the system refuses to execute a file from it.
+
+Mount the volume one level above `directory`, such as a volume at `/quarantine` and `directory: "/quarantine/artifacts"`. Gideon can then create the inner directory with the right owner and mode. The published container runs as UID 65532, which needs write access to the volume. Its root file system can stay read-only.
+
+## Limits
+
+| Limit | When it is reached |
+| --- | --- |
+| `maxArtifactBytes` | The rest of the file is discarded. The hashes cover the captured part, and `Truncated` is `true` |
+| `maxTotalBytes` | New artifacts are hashed and logged, but not stored: `Stored` is `false` and a warning is logged. Files count in 4 KiB blocks and include the metadata |
+| `rateLimitRequests` per `rateLimitWindowSeconds` | Further artifacts from that source IP are dropped |
+| `queueSize` | Further artifacts are dropped until the worker catches up |
+
+A limit of `0` means its default, not unlimited.
+
+A background worker hashes and stores artifacts, so responses never wait for the disk. An artifact that does not fit in the queue is dropped and counted. A dropped artifact produces no artifact event, but the request or command that carried it is still traced.
+
+When several large uploads arrive at once, some may be truncated at 1 MiB even if `maxArtifactBytes` is higher. This bounds the memory that uploads can use.
+
+Gideon never deletes artifacts. Remove old ones yourself; space you free is noticed within about a minute.
+
+With [Prometheus](../observability) enabled, three counters are available:
+
+- `gideon_artifacts_captured_total`: artifacts hashed.
+- `gideon_artifacts_stored_total`: new files written to the quarantine.
+- `gideon_artifacts_dropped_total`: artifacts dropped before hashing, with a `reason` label of `queue_full`, `rate_limited`, or `shutdown`.
+
+## Event Contract: Artifacts
+
+Events gain two optional fields. Both are omitted when they do not apply, so existing consumers see unchanged events. They reach every output that carries the event JSON, including logs and RabbitMQ.
+
+### ArtifactURLs
+
+`ArtifactURLs` is an array of strings on the event of the SSH or Telnet command that contained the URLs. It is present only when at least one was found.
+
+- It holds at most 16 URLs of at most 2048 bytes each. Longer URLs are left out.
+- The scheme is `http`, `https`, `ftp`, `ftps`, `tftp`, or `sftp`. A target written without one, such as `wget 192.0.2.1/a`, is recorded with `http://`. For `tftp` and `ftp` commands, the URL is built from the host and file name.
+- The values are attacker-controlled text. Escape them, and do not turn them into clickable links.
+
+### Artifact
+
+`Artifact` is an object on a separate event, one per captured artifact, with `Msg` set to `Artifact captured` and `Status` set to `Stateless`.
+
+| Field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `SHA256` | string | always | Lowercase hex SHA-256, also the file name in the quarantine |
+| `MD5` | string | always | Lowercase hex MD5, for lookups only |
+| `SSDeep` | string | when computed | ssdeep fuzzy hash |
+| `Size` | integer | always | Captured bytes, which the hashes cover |
+| `MimeType` | string | always | Type detected from the content, never the one the client claimed |
+| `Source` | string | always | `http_body`, `http_upload`, `inline_payload`, or `scp_upload`. More values may be added |
+| `Truncated` | boolean | always | The client sent more than was captured, or the upload broke off |
+| `Stored` | boolean | always | The content is in the quarantine, either new or already there |
+
+The event also carries `Protocol`, `RemoteAddr`, `SourceIp`, `SourcePort`, and `Description` of the service. Its `ID` equals the `ID` of the HTTP request event or the SSH or Telnet session it came from, so use `ID` to join them. The artifact event can arrive before or after the event it belongs to.
+
+```json
+{
+  "Msg": "Artifact captured",
+  "Protocol": "HTTP",
+  "Status": "Stateless",
+  "ID": "7f1c2a52-0d1e-4f0b-9a55-3f1f5d0f7a11",
+  "SourceIp": "192.0.2.10",
+  "Artifact": {
+    "SHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "MD5": "d41d8cd98f00b204e9800998ecf8427e",
+    "SSDeep": "3:AXGBicFlgVNhBGcL6wCrFQEv:AXGHsNhxLsr2C",
+    "Size": 4096,
+    "MimeType": "text/x-php",
+    "Source": "http_upload",
+    "Truncated": false,
+    "Stored": true
+  }
+}
+```
+
+The example is shortened, and its values are illustrative. The name and content type that the client claimed are not in the event; they are only in the quarantine metadata.
+
+## Quarantine Layout
+
+The directory is flat. Each artifact is two read-only files with mode `0400`:
+
+```text
+<sha256>        the captured bytes
+<sha256>.json   the metadata
+```
+
+The same content is stored once, however often it is sent. File names never contain anything an attacker chose.
+
+```json
+{
+  "schemaVersion": 1,
+  "sha256": "...",
+  "md5": "...",
+  "ssdeep": "...",
+  "size": 4096,
+  "mimeType": "text/x-php",
+  "truncated": false,
+  "firstSeen": "2026-01-02T03:04:05Z",
+  "lastSeen": "2026-01-02T04:05:06Z",
+  "timesSeen": 2,
+  "observations": [
+    {
+      "time": "2026-01-02T03:04:05Z",
+      "source": "http_upload",
+      "protocol": "HTTP",
+      "service": "Upload portal",
+      "serviceAddress": ":8080",
+      "sessionId": "7f1c2a52-0d1e-4f0b-9a55-3f1f5d0f7a11",
+      "sourceIp": "192.0.2.10",
+      "untrustedName": "../../shell.php",
+      "untrustedContentType": "image/png"
+    }
+  ]
+}
+```
+
+`observations` keeps the first capture and the nine most recent ones; `timesSeen` counts all of them. An observation also has `urls` when its command contained download URLs. `untrustedName` and `untrustedContentType` are what the client claimed, capped at 255 bytes with control characters replaced. Never use them as a path.
+
+### Read It From Another Process
+
+An analysis tool can read the directory while Gideon runs:
+
+- Give it a read-only mount and run it under the same UID, because only the owner has access.
+- Process an artifact once its `.json` file exists. That file is written last.
+- Ignore names that start with `.tmp-`. Files are renamed into place when they are complete.
+- Reopen a `.json` file to see changes. It is replaced, not edited, when the same content arrives again.
+- Ignore JSON fields you do not know, and check `schemaVersion`.

@@ -27,6 +27,14 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `gideon-cloud.uri` | chaîne | vide | Endpoint Cloud |
 | `gideon-cloud.auth-token` | chaîne | vide | Identifiant Cloud ; préférez un secret fourni par l'environnement |
 | `gideon-cloud.pollingIntervalSeconds` | entier | `15` | Secondes entre deux interrogations de la configuration Cloud ; les valeurs inférieures ou égales à zéro utilisent la valeur par défaut |
+| `artifacts.enabled` | booléen | `false` | Stocke les fichiers envoyés et les payloads dans une quarantaine et enregistre les URL de téléchargement ; voir la [capture d'artefacts](../../operations/artifact-capture) |
+| `artifacts.directory` | chaîne | `./quarantine` | Répertoire de quarantaine ; seul son propriétaire peut y avoir accès |
+| `artifacts.minBodyBytes` | entier | `256` | Plus petit corps HTTP capturé ; les fichiers envoyés sont capturés quelle que soit leur taille |
+| `artifacts.maxArtifactBytes` | entier | `5242880` | Les artefacts plus longs sont tronqués ; 64 Mio au maximum |
+| `artifacts.maxTotalBytes` | entier | `1073741824` | Taille de la quarantaine à partir de laquelle le stockage s'arrête ; le hachage et la journalisation continuent |
+| `artifacts.rateLimitRequests` | entier | `30` | Artefacts acceptés de chaque IP source par fenêtre |
+| `artifacts.rateLimitWindowSeconds` | entier | `60` | Durée de cette fenêtre en secondes |
+| `artifacts.queueSize` | entier | `64` | Artefacts pouvant attendre leur traitement avant que les suivants soient abandonnés ; `10000` au maximum |
 | `mcp-deploy.enabled` | booléen | `false` | Active l'outil MCP `gideon:deploy` réservé aux opérateurs ; requiert `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | chaîne | vide | Jeton que chaque appel à `gideon:deploy` doit envoyer comme `auth_token` ; préférez un secret fourni par l'environnement |
 

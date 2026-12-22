@@ -16,6 +16,14 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 | `GIDEON_PROMETHEUS_ENABLED` | booleano | Abilita il listener delle metriche (predefinito `false`); sovrascrive `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | stringa | Percorso HTTP delle metriche; non abilita il listener |
 | `GIDEON_PROMETHEUS_PORT` | stringa | Indirizzo di ascolto delle metriche, ad esempio `:2112` |
+| `GIDEON_ARTIFACTS_ENABLED` | booleano | Abilita la [cattura degli artefatti](../../operations/artifact-capture); sovrascrive `core.artifacts.enabled` |
+| `GIDEON_ARTIFACTS_DIRECTORY` | stringa | Directory di quarantena (predefinita `./quarantine`) |
+| `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | intero | Sovrascrive `core.artifacts.minBodyBytes` |
+| `GIDEON_ARTIFACTS_MAX_ARTIFACT_BYTES` | intero | Sovrascrive `core.artifacts.maxArtifactBytes` |
+| `GIDEON_ARTIFACTS_MAX_TOTAL_BYTES` | intero | Sovrascrive `core.artifacts.maxTotalBytes` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | intero | Sovrascrive `core.artifacts.rateLimitRequests` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | intero | Sovrascrive `core.artifacts.rateLimitWindowSeconds` |
+| `GIDEON_ARTIFACTS_QUEUE_SIZE` | intero | Sovrascrive `core.artifacts.queueSize` |
 | `GIDEON_CLOUD_ENABLED` | booleano | Abilita il reporting Cloud opzionale |
 | `GIDEON_CLOUD_URI` | stringa | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | stringa segreta | Credenziale Cloud |

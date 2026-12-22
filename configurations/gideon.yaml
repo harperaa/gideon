@@ -30,3 +30,15 @@ core:
   mcp-deploy:
     enabled: false
     auth-token: ""
+  # Capture uploaded files and payloads into a quarantine directory. Nothing is
+  # executed or downloaded. Assume that everything stored there is malicious:
+  # put it on a separate volume mounted noexec,nosuid,nodev.
+  artifacts:
+    enabled: false
+    directory: "./quarantine"
+    minBodyBytes: 256
+    maxArtifactBytes: 5242880
+    maxTotalBytes: 1073741824
+    rateLimitRequests: 30
+    rateLimitWindowSeconds: 60
+    queueSize: 64

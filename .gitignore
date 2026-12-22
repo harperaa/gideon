@@ -20,3 +20,6 @@ package-lock.json
 # Local scratch (Go caches, test output)
 .tmp/
 /state/
+
+# Captured artifacts: never commit them
+/quarantine/

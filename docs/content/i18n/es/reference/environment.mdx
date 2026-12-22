@@ -16,6 +16,14 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `GIDEON_PROMETHEUS_ENABLED` | booleano | Habilita el listener de métricas (valor predeterminado `false`); sobrescribe `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | cadena | Ruta HTTP de las métricas; no habilita el listener |
 | `GIDEON_PROMETHEUS_PORT` | cadena | Dirección de escucha de las métricas, como `:2112` |
+| `GIDEON_ARTIFACTS_ENABLED` | booleano | Habilita la [captura de artefactos](../../operations/artifact-capture); sobrescribe `core.artifacts.enabled` |
+| `GIDEON_ARTIFACTS_DIRECTORY` | cadena | Directorio de cuarentena (valor predeterminado `./quarantine`) |
+| `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | entero | Sobrescribe `core.artifacts.minBodyBytes` |
+| `GIDEON_ARTIFACTS_MAX_ARTIFACT_BYTES` | entero | Sobrescribe `core.artifacts.maxArtifactBytes` |
+| `GIDEON_ARTIFACTS_MAX_TOTAL_BYTES` | entero | Sobrescribe `core.artifacts.maxTotalBytes` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | entero | Sobrescribe `core.artifacts.rateLimitRequests` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | entero | Sobrescribe `core.artifacts.rateLimitWindowSeconds` |
+| `GIDEON_ARTIFACTS_QUEUE_SIZE` | entero | Sobrescribe `core.artifacts.queueSize` |
 | `GIDEON_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Cloud |
 | `GIDEON_CLOUD_URI` | cadena | Endpoint de Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Cloud |

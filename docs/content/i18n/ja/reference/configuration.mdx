@@ -27,6 +27,14 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `gideon-cloud.uri` | 文字列 | 空 | Cloud のエンドポイント |
 | `gideon-cloud.auth-token` | 文字列 | 空 | Cloud の認証情報。環境変数によるシークレットを推奨 |
 | `gideon-cloud.pollingIntervalSeconds` | 整数 | `15` | Cloud の設定をポーリングする間隔 (秒)。0 以下の値はデフォルト値を使用する |
+| `artifacts.enabled` | 真偽値 | `false` | アップロードされたファイルとペイロードを隔離ディレクトリに保存し、ダウンロード URL を記録する。[アーティファクトの取得](../../operations/artifact-capture)を参照 |
+| `artifacts.directory` | 文字列 | `./quarantine` | 隔離ディレクトリ。所有者だけがアクセスできる必要がある |
+| `artifacts.minBodyBytes` | 整数 | `256` | 取得する HTTP ボディの最小サイズ。アップロードされたファイルはサイズにかかわらず取得する |
+| `artifacts.maxArtifactBytes` | 整数 | `5242880` | これより長いアーティファクトは切り詰める。最大 64 MiB |
+| `artifacts.maxTotalBytes` | 整数 | `1073741824` | 保存を停止する隔離ディレクトリのサイズ。ハッシュ計算とログ記録は継続する |
+| `artifacts.rateLimitRequests` | 整数 | `30` | 期間ごとに各送信元 IP から受け付けるアーティファクト数 |
+| `artifacts.rateLimitWindowSeconds` | 整数 | `60` | その期間の長さ (秒) |
+| `artifacts.queueSize` | 整数 | `64` | 処理を待機できるアーティファクト数。超えた分は破棄する。最大 `10000` |
 | `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `gideon:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
 | `mcp-deploy.auth-token` | 文字列 | 空 | すべての `gideon:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
 

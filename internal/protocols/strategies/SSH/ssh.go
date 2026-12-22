@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
@@ -31,6 +32,14 @@ type SSHStrategy struct {
 	draining    map[*ssh.Server]struct{}
 	serversMu   sync.RWMutex
 	cleanerOnce sync.Once
+	// capture is nil unless artifact capture is enabled.
+	capture *artifacts.Capturer
+}
+
+// SetArtifactCapture makes services started from now on capture uploads and
+// record download URLs.
+func (sshStrategy *SSHStrategy) SetArtifactCapture(capture *artifacts.Capturer) {
+	sshStrategy.capture = capture
 }
 
 type readyListener struct {
@@ -55,13 +64,14 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		go sshStrategy.Sessions.HistoryCleaner()
 	})
 
+	capture := sshStrategy.capture
 	server := &ssh.Server{
 		Addr:        servConf.Address,
 		MaxTimeout:  time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
 		IdleTimeout: time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
 		Version:     servConf.ServerVersion,
 		Handler: func(sess ssh.Session) {
-			handleSession(sess, servConf, tr, sshStrategy.Sessions)
+			handleSession(sess, servConf, tr, sshStrategy.Sessions, capture)
 		},
 		PasswordHandler: func(ctx ssh.Context, password string) bool {
 			return handlePassword(ctx, password, servConf, tr)
@@ -107,11 +117,41 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 	return nil
 }
 
-func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore) {
+func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore, capture *artifacts.Capturer) {
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
 	sessionKey := "SSH" + host + sess.User()
+	origin := artifacts.Origin{
+		Protocol:       tracer.SSH.String(),
+		Service:        servConf.Description,
+		ServiceAddress: servConf.Address,
+		SessionID:      uuidSession.String(),
+		RemoteAddr:     sess.RemoteAddr().String(),
+		SourceIP:       host,
+		SourcePort:     port,
+	}
+
+	if capture.Enabled() && isSCPUpload(sess.RawCommand()) {
+		tr.TraceEvent(tracer.Event{
+			Msg:         "SSH Raw Command",
+			Protocol:    tracer.SSH.String(),
+			RemoteAddr:  sess.RemoteAddr().String(),
+			SourceIp:    host,
+			SourcePort:  port,
+			Status:      tracer.Start.String(),
+			ID:          uuidSession.String(),
+			Environ:     strings.Join(sess.Environ(), ","),
+			User:        sess.User(),
+			Description: servConf.Description,
+			Command:     sess.RawCommand(),
+			Handler:     "scp_upload",
+		})
+		if err := receiveSCP(sess, capture, origin); err != nil {
+			log.Debugf("SCP upload ended early: %s", err.Error())
+		}
+		return
+	}
 
 	if sess.RawCommand() != "" {
 		var histories []plugins.Message
@@ -162,6 +202,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					CommandOutput: commandOutput,
 					Handler:       command.Name,
 					Severity:      command.Severity,
+					ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
 				})
 				return
 			}
@@ -179,6 +220,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		Environ:     strings.Join(sess.Environ(), ","),
 		User:        sess.User(),
 		Description: servConf.Description,
+		// Set when a raw command matched no rule and fell through to here.
+		ArtifactURLs: capture.Command(origin, sess.RawCommand()),
 	})
 
 	terminal := term.NewTerminal(sess, buildPrompt(sess.User(), servConf.ServerName))
@@ -195,8 +238,10 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		if commandInput == "exit" {
 			break
 		}
+		matched := false
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
+				matched = true
 				commandOutput := command.Handler
 				if command.Plugin != "" {
 					if cp, ok := plugin.GetCommand(command.Plugin); ok {
@@ -238,9 +283,28 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					Description:   servConf.Description,
 					Handler:       command.Name,
 					Severity:      command.Severity,
+					ArtifactURLs:  capture.Command(origin, commandInput),
 				})
 				break
 			}
+		}
+		if matched {
+			continue
+		}
+		// Commands that match no rule are not traced, unless they download.
+		if urls := capture.Command(origin, commandInput); len(urls) > 0 {
+			tr.TraceEvent(tracer.Event{
+				Msg:          "SSH Terminal Session Interaction",
+				RemoteAddr:   sess.RemoteAddr().String(),
+				SourceIp:     host,
+				SourcePort:   port,
+				Status:       tracer.Interaction.String(),
+				Command:      commandInput,
+				ID:           uuidSession.String(),
+				Protocol:     tracer.SSH.String(),
+				Description:  servConf.Description,
+				ArtifactURLs: urls,
+			})
 		}
 	}
 

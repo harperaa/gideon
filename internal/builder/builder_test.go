@@ -578,6 +578,7 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -793,6 +794,7 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -1186,6 +1188,7 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
 		},

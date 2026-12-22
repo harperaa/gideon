@@ -52,6 +52,32 @@ type Event struct {
 	// Metadata carries protocol-specific values contributed by plugins without
 	// coupling the tracer to any wire protocol implementation.
 	Metadata map[string]string `json:",omitempty"`
+	// Artifact describes a captured file or payload. It is set only on the
+	// separate "Artifact captured" event traced for each artifact, which has the
+	// ID of the session or request the artifact came from.
+	Artifact *Artifact `json:",omitempty"`
+	// ArtifactURLs lists the download targets found in Command. They are
+	// recorded as text and never fetched.
+	ArtifactURLs []string `json:",omitempty"`
+}
+
+// Artifact identifies captured content by its hashes. The content itself is
+// never part of an event.
+type Artifact struct {
+	SHA256 string
+	MD5    string
+	// SSDeep is the fuzzy hash. It is omitted when none could be computed.
+	SSDeep string `json:",omitempty"`
+	// Size is the number of bytes captured, which the hashes cover.
+	Size int64
+	// MimeType is detected from the content, not taken from the client.
+	MimeType string
+	// Source tells how the content arrived, such as "http_upload".
+	Source string
+	// Truncated is set when the client sent more than was captured.
+	Truncated bool
+	// Stored is set when the content is in the quarantine.
+	Stored bool
 }
 
 type (

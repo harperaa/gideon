@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/liveevents"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
@@ -49,6 +50,7 @@ type Builder struct {
 	prometheusServer *http.Server
 	gideonCloud      *plugins.GideonCloud
 	liveEvents       *liveevents.Server
+	artifactCapture  *artifacts.Capturer
 
 	reloadMu sync.Mutex
 	closing  atomic.Bool
@@ -108,6 +110,9 @@ func (b *Builder) buildRabbitMQ(rabbitMQURI string) error {
 // shutdownDeadline bounds how long Close waits for protocol servers to drain.
 var shutdownDeadline = 5 * time.Second
 
+// artifactDrainDeadline bounds how long Close waits for queued artifacts.
+const artifactDrainDeadline = 2 * time.Second
+
 func (b *Builder) Close() error {
 	b.reloadMu.Lock()
 	defer b.reloadMu.Unlock()
@@ -134,6 +139,10 @@ func (b *Builder) Close() error {
 		}
 		cancel()
 	}
+
+	// After the protocol servers, which feed it, and before the event outputs.
+	b.artifactCapture.Close(artifactDrainDeadline)
+	b.artifactCapture = nil
 
 	if b.gideonCloud != nil {
 		b.gideonCloud.Stop()
@@ -219,6 +228,10 @@ func (b *Builder) Run() error {
 		if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
 			mcpStrategy.EnableDeploy(b.DeployService, deployConf.AuthToken)
 		}
+	}
+
+	if err := b.startArtifactCapture(); err != nil {
+		return err
 	}
 
 	var cloud *plugins.GideonCloud
@@ -444,6 +457,43 @@ func (b *Builder) withoutLiveEventsConflicts(services []parser.GideonServiceConf
 		kept = append(kept, svc)
 	}
 	return kept
+}
+
+// artifactSource is implemented by the strategies that can capture artifacts.
+type artifactSource interface {
+	SetArtifactCapture(*artifacts.Capturer)
+}
+
+// startArtifactCapture opens the quarantine and connects it to the protocol
+// strategies. It does nothing unless core.artifacts is enabled, and refuses to
+// start when the quarantine directory is not private.
+func (b *Builder) startArtifactCapture() error {
+	config := b.gideonCoreConfigurations.Core.Artifacts
+	if !config.Enabled || b.artifactCapture != nil {
+		return nil
+	}
+	config = config.WithDefaults()
+
+	capture, err := artifacts.New(artifacts.Config{
+		Directory:              config.Directory,
+		MinBodyBytes:           config.MinBodyBytes,
+		MaxArtifactBytes:       config.MaxArtifactBytes,
+		MaxTotalBytes:          config.MaxTotalBytes,
+		RateLimitRequests:      config.RateLimitRequests,
+		RateLimitWindowSeconds: config.RateLimitWindowSeconds,
+		QueueSize:              config.QueueSize,
+	}, tracer.GetInstance(b.traceStrategy))
+	if err != nil {
+		return fmt.Errorf("starting artifact capture: %w", err)
+	}
+	b.artifactCapture = capture
+	for _, protocol := range protocols.RegisteredStrategies() {
+		if source, ok := b.serviceGroup.StrategyForProtocol(protocol).(artifactSource); ok {
+			source.SetArtifactCapture(capture)
+		}
+	}
+	log.Info("Artifact capture enabled")
+	return nil
 }
 
 func (b *Builder) startPrometheus() error {

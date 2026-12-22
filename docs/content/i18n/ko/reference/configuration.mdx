@@ -27,6 +27,14 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `gideon-cloud.uri` | string | 비어 있음 | Cloud 엔드포인트 |
 | `gideon-cloud.auth-token` | string | 비어 있음 | Cloud 자격 증명. 환경 변수 시크릿 사용을 권장합니다 |
 | `gideon-cloud.pollingIntervalSeconds` | integer | `15` | Cloud 설정 폴링 간격(초). 0 이하의 값은 기본값을 사용합니다 |
+| `artifacts.enabled` | boolean | `false` | 업로드된 파일과 페이로드를 격리 디렉터리에 저장하고 다운로드 URL을 기록합니다. [아티팩트 캡처](../../operations/artifact-capture)를 참고하세요 |
+| `artifacts.directory` | string | `./quarantine` | 격리 디렉터리. 소유자만 접근할 수 있어야 합니다 |
+| `artifacts.minBodyBytes` | integer | `256` | 캡처할 HTTP 본문의 최소 크기. 업로드된 파일은 크기와 관계없이 캡처합니다 |
+| `artifacts.maxArtifactBytes` | integer | `5242880` | 이보다 긴 아티팩트는 잘립니다. 최대 64 MiB |
+| `artifacts.maxTotalBytes` | integer | `1073741824` | 저장을 중단하는 격리 디렉터리 크기. 해시 계산과 로깅은 계속됩니다 |
+| `artifacts.rateLimitRequests` | integer | `30` | 시간 창마다 각 출발지 IP에서 받는 아티팩트 수 |
+| `artifacts.rateLimitWindowSeconds` | integer | `60` | 해당 시간 창의 길이(초) |
+| `artifacts.queueSize` | integer | `64` | 처리를 기다릴 수 있는 아티팩트 수. 초과분은 버려집니다. 최대 `10000` |
 | `mcp-deploy.enabled` | boolean | `false` | 운영자 전용 MCP 도구 `gideon:deploy`를 활성화합니다. `mcp-deploy.auth-token`이 필요합니다 |
 | `mcp-deploy.auth-token` | string | 비어 있음 | 모든 `gideon:deploy` 호출이 `auth_token`으로 보내야 하는 토큰. 환경 변수 시크릿 사용을 권장합니다 |
 
