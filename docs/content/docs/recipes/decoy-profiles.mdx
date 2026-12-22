@@ -21,7 +21,7 @@ The command creates the directory when it is missing. It refuses to replace exis
 | `web-stack` | WordPress (80), phpMyAdmin (8082), admin login (8083), router login (8084), Java actuator (8089), exposed files (8090), Tomcat manager (8180), directory maze (8888) |
 | `database` | SQL Server (1433), MySQL (3306), PostgreSQL (5432), Redis (6379), Memcached (11211) |
 | `devops` | Docker API (2375), Grafana (3000), Kubernetes API (8001), Jenkins (8080), Ollama (11434) |
-| `enterprise` | SSH (22), Telnet (23), LDAP (389), SMB (445), RDP (3389), VNC (5900) |
+| `enterprise` | SSH (22), Telnet (23), LDAP (389), SMB (445), FTP (2121, passive data ports 50000-50019), RDP (3389), VNC (5900) |
 
 Ports do not overlap between profiles, so you can write several to one directory. All responses are static: no profile needs an LLM provider.
 

@@ -17,6 +17,6 @@ core:
 
 Файл Docker Compose по умолчанию не публикует порт метрик. Чтобы собирать метрики с хоста при bridge networking, включите метрики и добавьте `"127.0.0.1:2112:2112"` в `ports` сервиса `gideon`, после чего пересоздайте контейнер. При host networking listener-ом напрямую управляет флаг runtime. В Helm chart значение по умолчанию в `gideonCoreConfigs` также `enabled: false`.
 
-Доступны счётчики `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total` и `gideon_mcp_events_total`.
+Доступны счётчики `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total` и `gideon_mcp_events_total`. `gideon_ftp_events_dropped_total` считает события FTP, потерянные из-за медленного вывода событий.
 
 Трассировка RabbitMQ, если она включена, публикует JSON-события в очередь `event`. Используйте TLS, аутентификацию, права на очереди, управление сроками хранения и выделенный vhost. Логи и события могут содержать учётные данные, заголовки, тела запросов, команды и данные окружения; ограничивайте доступ и маскируйте данные в последующих системах.

@@ -78,7 +78,7 @@ type CommandRequest struct {
 	Command string
 	// ClientIP is the remote IP address of the attacker.
 	ClientIP string
-	// Protocol is the honeypot protocol ("http", "ssh", "tcp", "telnet").
+	// Protocol is the honeypot protocol ("http", "ssh", "tcp", "telnet", "ftp").
 	Protocol string
 	// History is the conversation so far (for stateful/LLM plugins).
 	History []Message

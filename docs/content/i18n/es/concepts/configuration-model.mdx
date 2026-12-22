@@ -3,7 +3,7 @@ title: Modelo de configuración
 description: Comprende los ajustes principales, los archivos de servicio, la precedencia, la coincidencia y la validación.
 ---
 
-Los ajustes principales residen en `configurations/gideon.yaml`; cada señuelo suele residir en un archivo dentro de `configurations/services/`. El campo `protocol` del servicio selecciona SSH, HTTP, TCP, TELNET o MCP. `commands`, `fallbackCommand` y `tools` son específicos de cada protocolo.
+Los ajustes principales residen en `configurations/gideon.yaml`; cada señuelo suele residir en un archivo dentro de `configurations/services/`. El campo `protocol` del servicio selecciona SSH, HTTP, TCP, TELNET, FTP o MCP. `commands`, `fallbackCommand` y `tools` son específicos de cada protocolo.
 
 Las variables de entorno sobrescriben los valores del YAML principal. Cuando `GIDEON_SERVICES_CONFIG` está definida, se usa su array JSON en lugar del directorio de servicios. La referencia completa de campos y precedencia está en [configuración](../../reference/configuration).
 

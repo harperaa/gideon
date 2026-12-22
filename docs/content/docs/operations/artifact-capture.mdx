@@ -19,6 +19,7 @@ Treat every file in the directory as malicious, and as possible personal data. R
 | `http_upload` | Every non-empty file part of a multipart body, whatever its size, up to 16 parts per request |
 | `inline_payload` | Payloads fully contained in an SSH or Telnet command: heredocs and `echo` base64 blobs |
 | `scp_upload` | Files sent to the SSH service with `scp` in its original protocol (`scp -O` on current OpenSSH clients) |
+| `ftp_upload` | Files sent to the [FTP service](../../protocols/ftp) with `STOR`, `APPE`, or `STOU` |
 
 Download targets in SSH and Telnet commands are recorded as text in `ArtifactURLs`. Gideon recognizes `wget`, `curl`, `tftp`, `ftp`, `fetch`, and their BusyBox forms, including in chained commands, `sh -c` strings, and base64-encoded commands piped to a shell.
 
@@ -96,11 +97,11 @@ Events gain two optional fields. Both are omitted when they do not apply, so exi
 | `SSDeep` | string | when computed | ssdeep fuzzy hash |
 | `Size` | integer | always | Captured bytes, which the hashes cover |
 | `MimeType` | string | always | Type detected from the content, never the one the client claimed |
-| `Source` | string | always | `http_body`, `http_upload`, `inline_payload`, or `scp_upload`. More values may be added |
+| `Source` | string | always | `http_body`, `http_upload`, `inline_payload`, `scp_upload`, or `ftp_upload`. More values may be added |
 | `Truncated` | boolean | always | The client sent more than was captured, or the upload broke off |
 | `Stored` | boolean | always | The content is in the quarantine, either new or already there |
 
-The event also carries `Protocol`, `RemoteAddr`, `SourceIp`, `SourcePort`, and `Description` of the service. Its `ID` equals the `ID` of the HTTP request event or the SSH or Telnet session it came from, so use `ID` to join them. The artifact event can arrive before or after the event it belongs to.
+The event also carries `Protocol`, `RemoteAddr`, `SourceIp`, `SourcePort`, and `Description` of the service. Its `ID` equals the `ID` of the HTTP request event or the SSH, Telnet, or FTP session it came from, so use `ID` to join them. The artifact event can arrive before or after the event it belongs to.
 
 ```json
 {

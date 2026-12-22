@@ -1,4 +1,4 @@
 {
   "title": "协议",
-  "pages": ["index", "http", "ssh", "tcp", "binary-tcp", "telnet", "mcp"]
+  "pages": ["index", "http", "ssh", "tcp", "binary-tcp", "telnet", "ftp", "mcp"]
 }

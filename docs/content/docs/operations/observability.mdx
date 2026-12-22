@@ -17,6 +17,6 @@ core:
 
 The default Docker Compose file does not publish the metrics port. To scrape from the host with bridge networking, enable metrics and add `"127.0.0.1:2112:2112"` to the `gideon` service's `ports`, then recreate the container. With host networking, the runtime flag directly controls the listener. The Helm chart also defaults to `enabled: false` in `gideonCoreConfigs`.
 
-The counters are `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, and `gideon_mcp_events_total`. [Artifact capture](../artifact-capture) adds `gideon_artifacts_captured_total`, `gideon_artifacts_stored_total`, and `gideon_artifacts_dropped_total`.
+The counters are `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total`, and `gideon_mcp_events_total`. `gideon_ftp_events_dropped_total` counts FTP events lost to a slow event output. [Artifact capture](../artifact-capture) adds `gideon_artifacts_captured_total`, `gideon_artifacts_stored_total`, and `gideon_artifacts_dropped_total`.
 
 RabbitMQ tracing publishes JSON events to the `event` queue when enabled. Use TLS, authentication, queue permissions, retention controls, and a dedicated vhost. Logs and events can include credentials, headers, request bodies, commands, and environment data; restrict access and redact downstream.

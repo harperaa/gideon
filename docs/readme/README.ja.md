@@ -35,20 +35,20 @@ LLM を利用したデコイが攻撃者の入力に応答する様子をご覧�
 
 サービスとルールを YAML で定義し、設定を検証してからランタイムを起動します。信頼できる Go プラグインはランタイムにコンパイルされ、サービスと応答を拡張します。各サービスは受信したインタラクションを処理し、設定されたイベント出力を通じて証跡を送出します。LLM による応答にはプロバイダーの設定が必要ですが、静的ハンドラーはプロバイダーなしで動作します。
 
-このフレームワークは **SSH、HTTP、TCP、TELNET、MCP** をサポートしています。MCP デコイはおとりのツールを公開し、管理された環境でのエージェントテスト中に不審な呼び出しを観測可能にします。プロンプトインジェクションの試行を示す証跡を得られる場合がありますが、すべての試行の検知を保証するものではありません。
+このフレームワークは **SSH、HTTP、TCP、TELNET、FTP、MCP** をサポートしています。MCP デコイはおとりのツールを公開し、管理された環境でのエージェントテスト中に不審な呼び出しを観測可能にします。プロンプトインジェクションの試行を示す証跡を得られる場合がありますが、すべての試行の検知を保証するものではありません。
 
 デプロイ方法には、ローカルの Go バイナリ、Docker Compose、Helm を使った Kubernetes があります。ランタイムの挙動と拡張の境界については、アーキテクチャガイドを参照してください。
 
 ## デコイを見てみる
 
-まずは [configurations/services](../../configurations/services) にある **18 種類のサンプル設定**のいずれかから始めましょう。YAML ファイルを開いてルールを確認し、自分の環境に合わせて調整してください。
+まずは [configurations/services](../../configurations/services) にある **20 種類のサンプル設定**のいずれかから始めましょう。YAML ファイルを開いてルールを確認し、自分の環境に合わせて調整してください。
 
 | カテゴリ | デコイの例 |
 | --- | --- |
 | リモートアクセス | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | Web | [WordPress (LLM フォールバック)](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [HTTP メソッド](../../configurations/services/http-methods-8081.yaml) · [Apache ディレクトリ迷路](../../configurations/services/http-maze-8888.yaml) |
 | データベースとキャッシュ | [MySQL](../../configurations/services/tcp-3306.yaml) · [PostgreSQL (LLM)](../../configurations/services/tcp-5432-postgresql-llm.yaml) · [SQL Server](../../configurations/services/tcp-1433-mssql.yaml) · [Redis](../../configurations/services/tcp-6379-redis.yaml) · [Memcached](../../configurations/services/tcp-11211-memcached.yaml) |
-| ネットワークサービス | [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
+| ネットワークサービス | [FTP](../../configurations/services/ftp-2121.yaml) · [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | AI エージェント | [MCP おとりツール](../../configurations/services/mcp-8000.yaml) |
 

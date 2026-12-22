@@ -35,20 +35,20 @@ Sehen Sie, wie ein LLM-gestützter Decoy auf Eingaben eines Angreifers reagiert.
 
 Definieren Sie Dienste und Regeln in YAML, validieren Sie die Konfiguration und starten Sie die Runtime. Vertrauenswürdige Go-Plugins werden in die Runtime einkompiliert und erweitern Dienste und Antworten. Jeder Dienst verarbeitet eingehende Interaktionen und gibt Nachweise über die konfigurierte Event-Ausgabe aus. LLM-Antworten setzen einen konfigurierten Provider voraus; statische Handler kommen ohne aus.
 
-Das Framework unterstützt **SSH, HTTP, TCP, TELNET und MCP**. MCP-Decoys stellen Köder-Tools bereit, die verdächtige Aufrufe bei kontrollierten Agententests beobachtbar machen. Sie können Hinweise auf Prompt-Injection-Versuche liefern; eine Erkennung jedes Versuchs garantieren sie nicht.
+Das Framework unterstützt **SSH, HTTP, TCP, TELNET, FTP und MCP**. MCP-Decoys stellen Köder-Tools bereit, die verdächtige Aufrufe bei kontrollierten Agententests beobachtbar machen. Sie können Hinweise auf Prompt-Injection-Versuche liefern; eine Erkennung jedes Versuchs garantieren sie nicht.
 
 Zu den Bereitstellungsoptionen gehören ein lokales Go-Binary, Docker Compose und Kubernetes mit Helm. Das Laufzeitverhalten und die Grenzen der Erweiterbarkeit beschreibt der Architekturleitfaden.
 
 ## Die Decoys erkunden
 
-Beginnen Sie mit einer der **18 Beispielkonfigurationen** in [configurations/services](../../configurations/services). Öffnen Sie eine YAML-Datei, um ihre Regeln einzusehen und an Ihre Umgebung anzupassen.
+Beginnen Sie mit einer der **20 Beispielkonfigurationen** in [configurations/services](../../configurations/services). Öffnen Sie eine YAML-Datei, um ihre Regeln einzusehen und an Ihre Umgebung anzupassen.
 
 | Kategorie | Beispiel-Decoys |
 | --- | --- |
 | Fernzugriff | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | Web | [WordPress (LLM-Fallback)](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [HTTP-Methoden](../../configurations/services/http-methods-8081.yaml) · [Apache-Verzeichnislabyrinth](../../configurations/services/http-maze-8888.yaml) |
 | Datenbanken & Caches | [MySQL](../../configurations/services/tcp-3306.yaml) · [PostgreSQL (LLM)](../../configurations/services/tcp-5432-postgresql-llm.yaml) · [SQL Server](../../configurations/services/tcp-1433-mssql.yaml) · [Redis](../../configurations/services/tcp-6379-redis.yaml) · [Memcached](../../configurations/services/tcp-11211-memcached.yaml) |
-| Netzwerkdienste | [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
+| Netzwerkdienste | [FTP](../../configurations/services/ftp-2121.yaml) · [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | KI-Agenten | [MCP-Köder-Tools](../../configurations/services/mcp-8000.yaml) |
 

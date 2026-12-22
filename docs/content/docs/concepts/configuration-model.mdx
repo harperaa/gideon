@@ -3,7 +3,7 @@ title: Configuration Model
 description: Understand core settings, service files, precedence, matching, and validation.
 ---
 
-Core settings live in `configurations/gideon.yaml`; each decoy normally lives in one file under `configurations/services/`. The service `protocol` selects SSH, HTTP, TCP, TELNET, or MCP. `commands`, `fallbackCommand`, and `tools` are protocol-specific.
+Core settings live in `configurations/gideon.yaml`; each decoy normally lives in one file under `configurations/services/`. The service `protocol` selects SSH, HTTP, TCP, TELNET, FTP, or MCP. `commands`, `fallbackCommand`, and `tools` are protocol-specific.
 
 Environment variables override core YAML values. When `GIDEON_SERVICES_CONFIG` is set, its JSON array is used instead of the services directory. The complete field and precedence reference is in [configuration](../../reference/configuration).
 

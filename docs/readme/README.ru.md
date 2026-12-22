@@ -35,20 +35,20 @@ Gideon даёт командам безопасности настраиваем
 
 Опишите сервисы и правила в YAML, проверьте конфигурацию и запустите runtime. Доверенные Go-плагины компилируются в runtime и расширяют сервисы и ответы. Каждый сервис обрабатывает входящие взаимодействия и передаёт свидетельства в настроенный канал вывода событий. Для ответов LLM требуется настроенный провайдер; статические обработчики работают и без него.
 
-Фреймворк поддерживает **SSH, HTTP, TCP, TELNET и MCP**. MCP-ловушки предоставляют инструменты-приманки, благодаря которым подозрительные вызовы становятся наблюдаемыми при контролируемом тестировании агентов. Они могут дать свидетельства попыток prompt injection, но не гарантируют обнаружения каждой такой попытки.
+Фреймворк поддерживает **SSH, HTTP, TCP, TELNET, FTP и MCP**. MCP-ловушки предоставляют инструменты-приманки, благодаря которым подозрительные вызовы становятся наблюдаемыми при контролируемом тестировании агентов. Они могут дать свидетельства попыток prompt injection, но не гарантируют обнаружения каждой такой попытки.
 
 Варианты развёртывания: локальный бинарный файл Go, Docker Compose и Kubernetes с Helm. Поведение runtime и границы расширяемости описаны в руководстве по архитектуре.
 
 ## Обзор ловушек
 
-Начните с одного из **18 примеров конфигураций** в [configurations/services](../../configurations/services). Откройте YAML-файл, изучите его правила и адаптируйте под своё окружение.
+Начните с одного из **20 примеров конфигураций** в [configurations/services](../../configurations/services). Откройте YAML-файл, изучите его правила и адаптируйте под своё окружение.
 
 | Категория | Примеры ловушек |
 | --- | --- |
 | Удалённый доступ | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | Веб | [WordPress (LLM как fallback)](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [HTTP-методы](../../configurations/services/http-methods-8081.yaml) · [Лабиринт каталогов Apache](../../configurations/services/http-maze-8888.yaml) |
 | Базы данных и кэши | [MySQL](../../configurations/services/tcp-3306.yaml) · [PostgreSQL (LLM)](../../configurations/services/tcp-5432-postgresql-llm.yaml) · [SQL Server](../../configurations/services/tcp-1433-mssql.yaml) · [Redis](../../configurations/services/tcp-6379-redis.yaml) · [Memcached](../../configurations/services/tcp-11211-memcached.yaml) |
-| Сетевые сервисы | [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
+| Сетевые сервисы | [FTP](../../configurations/services/ftp-2121.yaml) · [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | ИИ-агенты | [Инструменты-приманки MCP](../../configurations/services/mcp-8000.yaml) |
 

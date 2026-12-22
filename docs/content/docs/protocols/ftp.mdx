@@ -1,0 +1,156 @@
+---
+title: FTP Deception
+description: Emulate a file server with a fake file tree, record logins, and capture uploads without ever connecting back.
+---
+
+Bots try FTP servers for weak passwords, look for backups and web roots, and upload web shells. The FTP decoy answers with a file tree you define in YAML. The tree exists only in memory: no path a client sends ever refers to a file on the host.
+
+The shipped example is `configurations/services/ftp-2121.yaml`. It listens on a high port, so that a non-root container needs no extra privileges.
+
+```yaml
+apiVersion: "v1"
+protocol: "ftp"
+address: ":2121"
+description: "FTP backup server"
+serverVersion: "(vsFTPd 3.0.5)"
+passwordRegex: "^(admin|backup|123456)$"
+deadlineTimeoutSeconds: 600
+ftp:
+  anonymous: true
+  passivePorts: "50000-50019"
+  files:
+    - path: "/backups/db_shop.sql.gz"
+      size: 48211904
+      modified: "2026-03-12T02:10:00Z"
+    - path: "/config/backup.conf"
+      modified: "2025-11-03"
+      content: |
+        user = backup
+        password = synthetic-example
+    - path: "/incoming"
+      directory: true
+```
+
+## Publish The Ports
+
+FTP uses a second connection for every listing and file. Publish the control port and the whole passive range:
+
+```yaml
+ports:
+  - "21:2121"
+  - "50000-50019:50000-50019"
+```
+
+A `PASV` reply contains an IPv4 address. By default it is the address the client connected to, which is a private one behind NAT or in a bridged container. Set `passiveAddress` to the public address of the decoy in that case. `EPSV` replies contain only a port and always work.
+
+Data ports listen only on the address the client already uses, and only until the client connects or `dataTimeoutSeconds` ends. A connection from any other IP address is closed. If a proxy in front of the decoy changes source addresses, make sure that it uses the same one for both connections.
+
+## Settings
+
+`banner`, or otherwise `serverVersion`, is the greeting. `passwordRegex` is required unless `ftp.anonymous` is `true`. `deadlineTimeoutSeconds` ends a session after that time, whatever it does; `0` means 600.
+
+These fields go in the `ftp` section. A limit of `0` means its default, not unlimited.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `anonymous` | `false` | Accept the users `anonymous` and `ftp` with any password. When `false`, these users are always refused |
+| `userRegex` | every user | Users that may log in with `passwordRegex` |
+| `passivePorts` | random port | Inclusive range such as `50000-50019`, from port 1024, with at most 1,000 ports |
+| `passiveAddress` | local address | IPv4 address in `PASV` replies |
+| `idleTimeoutSeconds` | `60` | Longest wait for a command, or for data during a transfer |
+| `dataTimeoutSeconds` | `10` | Longest wait for the client to open a data connection |
+| `maxCommandLength` | `512` | Bytes in one command; a longer one ends the session |
+| `maxCommandsPerSession` | `500` | Commands before the session ends |
+| `maxLoginAttempts` | `5` | Failed logins before the session ends |
+| `maxSessions` | `200` | Sessions of this service at the same time |
+| `maxSessionsPerIp` | `5` | Sessions from one IP address at the same time; more get a `421` reply and no event |
+| `maxDataConnections` | `50` | Data connections of this service at the same time; a session has at most one |
+| `maxTransfersPerSession` | `100` | Data connections of one session in total |
+| `maxDownloadBytes` | `4194304` | Bytes sent for one file, after which the transfer breaks off |
+| `files` | empty | The file tree, at most 2,000 entries |
+
+Each entry of `files` has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `path` | Absolute path, required. Parent directories are created as needed |
+| `directory` | `true` for a directory, needed only for an empty one or to set its date |
+| `content` | Text of the file |
+| `size` | Size in bytes. Bytes beyond `content` are generated: the text repeats, and a file without `content` holds random-looking bytes that start like its file type |
+| `modified` | RFC 3339 time or `YYYY-MM-DD`. Without it, the file is 45 days old |
+
+Use synthetic data only. Everything in the tree is given to attackers.
+
+## What Clients Can Do
+
+The decoy implements the commands that scanners and common clients use, including `PASV`, `EPSV`, `LIST`, `NLST`, `MLSD`, `SIZE`, `MDTM`, `REST`, `RETR`, `STOR`, `APPE`, and `STOU`. TLS is not available, and `AUTH TLS` is refused.
+
+Deleting, renaming, and creating directories look successful, and the session sees the result. Nothing changes for other sessions, and nothing touches the disk.
+
+Uploads also look successful. An uploaded file appears in listings, but cannot be downloaded, so that the decoy cannot be used to pass files on.
+
+## Rules And LLM Content
+
+`commands` is optional. A rule matches the command with its argument, such as `SITE EXEC id`. For `LIST` and `RETR` the argument is the absolute path, such as `RETR /config/backup.conf`. `NLST` and `MLSD` are matched as `LIST`. `USER` and `PASS` are never matched.
+
+Every match sets `Handler` and `Severity` on the event. For `LIST` and `RETR`, a rule can also provide the content with `handler` or `plugin`:
+
+```yaml
+commands:
+  - regex: "^(LIST|RETR) /projects"
+    plugin: "LLMHoneypot"
+    severity: "medium"
+plugin:
+  llmProvider: "openai"
+  llmModel: "gpt-4o"
+  openAISecretKey: "${OPEN_AI_SECRET_KEY}"
+  rateLimitEnabled: true
+  rateLimitRequests: 10
+  rateLimitWindowSeconds: 60
+```
+
+- A generated listing must have `ls -l` lines. Its entries are added to the static ones for the rest of the session. All other text is dropped.
+- A directory must exist before it can be listed. Files from a generated listing can be downloaded if a rule provides their content.
+- If the plugin fails, is over its rate limit, or returns nothing usable, the client gets the static files. It never sees an error from the plugin.
+
+## Security Notes
+
+<Callout type="warn" title="Active mode is not available">
+In active mode (`PORT` and `EPRT`) the server connects to an address that the client chooses. An attacker could use that to reach or scan other hosts through the decoy. Gideon always refuses these commands and records the requested address. No setting enables them, and the FTP service never opens an outbound connection.
+</Callout>
+
+- Uploads go only to [artifact capture](../../operations/artifact-capture), which must be enabled to keep them. The name that the client sent is recorded as text and never used as a path. Without capture, the upload is read and discarded, and the event still has its name and size.
+- Bytes beyond the capture limit are discarded. An upload ends at 1 GiB.
+- Events wait in a queue, so a slow event output does not delay sessions. If the queue is full, events are dropped and counted in `gideon_ftp_events_dropped_total`.
+- FTP sends everything in clear text. Restrict who can read the events: they contain passwords.
+
+## Event Contract: FTP
+
+All events of a control connection have the same `ID`. They all carry `Protocol` (`FTP`), `RemoteAddr`, `SourceIp`, `SourcePort`, `Description`, and `User` once the client sent one.
+
+| `Msg` | `Status` | When | Other fields |
+| --- | --- | --- | --- |
+| `New FTP Session` | `Start` | The client connected | |
+| `New FTP Login Attempt` | `Stateless` | Each `PASS` until a login succeeds | `Password` |
+| `FTP Session Interaction` | `Interaction` | Each other command except `USER` | `Command`, `CommandOutput`, and those below |
+| `End FTP Session` | `End` | The connection ended | |
+| `Artifact captured` | `Stateless` | An upload was captured | `Artifact`, with `Source` set to `ftp_upload` |
+
+Fields of `FTP Session Interaction`:
+
+| Field | Present | Meaning |
+| --- | --- | --- |
+| `Command` | always | The command line, with control characters replaced by `?` |
+| `CommandRaw` | input is not UTF-8 | The exact bytes, with `\xNN` escapes |
+| `CommandOutput` | always | The replies, one per line. Content from a rule follows, up to 4 KiB |
+| `Handler` | a rule matched | `name` of the rule, or `configured_regex` |
+| `Severity` | the rule has one | `low`, `medium`, or `high` |
+| `Metadata.ftp_path` | `RETR` and uploads with a data connection | Absolute path in the fake tree |
+| `Metadata.ftp_bytes` | same | Bytes sent or received |
+| `Metadata.ftp_upload_name` | uploads | File name as the client sent it |
+| `Metadata.ftp_upload_captured` | uploads | `true` when the content was accepted for capture |
+| `Metadata.ftp_requested_address` | valid `PORT` or `EPRT` | The address and port the client asked for, such as `192.0.2.5:4444` |
+
+A command line over `maxCommandLength` gives one last `FTP Session Interaction` event with the part that was read. If it was a `PASS` command, that part is in `Password`.
+
+All values from the client are attacker-controlled text.

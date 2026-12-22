@@ -3,7 +3,7 @@ title: 配置模型
 description: 了解核心设置、服务文件、优先级、匹配和校验。
 ---
 
-核心设置位于 `configurations/gideon.yaml`；每个诱饵通常对应 `configurations/services/` 下的一个文件。服务的 `protocol` 用于选择 SSH、HTTP、TCP、TELNET 或 MCP。`commands`、`fallbackCommand` 和 `tools` 因协议而异。
+核心设置位于 `configurations/gideon.yaml`；每个诱饵通常对应 `configurations/services/` 下的一个文件。服务的 `protocol` 用于选择 SSH、HTTP、TCP、TELNET、FTP 或 MCP。`commands`、`fallbackCommand` 和 `tools` 因协议而异。
 
 环境变量会覆盖核心 YAML 中的值。设置了 `GIDEON_SERVICES_CONFIG` 时，将使用其 JSON 数组，而不再读取服务目录。完整的字段与优先级参考见[配置](../../reference/configuration)。
 

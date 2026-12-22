@@ -65,7 +65,7 @@ Un appel sans le bon `auth_token` reçoit le `handler` de l'outil comme n'import
 | Champ | Type | Obligatoire | Remarques |
 | --- | --- | --- | --- |
 | `apiVersion` | chaîne | oui | Doit valoir `v1` |
-| `protocol` | chaîne | oui | `http`, `ssh`, `tcp`, `telnet` ou `mcp` |
+| `protocol` | chaîne | oui | `http`, `ssh`, `tcp`, `telnet`, `ftp` ou `mcp` |
 | `address` | chaîne | oui | `host:port`, `:port`, IPv6 entre crochets ou chemin de socket Unix |
 | `description` | chaîne | non | Libellé du service lisible par un humain |
 | `commands` | tableau de commandes | selon le protocole | Règles de correspondance ordonnées ; 1 000 au maximum |
@@ -74,12 +74,13 @@ Un appel sans le bon `auth_token` reçoit le `handler` de l'outil comme n'import
 | `serverName` | chaîne | non | Nom d'hôte ou nom de produit exposé aux clients |
 | `serverVersion` | chaîne | non | Bannière ou chaîne de version du protocole |
 | `banner` | chaîne | non | Données TCP initiales ou contenu d'accueil HTTP |
-| `deadlineTimeoutSeconds` | entier | non | Échéance de connexion pour SSH, TCP et Telnet ; la sémantique de zéro diffère selon le protocole |
+| `deadlineTimeoutSeconds` | entier | non | Échéance de connexion pour SSH, TCP, Telnet et FTP ; la sémantique de zéro diffère selon le protocole |
 | `maxHistory` | entier | non | Entrées d'historique TCP conservées par service et par source ; `0` utilise 20 ; 1 000 au maximum |
 | `wireEncoding` | chaîne | TCP uniquement | `utf8` ou `latin1` ; Latin-1 fait correspondre un point de code à un octet et requiert un framing |
 | `framing` | objet framing | TCP binaire | Frontière initiale des messages applicatifs pour le flux TCP |
 | `wirePlugins` | tableau de chaînes | TCP uniquement | Jusqu'à 32 noms de plugins wire enregistrés, exécutés dans l'ordre de déclaration |
-| `passwordRegex` | chaîne | SSH/Telnet | Expression régulière Go utilisée pour accepter les identifiants |
+| `passwordRegex` | chaîne | SSH/Telnet/FTP | Expression régulière Go utilisée pour accepter les identifiants ; facultative pour FTP avec accès anonyme |
+| `ftp` | objet | FTP uniquement | Accès anonyme, ports passifs, limites et arborescence de fichiers factice ; voir les [paramètres FTP](../../protocols/ftp) |
 | `trustedProxies` | tableau de chaînes | non | IP ou CIDR de proxys HTTP autorisés à fournir des adresses transférées |
 | `tlsCertPath` | chaîne | par paire | Chemin du certificat ; requiert `tlsKeyPath` |
 | `tlsKeyPath` | chaîne | par paire | Chemin de la clé privée ; requiert `tlsCertPath` |
@@ -108,7 +109,7 @@ Les commandes utilisent `regex` pour faire correspondre l'entrée et peuvent ren
 
 `fallbackCommand` a la même structure, mais sa regex est facultative, car il est sélectionné lorsqu'aucune commande précédente ne correspond. Une commande sans handler ni plugin est acceptée avec un avertissement de qualité.
 
-`severity` classe les interactions qu'une règle intercepte, afin que les événements puissent être triés et filtrés en aval. La valeur est copiée dans le champ `Severity` de l'événement pour les commandes HTTP, SSH, Telnet et TCP, ainsi que pour le `fallbackCommand` HTTP. Les événements issus d'une entrée ne correspondant à aucune commande, des requêtes HTTP rejetées avec `405 Method Not Allowed`, ainsi que du début et de la fin de session, ne portent aucune sévérité. Omettez le champ pour laisser les événements d'une règle non classés ; toute valeur autre que `low`, `medium` ou `high` fait échouer la validation.
+`severity` classe les interactions qu'une règle intercepte, afin que les événements puissent être triés et filtrés en aval. La valeur est copiée dans le champ `Severity` de l'événement pour les commandes HTTP, SSH, Telnet, TCP et FTP, ainsi que pour le `fallbackCommand` HTTP. Les événements issus d'une entrée ne correspondant à aucune commande, des requêtes HTTP rejetées avec `405 Method Not Allowed`, ainsi que du début et de la fin de session, ne portent aucune sévérité. Omettez le champ pour laisser les événements d'une règle non classés ; toute valeur autre que `low`, `medium` ou `high` fait échouer la validation.
 
 ```yaml
 commands:

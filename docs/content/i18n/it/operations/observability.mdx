@@ -17,6 +17,6 @@ core:
 
 Il file Docker Compose predefinito non pubblica la porta delle metriche. Per eseguire lo scraping dall'host con il bridge networking, abilita le metriche e aggiungi `"127.0.0.1:2112:2112"` ai `ports` del servizio `gideon`, quindi ricrea il container. Con l'host networking, il flag del runtime controlla direttamente il listener. Anche il chart Helm usa `enabled: false` come valore predefinito in `gideonCoreConfigs`.
 
-I contatori sono `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total` e `gideon_mcp_events_total`.
+I contatori sono `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total` e `gideon_mcp_events_total`. `gideon_ftp_events_dropped_total` conta gli eventi FTP persi a causa di un output degli eventi lento.
 
 Quando è abilitato, il tracing RabbitMQ pubblica eventi JSON sulla coda `event`. Usa TLS, autenticazione, permessi sulle code, controlli di retention e un vhost dedicato. Log ed eventi possono includere credenziali, header, corpi delle richieste, comandi e dati di ambiente; limita l'accesso e oscura i dati sensibili a valle.

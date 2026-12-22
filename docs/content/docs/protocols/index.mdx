@@ -9,6 +9,7 @@ description: Choose the deception strategy that matches the attack surface you w
 | SSH | Interactive shells and credential attacks | server identity, password regex, commands |
 | TCP | Databases, brokers, text and binary services | banner, framing, and/or command handlers |
 | TELNET | Routers, switches, legacy terminals | server identity, password regex, commands |
+| FTP | File servers, backups, upload captures | password regex or anonymous access, `ftp` section with a file tree |
 | MCP | AI-agent tool surfaces | one or more decoy `tools` |
 
 All services share `apiVersion`, `protocol`, `address`, descriptions, timeouts, TLS/proxy options, and plugin settings. Protocol pages explain the differences and link to tested examples.

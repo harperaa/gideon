@@ -65,7 +65,7 @@ tools:
 | 字段 | 类型 | 是否必填 | 说明 |
 | --- | --- | --- | --- |
 | `apiVersion` | 字符串 | 是 | 必须为 `v1` |
-| `protocol` | 字符串 | 是 | `http`、`ssh`、`tcp`、`telnet` 或 `mcp` |
+| `protocol` | 字符串 | 是 | `http`、`ssh`、`tcp`、`telnet`、`ftp` 或 `mcp` |
 | `address` | 字符串 | 是 | `host:port`、`:port`、带方括号的 IPv6 或 Unix 套接字路径 |
 | `description` | 字符串 | 否 | 便于人阅读的服务标签 |
 | `commands` | 命令数组 | 视协议而定 | 有序的匹配规则；最多 1,000 条 |
@@ -74,12 +74,13 @@ tools:
 | `serverName` | 字符串 | 否 | 向客户端暴露的主机名或产品名 |
 | `serverVersion` | 字符串 | 否 | 协议 banner/版本字符串 |
 | `banner` | 字符串 | 否 | 初始的 TCP 数据或 HTTP 问候内容 |
-| `deadlineTimeoutSeconds` | 整数 | 否 | SSH、TCP 和 Telnet 的连接截止时间；零值的语义因协议而异 |
+| `deadlineTimeoutSeconds` | 整数 | 否 | SSH、TCP、Telnet 和 FTP 的连接截止时间；零值的语义因协议而异 |
 | `maxHistory` | 整数 | 否 | 按服务和来源保留的 TCP 历史条目数；`0` 表示使用 20；最大 1,000 |
 | `wireEncoding` | 字符串 | 仅 TCP | `utf8` 或 `latin1`；Latin-1 将一个码点映射为一个字节，并要求配置分帧 |
 | `framing` | 分帧对象 | 二进制 TCP | TCP 流的初始应用消息边界 |
 | `wirePlugins` | 字符串数组 | 仅 TCP | 最多 32 个已注册的 wire 插件名称，按声明顺序运行 |
-| `passwordRegex` | 字符串 | SSH/Telnet | 用于接受凭据的 Go 正则表达式 |
+| `passwordRegex` | 字符串 | SSH/Telnet/FTP | 用于接受凭据的 Go 正则表达式；对启用匿名访问的 FTP 为可选 |
+| `ftp` | 对象 | 仅 FTP | 匿名访问、被动端口、各项限制和虚假文件树；参见 [FTP 设置](../../protocols/ftp) |
 | `trustedProxies` | 字符串数组 | 否 | 允许提供转发地址的 HTTP 代理 IP 或 CIDR |
 | `tlsCertPath` | 字符串 | 成对出现 | 证书路径；需要同时设置 `tlsKeyPath` |
 | `tlsKeyPath` | 字符串 | 成对出现 | 私钥路径；需要同时设置 `tlsCertPath` |
@@ -108,7 +109,7 @@ tools:
 
 `fallbackCommand` 的结构相同，但其 regex 是可选的，因为它是在此前没有任何命令匹配时才被选中。既没有处理器也没有插件的命令会被接受，但会产生一条质量警告。
 
-`severity` 用于对规则捕获的交互进行分级，便于下游对事件进行排序和过滤。对于 HTTP、SSH、Telnet 和 TCP 的命令以及 HTTP 的 `fallbackCommand`，该值会被复制到事件的 `Severity` 字段。来自未匹配任何命令的输入、被 `405 Method Not Allowed` 拒绝的 HTTP 请求以及会话开始和结束的事件都不带 severity。省略该字段时，该规则的事件保持未分级；`low`、`medium`、`high` 以外的任何值都会导致校验失败。
+`severity` 用于对规则捕获的交互进行分级，便于下游对事件进行排序和过滤。对于 HTTP、SSH、Telnet、TCP 和 FTP 的命令以及 HTTP 的 `fallbackCommand`，该值会被复制到事件的 `Severity` 字段。来自未匹配任何命令的输入、被 `405 Method Not Allowed` 拒绝的 HTTP 请求以及会话开始和结束的事件都不带 severity。省略该字段时，该规则的事件保持未分级；`low`、`medium`、`high` 以外的任何值都会导致校验失败。
 
 ```yaml
 commands:

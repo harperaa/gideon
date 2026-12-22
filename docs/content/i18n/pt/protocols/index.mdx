@@ -9,6 +9,7 @@ description: Escolha a estratégia de deception que corresponde à superfície d
 | SSH | Shells interativos e ataques a credenciais | identidade do servidor, regex de senha, comandos |
 | TCP | Bancos de dados, brokers, serviços de texto e binários | banner, framing e/ou handlers de comandos |
 | TELNET | Roteadores, switches, terminais legados | identidade do servidor, regex de senha, comandos |
+| FTP | Servidores de arquivos, backups, captura de uploads | regex de senha ou acesso anônimo, seção `ftp` com uma árvore de arquivos |
 | MCP | Superfícies de ferramentas de agentes de IA | uma ou mais `tools` decoy |
 
 Todos os serviços compartilham `apiVersion`, `protocol`, `address`, descrições, timeouts, opções de TLS/proxy e configurações de plugins. As páginas de cada protocolo explicam as diferenças e apontam para exemplos testados.

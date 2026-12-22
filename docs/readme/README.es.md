@@ -35,20 +35,20 @@ Observa cómo un señuelo basado en LLM responde a la entrada de un atacante. La
 
 Define los servicios y las reglas en YAML, valida la configuración e inicia el runtime. Los plugins de Go de confianza se compilan dentro del runtime para ampliar los servicios y las respuestas. Cada servicio gestiona las interacciones entrantes y emite evidencia a través de la salida de eventos configurada. Las respuestas de LLM requieren un proveedor configurado; los handlers estáticos pueden ejecutarse sin él.
 
-El framework es compatible con **SSH, HTTP, TCP, TELNET y MCP**. Los señuelos MCP exponen herramientas cebo que hacen observables las invocaciones sospechosas durante pruebas controladas de agentes. Pueden aportar evidencia de intentos de inyección de prompts; no garantizan la detección de todos los intentos.
+El framework es compatible con **SSH, HTTP, TCP, TELNET, FTP y MCP**. Los señuelos MCP exponen herramientas cebo que hacen observables las invocaciones sospechosas durante pruebas controladas de agentes. Pueden aportar evidencia de intentos de inyección de prompts; no garantizan la detección de todos los intentos.
 
 Las opciones de despliegue incluyen un binario local de Go, Docker Compose y Kubernetes con Helm. Consulta la guía de arquitectura para conocer el comportamiento del runtime y los límites de extensión.
 
 ## Explora los señuelos
 
-Empieza con una de las **18 configuraciones de ejemplo** de [configurations/services](../../configurations/services). Abre un archivo YAML para inspeccionar sus reglas y adaptarlo a tu entorno.
+Empieza con una de las **20 configuraciones de ejemplo** de [configurations/services](../../configurations/services). Abre un archivo YAML para inspeccionar sus reglas y adaptarlo a tu entorno.
 
 | Categoría | Señuelos de ejemplo |
 | --- | --- |
 | Acceso remoto | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | Web | [WordPress (LLM como respaldo)](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [Métodos HTTP](../../configurations/services/http-methods-8081.yaml) · [Laberinto de directorios de Apache](../../configurations/services/http-maze-8888.yaml) |
 | Bases de datos y cachés | [MySQL](../../configurations/services/tcp-3306.yaml) · [PostgreSQL (LLM)](../../configurations/services/tcp-5432-postgresql-llm.yaml) · [SQL Server](../../configurations/services/tcp-1433-mssql.yaml) · [Redis](../../configurations/services/tcp-6379-redis.yaml) · [Memcached](../../configurations/services/tcp-11211-memcached.yaml) |
-| Servicios de red | [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
+| Servicios de red | [FTP](../../configurations/services/ftp-2121.yaml) · [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | Agentes de IA | [Herramientas cebo MCP](../../configurations/services/mcp-8000.yaml) |
 
