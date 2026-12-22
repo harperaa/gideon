@@ -79,7 +79,7 @@ The payload is the same JSON that RabbitMQ receives. Every field is a string unl
 | Field | Content |
 | --- | --- |
 | `DateTime` | Time of the event, RFC 3339 in UTC with one-second resolution |
-| `Protocol` | `HTTP`, `SSH`, `TCP`, `TELNET`, or `MCP` |
+| `Protocol` | `HTTP`, `SSH`, `TCP`, `TELNET`, `FTP`, or `MCP` |
 | `Status` | `Start`, `Interaction`, or `End` for sessions; `Stateless` for single requests and login attempts |
 | `Msg` | Human-readable event type, such as `HTTP New request` or `New SSH Login Attempt`; do not parse it |
 | `ID` | UUID of the session, shared by its `Start`, `Interaction`, and `End` events, or of the single request. It is not unique per event |
@@ -87,15 +87,15 @@ The payload is the same JSON that RabbitMQ receives. Every field is a string unl
 | `Handler` | Name of the matching rule; empty or `not_found` when none matched |
 | `Severity` | Optional: `low`, `medium`, or `high`, when the matching rule sets it |
 | `SourceIp`, `SourcePort`, `RemoteAddr` | Client address. `End` events may leave these empty: use the `ID` to find the session |
-| `User`, `Password` | Credentials of SSH and Telnet login attempts |
+| `User`, `Password` | Credentials of SSH, Telnet, and FTP login attempts |
 | `Client` | SSH client version |
 | `Environ` | SSH environment variables, separated by commas |
-| `Command`, `CommandOutput` | Input received and response sent, for SSH, Telnet, TCP, and MCP |
-| `CommandRaw` | Optional: the exact bytes as `\xNN` escapes, when a TCP input is not valid UTF-8 |
+| `Command`, `CommandOutput` | Input received and response sent, for SSH, Telnet, TCP, FTP, and MCP |
+| `CommandRaw` | Optional: the exact bytes as `\xNN` escapes, when a TCP or FTP input is not valid UTF-8 |
 | `HTTPMethod`, `RequestURI`, `HostHTTPRequest`, `UserAgent`, `Cookies`, `Body` | HTTP request data. Submitted login forms are in `Body` |
 | `Headers` | All HTTP headers as display text |
 | `HeadersMap` | Object that maps each HTTP header name to an array of values, or `null` for other protocols |
 | `TLSServerName` | Server name requested in the TLS handshake |
-| `Metadata` | Optional: object of strings added by plugins |
+| `Metadata` | Optional: object of strings added by plugins, and by FTP for [transfers and active mode requests](../../protocols/ftp) |
 
 New fields may be added, so ignore the ones you do not know. All values come from attackers: escape them before display and never use them in queries or commands without sanitizing.

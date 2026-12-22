@@ -176,7 +176,7 @@ core:
 
 	svcYAML := `
 apiVersion: v1
-protocol: ftp
+protocol: gopher
 address: ":8080"
 `
 	assert.NoError(t, os.WriteFile(servicesDir+"/bad.yaml", []byte(svcYAML), 0644))

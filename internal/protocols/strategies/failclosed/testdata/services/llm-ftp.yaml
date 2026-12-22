@@ -1,0 +1,21 @@
+apiVersion: "v1"
+protocol: "ftp"
+address: ":12121"
+description: "Test FTP decoy answered by the LLM"
+passwordRegex: "^root$"
+commands:
+  - regex: "^(LIST|RETR) "
+    plugin: "LLMHoneypot"
+deadlineTimeoutSeconds: 60
+ftp:
+  files:
+    - path: "/notes.txt"
+      content: "static notes"
+plugin:
+  llmProvider: "openai"
+  host: "${GIDEON_LLM_HOST}"
+  llmModel: "${GIDEON_LLM_MODEL}"
+  openAISecretKey: "${GIDEON_LLM_API_KEY}"
+  rateLimitEnabled: true
+  rateLimitRequests: 1
+  rateLimitWindowSeconds: 3600

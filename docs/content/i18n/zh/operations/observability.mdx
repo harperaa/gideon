@@ -17,6 +17,6 @@ core:
 
 默认的 Docker Compose 文件不会发布指标端口。若要在桥接网络模式下从主机抓取指标，请启用指标，并将 `"127.0.0.1:2112:2112"` 添加到 `gideon` 服务的 `ports` 中，然后重新创建容器。在主机网络模式下，运行时的开关直接控制监听器。Helm chart 的 `gideonCoreConfigs` 中同样默认为 `enabled: false`。
 
-计数器包括 `gideon_events_total`、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total` 和 `gideon_mcp_events_total`。
+计数器包括 `gideon_events_total`、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_ftp_events_total` 和 `gideon_mcp_events_total`。`gideon_ftp_events_dropped_total` 统计因事件输出缓慢而丢失的 FTP 事件。
 
 启用 RabbitMQ 追踪后，JSON 事件会被发布到 `event` 队列。请使用 TLS、身份认证、队列权限、保留策略控制以及专用的 vhost。日志和事件可能包含凭据、请求头、请求体、命令和环境数据；请限制访问权限，并在下游进行脱敏。

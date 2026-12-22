@@ -3,7 +3,7 @@ title: Modelo de configuração
 description: Entenda as configurações core, os arquivos de serviço, a precedência, a correspondência e a validação.
 ---
 
-As configurações core ficam em `configurations/gideon.yaml`; cada decoy normalmente fica em um arquivo dentro de `configurations/services/`. O campo `protocol` do serviço seleciona SSH, HTTP, TCP, TELNET ou MCP. `commands`, `fallbackCommand` e `tools` são específicos de cada protocolo.
+As configurações core ficam em `configurations/gideon.yaml`; cada decoy normalmente fica em um arquivo dentro de `configurations/services/`. O campo `protocol` do serviço seleciona SSH, HTTP, TCP, TELNET, FTP ou MCP. `commands`, `fallbackCommand` e `tools` são específicos de cada protocolo.
 
 As variáveis de ambiente sobrescrevem os valores do YAML core. Quando `GIDEON_SERVICES_CONFIG` está definida, o array JSON dela é usado no lugar do diretório de serviços. A referência completa de campos e de precedência está em [configuração](../../reference/configuration).
 

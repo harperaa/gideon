@@ -72,7 +72,7 @@ func GetServiceValidators() []ServiceValidator {
 	return append([]ServiceValidator(nil), serviceValidators...)
 }
 
-var validProtocols = []string{"http", "ssh", "tcp", "mcp", "telnet"}
+var validProtocols = []string{"http", "ssh", "tcp", "mcp", "telnet", "ftp"}
 
 // Validate checks service configurations and returns all errors and warnings
 func Validate(services []GideonServiceConfiguration, parseIssues []ValidationIssue) ValidateResult {
@@ -195,7 +195,8 @@ func validateCommands(svc GideonServiceConfiguration) []ValidationIssue {
 			})
 		}
 
-		if cmd.Handler == "" && cmd.Plugin == "" && !isIntentionalHTTPEmptyResponse(svc, cmd) {
+		// An FTP rule may only classify what it matches: the reply is built in.
+		if cmd.Handler == "" && cmd.Plugin == "" && svc.Protocol != "ftp" && !isIntentionalHTTPEmptyResponse(svc, cmd) {
 			issues = append(issues, ValidationIssue{
 				Level:   LevelWarning,
 				Message: fmt.Sprintf("command[%d] has empty handler and no plugin, matched requests will produce no output", j),

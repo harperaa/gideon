@@ -106,6 +106,31 @@ func TestBuildPromptTelnet(t *testing.T) {
 	assert.Equal(t, SystemPromptLen, len(prompt))
 }
 
+func TestBuildPromptFTP(t *testing.T) {
+	honeypot := LLMHoneypot{
+		Histories: []Message{{Role: USER.String(), Content: "LIST /"}},
+		Protocol:  tracer.FTP,
+	}
+
+	prompt, err := honeypot.buildPrompt("RETR /a.txt")
+	assert.NoError(t, err)
+	assert.Equal(t, systemPromptVirtualizeFTPServer, prompt[0].Content)
+	assert.Equal(t, "LIST /", prompt[len(prompt)-2].Content)
+	assert.Equal(t, "RETR /a.txt", prompt[len(prompt)-1].Content)
+
+	honeypot.CustomPrompt = "act as a backup server"
+	prompt, err = honeypot.buildPrompt("LIST /")
+	assert.NoError(t, err)
+	assert.Equal(t, "act as a backup server", prompt[0].Content)
+
+	prompt, err = honeypot.buildInputValidationPrompt("LIST /")
+	assert.NoError(t, err)
+	assert.Equal(t, inputValidationPromptFTP, prompt[0].Content)
+	prompt, err = honeypot.buildOutputValidationPrompt("listing")
+	assert.NoError(t, err)
+	assert.Equal(t, outputValidationPromptFTP, prompt[0].Content)
+}
+
 func TestBuildPromptTCPWithCustomPrompt(t *testing.T) {
 	honeypot := LLMHoneypot{
 		Histories:    []Message{{Role: USER.String(), Content: "previous request"}},

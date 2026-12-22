@@ -3,7 +3,7 @@ title: Konfigurationsmodell
 description: Core-Einstellungen, Dienstdateien, Vorrangregeln, Matching und Validierung verstehen.
 ---
 
-Die Core-Einstellungen liegen in `configurations/gideon.yaml`; jeder Decoy liegt normalerweise in einer eigenen Datei unter `configurations/services/`. Das Feld `protocol` des Dienstes wählt SSH, HTTP, TCP, TELNET oder MCP aus. `commands`, `fallbackCommand` und `tools` sind protokollspezifisch.
+Die Core-Einstellungen liegen in `configurations/gideon.yaml`; jeder Decoy liegt normalerweise in einer eigenen Datei unter `configurations/services/`. Das Feld `protocol` des Dienstes wählt SSH, HTTP, TCP, TELNET, FTP oder MCP aus. `commands`, `fallbackCommand` und `tools` sind protokollspezifisch.
 
 Umgebungsvariablen überschreiben die Werte des Core-YAML. Ist `GIDEON_SERVICES_CONFIG` gesetzt, wird dessen JSON-Array anstelle des Dienstverzeichnisses verwendet. Die vollständige Referenz zu Feldern und Vorrangregeln finden Sie unter [Konfiguration](../../reference/configuration).
 

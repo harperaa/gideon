@@ -23,6 +23,7 @@ const (
 	SourceHTTPUpload    = "http_upload"
 	SourceInlinePayload = "inline_payload"
 	SourceSCPUpload     = "scp_upload"
+	SourceFTPUpload     = "ftp_upload"
 )
 
 const (

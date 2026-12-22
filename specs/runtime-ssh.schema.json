@@ -17,6 +17,7 @@
         "wireEncoding": false,
         "framing": false,
         "wirePlugins": false,
+        "ftp": false,
         "passwordRegex": {
           "minLength": 1
         },

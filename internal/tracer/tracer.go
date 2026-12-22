@@ -91,10 +91,11 @@ const (
 	TCP
 	MCP
 	TELNET
+	FTP
 )
 
 func (protocol Protocol) String() string {
-	return [...]string{"HTTP", "SSH", "TCP", "MCP", "TELNET"}[protocol]
+	return [...]string{"HTTP", "SSH", "TCP", "MCP", "TELNET", "FTP"}[protocol]
 }
 
 // ProtocolFromString converts a lowercase protocol name to its Protocol constant.
@@ -110,6 +111,8 @@ func ProtocolFromString(s string) (Protocol, bool) {
 		return MCP, true
 	case "telnet":
 		return TELNET, true
+	case "ftp":
+		return FTP, true
 	default:
 		return 0, false
 	}
@@ -141,6 +144,7 @@ type tracer struct {
 	eventsHTTPTotal   prometheus.Counter
 	eventsMCPTotal    prometheus.Counter
 	eventsTelnetTotal prometheus.Counter
+	eventsFTPTotal    prometheus.Counter
 
 	strategyMutex sync.RWMutex
 }
@@ -186,6 +190,11 @@ func GetInstance(defaultStrategy Strategy) *tracer {
 					Namespace: "gideon",
 					Name:      "telnet_events_total",
 					Help:      "The total number of TELNET events",
+				}),
+				eventsFTPTotal: promauto.NewCounter(prometheus.CounterOpts{
+					Namespace: "gideon",
+					Name:      "ftp_events_total",
+					Help:      "The total number of FTP events",
 				}),
 			}
 
@@ -235,6 +244,8 @@ func (tracer *tracer) updatePrometheusCounters(protocol string) {
 		tracer.eventsMCPTotal.Inc()
 	case TELNET.String():
 		tracer.eventsTelnetTotal.Inc()
+	case FTP.String():
+		tracer.eventsFTPTotal.Inc()
 	}
 	tracer.eventsTotal.Inc()
 }

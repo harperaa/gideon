@@ -73,8 +73,9 @@ var profiles = []Profile{
 	},
 	{
 		Name:        "enterprise",
-		Description: "SMB, LDAP, RDP, VNC, SSH and Telnet",
+		Description: "FTP, SMB, LDAP, RDP, VNC, SSH and Telnet",
 		sources: []string{
+			"services/ftp-2121.yaml",
 			"services/tcp-445-smb.yaml",
 			"services/tcp-389-ldap.yaml",
 			"services/tcp-3389-rdp.yaml",

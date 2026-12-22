@@ -39,7 +39,7 @@ func TestLLMPlugin_Execute_UnknownProtocol(t *testing.T) {
 	_, err := lp.Execute(context.Background(), plugin.CommandRequest{
 		Command:  "ls",
 		ClientIP: "127.0.0.1",
-		Protocol: "ftp", // not a known protocol
+		Protocol: "gopher", // not a known protocol
 		Config: plugin.Config{
 			LLMProvider: "openai",
 		},

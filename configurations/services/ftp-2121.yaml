@@ -1,0 +1,107 @@
+apiVersion: "v1"
+protocol: "ftp"
+# A high port, so that the non-root container needs no privileges. Publish it as
+# port 21 on the host: "21:2121" and "50000-50019:50000-50019".
+address: ":2121"
+description: "FTP backup server"
+serverVersion: "(vsFTPd 3.0.5)"
+passwordRegex: "^(admin|backup|password|123456|ftp|root|test)$"
+deadlineTimeoutSeconds: 600
+# Rules match the command with its absolute path. They classify events, and can
+# also provide the content of LIST and RETR with a handler or a plugin.
+commands:
+  - regex: "^RETR /(backups|config)/"
+    name: "sensitive-download"
+    severity: "high"
+  - regex: "^(STOR|APPE|STOU)"
+    name: "upload"
+    severity: "high"
+  - regex: "^(PORT|EPRT)"
+    name: "active-mode"
+    severity: "medium"
+ftp:
+  anonymous: true
+  passivePorts: "50000-50019"
+  # Behind NAT or in a container, set the public IPv4 address of the decoy:
+  # passiveAddress: "192.0.2.10"
+  # All values and secrets below are synthetic.
+  files:
+    - path: "/README.txt"
+      modified: "2026-01-12T09:14:00Z"
+      content: |
+        Backup and web staging server.
+        Nightly jobs write to /backups. Do not store personal files here.
+        Questions: ops@example.com
+    - path: "/backups/db_shop_2026-03-12.sql.gz"
+      size: 48211904
+      modified: "2026-03-12T02:10:00Z"
+    - path: "/backups/db_shop_2026-03-13.sql.gz"
+      size: 48296320
+      modified: "2026-03-13T02:10:00Z"
+    - path: "/backups/db_shop_2026-03-14.sql.gz"
+      size: 48377856
+      modified: "2026-03-14T02:10:00Z"
+    - path: "/backups/www_2026-03-08.tar.gz"
+      size: 193478656
+      modified: "2026-03-08T03:00:00Z"
+    - path: "/backups/backup.log"
+      size: 18240
+      modified: "2026-03-14T02:14:00Z"
+      content: |
+        [backup] dump of database shop started
+        [backup] dump of database shop finished, status 0
+        [backup] copied archive to /backups
+    - path: "/config/backup.conf"
+      modified: "2025-11-03T15:42:00Z"
+      content: |
+        [mysql]
+        host = 192.0.2.20
+        port = 3306
+        user = backup
+        password = synthetic-Bk9-example
+        databases = shop
+
+        [remote]
+        host = backup.example.com
+        user = sync
+        keep_days = 14
+    - path: "/config/users.csv"
+      modified: "2025-12-18T10:05:00Z"
+      content: |
+        id,user,role,password
+        1,admin,administrator,synthetic-Admin-example
+        2,deploy,editor,synthetic-Deploy-example
+        3,reports,viewer,synthetic-Reports-example
+    - path: "/www/index.html"
+      modified: "2026-02-20T11:30:00Z"
+      content: |
+        <!DOCTYPE html>
+        <html>
+          <head><title>Example Shop</title></head>
+          <body><h1>Example Shop</h1><p>We will be back shortly.</p></body>
+        </html>
+    - path: "/www/config.php"
+      modified: "2026-02-20T11:32:00Z"
+      content: |
+        <?php
+        define('DB_HOST', '192.0.2.20');
+        define('DB_NAME', 'shop');
+        define('DB_USER', 'shop_web');
+        define('DB_PASSWORD', 'synthetic-Web-example');
+        define('APP_KEY', 'synthetic-app-key-example');
+    - path: "/www/.htaccess"
+      modified: "2026-01-09T08:00:00Z"
+      content: |
+        Options -Indexes
+        RewriteEngine On
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteRule ^ index.php [L]
+    - path: "/www/images/logo.png"
+      size: 18342
+      modified: "2025-10-02T13:20:00Z"
+    - path: "/www/uploads"
+      directory: true
+      modified: "2026-03-01T16:45:00Z"
+    - path: "/incoming"
+      directory: true
+      modified: "2026-03-14T07:55:00Z"

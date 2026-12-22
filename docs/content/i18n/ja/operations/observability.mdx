@@ -17,6 +17,6 @@ core:
 
 デフォルトの Docker Compose ファイルはメトリクス用のポートを公開しません。ブリッジネットワークでホストからスクレイプするには、メトリクスを有効にし、`gideon` サービスの `ports` に `"127.0.0.1:2112:2112"` を追加してから、コンテナを再作成してください。ホストネットワークの場合は、ランタイムのフラグがリスナーを直接制御します。Helm チャートも `gideonCoreConfigs` でデフォルトが `enabled: false` になっています。
 
-カウンターは `gideon_events_total`、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_mcp_events_total` です。
+カウンターは `gideon_events_total`、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_ftp_events_total`、`gideon_mcp_events_total` です。`gideon_ftp_events_dropped_total` は、イベント出力の遅延によって失われた FTP イベントを数えます。
 
 RabbitMQ トレーシングを有効にすると、JSON イベントが `event` キューにパブリッシュされます。TLS、認証、キューの権限、保持期間の制御、専用の vhost を使用してください。ログとイベントには、認証情報、ヘッダー、リクエストボディ、コマンド、環境に関するデータが含まれる可能性があります。アクセスを制限し、下流でマスキングを行ってください。

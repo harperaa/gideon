@@ -22,8 +22,8 @@ var (
 
 var rootCmd = &cobra.Command{
 	Use:          "gideon",
-	Short:        "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, and MCP",
-	Long:         logo + "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, and MCP.",
+	Short:        "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, FTP, and MCP",
+	Long:         logo + "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, FTP, and MCP.",
 	SilenceUsage: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		level, err := log.ParseLevel(rootLogLevel)

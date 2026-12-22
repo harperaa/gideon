@@ -7,7 +7,7 @@ export const GET: APIRoute = async () => {
   const body = [
     '# Gideon Documentation',
     '',
-    '> Open-source deception runtime for SSH, HTTP, TCP, TELNET, and MCP.',
+    '> Open-source deception runtime for SSH, HTTP, TCP, TELNET, FTP, and MCP.',
     '',
     ...pages.map((page) => `- [${page.data.title}](${pageUrl(page.id)}): ${page.data.description}`),
     '',

@@ -12,6 +12,7 @@
           "const": "tcp"
         },
         "tools": false,
+        "ftp": false,
         "maxHistory": {
           "type": "integer",
           "minimum": 0,

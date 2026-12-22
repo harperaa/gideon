@@ -35,20 +35,20 @@ LLM 기반 decoy가 공격자의 입력에 응답하는 모습을 확인하세�
 
 서비스와 규칙을 YAML로 정의하고, 설정을 검증한 다음 runtime을 시작합니다. 신뢰할 수 있는 Go plugin은 runtime에 함께 컴파일되어 서비스와 응답을 확장합니다. 각 서비스는 들어오는 상호작용을 처리하고, 설정된 이벤트 출력을 통해 증거를 내보냅니다. LLM 응답에는 프로바이더 설정이 필요하며, 정적 핸들러는 프로바이더 없이도 동작합니다.
 
-이 프레임워크는 **SSH, HTTP, TCP, TELNET, MCP**를 지원합니다. MCP decoy는 미끼 도구를 노출하여, 통제된 에이전트 테스트 중 의심스러운 호출을 관찰할 수 있게 합니다. 이를 통해 프롬프트 인젝션 시도의 증거를 확보할 수 있지만, 모든 시도의 탐지를 보장하지는 않습니다.
+이 프레임워크는 **SSH, HTTP, TCP, TELNET, FTP, MCP**를 지원합니다. MCP decoy는 미끼 도구를 노출하여, 통제된 에이전트 테스트 중 의심스러운 호출을 관찰할 수 있게 합니다. 이를 통해 프롬프트 인젝션 시도의 증거를 확보할 수 있지만, 모든 시도의 탐지를 보장하지는 않습니다.
 
 배포 옵션으로는 로컬 Go 바이너리, Docker Compose, 그리고 Helm을 이용한 Kubernetes가 있습니다. runtime 동작과 확장 경계에 대해서는 아키텍처 가이드를 참고하세요.
 
 ## decoy 살펴보기
 
-[configurations/services](../../configurations/services)에 있는 **18개의 예제 설정** 중 하나로 시작하세요. YAML 파일을 열어 규칙을 살펴보고 여러분의 환경에 맞게 조정하면 됩니다.
+[configurations/services](../../configurations/services)에 있는 **20개의 예제 설정** 중 하나로 시작하세요. YAML 파일을 열어 규칙을 살펴보고 여러분의 환경에 맞게 조정하면 됩니다.
 
 | 분류 | 예제 decoy |
 | --- | --- |
 | 원격 접속 | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | 웹 | [WordPress (LLM 폴백)](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [HTTP 메서드](../../configurations/services/http-methods-8081.yaml) · [Apache 디렉터리 미로](../../configurations/services/http-maze-8888.yaml) |
 | 데이터베이스 및 캐시 | [MySQL](../../configurations/services/tcp-3306.yaml) · [PostgreSQL (LLM)](../../configurations/services/tcp-5432-postgresql-llm.yaml) · [SQL Server](../../configurations/services/tcp-1433-mssql.yaml) · [Redis](../../configurations/services/tcp-6379-redis.yaml) · [Memcached](../../configurations/services/tcp-11211-memcached.yaml) |
-| 네트워크 서비스 | [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
+| 네트워크 서비스 | [FTP](../../configurations/services/ftp-2121.yaml) · [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | AI 에이전트 | [MCP 미끼 도구](../../configurations/services/mcp-8000.yaml) |
 

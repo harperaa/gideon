@@ -65,7 +65,7 @@ Una llamada sin el `auth_token` correcto recibe el `handler` de la herramienta c
 | Campo | Tipo | Obligatorio | Notas |
 | --- | --- | --- | --- |
 | `apiVersion` | cadena | sí | Debe ser `v1` |
-| `protocol` | cadena | sí | `http`, `ssh`, `tcp`, `telnet` o `mcp` |
+| `protocol` | cadena | sí | `http`, `ssh`, `tcp`, `telnet`, `ftp` o `mcp` |
 | `address` | cadena | sí | `host:port`, `:port`, IPv6 entre corchetes o la ruta de un socket Unix |
 | `description` | cadena | no | Etiqueta del servicio legible para las personas |
 | `commands` | array de comandos | según el protocolo | Reglas de coincidencia ordenadas; máximo 1000 |
@@ -74,12 +74,13 @@ Una llamada sin el `auth_token` correcto recibe el `handler` de la herramienta c
 | `serverName` | cadena | no | Nombre de host o de producto expuesto a los clientes |
 | `serverVersion` | cadena | no | Cadena de banner o de versión del protocolo |
 | `banner` | cadena | no | Datos TCP iniciales o contenido de bienvenida HTTP |
-| `deadlineTimeoutSeconds` | entero | no | Plazo de la conexión para SSH, TCP y Telnet; la semántica del cero difiere según el protocolo |
+| `deadlineTimeoutSeconds` | entero | no | Plazo de la conexión para SSH, TCP, Telnet y FTP; la semántica del cero difiere según el protocolo |
 | `maxHistory` | entero | no | Entradas del historial TCP que se conservan por servicio y origen; `0` usa 20; máximo 1000 |
 | `wireEncoding` | cadena | solo TCP | `utf8` o `latin1`; Latin-1 asigna un punto de código a un byte y requiere entramado |
 | `framing` | objeto de entramado | TCP binario | Límite inicial de los mensajes de aplicación en el flujo TCP |
 | `wirePlugins` | array de cadenas | solo TCP | Hasta 32 nombres de wire plugins registrados, que se ejecutan en el orden de declaración |
-| `passwordRegex` | cadena | SSH/Telnet | Expresión regular de Go usada para aceptar credenciales |
+| `passwordRegex` | cadena | SSH/Telnet/FTP | Expresión regular de Go usada para aceptar credenciales; opcional en FTP con acceso anónimo |
+| `ftp` | objeto | solo FTP | Acceso anónimo, puertos pasivos, límites y el árbol de archivos ficticio; consulta la [configuración de FTP](../../protocols/ftp) |
 | `trustedProxies` | array de cadenas | no | IP o CIDR de proxies HTTP autorizados a proporcionar direcciones reenviadas |
 | `tlsCertPath` | cadena | en pareja | Ruta del certificado; requiere `tlsKeyPath` |
 | `tlsKeyPath` | cadena | en pareja | Ruta de la clave privada; requiere `tlsCertPath` |
@@ -108,7 +109,7 @@ Los comandos usan `regex` para comparar la entrada y pueden devolver un `handler
 
 `fallbackCommand` tiene la misma forma, pero su expresión regular es opcional porque se selecciona cuando no coincide ningún comando anterior. Un comando sin handler ni plugin se acepta con una advertencia de calidad.
 
-`severity` clasifica las interacciones que captura una regla, para que los eventos puedan ordenarse y filtrarse en sistemas posteriores. El valor se copia en el campo `Severity` del evento en los comandos HTTP, SSH, Telnet y TCP, y en el `fallbackCommand` de HTTP. Los eventos de entradas que no coinciden con ningún comando, de solicitudes HTTP rechazadas con `405 Method Not Allowed` y del inicio y el fin de la sesión no llevan severidad. Si se omite el campo, los eventos de la regla quedan sin clasificar; cualquier valor distinto de `low`, `medium` o `high` no supera la validación.
+`severity` clasifica las interacciones que captura una regla, para que los eventos puedan ordenarse y filtrarse en sistemas posteriores. El valor se copia en el campo `Severity` del evento en los comandos HTTP, SSH, Telnet, TCP y FTP, y en el `fallbackCommand` de HTTP. Los eventos de entradas que no coinciden con ningún comando, de solicitudes HTTP rechazadas con `405 Method Not Allowed` y del inicio y el fin de la sesión no llevan severidad. Si se omite el campo, los eventos de la regla quedan sin clasificar; cualquier valor distinto de `low`, `medium` o `high` no supera la validación.
 
 ```yaml
 commands:

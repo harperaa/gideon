@@ -35,20 +35,20 @@ Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱�
 
 使用 YAML 定义服务和规则，校验配置，然后启动运行时。受信任的 Go 插件会被编译进运行时，用于扩展服务和响应。每个服务负责处理传入的交互，并通过已配置的事件输出产出证据。LLM 响应需要配置提供商；静态处理器则无需提供商即可运行。
 
-该框架支持 **SSH、HTTP、TCP、TELNET 和 MCP**。MCP 诱饵会暴露诱饵工具，使可疑的调用在受控的智能体测试中变得可观测。它们可以为提示词注入尝试提供证据，但并不保证能检测到每一次尝试。
+该框架支持 **SSH、HTTP、TCP、TELNET、FTP 和 MCP**。MCP 诱饵会暴露诱饵工具，使可疑的调用在受控的智能体测试中变得可观测。它们可以为提示词注入尝试提供证据，但并不保证能检测到每一次尝试。
 
 部署方式包括本地 Go 二进制文件、Docker Compose，以及基于 Helm 的 Kubernetes 部署。有关运行时行为和扩展边界，请参阅架构指南。
 
 ## 探索诱饵
 
-从 [configurations/services](../../configurations/services) 中的 **18 个示例配置**之一入手。打开某个 YAML 文件查看其规则，并根据你的环境进行调整。
+从 [configurations/services](../../configurations/services) 中的 **20 个示例配置**之一入手。打开某个 YAML 文件查看其规则，并根据你的环境进行调整。
 
 | 类别 | 示例诱饵 |
 | --- | --- |
 | 远程访问 | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | Web | [WordPress（LLM 兜底）](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [HTTP 方法](../../configurations/services/http-methods-8081.yaml) · [Apache 目录迷宫](../../configurations/services/http-maze-8888.yaml) |
 | 数据库与缓存 | [MySQL](../../configurations/services/tcp-3306.yaml) · [PostgreSQL (LLM)](../../configurations/services/tcp-5432-postgresql-llm.yaml) · [SQL Server](../../configurations/services/tcp-1433-mssql.yaml) · [Redis](../../configurations/services/tcp-6379-redis.yaml) · [Memcached](../../configurations/services/tcp-11211-memcached.yaml) |
-| 网络服务 | [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
+| 网络服务 | [FTP](../../configurations/services/ftp-2121.yaml) · [SMB](../../configurations/services/tcp-445-smb.yaml) · [LDAP](../../configurations/services/tcp-389-ldap.yaml) |
 | 物联网 | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | AI 智能体 | [MCP 诱饵工具](../../configurations/services/mcp-8000.yaml) |
 

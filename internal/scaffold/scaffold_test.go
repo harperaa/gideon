@@ -13,6 +13,7 @@ import (
 
 	// Register the protocol and plugin validators.
 	_ "github.com/harperaa/gideon/v3/internal/plugins"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/FTP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"

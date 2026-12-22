@@ -85,7 +85,8 @@ func TestValidateProtocol(t *testing.T) {
 		errorMsg  string
 	}{
 		{"missing protocol", "", true, "value must be one of"},
-		{"invalid protocol ftp", "ftp", true, "value must be one of"},
+		{"invalid protocol gopher", "gopher", true, "value must be one of"},
+		{"valid ftp", "ftp", false, ""},
 		{"valid http", "http", false, ""},
 		{"valid ssh", "ssh", false, ""},
 		{"valid tcp", "tcp", false, ""},

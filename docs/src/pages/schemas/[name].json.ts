@@ -8,6 +8,7 @@ const names = [
   'runtime-ssh.schema',
   'runtime-tcp.schema',
   'runtime-telnet.schema',
+  'runtime-ftp.schema',
   'runtime-mcp.schema',
 ];
 

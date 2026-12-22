@@ -17,6 +17,6 @@ core:
 
 기본 Docker Compose 파일은 메트릭 포트를 게시하지 않습니다. 브리지 네트워킹에서 호스트로부터 스크레이핑하려면 메트릭을 활성화하고 `gideon` 서비스의 `ports`에 `"127.0.0.1:2112:2112"`를 추가한 다음 컨테이너를 다시 생성하세요. 호스트 네트워킹에서는 runtime 플래그가 리스너를 직접 제어합니다. Helm 차트 역시 `gideonCoreConfigs`에서 기본값이 `enabled: false`입니다.
 
-카운터는 `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_mcp_events_total`입니다.
+카운터는 `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total`, `gideon_mcp_events_total`입니다. `gideon_ftp_events_dropped_total`은 이벤트 출력이 느려서 유실된 FTP 이벤트 수를 셉니다.
 
 RabbitMQ 트레이싱은 활성화된 경우 JSON 이벤트를 `event` 큐에 게시합니다. TLS, 인증, 큐 권한, 보존 제어, 전용 vhost를 사용하세요. 로그와 이벤트에는 자격 증명, 헤더, 요청 본문, 명령, 환경 데이터가 포함될 수 있으므로, 접근을 제한하고 다운스트림에서 마스킹 처리하세요.

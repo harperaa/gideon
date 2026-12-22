@@ -27,7 +27,7 @@ func TestRunValidateSpecs(t *testing.T) {
 		dir := t.TempDir()
 		writeTestFile(t, filepath.Join(dir, "valid.yaml"), "apiVersion: \"v1\"\nprotocol: ssh\naddress: \":22\"\nserverVersion: OpenSSH_9.0\npasswordRegex: ^(.+)$\ncommands:\n  - regex: ^ls$\n    handler: files\n")
 		writeTestFile(t, filepath.Join(dir, "notes.txt"), "not yaml\n")
-		writeTestFile(t, filepath.Join(dir, "nested", "ignored.yaml"), "protocol: ftp\naddress: \":21\"\n")
+		writeTestFile(t, filepath.Join(dir, "nested", "ignored.yaml"), "protocol: gopher\naddress: \":70\"\n")
 
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
@@ -45,10 +45,10 @@ func TestRunValidateSpecs(t *testing.T) {
 	t.Run("mixed failures report output and exit code", func(t *testing.T) {
 		dir := t.TempDir()
 		writeTestFile(t, filepath.Join(dir, "valid.yaml"), "apiVersion: \"v1\"\nprotocol: ssh\naddress: \":22\"\nserverVersion: OpenSSH_9.0\npasswordRegex: ^(.+)$\ncommands:\n  - regex: ^ls$\n    handler: files\n")
-		writeTestFile(t, filepath.Join(dir, "invalid-schema.yaml"), "apiVersion: \"v1\"\nprotocol: ftp\naddress: \":21\"\n")
+		writeTestFile(t, filepath.Join(dir, "invalid-schema.yaml"), "apiVersion: \"v1\"\nprotocol: gopher\naddress: \":70\"\n")
 		writeTestFile(t, filepath.Join(dir, "malformed.yaml"), "protocol: ssh\naddress: \":22\"\ncommands: [\n")
 		writeTestFile(t, filepath.Join(dir, "notes.txt"), "not yaml\n")
-		writeTestFile(t, filepath.Join(dir, "nested", "ignored.yaml"), "protocol: ftp\naddress: \":21\"\n")
+		writeTestFile(t, filepath.Join(dir, "nested", "ignored.yaml"), "protocol: gopher\naddress: \":70\"\n")
 
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
