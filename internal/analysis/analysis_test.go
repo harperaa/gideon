@@ -173,7 +173,9 @@ func TestLoadRules_RejectsUnsupportedRules(t *testing.T) {
 		"unknown set":        `rule r { strings: $a = "aaaa" condition: any of ($x_*) }`,
 		"them without any":   `rule r { condition: any of them }`,
 		"unknown function":   `rule r { strings: $a = "aaaa" condition: $a and int99(0) == 1 }`,
-		"defined twice":      `rule upx_packed { strings: $a = "aaaa" condition: $a }`,
+		"unknown modifier":   `rule r { strings: $a = "aaaa" wide condition: $a }`,
+		"no fixed bytes":     `rule r { strings: $a = /[a-z]+/ condition: $a }`,
+		"defined twice":`rule upx_packed { strings: $a = "aaaa" condition: $a }`,
 		"long expression":    `rule r { strings: $a = /abcd` + strings.Repeat("x", maxPatternBytes) + `/ condition: $a }`,
 		"backtracking regex": `rule r { strings: $a = /abcd(?=efgh)/ condition: $a }`,
 	} {

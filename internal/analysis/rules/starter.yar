@@ -74,7 +74,7 @@ rule shell_download_and_execute {
         $get_tftp = "tftp" fullword
         $chmod_x = "chmod +x"
         $chmod_777 = "chmod 777"
-        $pipe = /(wget|curl) [^\n|]{1,300}\|\s{0,4}(ba)?sh/
+        $pipe = /(wget|curl) [^\n]{1,300}\|\s{0,4}(ba)?sh/
     condition:
         $pipe or (any of ($get_*) and any of ($chmod_*))
 }

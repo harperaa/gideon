@@ -248,7 +248,8 @@ func (e *Enricher) lookupASN(addr netip.Addr) (uint32, string) {
 	return record.Number, textscan.Clean(record.Organization, maxOrgBytes)
 }
 
-var hostNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,63}(?:\.[A-Za-z0-9_-]{1,63}){0,30}$`)
+// The length is checked separately: RE2 limits nested repeats.
+var hostNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$`)
 
 // lookupReverseDNS asks the configured resolver. Whoever controls the address
 // also controls the answer, so names with unexpected characters are dropped.
