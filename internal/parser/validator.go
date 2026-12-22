@@ -2,6 +2,7 @@ package parser
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -386,6 +387,43 @@ func (r ValidateResult) ExitCode() int {
 	return 0
 }
 
+// validateLiveEvents checks the live event stream settings. A disabled stream
+// opens no listener, so its other fields are not checked.
+func validateLiveEvents(config LiveEvents, filename string) []ValidationIssue {
+	if !config.Enabled {
+		return nil
+	}
+
+	var issues []ValidationIssue
+	add := func(level, message string) {
+		issues = append(issues, ValidationIssue{Level: level, Message: message, Filename: filename})
+	}
+
+	switch {
+	case strings.TrimSpace(config.BearerToken) == "":
+		add(LevelError, "liveEvents is enabled but bearerToken is empty: set "+LiveEventsTokenEnvVar)
+	case IsEnvRefSyntax(config.BearerToken):
+		add(LevelError, fmt.Sprintf("liveEvents bearerToken is not expanded: only ${%s} is read from the environment", LiveEventsTokenEnvVar))
+	}
+
+	// An empty address means the loopback default.
+	if config.ListenAddress == "" {
+		return issues
+	}
+	host, port, err := net.SplitHostPort(config.ListenAddress)
+	if err != nil {
+		add(LevelError, fmt.Sprintf("liveEvents listenAddress %q must be host:port", config.ListenAddress))
+		return issues
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < minPort || n > maxPort {
+		add(LevelError, fmt.Sprintf("liveEvents listenAddress %q must have a port from %d to %d", config.ListenAddress, minPort, maxPort))
+	}
+	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+		add(LevelWarning, fmt.Sprintf("liveEvents listenAddress %q is not a loopback address: events contain captured credentials and are served without TLS", config.ListenAddress))
+	}
+	return issues
+}
+
 // ValidateCore checks the core configuration and returns all errors and warnings
 func ValidateCore(config *GideonCoreConfigurations, filename string) ValidateResult {
 	var issues []ValidationIssue
@@ -456,6 +494,8 @@ func ValidateCore(config *GideonCoreConfigurations, filename string) ValidateRes
 			})
 		}
 	}
+
+	issues = append(issues, validateLiveEvents(config.Core.Tracings.LiveEvents, filename)...)
 
 	var totalErrors int
 	for _, issue := range issues {

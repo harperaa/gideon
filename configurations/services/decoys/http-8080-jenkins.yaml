@@ -1,0 +1,73 @@
+# Jenkins login. Submitted credentials (j_username, j_password) are recorded in
+# the event's Body field. Uses the same port as the http-8080.yaml example: load
+# only one of them.
+apiVersion: "v1"
+protocol: "http"
+address: ":8080"
+description: "Jenkins 2.426.3"
+commands:
+  - regex: '^/login(?:\?.*)?$'
+    name: "jenkins-login-page"
+    severity: "low"
+    methods: [GET, HEAD]
+    handler: |
+      <!DOCTYPE html>
+      <html lang="en">
+      <head><title>Sign in [Jenkins]</title><meta name="ROBOTS" content="NOFOLLOW"></head>
+      <body class="app-sign-in-register">
+      <h1>Sign in to Jenkins</h1>
+      <form method="post" name="login" action="j_spring_security_check">
+      <label for="j_username">Username</label><input autocorrect="off" autocapitalize="off" name="j_username" id="j_username" type="text">
+      <label for="j_password">Password</label><input name="j_password" id="j_password" type="password">
+      <input name="from" type="hidden" value="/"><button type="submit" name="Submit">Sign in</button>
+      </form>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html;charset=utf-8"
+      - "Server: Jetty(10.0.18)"
+      - "X-Jenkins: 2.426.3"
+      - "X-Hudson: 1.395"
+      - "X-Content-Type-Options: nosniff"
+      - "X-Frame-Options: sameorigin"
+      - "Set-Cookie: JSESSIONID.example=node0example.node0; Path=/; HttpOnly"
+    statusCode: 200
+  - regex: '^/(?:j_spring_security_check|j_acegi_security_check|login)(?:\?.*)?$'
+    name: "jenkins-login-attempt"
+    severity: "medium"
+    handler: ""
+    headers:
+      - "Location: /loginError"
+      - "Server: Jetty(10.0.18)"
+      - "X-Content-Type-Options: nosniff"
+    statusCode: 302
+  - regex: '^/loginError(?:\?.*)?$'
+    name: "jenkins-login-error"
+    handler: '<!DOCTYPE html><html lang="en"><head><title>Sign in [Jenkins]</title></head><body><h1>Sign in to Jenkins</h1><div class="app-sign-in-register__error">Invalid username or password</div><p><a href="/login">Try again</a></p></body></html>'
+    headers:
+      - "Content-Type: text/html;charset=utf-8"
+      - "Server: Jetty(10.0.18)"
+      - "X-Jenkins: 2.426.3"
+    statusCode: 401
+  # Script console, build creation, CLI and agent endpoints.
+  - regex: '^/(?:script|scriptText|cli|createItem|descriptorByName|securityRealm|asynchPeople|computer|credentials|manage)(?:[/?].*)?$'
+    name: "jenkins-admin-probe"
+    severity: "high"
+    handler: "<html><head><meta http-equiv='refresh' content='1;url=/login?from=%2F'/></head><body>Authentication required</body></html>"
+    headers:
+      - "Content-Type: text/html;charset=utf-8"
+      - "Server: Jetty(10.0.18)"
+      - "X-Jenkins: 2.426.3"
+      - "X-Hudson: 1.395"
+    statusCode: 403
+# Jenkins answers every other anonymous request with 403 and a redirect page.
+fallbackCommand:
+  name: "jenkins-auth-required"
+  severity: "low"
+  handler: "<html><head><meta http-equiv='refresh' content='1;url=/login?from=%2F'/><script>window.location.replace('/login?from=%2F');</script></head><body style='background-color:white; color:white;'>Authentication required</body></html>"
+  headers:
+    - "Content-Type: text/html;charset=utf-8"
+    - "Server: Jetty(10.0.18)"
+    - "X-Jenkins: 2.426.3"
+    - "X-Hudson: 1.395"
+  statusCode: 403

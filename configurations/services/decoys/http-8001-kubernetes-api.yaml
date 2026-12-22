@@ -1,0 +1,83 @@
+# Kubernetes API over plain HTTP, as exposed by a forgotten proxy. Discovery and
+# read requests get static answers; secrets and writes are refused. Manifests
+# sent by the client are recorded in the event's Body field.
+apiVersion: "v1"
+protocol: "http"
+address: ":8001"
+description: "Kubernetes API v1.28.4"
+commands:
+  - regex: '^/version/?(?:\?.*)?$'
+    name: "k8s-version"
+    severity: "low"
+    handler: '{"major":"1","minor":"28","gitVersion":"v1.28.4","gitTreeState":"clean","buildDate":"2023-11-15T16:48:54Z","goVersion":"go1.20.11","compiler":"gc","platform":"linux/amd64"}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 200
+  - regex: '^/(?:healthz|livez|readyz)(?:[/?].*)?$'
+    name: "k8s-health"
+    severity: "low"
+    handler: "ok"
+    headers:
+      - "Content-Type: text/plain; charset=utf-8"
+      - "Cache-Control: no-cache, private"
+    statusCode: 200
+  - regex: '^/(?:\?.*)?$'
+    name: "k8s-paths"
+    severity: "low"
+    handler: '{"paths":["/api","/api/v1","/apis","/apis/apps/v1","/healthz","/livez","/metrics","/readyz","/version"]}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 200
+  - regex: '^/api/?(?:\?.*)?$'
+    name: "k8s-api-versions"
+    severity: "low"
+    handler: '{"kind":"APIVersions","versions":["v1"],"serverAddressByClientCIDRs":[{"clientCIDR":"0.0.0.0/0","serverAddress":"192.0.2.20:6443"}]}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 200
+  - regex: '^/api/v1/namespaces/?(?:\?.*)?$'
+    name: "k8s-list-namespaces"
+    severity: "medium"
+    methods: [GET, HEAD]
+    handler: '{"kind":"NamespaceList","apiVersion":"v1","metadata":{"resourceVersion":"184223"},"items":[{"metadata":{"name":"default"},"status":{"phase":"Active"}},{"metadata":{"name":"kube-system"},"status":{"phase":"Active"}},{"metadata":{"name":"orders"},"status":{"phase":"Active"}}]}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 200
+  - regex: '^/api/v1/(?:namespaces/[a-z0-9-]+/)?pods/?(?:\?.*)?$'
+    name: "k8s-list-pods"
+    severity: "medium"
+    methods: [GET, HEAD]
+    handler: '{"kind":"PodList","apiVersion":"v1","metadata":{"resourceVersion":"184223"},"items":[{"metadata":{"name":"orders-7c9d8b6f5-x2x4k","namespace":"orders"},"spec":{"nodeName":"node01","containers":[{"name":"orders","image":"registry.example.com/orders:2.8.3"}]},"status":{"phase":"Running","podIP":"192.0.2.31"}}]}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 200
+  # Secrets, exec sessions and every write: refused, but recorded with the body.
+  - regex: '^/apis?/.*(?:secrets|/exec|/attach|/proxy|serviceaccounts|clusterrole)'
+    name: "k8s-sensitive-probe"
+    severity: "high"
+    handler: '{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"forbidden: User \"system:anonymous\" cannot access this resource","reason":"Forbidden","code":403}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 403
+  - regex: '^/apis?/'
+    name: "k8s-api-request"
+    severity: "medium"
+    handler: '{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"forbidden: User \"system:anonymous\" cannot access this resource","reason":"Forbidden","code":403}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-cache, private"
+    statusCode: 403
+fallbackCommand:
+  name: "not-found"
+  severity: "low"
+  handler: '{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"the server could not find the requested resource","reason":"NotFound","details":{},"code":404}'
+  headers:
+    - "Content-Type: application/json"
+    - "Cache-Control: no-cache, private"
+  statusCode: 404

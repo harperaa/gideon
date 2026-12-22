@@ -1,0 +1,44 @@
+# PostgreSQL that asks for a cleartext password and rejects it. The user name
+# and database are in the "startup" event and the password in the
+# "password_attempt" event, both in the Command field. No LLM is involved.
+apiVersion: "v1"
+protocol: "tcp"
+address: ":5432"
+description: "PostgreSQL 15.3"
+wireEncoding: "latin1"
+framing:
+  # Before authentication, messages have no type byte: a 4-byte length that
+  # includes itself, then the payload.
+  mode: "length-prefix"
+  lengthOffset: 0
+  lengthSize: 4
+  headerSize: 4
+  bigEndian: true
+  lengthIncludesHeader: true
+commands:
+  # SSLRequest and GSSENCRequest: "N" tells the client to continue in cleartext.
+  - regex: "(?s)^\\x00\\x00\\x00\\x08\\x04\\xd2\\x16[\\x2f\\x30]$"
+    handler: "N"
+    name: "encryption_request"
+    severity: "low"
+  # StartupMessage, protocol 3.x: reply AuthenticationCleartextPassword.
+  - regex: "(?s)^.{4}\\x00\\x03"
+    handler: "R\x00\x00\x00\x08\x00\x00\x00\x03"
+    name: "startup"
+    severity: "low"
+    nextFraming:
+      # From here on, a type byte precedes the length.
+      mode: "length-prefix"
+      lengthOffset: 1
+      lengthSize: 4
+      headerSize: 1
+      bigEndian: true
+      lengthIncludesHeader: false
+  # PasswordMessage: reply FATAL 28P01 and close.
+  - regex: "(?s)^p"
+    handler: "E\x00\x00\x00\x3aSFATAL\x00VFATAL\x00C28P01\x00Mpassword authentication failed\x00\x00"
+    name: "password_attempt"
+    severity: "medium"
+    closeAfter: true
+deadlineTimeoutSeconds: 30
+serverName: "pg-master"

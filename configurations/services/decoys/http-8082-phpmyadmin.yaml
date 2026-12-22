@@ -1,0 +1,66 @@
+# phpMyAdmin login. Submitted credentials (pma_username, pma_password) are
+# recorded in the event's Body field. The session cookie and token are synthetic.
+apiVersion: "v1"
+protocol: "http"
+address: ":8082"
+description: "phpMyAdmin 5.2.1"
+commands:
+  - regex: '(?i)^/(?:(?:phpmyadmin|pma|dbadmin|mysql|myadmin)/?)?(?:index\.php)?(?:\?.*)?$'
+    name: "phpmyadmin-login-page"
+    severity: "low"
+    methods: [GET, HEAD]
+    handler: |
+      <!doctype html>
+      <html lang="en" dir="ltr">
+      <head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>phpMyAdmin</title></head>
+      <body id="loginform">
+      <h1>Welcome to <bdo dir="ltr" lang="en">phpMyAdmin</bdo></h1>
+      <form method="post" id="login_form" action="index.php?route=/" name="login_form" class="login">
+      <label for="input_username">Username:</label><input type="text" name="pma_username" id="input_username" autocomplete="username">
+      <label for="input_password">Password:</label><input type="password" name="pma_password" id="input_password" autocomplete="current-password">
+      <input type="hidden" name="server" value="1"><input type="hidden" name="token" value="6578616d706c652d746f6b656e2d3031">
+      <input type="submit" value="Log in" id="input_go">
+      </form>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Server: Apache/2.4.57 (Debian)"
+      - "X-Powered-By: PHP/8.2.12"
+      - "X-Frame-Options: DENY"
+      - "Set-Cookie: phpMyAdmin=6578616d706c652d73657373696f6e; path=/; HttpOnly; SameSite=Strict"
+    statusCode: 200
+  # Any other method on the same paths is a login attempt.
+  - regex: '(?i)^/(?:(?:phpmyadmin|pma|dbadmin|mysql|myadmin)/?)?(?:index\.php)?(?:\?.*)?$'
+    name: "phpmyadmin-login-attempt"
+    severity: "medium"
+    handler: |
+      <!doctype html>
+      <html lang="en" dir="ltr">
+      <head><meta charset="utf-8"><title>phpMyAdmin</title></head>
+      <body id="loginform">
+      <h1>Welcome to phpMyAdmin</h1>
+      <div class="alert alert-danger" role="alert">mysqli::real_connect(): (HY000/1045): Access denied for user (using password: YES)</div>
+      <p><a href="index.php">Log in</a></p>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Server: Apache/2.4.57 (Debian)"
+      - "X-Powered-By: PHP/8.2.12"
+    statusCode: 200
+  - regex: '(?i)^/(?:(?:phpmyadmin|pma)/)?(?:setup|scripts)(?:/.*)?$'
+    name: "phpmyadmin-setup-probe"
+    severity: "high"
+    handler: "<!DOCTYPE HTML><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><p>You don't have permission to access this resource.</p></body></html>"
+    headers:
+      - "Content-Type: text/html; charset=iso-8859-1"
+      - "Server: Apache/2.4.57 (Debian)"
+    statusCode: 403
+fallbackCommand:
+  name: "not-found"
+  handler: "<!DOCTYPE HTML><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL was not found on this server.</p></body></html>"
+  headers:
+    - "Content-Type: text/html; charset=iso-8859-1"
+    - "Server: Apache/2.4.57 (Debian)"
+  statusCode: 404

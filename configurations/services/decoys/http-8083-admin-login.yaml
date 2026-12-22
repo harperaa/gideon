@@ -1,0 +1,61 @@
+# Generic web administration login. Submitted credentials (username, password)
+# are recorded in the event's Body field. Change the product name to match your
+# environment.
+apiVersion: "v1"
+protocol: "http"
+address: ":8083"
+description: "Web administration console"
+commands:
+  # Up to three common segments, e.g. /, /admin, /login.php or /admin/login.
+  - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
+    name: "admin-login-page"
+    severity: "low"
+    methods: [GET, HEAD]
+    handler: |
+      <!doctype html>
+      <html lang="en">
+      <head><meta charset="utf-8"><title>Administration Console - Sign in</title></head>
+      <body>
+      <h1>Administration Console</h1>
+      <form method="post" action="/admin/login">
+      <label>Username <input type="text" name="username" autocomplete="username"></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password"></label>
+      <input type="hidden" name="csrf_token" value="example-csrf-token">
+      <button type="submit">Sign in</button>
+      </form>
+      <footer>Authorized users only. Version 4.2.1</footer>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Server: nginx/1.24.0"
+      - "Cache-Control: no-store"
+      - "X-Frame-Options: SAMEORIGIN"
+      - "Set-Cookie: session_id=example-session; Path=/; HttpOnly; SameSite=Lax"
+    statusCode: 200
+  # Any other method on the same paths is a login attempt.
+  - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
+    name: "admin-login-attempt"
+    severity: "medium"
+    handler: |
+      <!doctype html>
+      <html lang="en">
+      <head><meta charset="utf-8"><title>Administration Console - Sign in</title></head>
+      <body>
+      <h1>Administration Console</h1>
+      <p class="error">Invalid username or password.</p>
+      <p><a href="/admin/login">Try again</a></p>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Server: nginx/1.24.0"
+      - "Cache-Control: no-store"
+    statusCode: 401
+fallbackCommand:
+  name: "not-found"
+  handler: "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+  headers:
+    - "Content-Type: text/html"
+    - "Server: nginx/1.24.0"
+  statusCode: 404

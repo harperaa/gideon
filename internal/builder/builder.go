@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/liveevents"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/protocols"
@@ -47,6 +48,7 @@ type Builder struct {
 	serviceGroup     *protocols.ServiceGroup
 	prometheusServer *http.Server
 	gideonCloud      *plugins.GideonCloud
+	liveEvents       *liveevents.Server
 
 	reloadMu sync.Mutex
 	closing  atomic.Bool
@@ -137,6 +139,14 @@ func (b *Builder) Close() error {
 		b.gideonCloud.Stop()
 	}
 
+	// After the protocol servers, so that subscribers still get their last events.
+	if b.liveEvents != nil {
+		if err := b.liveEvents.Close(); err != nil {
+			log.Errorf("error closing live event stream: %s", err.Error())
+		}
+		b.liveEvents = nil
+	}
+
 	if b.prometheusServer != nil {
 		// Close, not Shutdown, as on main: an in-flight /metrics request
 		// must not hold up shutdown past the protocol deadline.
@@ -180,6 +190,10 @@ func (b *Builder) Run() error {
 		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
 	}
 
+	if err := b.startLiveEvents(); err != nil {
+		return err
+	}
+
 	if err := b.startPrometheus(); err != nil {
 		return err
 	}
@@ -219,7 +233,7 @@ func (b *Builder) Run() error {
 		if honeypotsConfiguration, hash, err := cloud.GetHoneypotsConfigurations(); err != nil {
 			return err
 		} else {
-			b.gideonServicesConfiguration = honeypotsConfiguration
+			b.gideonServicesConfiguration = b.withoutLiveEventsConflicts(honeypotsConfiguration)
 			cloudHash = hash
 		}
 	}
@@ -267,6 +281,8 @@ func (b *Builder) Reload(newConfigs []parser.GideonServiceConfiguration) error {
 		return errors.New("reload called before Run()")
 	}
 
+	newConfigs = b.withoutLiveEventsConflicts(newConfigs)
+
 	// Failures are per service (fallback or pending) and logged by Reload;
 	// newConfigs is always the desired state from now on.
 	b.serviceGroup.Reload(b.gideonServicesConfiguration, newConfigs)
@@ -298,6 +314,9 @@ func (b *Builder) DeployService(cfg parser.GideonServiceConfiguration) error {
 	key := cfg.Protocol + ":" + cfg.Address
 	if prom := b.gideonCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(strings.TrimSpace(prom.Port), cfg.Address) {
 		return fmt.Errorf("service %s conflicts with the prometheus listener on %s", key, prom.Port)
+	}
+	if b.liveEvents != nil && addressesOverlap(b.liveEvents.Addr(), cfg.Address) {
+		return fmt.Errorf("service %s conflicts with the live event stream on %s", key, b.liveEvents.Addr())
 	}
 	for _, existing := range b.gideonServicesConfiguration {
 		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
@@ -373,6 +392,58 @@ func isWildcardHost(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsUnspecified()
+}
+
+// startLiveEvents starts the opt-in live event stream and adds it in front of
+// the configured trace strategy. It refuses to start without a token or on an
+// address used by a honeypot service or the Prometheus listener.
+func (b *Builder) startLiveEvents() error {
+	config := b.gideonCoreConfigurations.Core.Tracings.LiveEvents
+	if !config.Enabled || b.liveEvents != nil {
+		return nil
+	}
+	if strings.TrimSpace(config.BearerToken) == "" {
+		return fmt.Errorf("core.tracings.liveEvents.enabled requires a bearer token: set %s", parser.LiveEventsTokenEnvVar)
+	}
+	address := config.ListenAddress
+	if address == "" {
+		address = parser.DefaultLiveEventsListenAddress
+	}
+
+	if prom := b.gideonCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(address, strings.TrimSpace(prom.Port)) {
+		return fmt.Errorf("live event stream address %s conflicts with the prometheus listener on %s", address, prom.Port)
+	}
+	for _, svc := range b.gideonServicesConfiguration {
+		if addressesOverlap(address, strings.TrimSpace(svc.Address)) {
+			return fmt.Errorf("live event stream address %s conflicts with honeypot service %s:%s", address, strings.ToLower(svc.Protocol), svc.Address)
+		}
+	}
+
+	server, err := liveevents.Start(liveevents.Config{ListenAddress: address, BearerToken: config.BearerToken})
+	if err != nil {
+		return err
+	}
+	b.liveEvents = server
+	b.traceStrategy = server.Wrap(b.traceStrategy)
+	log.Infof("Live event stream listening on %s", server.Addr())
+	return nil
+}
+
+// withoutLiveEventsConflicts removes the remotely supplied services whose
+// address overlaps the live event stream, so a decoy never shares its port.
+func (b *Builder) withoutLiveEventsConflicts(services []parser.GideonServiceConfiguration) []parser.GideonServiceConfiguration {
+	if b.liveEvents == nil {
+		return services
+	}
+	kept := make([]parser.GideonServiceConfiguration, 0, len(services))
+	for _, svc := range services {
+		if addressesOverlap(b.liveEvents.Addr(), strings.TrimSpace(svc.Address)) {
+			log.Errorf("skipping service %s:%s: its address conflicts with the live event stream", svc.Protocol, svc.Address)
+			continue
+		}
+		kept = append(kept, svc)
+	}
+	return kept
 }
 
 func (b *Builder) startPrometheus() error {

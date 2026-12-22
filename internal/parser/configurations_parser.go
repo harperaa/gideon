@@ -47,7 +47,55 @@ type Logging struct {
 
 // Tracings is the struct that contains the configurations of the tracings
 type Tracings struct {
-	RabbitMQ `yaml:"rabbit-mq"`
+	RabbitMQ   `yaml:"rabbit-mq"`
+	LiveEvents LiveEvents `yaml:"liveEvents"`
+}
+
+// Defaults and environment names of the live event stream.
+const (
+	DefaultLiveEventsListenAddress = "127.0.0.1:2113"
+	LiveEventsTokenEnvVar          = "GIDEON_LIVE_EVENTS_TOKEN"
+)
+
+// LiveEvents controls the operator-only live event stream: a Server-Sent
+// Events endpoint that pushes every tracer event to authenticated subscribers.
+// It is disabled by default and refuses to start without a bearer token.
+type LiveEvents struct {
+	Enabled bool `yaml:"enabled"`
+	// ListenAddress defaults to DefaultLiveEventsListenAddress.
+	ListenAddress string `yaml:"listenAddress"`
+	// BearerToken is usually "${GIDEON_LIVE_EVENTS_TOKEN}"; no other
+	// environment variable is expanded here.
+	BearerToken string `yaml:"bearerToken"`
+}
+
+// resolve applies the environment overrides and defaults. A reference to an
+// unset GIDEON_LIVE_EVENTS_TOKEN resolves to an empty token, which validation
+// and startup reject when the stream is enabled.
+func (l *LiveEvents) resolve() error {
+	if v := os.Getenv("GIDEON_LIVE_EVENTS_ENABLED"); v != "" {
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("GIDEON_LIVE_EVENTS_ENABLED must be a boolean: %w", err)
+		}
+		l.Enabled = parsed
+	}
+	if v := os.Getenv("GIDEON_LIVE_EVENTS_LISTEN_ADDRESS"); v != "" {
+		l.ListenAddress = v
+	}
+	l.ListenAddress = strings.TrimSpace(l.ListenAddress)
+	if l.ListenAddress == "" {
+		l.ListenAddress = DefaultLiveEventsListenAddress
+	}
+
+	l.BearerToken = strings.TrimSpace(l.BearerToken)
+	if m := envRefPattern.FindStringSubmatch(l.BearerToken); m != nil && m[1] == LiveEventsTokenEnvVar {
+		l.BearerToken = ""
+	}
+	if v := strings.TrimSpace(os.Getenv(LiveEventsTokenEnvVar)); v != "" {
+		l.BearerToken = v
+	}
+	return nil
 }
 
 type GideonCloud struct {
@@ -305,7 +353,9 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_RABBITMQ_ENABLED, GIDEON_RABBITMQ_URI,
 //	GIDEON_PROMETHEUS_ENABLED, GIDEON_PROMETHEUS_PATH, GIDEON_PROMETHEUS_PORT,
 //	GIDEON_CLOUD_ENABLED, GIDEON_CLOUD_URI, GIDEON_CLOUD_AUTH_TOKEN,
-//	GIDEON_MCP_DEPLOY_ENABLED, GIDEON_MCP_DEPLOY_AUTH_TOKEN
+//	GIDEON_MCP_DEPLOY_ENABLED, GIDEON_MCP_DEPLOY_AUTH_TOKEN,
+//	GIDEON_LIVE_EVENTS_ENABLED, GIDEON_LIVE_EVENTS_LISTEN_ADDRESS,
+//	GIDEON_LIVE_EVENTS_TOKEN
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	parse := func(name, value string) (bool, error) {
 		parsed, err := strconv.ParseBool(value)
@@ -384,7 +434,7 @@ func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	if v := os.Getenv("GIDEON_MCP_DEPLOY_AUTH_TOKEN"); v != "" {
 		cfg.Core.MCPDeploy.AuthToken = v
 	}
-	return nil
+	return cfg.Core.Tracings.LiveEvents.resolve()
 }
 
 func parseBool(v string) bool {

@@ -1,0 +1,48 @@
+# Tomcat with a manager application behind HTTP Basic auth. Attempted
+# credentials are recorded in the event's Headers and HeadersMap fields as the
+# base64 Authorization value. Every attempt is rejected.
+apiVersion: "v1"
+protocol: "http"
+address: ":8180"
+description: "Apache Tomcat 9.0.71 Manager"
+commands:
+  - regex: '^/(?:index\.jsp)?(?:\?.*)?$'
+    name: "tomcat-index"
+    severity: "low"
+    handler: |
+      <!DOCTYPE html>
+      <html lang="en">
+      <head><meta charset="UTF-8"><title>Apache Tomcat/9.0.71</title></head>
+      <body>
+      <h1>Apache Tomcat/9.0.71</h1>
+      <h2>If you're seeing this, you've successfully installed Tomcat. Congratulations!</h2>
+      <p><a href="/manager/status">Server Status</a> <a href="/manager/html">Manager App</a> <a href="/host-manager/html">Host Manager</a></p>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html;charset=UTF-8"
+    statusCode: 200
+  - regex: '^/(?:host-)?manager(?:[/?].*)?$'
+    name: "tomcat-manager-auth"
+    severity: "medium"
+    handler: |
+      <!DOCTYPE html>
+      <html>
+      <head><title>401 Unauthorized</title></head>
+      <body>
+      <h1>401 Unauthorized</h1>
+      <p>You are not authorized to view this page. If you have not changed any configuration files, please examine the file <tt>conf/tomcat-users.xml</tt> in your installation.</p>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html;charset=ISO-8859-1"
+      - 'WWW-Authenticate: Basic realm="Tomcat Manager Application"'
+      - "Cache-Control: private"
+    statusCode: 401
+fallbackCommand:
+  name: "not-found"
+  handler: '<!doctype html><html lang="en"><head><title>HTTP Status 404 – Not Found</title></head><body><h1>HTTP Status 404 – Not Found</h1><hr class="line" /><p><b>Type</b> Status Report</p><h3>Apache Tomcat/9.0.71</h3></body></html>'
+  headers:
+    - "Content-Type: text/html;charset=utf-8"
+    - "Content-Language: en"
+  statusCode: 404
