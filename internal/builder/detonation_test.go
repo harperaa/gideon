@@ -47,6 +47,10 @@ func TestCheckDetonationAPI(t *testing.T) {
 			c.Core.Analyst = parser.Analyst{Enabled: true}
 			c.Core.Detonation.API.ListenAddress = "127.0.0.1:11434"
 		},
+		sampleUploadName: func(c *parser.GideonCoreConfigurations) {
+			c.Core.Artifacts.Upload.Enabled = true
+			c.Core.Detonation.API.ListenAddress = parser.DefaultUploadListenAddress
+		},
 	} {
 		t.Run(want, func(t *testing.T) {
 			core := detonationCore("")

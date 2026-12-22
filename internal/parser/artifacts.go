@@ -42,6 +42,8 @@ type Artifacts struct {
 	RateLimitWindowSeconds int `yaml:"rateLimitWindowSeconds"`
 	// QueueSize is how many artifacts may wait to be hashed and stored.
 	QueueSize int `yaml:"queueSize"`
+
+	Upload ArtifactUpload `yaml:"upload"`
 }
 
 // WithDefaults returns a copy with the defaults in place of zero values.
@@ -56,6 +58,7 @@ func (a Artifacts) WithDefaults() Artifacts {
 	setDefault(&a.RateLimitRequests, DefaultArtifactsRateLimitRequests)
 	setDefault(&a.RateLimitWindowSeconds, DefaultArtifactsRateLimitWindowSeconds)
 	setDefault(&a.QueueSize, DefaultArtifactsQueueSize)
+	a.Upload = a.Upload.withDefaults()
 	return a
 }
 
@@ -103,18 +106,19 @@ func (a *Artifacts) applyEnv() error {
 			*target = parsed
 		}
 	}
-	return nil
+	return a.Upload.applyEnv()
 }
 
 // validateArtifacts checks the capture settings. Nothing is captured while it
-// is disabled, so its other fields are not checked then.
+// is disabled, so its other fields are not checked then, except that the upload
+// API cannot work without it.
 func validateArtifacts(config Artifacts, filename string) []ValidationIssue {
+	issues := validateArtifactUpload(config, filename)
 	if !config.Enabled {
-		return nil
+		return issues
 	}
 	config = config.WithDefaults()
 
-	var issues []ValidationIssue
 	add := func(format string, args ...any) {
 		issues = append(issues, ValidationIssue{Level: LevelError, Message: fmt.Sprintf(format, args...), Filename: filename})
 	}

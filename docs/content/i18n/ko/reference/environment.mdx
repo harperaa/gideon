@@ -24,6 +24,9 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | integer | `core.artifacts.rateLimitRequests`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | `core.artifacts.rateLimitWindowSeconds`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | `core.artifacts.queueSize`를 재정의합니다 |
+| `GIDEON_UPLOAD_ENABLED` | boolean | [운영자 업로드 API](../../operations/artifact-capture#operator-upload-api)를 활성화합니다. `core.artifacts.upload.enabled`를 재정의합니다 |
+| `GIDEON_UPLOAD_LISTEN_ADDRESS` | string | 업로드 수신 주소(기본값 `127.0.0.1:2116`) |
+| `GIDEON_UPLOAD_TOKEN` | secret string | 운영자 업로드 API에 필요한 Bearer 토큰 |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | `gideon analyze`의 보고서 디렉터리(기본값 `./reports`). `core.analyst.reportsDirectory`도 재정의합니다 |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | `core.analyst.detonationReportsDirectory`를 재정의합니다 |
 | `GIDEON_ANALYST_ENABLED` | boolean | [운영자 분석가](../../operations/analyst)를 활성화합니다. `core.analyst.enabled`를 재정의합니다 |

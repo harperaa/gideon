@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/analyst"
 	"github.com/harperaa/gideon/v3/internal/enrich"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/sampleupload"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 )
@@ -147,6 +149,37 @@ func (b *Builder) startAnalyst(trace tracer.Tracer) error {
 	return nil
 }
 
+// startSampleUpload starts the opt-in upload API in front of artifact capture.
+// It refuses to start without capture, without a token, or on an address that
+// something else uses.
+func (b *Builder) startSampleUpload() error {
+	config := b.gideonCoreConfigurations.Core.Artifacts.WithDefaults()
+	if !config.Upload.Enabled || b.sampleUpload != nil {
+		return nil
+	}
+	if b.artifactCapture == nil {
+		return errors.New("core.artifacts.upload.enabled requires core.artifacts.enabled")
+	}
+	if strings.TrimSpace(config.Upload.BearerToken) == "" {
+		return fmt.Errorf("core.artifacts.upload.enabled requires a bearer token: set %s", parser.UploadTokenEnvVar)
+	}
+	if err := b.checkOperatorAddress(sampleUploadName, config.Upload.ListenAddress); err != nil {
+		return err
+	}
+	server, err := sampleupload.Start(sampleupload.Config{
+		ListenAddress:     config.Upload.ListenAddress,
+		BearerToken:       config.Upload.BearerToken,
+		RequestsPerMinute: config.Upload.RequestsPerMinute,
+		MaxBytes:          config.MaxArtifactBytes,
+	}, b.artifactCapture)
+	if err != nil {
+		return err
+	}
+	b.sampleUpload = server
+	log.Infof("Sample upload listening on %s", server.Addr())
+	return nil
+}
+
 // localModelAddress returns the address of a model on this machine, or "". A
 // decoy on that port would answer in place of the model.
 func localModelAddress(config parser.Analyst) string {
@@ -174,6 +207,7 @@ const (
 	liveEventsName   = "live event stream"
 	analystChatName  = "analyst chat"
 	analystModelName = "local analyst model"
+	sampleUploadName = "sample upload"
 )
 
 type operatorAddress struct {
@@ -192,6 +226,9 @@ func (b *Builder) operatorAddresses() []operatorAddress {
 	}
 	if b.analyst != nil && b.analystModelAddress != "" {
 		used = append(used, operatorAddress{analystModelName, b.analystModelAddress})
+	}
+	if b.sampleUpload != nil {
+		used = append(used, operatorAddress{sampleUploadName, b.sampleUpload.Addr()})
 	}
 	if address := detonationAPIAddress(b.gideonCoreConfigurations); address != "" {
 		used = append(used, operatorAddress{detonationAPIName, address})

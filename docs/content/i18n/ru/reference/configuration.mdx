@@ -35,6 +35,10 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `artifacts.rateLimitRequests` | целое число | `30` | Число артефактов, принимаемых с каждого IP-адреса источника за окно |
 | `artifacts.rateLimitWindowSeconds` | целое число | `60` | Длительность этого окна в секундах |
 | `artifacts.queueSize` | целое число | `64` | Число артефактов, которые могут ждать обработки, прежде чем следующие будут отброшены; не более `10000` |
+| `artifacts.upload.enabled` | логический | `false` | Запускает [API загрузки для оператора](../../operations/artifact-capture#operator-upload-api); требуются `artifacts.enabled` и bearer-токен |
+| `artifacts.upload.listenAddress` | строка | `127.0.0.1:2116` | Адрес прослушивания для загрузок; не должен пересекаться с адресом сервиса или другого слушателя оператора |
+| `artifacts.upload.bearerToken` | строка | `${GIDEON_UPLOAD_TOKEN}` | Токен, который должен передавать каждый запрос; другие переменные здесь не подставляются |
+| `artifacts.upload.requestsPerMinute` | целое число | `10` | Число загрузок, принимаемых в минуту |
 | `analyst.enabled` | логический | `false` | Языковая модель объясняет оператору сессии и отчёты; см. [аналитик оператора](../../operations/analyst) |
 | `analyst.provider` | строка | `local` | `local` (Ollama) или `openai` (любой API, совместимый с OpenAI) |
 | `analyst.host` | строка | `${GIDEON_ANALYST_HOST}` | Полный URL запроса; обязателен для `openai`. Если пусто при `local`: `http://127.0.0.1:11434` |

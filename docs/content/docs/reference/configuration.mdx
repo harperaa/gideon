@@ -35,6 +35,10 @@ All core settings are nested below `core`.
 | `artifacts.rateLimitRequests` | integer | `30` | Artifacts accepted from each source IP per window |
 | `artifacts.rateLimitWindowSeconds` | integer | `60` | Length of that window in seconds |
 | `artifacts.queueSize` | integer | `64` | Artifacts that may wait to be processed before more are dropped; at most `10000` |
+| `artifacts.upload.enabled` | boolean | `false` | Start the [operator upload API](../../operations/artifact-capture#operator-upload-api); requires `artifacts.enabled` and a bearer token |
+| `artifacts.upload.listenAddress` | string | `127.0.0.1:2116` | Upload listen address; must not overlap a service or another operator listener |
+| `artifacts.upload.bearerToken` | string | `${GIDEON_UPLOAD_TOKEN}` | Token every request must send; no other variable is expanded here |
+| `artifacts.upload.requestsPerMinute` | integer | `10` | Uploads accepted per minute |
 | `analyst.enabled` | boolean | `false` | Let a language model explain sessions and reports to the operator; see [operator analyst](../../operations/analyst) |
 | `analyst.provider` | string | `local` | `local` (Ollama) or `openai` (any OpenAI-compatible API) |
 | `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | Full request URL; required for `openai`. Empty with `local`: `http://127.0.0.1:11434` |

@@ -382,6 +382,7 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_LIVE_EVENTS_ENABLED, GIDEON_LIVE_EVENTS_LISTEN_ADDRESS,
 //	GIDEON_LIVE_EVENTS_TOKEN,
 //	GIDEON_ARTIFACTS_* (see Artifacts.applyEnv),
+//	GIDEON_UPLOAD_* (see ArtifactUpload.applyEnv),
 //	GIDEON_ANALYST_* and GIDEON_ANALYSIS_REPORTS_DIRECTORY (see
 //	Analyst.applyEnv),
 //	GIDEON_ENRICHMENT_*, ABUSEIPDB_API_KEY, GREYNOISE_API_KEY (see

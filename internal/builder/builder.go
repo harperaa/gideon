@@ -22,6 +22,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/protocols"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
+	"github.com/harperaa/gideon/v3/internal/sampleupload"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 
@@ -53,6 +54,7 @@ type Builder struct {
 	gideonCloud      *plugins.GideonCloud
 	liveEvents       *liveevents.Server
 	artifactCapture  *artifacts.Capturer
+	sampleUpload     *sampleupload.Server
 	enricher         *enrich.Enricher
 	analyst          *analyst.Analyst
 	// analystModelAddress is set when the analyst uses a model on this machine.
@@ -146,7 +148,14 @@ func (b *Builder) Close() error {
 		cancel()
 	}
 
-	// After the protocol servers, which feed it, and before the event outputs.
+	if b.sampleUpload != nil {
+		if err := b.sampleUpload.Close(); err != nil {
+			log.Errorf("error closing sample upload: %s", err.Error())
+		}
+		b.sampleUpload = nil
+	}
+
+	// After the servers above, which feed it, and before the event outputs.
 	b.artifactCapture.Close(artifactDrainDeadline)
 	b.artifactCapture = nil
 
@@ -248,6 +257,9 @@ func (b *Builder) Run() error {
 	}
 
 	if err := b.startArtifactCapture(); err != nil {
+		return err
+	}
+	if err := b.startSampleUpload(); err != nil {
 		return err
 	}
 
