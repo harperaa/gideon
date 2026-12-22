@@ -35,6 +35,12 @@ func runValidate(corePath, servicesPath string) error {
 
 	p := parser.Init(corePath, servicesPath)
 
+	// The core configuration comes first because it selects the persona.
+	coreConf, coreErr := p.ReadConfigurationsCore()
+	if coreErr == nil {
+		p.UsePersona(coreConf.Core.Persona.Resolved)
+	}
+
 	services, parseIssues, err := p.ReadConfigurationsServicesForValidation()
 	if err != nil {
 		return fmt.Errorf("services config: %w", err)
@@ -43,12 +49,11 @@ func runValidate(corePath, servicesPath string) error {
 	serviceResult := parser.Validate(services, parseIssues)
 
 	var coreResult parser.ValidateResult
-	coreConf, err := p.ReadConfigurationsCore()
-	if err != nil {
+	if coreErr != nil {
 		coreResult = parser.ValidateResult{
 			Results: []parser.ValidationResult{
 				{Filename: corePath, Issues: []parser.ValidationIssue{
-					{Level: parser.LevelError, Message: fmt.Sprintf("failed to read core config: %v", err)},
+					{Level: parser.LevelError, Message: fmt.Sprintf("failed to read core config: %v", coreErr)},
 				}},
 			},
 			TotalErrors: 1,

@@ -16,6 +16,8 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_PROMETHEUS_ENABLED` | логический | Включить listener метрик (по умолчанию `false`); переопределяет `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | строка | HTTP-путь метрик; не включает listener |
 | `GIDEON_PROMETHEUS_PORT` | строка | Адрес прослушивания для метрик, например `:2112` |
+| `GIDEON_PERSONA_NAME` | строка | Выбирает [персону компании](../../recipes/company-persona); переопределяет `core.persona.name` |
+| `GIDEON_PERSONA_DIRECTORY` | строка | Переопределяет `core.persona.directory` |
 | `GIDEON_ARTIFACTS_ENABLED` | логический | Включить [захват артефактов](../../operations/artifact-capture); переопределяет `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | строка | Каталог карантина (по умолчанию `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | целое число | Переопределяет `core.artifacts.minBodyBytes` |

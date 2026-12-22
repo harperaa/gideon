@@ -227,6 +227,10 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 				}
 			}
 		}
+		// With a persona, responses that name no server get the one of the service.
+		if servConf.Persona != nil && servConf.ServerVersion != "" && !namesServer(resp.Headers) {
+			responseWriter.Header().Set("Server", servConf.ServerVersion)
+		}
 		setResponseHeaders(responseWriter, resp.Headers, resp.StatusCode)
 		fmt.Fprint(responseWriter, resp.Body)
 	}
@@ -435,6 +439,14 @@ func mapCookiesToString(cookies []*http.Cookie) string {
 	}
 
 	return cookiesString
+}
+
+// namesServer reports whether headers contain a Server header.
+func namesServer(headers []string) bool {
+	return slices.ContainsFunc(headers, func(header string) bool {
+		name, _, found := strings.Cut(header, ":")
+		return found && strings.EqualFold(strings.TrimSpace(name), "Server")
+	})
 }
 
 func setResponseHeaders(responseWriter http.ResponseWriter, headers []string, statusCode int) {

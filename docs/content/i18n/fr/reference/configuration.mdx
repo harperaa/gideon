@@ -81,6 +81,9 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `detonation.api.listenAddress` | chaîne | `127.0.0.1:2115` | Adresse d'écoute de l'API ; ne doit pas recouvrir celle d'un service ni d'un autre listener de l'opérateur |
 | `detonation.api.bearerToken` | chaîne | `${GIDEON_DETONATION_TOKEN}` | Jeton que chaque requête doit envoyer ; aucune autre variable n'est développée ici |
 | `detonation.api.requestsPerMinute` | entier | `30` | Requêtes d'API acceptées par minute |
+| `persona.name` | chaîne | vide | Organisation à laquelle tous les leurres semblent appartenir : un [persona d'entreprise](../../recipes/company-persona) intégré ou le vôtre ; vide signifie aucun |
+| `persona.directory` | chaîne | vide | Répertoire de vos propres fichiers de persona, `<name>.yaml` |
+| `persona.overrides` | objet | vide | Remplace certaines valeurs du persona ; même format qu'un fichier de persona |
 | `mcp-deploy.enabled` | booléen | `false` | Active l'outil MCP `gideon:deploy` réservé aux opérateurs ; requiert `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | chaîne | vide | Jeton que chaque appel à `gideon:deploy` doit envoyer comme `auth_token` ; préférez un secret fourni par l'environnement |
 

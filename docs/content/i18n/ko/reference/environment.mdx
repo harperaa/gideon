@@ -16,6 +16,8 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_PROMETHEUS_ENABLED` | boolean | 메트릭 리스너를 활성화합니다(기본값 `false`). `core.prometheus.enabled`를 재정의합니다 |
 | `GIDEON_PROMETHEUS_PATH` | string | 메트릭 HTTP 경로. 리스너를 활성화하지는 않습니다 |
 | `GIDEON_PROMETHEUS_PORT` | string | `:2112`와 같은 메트릭 수신 주소 |
+| `GIDEON_PERSONA_NAME` | string | [회사 페르소나](../../recipes/company-persona)를 선택합니다. `core.persona.name`을 재정의합니다 |
+| `GIDEON_PERSONA_DIRECTORY` | string | `core.persona.directory`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_ENABLED` | boolean | [아티팩트 캡처](../../operations/artifact-capture)를 활성화합니다. `core.artifacts.enabled`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_DIRECTORY` | string | 격리 디렉터리(기본값 `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | integer | `core.artifacts.minBodyBytes`를 재정의합니다 |

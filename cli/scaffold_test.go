@@ -49,6 +49,37 @@ func TestScaffold_WritesProfile(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestScaffold_Persona(t *testing.T) {
+	out, err := execScaffold("--list")
+	require.NoError(t, err)
+	assert.Contains(t, out, "crypto-exchange, ecommerce, fintech")
+
+	dir := t.TempDir()
+	out, err = execScaffold("--profile", "enterprise", "--persona", "fintech", "--out", dir)
+	require.NoError(t, err)
+	assert.Contains(t, out, "core:\n  persona:\n    name: \"fintech\"\n")
+	data, err := os.ReadFile(filepath.Join(dir, "ssh-22.yaml"))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "pnr-edge-p01")
+
+	own := t.TempDir()
+	source, err := os.ReadFile("../internal/persona/builtin/startup.yaml")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(own, "mine.yaml"), source, 0o600))
+	out, err = execScaffold("--profile", "enterprise", "--persona", "mine", "--persona-dir", own, "--out", dir, "--force")
+	require.NoError(t, err)
+	assert.Contains(t, out, "    directory: ")
+
+	empty := t.TempDir()
+	_, err = execScaffold("--profile", "enterprise", "--persona", "nobody", "--out", empty)
+	require.ErrorContains(t, err, "unknown persona")
+	_, err = execScaffold("--profile", "enterprise", "--persona-dir", own, "--out", empty)
+	require.ErrorContains(t, err, "--persona-dir needs --persona")
+	entries, err := os.ReadDir(empty)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+}
+
 func TestScaffold_InvalidArguments(t *testing.T) {
 	dir := t.TempDir()
 	for name, args := range map[string][]string{

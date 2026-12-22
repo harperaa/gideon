@@ -1,0 +1,264 @@
+package parser
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"strings"
+
+	"github.com/harperaa/gideon/v3/internal/persona"
+	"gopkg.in/yaml.v3"
+)
+
+// PersonaConfig selects the organization that all decoys pretend to belong to.
+// It is off while Name is empty.
+type PersonaConfig struct {
+	// Name is a built-in persona or the name of a file in Directory without
+	// ".yaml".
+	Name string `yaml:"name"`
+	// Directory holds the persona files of the operator.
+	Directory string `yaml:"directory"`
+	// Overrides has the format of a persona file and replaces single values.
+	Overrides yaml.Node `yaml:"overrides"`
+
+	// Resolved is set by ReadConfigurationsCore. Nil means no persona.
+	Resolved *persona.Persona `yaml:"-"`
+}
+
+// resolve applies the environment and loads the selected persona.
+func (c *PersonaConfig) resolve() error {
+	resolveEnvSetting(&c.Name, "GIDEON_PERSONA_NAME")
+	resolveEnvSetting(&c.Directory, "GIDEON_PERSONA_DIRECTORY")
+	c.Resolved = nil
+
+	overrides, err := c.overridesDocument()
+	if err != nil {
+		return fmt.Errorf("core.persona.overrides: %w", err)
+	}
+	if c.Name == "" {
+		if len(overrides) > 0 {
+			return errors.New("core.persona.overrides needs core.persona.name")
+		}
+		return nil
+	}
+	resolved, err := persona.Load(c.Name, c.Directory, overrides)
+	if err != nil {
+		return fmt.Errorf("core.persona: %w", err)
+	}
+	c.Resolved = resolved
+	return nil
+}
+
+// overridesDocument returns Overrides as YAML, or nothing when it has no fields.
+func (c *PersonaConfig) overridesDocument() ([]byte, error) {
+	node := &c.Overrides
+	if node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	isScalar := node.Kind == yaml.ScalarNode && node.Tag != "!!null"
+	if !isScalar && len(node.Content) == 0 {
+		return nil, nil
+	}
+	return yaml.Marshal(node)
+}
+
+// UsePersona makes the service readers apply p. Nil, the default, applies none.
+func (bp *configurationsParser) UsePersona(p *persona.Persona) {
+	bp.persona = p
+}
+
+// personaFields are the keys of the service fields that may contain persona
+// variables. They are unique within the format of a service. All other fields
+// control how a service runs, or are regular expressions.
+var personaFields = map[string]bool{
+	"description":            true,
+	"banner":                 true,
+	"serverVersion":          true,
+	"serverName":             true,
+	"handler":                true,
+	"headers":                true,
+	"prompt":                 true,
+	"inputValidationPrompt":  true,
+	"outputValidationPrompt": true,
+	"path":                   true,
+	"content":                true,
+}
+
+var errNoPersona = errors.New("persona variables are used, but core.persona.name is not set")
+
+// applyPersona applies p to services that were read successfully. In lenient
+// mode a service that fails is reported as an issue and dropped.
+func applyPersona(services []GideonServiceConfiguration, issues []ValidationIssue, p *persona.Persona, strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
+	kept := services[:0]
+	for i := range services {
+		if err := services[i].ApplyPersona(p); err != nil {
+			if strict {
+				return nil, nil, fmt.Errorf("in %s: %w", services[i].Filename, err)
+			}
+			issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error(), Filename: services[i].Filename})
+			continue
+		}
+		kept = append(kept, services[i])
+	}
+	return kept, issues, nil
+}
+
+// ApplyPersona replaces the persona variables of a service configuration and
+// fills the names and versions it leaves empty. It is meant for configuration
+// that is being loaded: nothing calls it while a client is served.
+//
+// Without a persona it changes nothing, and reports variables as an error so
+// that they are never shown to a client.
+func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
+	raw, err := c.rawDocument()
+	if err != nil {
+		return err
+	}
+	rendered, err := renderPersona(raw, "", p)
+	if err != nil {
+		return err
+	}
+	if p == nil {
+		return nil
+	}
+
+	texts := []*string{
+		&c.Description, &c.Banner, &c.ServerVersion, &c.ServerName,
+		&c.Plugin.Prompt, &c.Plugin.InputValidationPrompt, &c.Plugin.OutputValidationPrompt,
+	}
+	addCommand := func(command *Command) {
+		texts = append(texts, &command.Handler)
+		for i := range command.Headers {
+			texts = append(texts, &command.Headers[i])
+		}
+	}
+	for i := range c.Commands {
+		addCommand(&c.Commands[i])
+	}
+	addCommand(&c.FallbackCommand)
+	for i := range c.Tools {
+		texts = append(texts, &c.Tools[i].Description, &c.Tools[i].Handler)
+		for j := range c.Tools[i].Params {
+			texts = append(texts, &c.Tools[i].Params[j].Description)
+		}
+	}
+	if c.FTP != nil {
+		for i := range c.FTP.Files {
+			texts = append(texts, &c.FTP.Files[i].Path, &c.FTP.Files[i].Content)
+		}
+	}
+	for _, text := range texts {
+		if *text, err = p.Render(*text); err != nil {
+			return err
+		}
+	}
+
+	// The schema validates the raw document, so it gets the defaults as well.
+	document, _ := rendered.(map[string]any)
+	fill := func(target *string, key, value string) {
+		if *target != "" || value == "" {
+			return
+		}
+		*target = value
+		if document != nil {
+			document[key] = value
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Protocol)) {
+	case "ssh":
+		fill(&c.ServerVersion, "serverVersion", p.Versions.SSH)
+		fill(&c.ServerName, "serverName", p.Hostname)
+	case "telnet":
+		fill(&c.Banner, "banner", p.Versions.Telnet)
+		fill(&c.ServerName, "serverName", p.Hostname)
+	case "ftp":
+		// Either field is the greeting, so one that is set wins.
+		if strings.TrimSpace(c.Banner) == "" {
+			fill(&c.ServerVersion, "serverVersion", p.Versions.FTP)
+		}
+	case "http":
+		fill(&c.ServerVersion, "serverVersion", p.Versions.HTTP)
+		fill(&c.ServerName, "serverName", p.FQDN)
+	case "tcp":
+		// No default banner: many TCP protocols let the client speak first, and
+		// an unexpected line would break them.
+		if _, port, err := net.SplitHostPort(strings.TrimSpace(c.Address)); err == nil {
+			fill(&c.ServerVersion, "serverVersion", p.Versions.ForPort(port))
+		}
+		fill(&c.ServerName, "serverName", p.Hostname)
+	}
+	if c.RawConfig != nil {
+		c.RawConfig = rendered
+	}
+	c.Persona = p
+	return nil
+}
+
+// UsesPersona reports whether any field contains a persona variable.
+func (c GideonServiceConfiguration) UsesPersona() bool {
+	raw, err := c.rawDocument()
+	if err != nil {
+		return false
+	}
+	_, err = renderPersona(raw, "", nil)
+	return err != nil
+}
+
+// rawDocument returns the parsed document of the service, or an equivalent one
+// when the configuration does not carry it.
+func (c GideonServiceConfiguration) rawDocument() (any, error) {
+	if c.RawConfig != nil {
+		return c.RawConfig, nil
+	}
+	data, err := json.Marshal(c)
+	if err != nil {
+		return nil, err
+	}
+	var document any
+	err = json.Unmarshal(data, &document)
+	return document, err
+}
+
+// renderPersona returns a copy of a parsed document with its variables
+// replaced. key is the name of the field that contains value.
+func renderPersona(value any, key string, p *persona.Persona) (any, error) {
+	switch value := value.(type) {
+	case map[string]any:
+		object := make(map[string]any, len(value))
+		for name, item := range value {
+			rendered, err := renderPersona(item, name, p)
+			if err != nil {
+				return nil, err
+			}
+			object[name] = rendered
+		}
+		return object, nil
+	case []any:
+		items := make([]any, len(value))
+		for i, item := range value {
+			rendered, err := renderPersona(item, key, p)
+			if err != nil {
+				return nil, err
+			}
+			items[i] = rendered
+		}
+		return items, nil
+	case string:
+		if !persona.HasReference(value) {
+			return value, nil
+		}
+		if p == nil {
+			return nil, fmt.Errorf("%s: %w", key, errNoPersona)
+		}
+		if !personaFields[key] {
+			return nil, fmt.Errorf("%s: persona variables are not supported in this field", key)
+		}
+		rendered, err := p.Render(value)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
+		}
+		return rendered, nil
+	}
+	return value, nil
+}

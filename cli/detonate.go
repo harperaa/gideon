@@ -92,7 +92,9 @@ func detonateForever(ctx context.Context) error {
 		return errors.New("nothing to do: use --sha256, or enable core.detonation.api or core.detonation.auto")
 	}
 	if config.API.Enabled {
-		services, err := parser.Init(rootConfCore, rootConfServices).ReadConfigurationsServices()
+		p := parser.Init(rootConfCore, rootConfServices)
+		p.UsePersona(core.Core.Persona.Resolved)
+		services, err := p.ReadConfigurationsServices()
 		if err != nil {
 			return fmt.Errorf("reading services config: %w", err)
 		}

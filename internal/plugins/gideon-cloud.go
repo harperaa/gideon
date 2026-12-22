@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-resty/resty/v2"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
@@ -56,6 +57,8 @@ type GideonCloud struct {
 	ctx             context.Context
 	cancel          context.CancelFunc
 	onChange        OnConfigChanged
+	// persona is applied to every service configuration that is loaded.
+	persona *persona.Persona
 
 	// warnedMu guards warned, the configs whose validation issues were
 	// already logged, so each poll does not repeat the same warning.
@@ -88,6 +91,12 @@ func InitGideonCloud(uri, authToken string, onChange OnConfigChanged, pollingInt
 		onChange:        onChange,
 	}
 	return gideonCloud
+}
+
+// UsePersona applies p to the service configurations loaded from now on. Call it
+// before the first load.
+func (gideonCloud *GideonCloud) UsePersona(p *persona.Persona) {
+	gideonCloud.persona = p
 }
 
 // StartPolling starts the change-detection loop seeded with baselineHash, the
@@ -171,6 +180,9 @@ func (gideonCloud *GideonCloud) GetHoneypotsConfigurations() ([]parser.GideonSer
 
 		if err = yaml.Unmarshal([]byte(honeypotConfig.Config), &honeypotsConfig); err != nil {
 			return nil, "", err
+		}
+		if err := honeypotsConfig.ApplyPersona(gideonCloud.persona); err != nil {
+			return nil, "", fmt.Errorf("unable to load service config from cloud: %w", err)
 		}
 		if err := honeypotsConfig.CompileCommandRegex(); err != nil {
 			return nil, "", fmt.Errorf("unable to load service config from cloud: invalid regex: %v", err)

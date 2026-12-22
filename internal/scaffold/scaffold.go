@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/harperaa/gideon/v3/configurations"
+	"github.com/harperaa/gideon/v3/internal/persona"
 )
 
 // Profile is a named set of service configurations that emulate one kind of
@@ -108,6 +109,12 @@ func Find(name string) (Profile, error) {
 // exists. With force it replaces regular files and symbolic links themselves,
 // never the target of a link. No file is ever written outside dir.
 func (p Profile) Write(dir string, force bool) ([]string, error) {
+	return p.WriteFor(nil, dir, force)
+}
+
+// WriteFor is Write with the host names and software versions of identity in
+// the files. A nil identity leaves them as they are.
+func (p Profile) WriteFor(identity *persona.Persona, dir string, force bool) ([]string, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, errors.New("output directory is empty")
 	}
@@ -134,6 +141,11 @@ func (p Profile) Write(dir string, force bool) ([]string, error) {
 		data, err := configurations.Services.ReadFile(source)
 		if err != nil {
 			return nil, fmt.Errorf("reading embedded %s: %w", source, err)
+		}
+		if identity != nil {
+			if data, err = personalize(data, identity); err != nil {
+				return nil, fmt.Errorf("applying persona to %s: %w", files[i], err)
+			}
 		}
 		if err := writeNew(root, files[i], data, force); err != nil {
 			return nil, fmt.Errorf("writing %s: %w", files[i], err)

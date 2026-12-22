@@ -16,6 +16,8 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_PROMETHEUS_ENABLED` | 布尔值 | 启用指标监听器（默认 `false`）；覆盖 `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | 字符串 | 指标的 HTTP 路径；不会启用监听器 |
 | `GIDEON_PROMETHEUS_PORT` | 字符串 | 指标监听地址，例如 `:2112` |
+| `GIDEON_PERSONA_NAME` | 字符串 | 选择[公司角色](../../recipes/company-persona)；覆盖 `core.persona.name` |
+| `GIDEON_PERSONA_DIRECTORY` | 字符串 | 覆盖 `core.persona.directory` |
 | `GIDEON_ARTIFACTS_ENABLED` | 布尔值 | 启用[工件捕获](../../operations/artifact-capture)；覆盖 `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | 字符串 | 隔离目录（默认 `./quarantine`） |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | 整数 | 覆盖 `core.artifacts.minBodyBytes` |

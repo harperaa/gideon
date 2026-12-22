@@ -81,6 +81,9 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `detonation.api.listenAddress` | 文字列 | `127.0.0.1:2115` | API の待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
 | `detonation.api.bearerToken` | 文字列 | `${GIDEON_DETONATION_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
 | `detonation.api.requestsPerMinute` | 整数 | `30` | 1 分あたりに受け付ける API リクエストの数 |
+| `persona.name` | 文字列 | 空 | すべてのデコイが属しているように見せる組織。組み込みまたは独自の[企業ペルソナ](../../recipes/company-persona)を指定する。空の場合は使用しない |
+| `persona.directory` | 文字列 | 空 | 独自のペルソナファイル `<name>.yaml` を置くディレクトリ |
+| `persona.overrides` | オブジェクト | 空 | ペルソナの個々の値を置き換える。形式はペルソナファイルと同じ |
 | `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `gideon:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
 | `mcp-deploy.auth-token` | 文字列 | 空 | すべての `gideon:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
 

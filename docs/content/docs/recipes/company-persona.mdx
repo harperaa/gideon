@@ -1,0 +1,128 @@
+---
+title: Company Persona
+description: Make all decoys look like they belong to one believable organization.
+---
+
+A persona is a synthetic organization: a company name and domain, host names, people, and the software versions its servers report. When you select one, services share these values, so that an SSH banner, a login page, and an LLM shell do not contradict each other.
+
+It is off by default. Without a persona, every service behaves exactly as its own file says.
+
+```yaml
+core:
+  persona:
+    name: "healthcare"
+```
+
+You can also set `GIDEON_PERSONA_NAME`. Check the result with `gideon validate`.
+
+## Built-in Personas
+
+All companies and people are invented, and the domains are reserved names that cannot be registered.
+
+| Name | Company and domain | Host | System | HTTP server |
+| --- | --- | --- | --- | --- |
+| `startup` | Quillbyte Labs, `quillbyte.example` | `app-prod-01` | Ubuntu 24.04 | nginx |
+| `crypto-exchange` | Varnholt Digital Exchange, `varnholt.example` | `vdx-gateway-01` | Debian 12 | nginx |
+| `healthcare` | Elmsworth Regional Health, `elmsworth-health.example` | `erh-portal-01` | Ubuntu 20.04 | Apache |
+| `fintech` | Pennarrow Payments, `pennarrow.example` | `pnr-edge-p01` | Red Hat Enterprise Linux 9 | Apache |
+| `ecommerce` | Thistlecart, `thistlecart.example` | `shop-web-1` | Debian 11 | Apache |
+| `manufacturing` | Brackenfold Industries, `brackenfold.example` | `plant1-mes` | CentOS 7 | Apache |
+
+A `.example` domain is easy to recognize. For a more convincing decoy, override it with a domain that you own.
+
+## Change Or Write A Persona
+
+`overrides` replaces single values. Lists are replaced as a whole:
+
+```yaml
+core:
+  persona:
+    name: "healthcare"
+    overrides:
+      company: "Example Clinic"
+      domain: "example.com"
+      versions:
+        http: "nginx/1.24.0"
+```
+
+For your own persona, set `directory` and write `<name>.yaml` in it. The name consists of lowercase letters, digits, and hyphens, and cannot be the name of a built-in persona. Unknown fields are an error.
+
+```yaml
+company: "Example Clinic"
+domain: "example.com"
+description: "A clinic with an old patient portal and a two-person IT team."
+os: "Ubuntu 22.04.4 LTS"
+hostnamePattern: "clinic-{role}-01" # {role} becomes each of the roles below
+hostRole: "portal"                  # the role of the decoy itself
+hosts: ["db", "files", "backup"]    # other hosts that content can mention
+departments: ["Reception", "IT"]
+employees:                          # the first one is the administrator
+  - { name: "Morgan Example", username: "morgan", department: "IT" }
+versions:
+  ssh: "OpenSSH_8.9p1 Ubuntu-3ubuntu0.10" # without SSH-2.0-
+  http: "Apache/2.4.52 (Ubuntu)"
+  ftp: "(vsFTPd 3.0.5)"
+  telnet: "Ubuntu 22.04.4 LTS"
+  mysql: "8.0.39-0ubuntu0.22.04.1"
+```
+
+`hosts`, `departments`, `employees`, and the database versions `mysql`, `postgresql`, `redis`, and `mssql` are optional. Use invented people only.
+
+## Variables
+
+Service files can contain persona variables:
+
+```yaml
+description: "{{.Persona.Company}} jump host"
+commands:
+  - regex: "^hostname -f$"
+    handler: "{{.Persona.FQDN}}"
+plugin:
+  prompt: "You are a Linux shell on {{.Persona.Hostname}}, which belongs to {{.Persona.Company}}. {{.Persona.Description}}"
+```
+
+| Variable | Value |
+| --- | --- |
+| `{{.Persona.Name}}` | Name of the persona, such as `healthcare` |
+| `{{.Persona.Company}}`, `{{.Persona.Domain}}` | Company name and domain |
+| `{{.Persona.Description}}` | One or two sentences about the company, for prompts |
+| `{{.Persona.OS}}` | Operating system of the decoy |
+| `{{.Persona.Hostname}}`, `{{.Persona.FQDN}}` | Name of the decoy host, without and with the domain |
+| `{{.Persona.Hosts.db}}` | Name of another host; use any role of the persona |
+| `{{.Persona.Departments}}` | Comma-separated departments |
+| `{{.Persona.Employees}}`, `{{.Persona.Users}}` | Comma-separated full names and user names |
+| `{{.Persona.Admin.Name}}`, `.Username`, `.Email`, `.Department` | The first employee |
+| `{{.Persona.Versions.SSH}}`, `.HTTP`, `.FTP`, `.Telnet`, `.MySQL`, `.PostgreSQL`, `.Redis`, `.MSSQL` | Software versions |
+
+Variables work in `description`, `banner`, `serverVersion`, `serverName`, `handler`, `headers`, the three prompts of `plugin`, the descriptions of MCP tools and their parameters, and the `path` and `content` of FTP files.
+
+They are replaced once, when the configuration is loaded. Input from clients is never searched for variables. Functions, pipes, and conditions are not supported, and other text in double braces is left as it is. A variable that is misspelled, has no value, is used in another field, or is used without a persona stops the start and is reported by `gideon validate`.
+
+Binary TCP handlers with length fields do not adapt to the length of a value.
+
+## Which Value Wins
+
+1. A value in the service file always wins.
+2. Otherwise, `overrides` and then the persona supply it.
+3. Without either, the protocol uses its usual default.
+
+| Protocol | Filled when empty |
+| --- | --- |
+| SSH | `serverVersion`, `serverName` |
+| Telnet | `banner`, shown above the login prompt, and `serverName` |
+| FTP | `serverVersion`, unless `banner` is set |
+| HTTP | `serverVersion`, `serverName`, and the `Server` header of responses that do not set one |
+| TCP | `serverName`, and `serverVersion` on ports 1433, 3306, 5432, and 6379 |
+
+- With a persona, the HTTP `serverVersion` is sent as the default `Server` header and a Telnet `banner` is shown. Without one, those two fields have no such effect.
+- TCP services get no default `banner`, because with many protocols the client speaks first. Use a variable instead.
+- An LLM service without its own `prompt` gets a description of the persona added to the built-in prompt.
+- Services loaded from Gideon Cloud follow the same rules. The `gideon:deploy` tool does not apply the persona and refuses variables.
+
+## Scaffold For A Persona
+
+```bash
+gideon scaffold --profile enterprise --persona healthcare --out ./my-decoys
+```
+
+This writes the [profile](../../recipes/decoy-profiles) with the host name and the software versions of the persona already in the files, and prints the `core.persona` settings to add. Values that belong to the product a decoy imitates, such as the Jenkins or Docker version, stay as they are. So do Apache-only pages when the persona uses another web server. Use `--persona-dir` for your own personas.

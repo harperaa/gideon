@@ -238,6 +238,18 @@ func (telnetStrategy *TelnetStrategy) Stop(servConf parser.GideonServiceConfigur
 	return nil
 }
 
+// loginGreeting returns the login prompt. The banner above it is shown only
+// with a persona: without one the banner field has never had an effect here.
+func loginGreeting(servConf parser.GideonServiceConfiguration) string {
+	const login = "\r\nlogin: "
+	banner := strings.TrimRight(servConf.Banner, "\r\n")
+	if servConf.Persona == nil || banner == "" {
+		return login
+	}
+	lines := strings.ReplaceAll(banner, "\r\n", "\n")
+	return "\r\n" + strings.ReplaceAll(lines, "\n", "\r\n") + login
+}
+
 func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, telnetStrategy *TelnetStrategy) {
 	defer conn.Close()
 
@@ -245,7 +257,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 
 	negotiateTelnet(conn)
 
-	_, err := conn.Write([]byte("\r\nlogin: "))
+	_, err := conn.Write([]byte(loginGreeting(servConf)))
 	if err != nil {
 		return
 	}

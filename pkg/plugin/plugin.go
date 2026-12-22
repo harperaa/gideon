@@ -187,4 +187,8 @@ type Config struct {
 	// ServiceID identifies the configured service, so that a plugin can keep
 	// state per service. It is opaque: compare it, do not parse it.
 	ServiceID string
+
+	// PersonaContext describes the configured persona in plain text, for use in
+	// a prompt that the operator did not write. It is empty without a persona.
+	PersonaContext string
 }

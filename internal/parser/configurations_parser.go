@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/harperaa/gideon/v3/internal/persona"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
@@ -31,6 +32,8 @@ type GideonCoreConfigurations struct {
 		Analyst     Analyst     `yaml:"analyst"`
 		Enrichment  Enrichment  `yaml:"enrichment"`
 		Detonation  Detonation  `yaml:"detonation"`
+
+		Persona PersonaConfig `yaml:"persona"`
 	}
 }
 
@@ -200,6 +203,9 @@ type GideonServiceConfiguration struct {
 	// Schema validation prefers it over the struct round-trip so that unknown
 	// fields, explicit zero values and empty collections are not lost.
 	RawConfig any `yaml:"-" json:"-"`
+	// Persona is set by ApplyPersona. Nil means that no persona is configured,
+	// and then nothing about the service differs from its own configuration.
+	Persona *persona.Persona `yaml:"-" json:"-"`
 }
 
 // redactedForLog returns a copy that is safe to log at any level: an inline
@@ -327,6 +333,8 @@ type configurationsParser struct {
 	configurationsServicesDirectory    string
 	readFileBytesByFilePathDependency  ReadFileBytesByFilePath
 	gelAllFilesNameByDirNameDependency GelAllFilesNameByDirName
+	// persona is applied to every service, see UsePersona.
+	persona *persona.Persona
 }
 
 type ReadFileBytesByFilePath func(filePath string) ([]byte, error)
@@ -364,6 +372,9 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 	if err := applyEnvOverrides(gideonConfiguration); err != nil {
 		return nil, fmt.Errorf("environment configuration: %v", err)
 	}
+	if err := gideonConfiguration.Core.Persona.resolve(); err != nil {
+		return nil, err
+	}
 	if gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds <= 0 {
 		gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds = 15
 	}
@@ -388,6 +399,8 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_ENRICHMENT_*, ABUSEIPDB_API_KEY, GREYNOISE_API_KEY (see
 //	Enrichment.applyEnv),
 //	GIDEON_DETONATION_* (see Detonation.applyEnv)
+//
+// GIDEON_PERSONA_* is applied by PersonaConfig.resolve.
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	if err := cfg.Core.Artifacts.applyEnv(); err != nil {
 		return err
@@ -508,6 +521,14 @@ func (bp configurationsParser) ReadConfigurationsServicesForValidation() ([]Gide
 }
 
 func (bp configurationsParser) readConfigurationsServices(strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
+	services, issues, err := bp.parseConfigurationsServices(strict)
+	if err != nil {
+		return nil, nil, err
+	}
+	return applyPersona(services, issues, bp.persona, strict)
+}
+
+func (bp configurationsParser) parseConfigurationsServices(strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
 	if envConfig := os.Getenv("GIDEON_SERVICES_CONFIG"); envConfig != "" {
 		return parseServicesFromEnv(envConfig, strict)
 	}

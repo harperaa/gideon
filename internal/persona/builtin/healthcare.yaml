@@ -1,0 +1,23 @@
+# Synthetic organization. All names are invented and the domain is reserved.
+company: "Elmsworth Regional Health"
+domain: "elmsworth-health.example"
+description: "A regional group of clinics with a small IT department. Its servers run appointment booking, lab result transfers and a patient portal, and upgrades wait for long maintenance windows."
+os: "Ubuntu 20.04.6 LTS"
+hostnamePattern: "erh-{role}-01"
+hostRole: "portal"
+hosts: ["records", "lab", "imaging", "db", "files", "backup"]
+departments: ["Radiology", "Laboratory", "Patient Services", "Billing", "IT Services"]
+employees:
+  - { name: "Morgan Example", username: "m.example", department: "IT Services" }
+  - { name: "Lee Placeholder", username: "l.placeholder", department: "Laboratory" }
+  - { name: "Taylor Sample", username: "t.sample", department: "Radiology" }
+  - { name: "Jamie Testcase", username: "j.testcase", department: "Billing" }
+versions:
+  ssh: "OpenSSH_8.2p1 Ubuntu-4ubuntu0.11"
+  http: "Apache/2.4.41 (Ubuntu)"
+  ftp: "(vsFTPd 3.0.3)"
+  telnet: "Ubuntu 20.04.6 LTS"
+  mysql: "8.0.39-0ubuntu0.20.04.1"
+  postgresql: "12.20 (Ubuntu 12.20-0ubuntu0.20.04.1)"
+  redis: "5.0.7"
+  mssql: "15.0.4385.2"

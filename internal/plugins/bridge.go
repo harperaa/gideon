@@ -45,5 +45,6 @@ func ConfigFromServiceConf(servConf parser.GideonServiceConfiguration) plugin.Co
 		GlobalRateLimitRequests:      servConf.Plugin.GlobalRateLimitRequests,
 		GlobalRateLimitWindowSeconds: servConf.Plugin.GlobalRateLimitWindowSeconds,
 		ServiceID:                    serviceID(servConf),
+		PersonaContext:               servConf.Persona.PromptContext(),
 	}
 }

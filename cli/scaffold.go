@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/scaffold"
 	"github.com/spf13/cobra"
 )
@@ -16,6 +17,9 @@ func newScaffoldCmd() *cobra.Command {
 		profile string
 		out     string
 		force   bool
+
+		personaName string
+		personaDir  string
 	)
 	cmd := &cobra.Command{
 		Use:   "scaffold",
@@ -24,24 +28,52 @@ func newScaffoldCmd() *cobra.Command {
 			"The files come from the binary: nothing is downloaded, started or executed.",
 		Example: "  gideon scaffold --list\n" +
 			"  gideon scaffold --profile web-stack --out ./my-decoys\n" +
+			"  gideon scaffold --profile enterprise --persona healthcare --out ./my-decoys\n" +
 			"  gideon run --conf-services ./my-decoys",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if list {
 				listProfiles(cmd.OutOrStdout())
+				fmt.Fprintf(cmd.OutOrStdout(), "\nPersonas for --persona: %s\n", strings.Join(persona.Names(), ", "))
 				return nil
 			}
 			if profile == "" || out == "" {
 				return errors.New("--profile and --out are required (use --list to see the profiles)")
 			}
-			return writeProfile(cmd.OutOrStdout(), profile, out, force)
+			if personaName == "" {
+				if personaDir != "" {
+					return errors.New("--persona-dir needs --persona")
+				}
+				return writeProfile(cmd.OutOrStdout(), profile, nil, out, force)
+			}
+			identity, err := persona.Load(personaName, personaDir, nil)
+			if err != nil {
+				return err
+			}
+			if err := writeProfile(cmd.OutOrStdout(), profile, identity, out, force); err != nil {
+				return err
+			}
+			printPersonaSnippet(cmd.OutOrStdout(), personaName, personaDir)
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&list, "list", false, "List the available profiles and their files")
 	cmd.Flags().StringVar(&profile, "profile", "", "Profile to write")
 	cmd.Flags().StringVar(&out, "out", "", "Directory to write the service files to (created when missing)")
 	cmd.Flags().BoolVar(&force, "force", false, "Replace files that already exist")
+	cmd.Flags().StringVar(&personaName, "persona", "", "Persona whose host names and software versions the files get")
+	cmd.Flags().StringVar(&personaDir, "persona-dir", "", "Directory with your own persona files")
 	return cmd
+}
+
+// printPersonaSnippet shows the core settings that select the same persona.
+func printPersonaSnippet(w io.Writer, name, directory string) {
+	fmt.Fprint(w, "\nThe files contain the host names and versions of the persona. To give it to all\n"+
+		"services and to what the files leave open, add this to the core configuration:\n\n")
+	fmt.Fprintf(w, "core:\n  persona:\n    name: %q\n", name)
+	if directory != "" {
+		fmt.Fprintf(w, "    directory: %q\n", directory)
+	}
 }
 
 func listProfiles(w io.Writer) {
@@ -53,12 +85,12 @@ func listProfiles(w io.Writer) {
 	}
 }
 
-func writeProfile(w io.Writer, name, out string, force bool) error {
+func writeProfile(w io.Writer, name string, identity *persona.Persona, out string, force bool) error {
 	profile, err := scaffold.Find(name)
 	if err != nil {
 		return err
 	}
-	files, err := profile.Write(out, force)
+	files, err := profile.WriteFor(identity, out, force)
 	if err != nil {
 		return err
 	}

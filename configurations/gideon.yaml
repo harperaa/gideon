@@ -4,6 +4,18 @@ core:
     debugReportCaller: false
     logDisableTimestamp: true
     logsPath: ./logs
+  # Make all decoys look like they belong to one organization: startup,
+  # crypto-exchange, healthcare, fintech, ecommerce, manufacturing, or a file
+  # <name>.yaml in your own directory. Empty: no persona. A value set in a
+  # service configuration always wins.
+  persona:
+    name: ""
+    directory: ""
+    # Replaces single values of the persona, for example:
+    #   company: "Example Clinic"
+    #   versions:
+    #     http: "nginx/1.24.0"
+    overrides: {}
   tracings:
     rabbit-mq:
       enabled: false
