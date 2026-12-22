@@ -25,6 +25,7 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | Overrides `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | Overrides `core.artifacts.queueSize` |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | Report directory of `gideon analyze` (default `./reports`); also overrides `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | Overrides `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | boolean | Enable the [operator analyst](../../operations/analyst); overrides `core.analyst.enabled` |
 | `GIDEON_ANALYST_PROVIDER` | string | `local` or `openai`; overrides `core.analyst.provider` |
 | `GIDEON_ANALYST_HOST` | string | Full request URL of the model; overrides `core.analyst.host` |
@@ -39,6 +40,21 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | boolean | Overrides `core.enrichment.reverseDNS` |
 | `ABUSEIPDB_API_KEY` | secret string | Use AbuseIPDB for IP enrichment |
 | `GREYNOISE_API_KEY` | secret string | Use GreyNoise for IP enrichment |
+| `GIDEON_DETONATION_ENABLED` | boolean | Allow `gideon detonate` ([dynamic analysis](../../operations/dynamic-analysis)); overrides `core.detonation.enabled` |
+| `GIDEON_DETONATION_RUNNER` | string | `wrapper` or `fake`; overrides `core.detonation.runner` |
+| `GIDEON_DETONATION_WRAPPER_PATH` | string | Absolute path of your wrapper |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | string | Report directory of `gideon detonate` (default `./detonation/reports`) |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | string | Working directory for sandbox output (default `./detonation/output`) |
+| `GIDEON_DETONATION_NETWORK_MODE` | string | Overrides `core.detonation.networkMode` |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | integer | Overrides `core.detonation.timeoutSeconds` |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | integer | Overrides `core.detonation.maxConcurrent` |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | integer | Overrides `core.detonation.maxPerHour` |
+| `GIDEON_DETONATION_AUTO_ENABLED` | boolean | Overrides `core.detonation.auto.enabled` |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | string | MIME types separated by commas; overrides `core.detonation.auto.mimeTypes` |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | integer | Overrides `core.detonation.auto.maxPerHour` |
+| `GIDEON_DETONATION_API_ENABLED` | boolean | Enable the detonation API; overrides `core.detonation.api.enabled` |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | string | API listen address (default `127.0.0.1:2115`) |
+| `GIDEON_DETONATION_TOKEN` | secret string | Bearer token required by the detonation API |
 | `GIDEON_CLOUD_ENABLED` | boolean | Enable optional Cloud reporting |
 | `GIDEON_CLOUD_URI` | string | Cloud endpoint |
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |

@@ -51,12 +51,13 @@ core:
 | SSH and Telnet sessions | At the end of the session, after `maxInteractions`, or after `idleTimeoutSeconds` without input |
 | HTTP requests | Requests from one source to one service form a session, which ends after `maxInteractions` or `idleTimeoutSeconds` |
 | Captured files | When a new report appears in `reportsDirectory` |
+| Detonated files | When the first report of a file appears in `detonationReportsDirectory` |
 
 Login attempts, sessions without a command, and TCP and MCP traffic are not analyzed. Reports that exist when Gideon starts are not explained again, but you can ask about them.
 
 Passwords of login attempts, environment variables, and headers that carry credentials are left out of the prompt. A file is explained only from its report, which contains defanged excerpts. The analyst never opens the file itself.
 
-To explain captured files, run [`gideon analyze`](../static-analysis) as a separate process and set `reportsDirectory` to its report directory.
+To explain captured files, run [`gideon analyze`](../static-analysis) as a separate process and set `reportsDirectory` to its report directory. To explain what a file did in a sandbox, set `detonationReportsDirectory` to the report directory of [`gideon detonate`](../dynamic-analysis).
 
 ## Limits And Cost
 
@@ -70,7 +71,7 @@ To explain captured files, run [`gideon analyze`](../static-analysis) as a separ
 
 Each session and each file is analyzed at most once. The analyst never slows down a honeypot: when it falls behind, it drops work and counts it.
 
-With [Prometheus](../observability) enabled, `gideon_analyst_analyses_total` counts analyses by `kind` (`session` or `artifact`) and `status`. `gideon_analyst_dropped_total` counts skipped sessions by `reason`: `queue_full`, `cooldown`, `sessions_full`, or `shutdown`.
+With [Prometheus](../observability) enabled, `gideon_analyst_analyses_total` counts analyses by `kind` (`session`, `artifact`, or `detonation`) and `status`. `gideon_analyst_dropped_total` counts skipped sessions by `reason`: `queue_full`, `cooldown`, `sessions_full`, or `shutdown`.
 
 ## Hostile Input
 
@@ -92,9 +93,10 @@ Events gain two optional fields, `Analysis` and `Enrichment`. Both are omitted w
 | --- | --- | --- |
 | `Session analysis` | `Analysis` | `ID`, the `ID` of the session. For HTTP it is the `ID` of the first request, and `Analysis.RelatedIDs` lists the others |
 | `Artifact analysis` | `Analysis` and `Artifact` | `Artifact.SHA256` |
+| `Detonation analysis` | `Analysis` and `Artifact` | `Artifact.SHA256`, or `ID`, the `ID` of the [`Detonation` event](../dynamic-analysis#event-contract-detonation). In `Artifact`, only `SHA256` and `MimeType` are filled in |
 | `IP enrichment` | `Enrichment` | `SourceIp` |
 
-All three have `Status` set to `Stateless`. A session analysis also carries `Protocol`, `SourceIp`, `RemoteAddr`, and `Description`. The other two leave `ID` and `Protocol` empty.
+All of them have `Status` set to `Stateless`. A session analysis also carries `Protocol`, `SourceIp`, `RemoteAddr`, and `Description`. The others leave `Protocol` empty, and `ID` too unless the table names it.
 
 ### Analysis
 
