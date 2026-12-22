@@ -164,7 +164,7 @@ func TestApplyBait_Errors(t *testing.T) {
 func TestBaitSchema(t *testing.T) {
 	for protocol, valid := range map[string]bool{"http": true, "ssh": false, "telnet": false, "tcp": false, "ftp": false} {
 		svc := GideonServiceConfiguration{
-			Protocol: protocol, Address: ":2000", ServerVersion: "x", PasswordRegex: "x", DeadlineTimeoutSeconds: 5,
+			ApiVersion: "v1", Protocol: protocol, Address: ":2000", ServerVersion: "x", PasswordRegex: "x", DeadlineTimeoutSeconds: 5,
 			Commands: []Command{{RegexStr: "x"}},
 		}
 		require.Empty(t, ValidateConfigSchema(svc), protocol)
