@@ -24,6 +24,9 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | 整数 | `core.artifacts.rateLimitRequests` を上書きする |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | 整数 | `core.artifacts.rateLimitWindowSeconds` を上書きする |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | 整数 | `core.artifacts.queueSize` を上書きする |
+| `GIDEON_UPLOAD_ENABLED` | 真偽値 | [オペレーター用アップロード API](../../operations/artifact-capture#operator-upload-api) を有効にする。`core.artifacts.upload.enabled` を上書きする |
+| `GIDEON_UPLOAD_LISTEN_ADDRESS` | 文字列 | アップロードの待ち受けアドレス (既定値 `127.0.0.1:2116`) |
+| `GIDEON_UPLOAD_TOKEN` | シークレット文字列 | オペレーター用アップロード API が要求する Bearer トークン |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | 文字列 | `gideon analyze` のレポートディレクトリ (既定値 `./reports`)。`core.analyst.reportsDirectory` も上書きする |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | 文字列 | `core.analyst.detonationReportsDirectory` を上書きする |
 | `GIDEON_ANALYST_ENABLED` | 真偽値 | [オペレーターアナリスト](../../operations/analyst)を有効にする。`core.analyst.enabled` を上書きする |

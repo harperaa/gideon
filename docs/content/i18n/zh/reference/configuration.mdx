@@ -35,6 +35,10 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `artifacts.rateLimitRequests` | 整数 | `30` | 每个时间窗口内从每个源 IP 接受的工件数 |
 | `artifacts.rateLimitWindowSeconds` | 整数 | `60` | 该时间窗口的长度（秒） |
 | `artifacts.queueSize` | 整数 | `64` | 可等待处理的工件数，超出的会被丢弃；最大 `10000` |
+| `artifacts.upload.enabled` | 布尔值 | `false` | 启动[运维上传 API](../../operations/artifact-capture#operator-upload-api)；需要 `artifacts.enabled` 和 Bearer 令牌 |
+| `artifacts.upload.listenAddress` | 字符串 | `127.0.0.1:2116` | 上传的监听地址；不得与服务或其他运维监听器重叠 |
+| `artifacts.upload.bearerToken` | 字符串 | `${GIDEON_UPLOAD_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
+| `artifacts.upload.requestsPerMinute` | 整数 | `10` | 每分钟接受的上传数 |
 | `analyst.enabled` | 布尔值 | `false` | 由语言模型向运维人员解释会话和报告；参见[运维分析助手](../../operations/analyst) |
 | `analyst.provider` | 字符串 | `local` | `local`（Ollama）或 `openai`（任何兼容 OpenAI 的 API） |
 | `analyst.host` | 字符串 | `${GIDEON_ANALYST_HOST}` | 完整的请求 URL；`openai` 必填。`local` 留空时为 `http://127.0.0.1:11434` |

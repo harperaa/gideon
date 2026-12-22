@@ -35,6 +35,10 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `artifacts.rateLimitRequests` | integer | `30` | 시간 창마다 각 출발지 IP에서 받는 아티팩트 수 |
 | `artifacts.rateLimitWindowSeconds` | integer | `60` | 해당 시간 창의 길이(초) |
 | `artifacts.queueSize` | integer | `64` | 처리를 기다릴 수 있는 아티팩트 수. 초과분은 버려집니다. 최대 `10000` |
+| `artifacts.upload.enabled` | boolean | `false` | [운영자 업로드 API](../../operations/artifact-capture#operator-upload-api)를 시작합니다. `artifacts.enabled`와 Bearer 토큰이 필요합니다 |
+| `artifacts.upload.listenAddress` | string | `127.0.0.1:2116` | 업로드 수신 주소. 서비스나 다른 운영자 리스너와 겹치면 안 됩니다 |
+| `artifacts.upload.bearerToken` | string | `${GIDEON_UPLOAD_TOKEN}` | 모든 요청이 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
+| `artifacts.upload.requestsPerMinute` | integer | `10` | 분당 받는 업로드 수 |
 | `analyst.enabled` | boolean | `false` | 언어 모델이 세션과 보고서를 운영자에게 설명합니다. [운영자 분석가](../../operations/analyst)를 참조하세요 |
 | `analyst.provider` | string | `local` | `local`(Ollama) 또는 `openai`(OpenAI 호환 API) |
 | `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | 전체 요청 URL. `openai`에 필수입니다. `local`에서 비어 있으면 `http://127.0.0.1:11434` |

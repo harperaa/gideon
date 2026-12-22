@@ -35,6 +35,10 @@ Todas as configurações core ficam aninhadas em `core`.
 | `artifacts.rateLimitRequests` | integer | `30` | Artefatos aceitos de cada IP de origem por janela |
 | `artifacts.rateLimitWindowSeconds` | integer | `60` | Duração dessa janela em segundos |
 | `artifacts.queueSize` | integer | `64` | Artefatos que podem aguardar o processamento antes que outros sejam descartados; no máximo `10000` |
+| `artifacts.upload.enabled` | boolean | `false` | Inicia a [API de envio do operador](../../operations/artifact-capture#operator-upload-api); exige `artifacts.enabled` e um token bearer |
+| `artifacts.upload.listenAddress` | string | `127.0.0.1:2116` | Endereço de escuta para envios; não pode coincidir com o de um serviço nem com o de outro listener do operador |
+| `artifacts.upload.bearerToken` | string | `${GIDEON_UPLOAD_TOKEN}` | Token que toda requisição deve enviar; nenhuma outra variável é expandida aqui |
+| `artifacts.upload.requestsPerMinute` | integer | `10` | Envios aceitos por minuto |
 | `analyst.enabled` | boolean | `false` | Permite que um modelo de linguagem explique sessões e relatórios ao operador; veja o [analista do operador](../../operations/analyst) |
 | `analyst.provider` | string | `local` | `local` (Ollama) ou `openai` (qualquer API compatível com a OpenAI) |
 | `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | URL completa da requisição; obrigatória para `openai`. Vazia com `local`: `http://127.0.0.1:11434` |

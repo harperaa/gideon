@@ -21,6 +21,7 @@ Treat every file in the directory as malicious, and as possible personal data. R
 | `scp_upload` | Files sent to the SSH service with `scp` in its original protocol (`scp -O` on current OpenSSH clients) |
 | `ftp_upload` | Files sent to the [FTP service](../../protocols/ftp) with `STOR`, `APPE`, or `STOU` |
 | `detonation_drop` | Files that a sample dropped during [dynamic analysis](../dynamic-analysis), a separate process that is off by default. Their events have no client address or protocol, and the `ID` is the one of the detonation |
+| `operator_upload` | Files that you submitted through the [operator upload API](#operator-upload-api), which is off by default. They do not come from an attacker |
 
 Download targets in SSH and Telnet commands are recorded as text in `ArtifactURLs`. Gideon recognizes `wget`, `curl`, `tftp`, `ftp`, `fetch`, and their BusyBox forms, including in chained commands, `sh -c` strings, and base64-encoded commands piped to a shell.
 
@@ -98,11 +99,13 @@ Events gain two optional fields. Both are omitted when they do not apply, so exi
 | `SSDeep` | string | when computed | ssdeep fuzzy hash |
 | `Size` | integer | always | Captured bytes, which the hashes cover |
 | `MimeType` | string | always | Type detected from the content, never the one the client claimed |
-| `Source` | string | always | `http_body`, `http_upload`, `inline_payload`, `scp_upload`, `ftp_upload`, or `detonation_drop`. More values may be added |
+| `Source` | string | always | `http_body`, `http_upload`, `inline_payload`, `scp_upload`, `ftp_upload`, `detonation_drop`, or `operator_upload`. More values may be added |
 | `Truncated` | boolean | always | The client sent more than was captured, or the upload broke off |
 | `Stored` | boolean | always | The content is in the quarantine, either new or already there |
 
 The event also carries `Protocol`, `RemoteAddr`, `SourceIp`, `SourcePort`, and `Description` of the service. Its `ID` equals the `ID` of the HTTP request event or the SSH, Telnet, or FTP session it came from, so use `ID` to join them. The artifact event can arrive before or after the event it belongs to.
+
+An event with the `Source` `operator_upload` is not an attack. Leave it out of attacker statistics. Its `Protocol`, `RemoteAddr`, `SourceIp`, and `SourcePort` are always empty, so the address of the operator is not recorded and is never looked up by [IP enrichment](../ip-enrichment). `Description` is `operator upload`, `Truncated` is `false`, and `ID` is new for each upload and belongs to no other event.
 
 ```json
 {
@@ -125,6 +128,98 @@ The event also carries `Protocol`, `RemoteAddr`, `SourceIp`, `SourcePort`, and `
 ```
 
 The example is shortened, and its values are illustrative. The name and content type that the client claimed are not in the event; they are only in the quarantine metadata.
+
+## Operator Upload API
+
+The upload API lets you, or the backend of your dashboard, put a file of your own in the quarantine for later analysis. It is off by default and has its own listener, which never shares an address with a decoy, Prometheus, or another operator listener:
+
+```bash
+export GIDEON_UPLOAD_TOKEN="$(openssl rand -hex 32)"
+```
+
+```yaml
+core:
+  artifacts:
+    enabled: true
+    upload:
+      enabled: true
+      listenAddress: "127.0.0.1:2116"
+      bearerToken: "${GIDEON_UPLOAD_TOKEN}"
+      requestsPerMinute: 10
+```
+
+`GIDEON_UPLOAD_ENABLED=true` and `GIDEON_UPLOAD_LISTEN_ADDRESS` do the same. Gideon refuses to start if the API is enabled without a token or without artifact capture.
+
+Keep it on a loopback or management address, and put a TLS reverse proxy in front of it before crossing a network. There are no CORS headers: call it from the backend of your dashboard, not from the browser.
+
+### Upload A File
+
+`POST /artifacts` with the unchanged bytes of one file as the body. Multipart forms are not accepted.
+
+| Header | Required | Meaning |
+| --- | --- | --- |
+| `Authorization` | yes | `Bearer <token>` |
+| `Content-Type` | yes | `application/octet-stream` |
+| `X-Filename` | no | Original name of the file. It is only a label, stored as `untrustedName` in the [metadata](#quarantine-layout) |
+
+```bash
+curl -s http://127.0.0.1:2116/artifacts \
+  -H "Authorization: Bearer $GIDEON_UPLOAD_TOKEN" \
+  -H "Content-Type: application/octet-stream" \
+  -H "X-Filename: sample.sh" \
+  --data-binary @sample.sh
+```
+
+The answer comes once the file is hashed and stored. It is `201` for new content and `200` for content that was already in the quarantine:
+
+```json
+{
+  "sha256": "0f5a4c3e9b1d7f2a6c8e0b4d1a3f5c7e9b2d4f6a8c0e1b3d5f7a9c2e4b6d8f01",
+  "md5": "5d41402abc4b2a76b9719d911017c592",
+  "ssdeep": "3:AXGBicFlgVNhBGcL6wCrFQEv:AXGHsNhxLsr2C",
+  "size": 4096,
+  "mimeType": "text/x-shellscript",
+  "stored": true,
+  "duplicate": false,
+  "next": "run gideon analyze, or request POST /detonations with this sha256"
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `sha256`, `md5` | string | Lowercase hex hashes of the file |
+| `ssdeep` | string | ssdeep fuzzy hash; empty when none could be computed |
+| `size` | integer | Size in bytes |
+| `mimeType` | string | Type detected from the content |
+| `stored` | boolean | The content is in the quarantine, either new or already there |
+| `duplicate` | boolean | The content was in the quarantine before |
+| `next` | string | A hint for people. Do not parse it |
+
+An upload is only hashed and stored. To examine it, run [`gideon analyze`](../static-analysis) or request [`POST /detonations`](../dynamic-analysis#operator-api) with the `sha256`. A process that watches the quarantine, such as `gideon analyze` without `--once` or the auto mode of `gideon detonate`, treats uploads like all other artifacts.
+
+### Upload Limits
+
+- A file larger than `artifacts.maxArtifactBytes` is refused, not truncated.
+- `artifacts.maxTotalBytes`, `artifacts.queueSize`, and `artifacts.rateLimitRequests` apply as for captured files. All uploads together count as one source.
+- `artifacts.upload.requestsPerMinute` limits the requests with a valid token.
+- Two uploads can run at the same time. Each one has 60 seconds to arrive.
+
+### Upload Errors
+
+| Status | Meaning |
+| --- | --- |
+| `400` | The file is empty or did not arrive completely |
+| `401` | The token is missing or wrong |
+| `404` | The path is wrong |
+| `405` | The method is not `POST` |
+| `413` | The file is larger than `artifacts.maxArtifactBytes` |
+| `415` | The content type is not `application/octet-stream`, or there is a `Content-Encoding` |
+| `429` | A rate limit is reached; retry after the `Retry-After` seconds |
+| `500` | The file could not be stored; the reason is in the log |
+| `503` | Two uploads are running, the artifact queue is full, Gideon is stopping, or the file is still queued after 30 seconds. Retry after the `Retry-After` seconds |
+| `507` | The quarantine reached `artifacts.maxTotalBytes`. The body has all the fields above, with `stored` set to `false`, and an `error` |
+
+Except for `401`, errors have a JSON body with an `error` string.
 
 ## Quarantine Layout
 

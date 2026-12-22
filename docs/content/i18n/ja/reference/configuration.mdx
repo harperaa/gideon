@@ -35,6 +35,10 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `artifacts.rateLimitRequests` | 整数 | `30` | 期間ごとに各送信元 IP から受け付けるアーティファクト数 |
 | `artifacts.rateLimitWindowSeconds` | 整数 | `60` | その期間の長さ (秒) |
 | `artifacts.queueSize` | 整数 | `64` | 処理を待機できるアーティファクト数。超えた分は破棄する。最大 `10000` |
+| `artifacts.upload.enabled` | 真偽値 | `false` | [オペレーター用アップロード API](../../operations/artifact-capture#operator-upload-api) を起動する。`artifacts.enabled` と Bearer トークンが必要 |
+| `artifacts.upload.listenAddress` | 文字列 | `127.0.0.1:2116` | アップロードの待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
+| `artifacts.upload.bearerToken` | 文字列 | `${GIDEON_UPLOAD_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
+| `artifacts.upload.requestsPerMinute` | 整数 | `10` | 1 分あたりに受け付けるアップロードの数 |
 | `analyst.enabled` | 真偽値 | `false` | 言語モデルがセッションとレポートをオペレーターに説明する。[オペレーターアナリスト](../../operations/analyst)を参照 |
 | `analyst.provider` | 文字列 | `local` | `local` (Ollama) または `openai` (OpenAI 互換の任意の API) |
 | `analyst.host` | 文字列 | `${GIDEON_ANALYST_HOST}` | 完全なリクエスト URL。`openai` では必須。`local` で空の場合は `http://127.0.0.1:11434` |

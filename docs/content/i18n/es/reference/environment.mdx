@@ -24,6 +24,9 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | entero | Sobrescribe `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | entero | Sobrescribe `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | entero | Sobrescribe `core.artifacts.queueSize` |
+| `GIDEON_UPLOAD_ENABLED` | booleano | Habilita la [API de subida del operador](../../operations/artifact-capture#operator-upload-api); sobrescribe `core.artifacts.upload.enabled` |
+| `GIDEON_UPLOAD_LISTEN_ADDRESS` | cadena | Dirección de escucha para las subidas (por defecto `127.0.0.1:2116`) |
+| `GIDEON_UPLOAD_TOKEN` | cadena secreta | Token bearer que exige la API de subida del operador |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | cadena | Directorio de informes de `gideon analyze` (por defecto `./reports`); también sobrescribe `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | cadena | Sobrescribe `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | booleano | Habilita el [analista del operador](../../operations/analyst); sobrescribe `core.analyst.enabled` |

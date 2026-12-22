@@ -24,6 +24,9 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | целое число | Переопределяет `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | целое число | Переопределяет `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | целое число | Переопределяет `core.artifacts.queueSize` |
+| `GIDEON_UPLOAD_ENABLED` | логический | Включает [API загрузки для оператора](../../operations/artifact-capture#operator-upload-api); переопределяет `core.artifacts.upload.enabled` |
+| `GIDEON_UPLOAD_LISTEN_ADDRESS` | строка | Адрес прослушивания для загрузок (по умолчанию `127.0.0.1:2116`) |
+| `GIDEON_UPLOAD_TOKEN` | секретная строка | Bearer-токен, который требует API загрузки для оператора |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | строка | Каталог отчётов `gideon analyze` (по умолчанию `./reports`); также переопределяет `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | строка | Переопределяет `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | логический | Включает [аналитика оператора](../../operations/analyst); переопределяет `core.analyst.enabled` |
