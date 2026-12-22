@@ -11,9 +11,7 @@ MCP services expose decoy tools over Streamable HTTP at `/mcp`. A tool invocatio
 
 LLM output is untrusted input. Apply guardrails, limit egress, avoid real secrets, and test provider failure behavior before exposing a service.
 
-## Rate Limiting
-
-Each service can limit how many client requests it answers with the LLM. Both limits are optional and off by default:
+Rate limiting is configured per service: each one can limit how many client requests it answers with the LLM. Both limits are optional and off by default:
 
 - `rateLimitEnabled`, `rateLimitRequests`, and `rateLimitWindowSeconds` limit each client IP.
 - `globalRateLimitEnabled`, `globalRateLimitRequests`, and `globalRateLimitWindowSeconds` limit all clients of the service together, so that many addresses cannot add up to unbounded LLM usage.
