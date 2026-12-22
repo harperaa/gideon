@@ -41,6 +41,7 @@ Todas as configurações core ficam aninhadas em `core`.
 | `analyst.model` | string | `${GIDEON_ANALYST_MODEL}` | Nome do modelo; obrigatório para `openai`. Vazio com `local`: `llama3` |
 | `analyst.apiKey` | string | `${GIDEON_ANALYST_API_KEY}` | Chave do provedor; obrigatória para `openai`. Nenhuma outra variável é expandida aqui |
 | `analyst.reportsDirectory` | string | vazio | Diretório de relatórios do [`gideon analyze`](../../operations/static-analysis); se estiver vazio, os arquivos não são explicados |
+| `analyst.detonationReportsDirectory` | string | vazio | Diretório de relatórios do [`gideon detonate`](../../operations/dynamic-analysis); se estiver vazio, as detonações não são explicadas |
 | `analyst.maxInteractions` | integer | `50` | Comandos ou requisições após os quais uma sessão é analisada sem esperar pelo fim |
 | `analyst.idleTimeoutSeconds` | integer | `300` | Tempo sem entrada após o qual uma sessão é analisada |
 | `analyst.maxAnalysesPerMinute` | integer | `6` | Análises iniciadas por minuto |
@@ -58,6 +59,24 @@ Todas as configurações core ficam aninhadas em `core`.
 | `enrichment.cacheTTLSeconds` | integer | `86400` | Tempo até que um endereço seja consultado novamente |
 | `enrichment.lookupsPerMinute` | integer | `30` | Endereços processados por minuto |
 | `enrichment.queueSize` | integer | `256` | Endereços que podem aguardar antes que outros sejam ignorados |
+| `detonation.enabled` | boolean | `false` | Permite que o `gideon detonate` execute artefatos em um sandbox fornecido por você; veja a [análise dinâmica](../../operations/dynamic-analysis) |
+| `detonation.runner` | string | `wrapper` | `wrapper` ou `fake`, que não executa nada |
+| `detonation.wrapperPath` | string | `${GIDEON_DETONATION_WRAPPER_PATH}` | Caminho absoluto do seu wrapper; o grupo e os demais usuários não podem ter acesso de escrita |
+| `detonation.reportsDirectory` | string | `./detonation/reports` | Diretório de relatórios; privado e fora da quarentena |
+| `detonation.outputDirectory` | string | `./detonation/output` | Diretório de trabalho para a saída do sandbox; privado e fora da quarentena |
+| `detonation.networkMode` | string | `none` | `none`, `simulated` ou `filtered`; copiado para os relatórios, não imposto |
+| `detonation.timeoutSeconds` | integer | `90` | Tempo de observação de uma amostra, de 5 a 600 |
+| `detonation.maxConcurrent` | integer | `1` | Detonações simultâneas, no máximo 8 |
+| `detonation.maxPerHour` | integer | `10` | Detonações iniciadas em qualquer intervalo de 60 minutos |
+| `detonation.maxOutputBytes` | integer | `67108864` | Saída de uma execução a partir da qual ela é interrompida |
+| `detonation.maxReportsBytes` | integer | `268435456` | Tamanho do diretório de relatórios a partir do qual nenhuma detonação é iniciada |
+| `detonation.auto.enabled` | boolean | `false` | Detona novos artefatos sem uma requisição |
+| `detonation.auto.mimeTypes` | array de strings | vazio | Tipos detectados aceitos pelo modo automático; obrigatório para usá-lo |
+| `detonation.auto.maxPerHour` | integer | `5` | Detonações que o modo automático inicia em qualquer intervalo de 60 minutos |
+| `detonation.api.enabled` | boolean | `false` | Inicia a [API de detonação](../../operations/dynamic-analysis#operator-api); exige um token bearer |
+| `detonation.api.listenAddress` | string | `127.0.0.1:2115` | Endereço de escuta da API; não pode coincidir com o de um serviço nem com o de outro listener do operador |
+| `detonation.api.bearerToken` | string | `${GIDEON_DETONATION_TOKEN}` | Token que toda requisição deve enviar; nenhuma outra variável é expandida aqui |
+| `detonation.api.requestsPerMinute` | integer | `30` | Requisições à API aceitas por minuto |
 | `mcp-deploy.enabled` | boolean | `false` | Habilita a ferramenta MCP `gideon:deploy`, exclusiva para operadores; exige `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | string | vazio | Token que toda chamada a `gideon:deploy` deve enviar como `auth_token`; prefira um segredo de ambiente |
 

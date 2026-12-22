@@ -25,6 +25,7 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | 整数 | 覆盖 `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | 整数 | 覆盖 `core.artifacts.queueSize` |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | 字符串 | `gideon analyze` 的报告目录（默认 `./reports`）；同时覆盖 `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | 字符串 | 覆盖 `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | 布尔值 | 启用[运维分析助手](../../operations/analyst)；覆盖 `core.analyst.enabled` |
 | `GIDEON_ANALYST_PROVIDER` | 字符串 | `local` 或 `openai`；覆盖 `core.analyst.provider` |
 | `GIDEON_ANALYST_HOST` | 字符串 | 模型的完整请求 URL；覆盖 `core.analyst.host` |
@@ -39,6 +40,21 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | 布尔值 | 覆盖 `core.enrichment.reverseDNS` |
 | `ABUSEIPDB_API_KEY` | 密钥字符串 | 使用 AbuseIPDB 补充 IP 信息 |
 | `GREYNOISE_API_KEY` | 密钥字符串 | 使用 GreyNoise 补充 IP 信息 |
+| `GIDEON_DETONATION_ENABLED` | 布尔值 | 允许 `gideon detonate`（[动态分析](../../operations/dynamic-analysis)）；覆盖 `core.detonation.enabled` |
+| `GIDEON_DETONATION_RUNNER` | 字符串 | `wrapper` 或 `fake`；覆盖 `core.detonation.runner` |
+| `GIDEON_DETONATION_WRAPPER_PATH` | 字符串 | 包装程序的绝对路径 |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | 字符串 | `gideon detonate` 的报告目录（默认 `./detonation/reports`） |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | 字符串 | 沙箱输出的工作目录（默认 `./detonation/output`） |
+| `GIDEON_DETONATION_NETWORK_MODE` | 字符串 | 覆盖 `core.detonation.networkMode` |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | 整数 | 覆盖 `core.detonation.timeoutSeconds` |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | 整数 | 覆盖 `core.detonation.maxConcurrent` |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | 整数 | 覆盖 `core.detonation.maxPerHour` |
+| `GIDEON_DETONATION_AUTO_ENABLED` | 布尔值 | 覆盖 `core.detonation.auto.enabled` |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | 字符串 | 以逗号分隔的 MIME 类型；覆盖 `core.detonation.auto.mimeTypes` |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | 整数 | 覆盖 `core.detonation.auto.maxPerHour` |
+| `GIDEON_DETONATION_API_ENABLED` | 布尔值 | 启用引爆 API；覆盖 `core.detonation.api.enabled` |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | 字符串 | API 的监听地址（默认 `127.0.0.1:2115`） |
+| `GIDEON_DETONATION_TOKEN` | 密钥字符串 | 引爆 API 要求的 Bearer 令牌 |
 | `GIDEON_CLOUD_ENABLED` | 布尔值 | 启用可选的 Cloud 上报 |
 | `GIDEON_CLOUD_URI` | 字符串 | Cloud 端点 |
 | `GIDEON_CLOUD_AUTH_TOKEN` | 密钥字符串 | Cloud 凭据 |

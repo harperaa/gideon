@@ -17,6 +17,7 @@ Globale Flags werden an jeden Unterbefehl vererbt und können vor oder nach dem 
 | `gideon validate` | keine lokalen Flags | Prüft Schemas und prozedurale Regeln, ohne Listener zu öffnen; Warnungen ändern den Exit-Status nicht |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | Listet die [Decoy-Profile](../../recipes/decoy-profiles) auf oder schreibt eines in ein Verzeichnis; vorhandene Dateien bleiben ohne `--force` erhalten |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | Schreibt für jedes Artefakt in der Quarantäne einen Bericht der [statischen Analyse](../../operations/static-analysis), ohne Netzwerkzugriff; läuft ohne `--once` dauerhaft |
+| `gideon detonate` | `--sha256`, `--force` | Führt ein Artefakt aus der Quarantäne in der von Ihnen bereitgestellten Sandbox aus und schreibt einen Bericht der [dynamischen Analyse](../../operations/dynamic-analysis); ohne `--sha256` laufen die Betreiber-API und der Auto-Modus. Standardmäßig deaktiviert |
 | `gideon version` | keine lokalen Flags | Gibt Version, Commit, Build-Datum, Go-Version und Betriebssystem/Architektur aus |
 | `gideon plugin list` | keine lokalen Flags | Vergleicht die im Lockfile fixierten Plugins mit den in das Binary einkompilierten |
 | `gideon plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | Installiert ein Repository und deklariert es oder installiert alle Deklarationen, wenn kein Link angegeben ist |

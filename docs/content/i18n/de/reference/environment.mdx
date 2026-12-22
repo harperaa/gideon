@@ -25,6 +25,7 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | Integer | Überschreibt `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | Integer | Überschreibt `core.artifacts.queueSize` |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | String | Berichtsverzeichnis von `gideon analyze` (Standard `./reports`); überschreibt auch `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | String | Überschreibt `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | Boolean | Aktiviert den [Operator Analyst](../../operations/analyst); überschreibt `core.analyst.enabled` |
 | `GIDEON_ANALYST_PROVIDER` | String | `local` oder `openai`; überschreibt `core.analyst.provider` |
 | `GIDEON_ANALYST_HOST` | String | Vollständige Anfrage-URL des Modells; überschreibt `core.analyst.host` |
@@ -39,6 +40,21 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_ENRICHMENT_REVERSE_DNS` | Boolean | Überschreibt `core.enrichment.reverseDNS` |
 | `ABUSEIPDB_API_KEY` | Secret-String | AbuseIPDB für die IP-Anreicherung verwenden |
 | `GREYNOISE_API_KEY` | Secret-String | GreyNoise für die IP-Anreicherung verwenden |
+| `GIDEON_DETONATION_ENABLED` | Boolean | Erlaubt `gideon detonate` ([dynamische Analyse](../../operations/dynamic-analysis)); überschreibt `core.detonation.enabled` |
+| `GIDEON_DETONATION_RUNNER` | String | `wrapper` oder `fake`; überschreibt `core.detonation.runner` |
+| `GIDEON_DETONATION_WRAPPER_PATH` | String | Absoluter Pfad Ihres Wrappers |
+| `GIDEON_DETONATION_REPORTS_DIRECTORY` | String | Berichtsverzeichnis von `gideon detonate` (Standard `./detonation/reports`) |
+| `GIDEON_DETONATION_OUTPUT_DIRECTORY` | String | Arbeitsverzeichnis für die Ausgabe der Sandbox (Standard `./detonation/output`) |
+| `GIDEON_DETONATION_NETWORK_MODE` | String | Überschreibt `core.detonation.networkMode` |
+| `GIDEON_DETONATION_TIMEOUT_SECONDS` | Integer | Überschreibt `core.detonation.timeoutSeconds` |
+| `GIDEON_DETONATION_MAX_CONCURRENT` | Integer | Überschreibt `core.detonation.maxConcurrent` |
+| `GIDEON_DETONATION_MAX_PER_HOUR` | Integer | Überschreibt `core.detonation.maxPerHour` |
+| `GIDEON_DETONATION_AUTO_ENABLED` | Boolean | Überschreibt `core.detonation.auto.enabled` |
+| `GIDEON_DETONATION_AUTO_MIME_TYPES` | String | Durch Kommas getrennte MIME-Typen; überschreibt `core.detonation.auto.mimeTypes` |
+| `GIDEON_DETONATION_AUTO_MAX_PER_HOUR` | Integer | Überschreibt `core.detonation.auto.maxPerHour` |
+| `GIDEON_DETONATION_API_ENABLED` | Boolean | Aktiviert die Detonations-API; überschreibt `core.detonation.api.enabled` |
+| `GIDEON_DETONATION_API_LISTEN_ADDRESS` | String | Listen-Adresse der API (Standard `127.0.0.1:2115`) |
+| `GIDEON_DETONATION_TOKEN` | Secret-String | Bearer-Token, das die Detonations-API verlangt |
 | `GIDEON_CLOUD_ENABLED` | Boolean | Optionales Cloud-Reporting aktivieren |
 | `GIDEON_CLOUD_URI` | String | Cloud-Endpunkt |
 | `GIDEON_CLOUD_AUTH_TOKEN` | Secret-String | Cloud-Zugangsdaten |

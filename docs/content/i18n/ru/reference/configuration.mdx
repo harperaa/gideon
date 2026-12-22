@@ -41,6 +41,7 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `analyst.model` | строка | `${GIDEON_ANALYST_MODEL}` | Имя модели; обязательно для `openai`. Если пусто при `local`: `llama3` |
 | `analyst.apiKey` | строка | `${GIDEON_ANALYST_API_KEY}` | Ключ провайдера; обязателен для `openai`. Другие переменные здесь не подставляются |
 | `analyst.reportsDirectory` | строка | пусто | Каталог отчётов [`gideon analyze`](../../operations/static-analysis); если пусто, файлы не объясняются |
+| `analyst.detonationReportsDirectory` | строка | пусто | Каталог отчётов [`gideon detonate`](../../operations/dynamic-analysis); если пусто, детонации не объясняются |
 | `analyst.maxInteractions` | целое число | `50` | Число команд или запросов, после которого сессия анализируется, не дожидаясь её завершения |
 | `analyst.idleTimeoutSeconds` | целое число | `300` | Время без ввода в секундах, после которого сессия анализируется |
 | `analyst.maxAnalysesPerMinute` | целое число | `6` | Число анализов, запускаемых в минуту |
@@ -58,6 +59,24 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `enrichment.cacheTTLSeconds` | целое число | `86400` | Время в секундах до повторного запроса сведений об адресе |
 | `enrichment.lookupsPerMinute` | целое число | `30` | Число адресов, обрабатываемых в минуту |
 | `enrichment.queueSize` | целое число | `256` | Число адресов, которые могут ждать, прежде чем следующие будут пропущены |
+| `detonation.enabled` | логический | `false` | Разрешает `gideon detonate` запускать артефакты в предоставленной вами песочнице; см. [динамический анализ](../../operations/dynamic-analysis) |
+| `detonation.runner` | строка | `wrapper` | `wrapper` или `fake`, который ничего не выполняет |
+| `detonation.wrapperPath` | строка | `${GIDEON_DETONATION_WRAPPER_PATH}` | Абсолютный путь к вашей обёртке; у группы и остальных пользователей не должно быть прав на запись |
+| `detonation.reportsDirectory` | строка | `./detonation/reports` | Каталог отчётов; закрытый и вне карантина |
+| `detonation.outputDirectory` | строка | `./detonation/output` | Рабочий каталог для вывода песочницы; закрытый и вне карантина |
+| `detonation.networkMode` | строка | `none` | `none`, `simulated` или `filtered`; копируется в отчёты, но не обеспечивается принудительно |
+| `detonation.timeoutSeconds` | целое число | `90` | Время наблюдения за образцом в секундах, от 5 до 600 |
+| `detonation.maxConcurrent` | целое число | `1` | Число одновременных детонаций, не более 8 |
+| `detonation.maxPerHour` | целое число | `10` | Число детонаций, запускаемых за любые 60 минут |
+| `detonation.maxOutputBytes` | целое число | `67108864` | Объём вывода одного запуска, при котором он останавливается |
+| `detonation.maxReportsBytes` | целое число | `268435456` | Размер каталога отчётов, при котором детонации не запускаются |
+| `detonation.auto.enabled` | логический | `false` | Детонировать новые артефакты без запроса |
+| `detonation.auto.mimeTypes` | массив строк | пусто | Обнаруженные типы, которые принимает автоматический режим; обязательны для него |
+| `detonation.auto.maxPerHour` | целое число | `5` | Число детонаций, запускаемых автоматическим режимом за любые 60 минут |
+| `detonation.api.enabled` | логический | `false` | Запускает [API детонации](../../operations/dynamic-analysis#operator-api); требуется bearer-токен |
+| `detonation.api.listenAddress` | строка | `127.0.0.1:2115` | Адрес прослушивания API; не должен пересекаться с адресом сервиса или другого слушателя оператора |
+| `detonation.api.bearerToken` | строка | `${GIDEON_DETONATION_TOKEN}` | Токен, который должен передавать каждый запрос; другие переменные здесь не подставляются |
+| `detonation.api.requestsPerMinute` | целое число | `30` | Число запросов к API, принимаемых в минуту |
 | `mcp-deploy.enabled` | логический | `false` | Включить MCP-инструмент `gideon:deploy`, доступный только операторам; требует `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | строка | пусто | Токен, который каждый вызов `gideon:deploy` должен передавать как `auth_token`; предпочтительно использовать секрет из окружения |
 

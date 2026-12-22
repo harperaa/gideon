@@ -17,6 +17,7 @@ description: Gideon の実行、検証、確認、拡張のためのコマンド
 | `gideon validate` | ローカルフラグなし | リスナーを開かずに、スキーマと手続き的なルールを解析する。警告があっても終了ステータスは変わらない |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | [デコイプロファイル](../../recipes/decoy-profiles)を一覧表示するか、1 つをディレクトリに書き出す。`--force` を指定しない限り既存ファイルは保持される |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | 隔離された各アーティファクトの[静的解析](../../operations/static-analysis)レポートを、ネットワークにアクセスせずに書き出す。`--once` を指定しない限り動作し続ける |
+| `gideon detonate` | `--sha256`, `--force` | 隔離されたアーティファクトを利用者が用意したサンドボックスで実行し、[動的解析](../../operations/dynamic-analysis)レポートを書き出す。`--sha256` を指定しない場合は、オペレーター用 API と自動モードを提供する。既定では無効 |
 | `gideon version` | ローカルフラグなし | バージョン、コミット、ビルド日、Go のバージョン、OS/アーキテクチャを表示する |
 | `gideon plugin list` | ローカルフラグなし | ロックされたプラグインと、バイナリにコンパイルされたプラグインを比較する |
 | `gideon plugin install [github-link]` | `--ref`、`--token`、`--force`、`--no-build` | 1 つのリポジトリをインストールして宣言する。リンクを指定しない場合は、宣言されているものをすべてインストールする |

@@ -41,6 +41,7 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `analyst.model` | 文字列 | `${GIDEON_ANALYST_MODEL}` | モデル名。`openai` では必須。`local` で空の場合は `llama3` |
 | `analyst.apiKey` | 文字列 | `${GIDEON_ANALYST_API_KEY}` | プロバイダーのキー。`openai` では必須。ここでは他の変数は展開されない |
 | `analyst.reportsDirectory` | 文字列 | 空 | [`gideon analyze`](../../operations/static-analysis) のレポートディレクトリ。空の場合、ファイルは説明されない |
+| `analyst.detonationReportsDirectory` | 文字列 | 空 | [`gideon detonate`](../../operations/dynamic-analysis) のレポートディレクトリ。空の場合、デトネーションは説明されない |
 | `analyst.maxInteractions` | 整数 | `50` | 終了を待たずにセッションを分析するコマンド数またはリクエスト数 |
 | `analyst.idleTimeoutSeconds` | 整数 | `300` | 入力がないままセッションを分析するまでの時間 (秒) |
 | `analyst.maxAnalysesPerMinute` | 整数 | `6` | 1 分あたりに開始する分析の数 |
@@ -58,6 +59,24 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `enrichment.cacheTTLSeconds` | 整数 | `86400` | アドレスを再度調べるまでの時間 (秒) |
 | `enrichment.lookupsPerMinute` | 整数 | `30` | 1 分あたりに処理するアドレスの数 |
 | `enrichment.queueSize` | 整数 | `256` | 待機できるアドレスの数。超えた分はスキップする |
+| `detonation.enabled` | 真偽値 | `false` | 利用者が用意したサンドボックスで `gideon detonate` がアーティファクトを実行することを許可する。[動的解析](../../operations/dynamic-analysis)を参照 |
+| `detonation.runner` | 文字列 | `wrapper` | `wrapper`、または何も実行しない `fake` |
+| `detonation.wrapperPath` | 文字列 | `${GIDEON_DETONATION_WRAPPER_PATH}` | ラッパーの絶対パス。グループとその他のユーザーに書き込み権限があってはならない |
+| `detonation.reportsDirectory` | 文字列 | `./detonation/reports` | レポートディレクトリ。非公開で、隔離ディレクトリの外に置く |
+| `detonation.outputDirectory` | 文字列 | `./detonation/output` | サンドボックスの出力用の作業ディレクトリ。非公開で、隔離ディレクトリの外に置く |
+| `detonation.networkMode` | 文字列 | `none` | `none`、`simulated`、または `filtered`。レポートにコピーされるだけで、強制はされない |
+| `detonation.timeoutSeconds` | 整数 | `90` | 検体を観察する時間 (秒)。5 から 600 |
+| `detonation.maxConcurrent` | 整数 | `1` | 同時に実行するデトネーションの数。最大 8 |
+| `detonation.maxPerHour` | 整数 | `10` | 任意の 60 分間に開始するデトネーションの数 |
+| `detonation.maxOutputBytes` | 整数 | `67108864` | 実行を停止する、1 回の実行の出力サイズ |
+| `detonation.maxReportsBytes` | 整数 | `268435456` | デトネーションを開始しなくなるレポートディレクトリのサイズ |
+| `detonation.auto.enabled` | 真偽値 | `false` | 新しいアーティファクトをリクエストなしでデトネーションする |
+| `detonation.auto.mimeTypes` | 文字列の配列 | 空 | 自動モードが対象とする検出済みの型。自動モードでは必須 |
+| `detonation.auto.maxPerHour` | 整数 | `5` | 自動モードが任意の 60 分間に開始するデトネーションの数 |
+| `detonation.api.enabled` | 真偽値 | `false` | [デトネーション API](../../operations/dynamic-analysis#operator-api) を起動する。Bearer トークンが必要 |
+| `detonation.api.listenAddress` | 文字列 | `127.0.0.1:2115` | API の待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
+| `detonation.api.bearerToken` | 文字列 | `${GIDEON_DETONATION_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
+| `detonation.api.requestsPerMinute` | 整数 | `30` | 1 分あたりに受け付ける API リクエストの数 |
 | `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `gideon:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
 | `mcp-deploy.auth-token` | 文字列 | 空 | すべての `gideon:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
 

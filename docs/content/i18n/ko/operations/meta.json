@@ -1,4 +1,4 @@
 {
   "title": "운영",
-  "pages": ["docker", "kubernetes", "hosting", "observability", "live-events", "artifact-capture", "static-analysis", "analyst", "ip-enrichment","integrations", "production-safety"]
+  "pages": ["docker", "kubernetes", "hosting", "observability", "live-events", "artifact-capture", "static-analysis", "dynamic-analysis", "analyst", "ip-enrichment","integrations", "production-safety"]
 }

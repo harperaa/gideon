@@ -41,6 +41,7 @@ Todos los ajustes principales están anidados bajo `core`.
 | `analyst.model` | cadena | `${GIDEON_ANALYST_MODEL}` | Nombre del modelo; obligatorio para `openai`. Vacío con `local`: `llama3` |
 | `analyst.apiKey` | cadena | `${GIDEON_ANALYST_API_KEY}` | Clave del proveedor; obligatoria para `openai`. Aquí no se expande ninguna otra variable |
 | `analyst.reportsDirectory` | cadena | vacío | Directorio de informes de [`gideon analyze`](../../operations/static-analysis); si está vacío, los archivos no se explican |
+| `analyst.detonationReportsDirectory` | cadena | vacío | Directorio de informes de [`gideon detonate`](../../operations/dynamic-analysis); si está vacío, las detonaciones no se explican |
 | `analyst.maxInteractions` | entero | `50` | Comandos o solicitudes tras los que una sesión se analiza sin esperar a que termine |
 | `analyst.idleTimeoutSeconds` | entero | `300` | Tiempo sin entrada tras el que se analiza una sesión |
 | `analyst.maxAnalysesPerMinute` | entero | `6` | Análisis iniciados por minuto |
@@ -58,6 +59,24 @@ Todos los ajustes principales están anidados bajo `core`.
 | `enrichment.cacheTTLSeconds` | entero | `86400` | Tiempo antes de volver a consultar una dirección |
 | `enrichment.lookupsPerMinute` | entero | `30` | Direcciones procesadas por minuto |
 | `enrichment.queueSize` | entero | `256` | Direcciones que pueden esperar antes de omitir más |
+| `detonation.enabled` | booleano | `false` | Permite que `gideon detonate` ejecute artefactos en un sandbox que tú proporcionas; consulta el [análisis dinámico](../../operations/dynamic-analysis) |
+| `detonation.runner` | cadena | `wrapper` | `wrapper` o `fake`, que no ejecuta nada |
+| `detonation.wrapperPath` | cadena | `${GIDEON_DETONATION_WRAPPER_PATH}` | Ruta absoluta de tu wrapper; el grupo y los demás usuarios no deben tener acceso de escritura |
+| `detonation.reportsDirectory` | cadena | `./detonation/reports` | Directorio de informes; privado y fuera de la cuarentena |
+| `detonation.outputDirectory` | cadena | `./detonation/output` | Directorio de trabajo para la salida del sandbox; privado y fuera de la cuarentena |
+| `detonation.networkMode` | cadena | `none` | `none`, `simulated` o `filtered`; se copia en los informes, no se impone |
+| `detonation.timeoutSeconds` | entero | `90` | Tiempo durante el que se observa una muestra, de 5 a 600 |
+| `detonation.maxConcurrent` | entero | `1` | Detonaciones simultáneas, 8 como máximo |
+| `detonation.maxPerHour` | entero | `10` | Detonaciones iniciadas en cualquier intervalo de 60 minutos |
+| `detonation.maxOutputBytes` | entero | `67108864` | Salida de una ejecución a partir de la cual se detiene |
+| `detonation.maxReportsBytes` | entero | `268435456` | Tamaño del directorio de informes a partir del cual no se inicia ninguna detonación |
+| `detonation.auto.enabled` | booleano | `false` | Detona los artefactos nuevos sin una solicitud |
+| `detonation.auto.mimeTypes` | array de cadenas | vacío | Tipos detectados que acepta el modo automático; obligatorio para usarlo |
+| `detonation.auto.maxPerHour` | entero | `5` | Detonaciones que inicia el modo automático en cualquier intervalo de 60 minutos |
+| `detonation.api.enabled` | booleano | `false` | Inicia la [API de detonación](../../operations/dynamic-analysis#operator-api); requiere un token bearer |
+| `detonation.api.listenAddress` | cadena | `127.0.0.1:2115` | Dirección de escucha de la API; no debe coincidir con la de un servicio ni con la de otro listener del operador |
+| `detonation.api.bearerToken` | cadena | `${GIDEON_DETONATION_TOKEN}` | Token que debe enviar cada solicitud; aquí no se expande ninguna otra variable |
+| `detonation.api.requestsPerMinute` | entero | `30` | Solicitudes a la API aceptadas por minuto |
 | `mcp-deploy.enabled` | booleano | `false` | Habilita la herramienta MCP `gideon:deploy`, solo para operadores; requiere `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | cadena | vacío | Token que cada llamada a `gideon:deploy` debe enviar como `auth_token`; da preferencia a un secreto de entorno |
 
