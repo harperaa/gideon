@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func runScaffold(args ...string) (string, error) {
+func execScaffold(args ...string) (string, error) {
 	cmd := newScaffoldCmd()
 	var out bytes.Buffer
 	cmd.SetOut(&out)
@@ -28,7 +28,7 @@ func TestScaffold_IsRegistered(t *testing.T) {
 }
 
 func TestScaffold_List(t *testing.T) {
-	out, err := runScaffold("--list")
+	out, err := execScaffold("--list")
 	require.NoError(t, err)
 	for _, want := range []string{"web-stack: ", "database: ", "devops: ", "enterprise: ", "  http-2375-docker-api.yaml\n"} {
 		assert.Contains(t, out, want)
@@ -37,15 +37,15 @@ func TestScaffold_List(t *testing.T) {
 
 func TestScaffold_WritesProfile(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "decoys")
-	out, err := runScaffold("--profile", "devops", "--out", dir)
+	out, err := execScaffold("--profile", "devops", "--out", dir)
 	require.NoError(t, err)
 	assert.Contains(t, out, "Wrote 5 service(s)")
 	_, err = os.Stat(filepath.Join(dir, "http-8080-jenkins.yaml"))
 	require.NoError(t, err)
 
-	_, err = runScaffold("--profile", "devops", "--out", dir)
+	_, err = execScaffold("--profile", "devops", "--out", dir)
 	require.ErrorContains(t, err, "refusing to overwrite")
-	_, err = runScaffold("--profile", "devops", "--out", dir, "--force")
+	_, err = execScaffold("--profile", "devops", "--out", dir, "--force")
 	require.NoError(t, err)
 }
 
@@ -59,7 +59,7 @@ func TestScaffold_InvalidArguments(t *testing.T) {
 		"extra argument":  {"devops"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := runScaffold(args...)
+			_, err := execScaffold(args...)
 			require.Error(t, err)
 		})
 	}

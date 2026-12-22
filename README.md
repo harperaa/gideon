@@ -22,6 +22,7 @@ Gideon gives security teams a configurable way to study activity directed at dec
 - **Deploy decoys that fit your environment.** Define services, routes, and response rules in YAML. Use static handlers for predictable behavior or LLM-powered responses for adaptive interactions. Extend the runtime with trusted Go plugins when you need custom behavior.
 - **Observe what happens after contact.** Capture evidence from decoy interactions, including commands, HTTP request details, and session context, depending on the protocol. Give analysts a record of activity directed at the service to support investigation.
 - **Bring evidence into your workflow.** Inspect logs locally, publish structured events to RabbitMQ, or enable Gideon Platform reporting. Enable Prometheus metrics with `core.prometheus.enabled: true` to monitor runtime activity; by default, the metrics listener is disabled and binds no port.
+- **Watch events live.** Turn on the opt-in [live event stream](docs/content/docs/operations/live-events.mdx) to push every event to your own dashboard over Server-Sent Events. It requires a bearer token and listens on loopback by default.
 
 ## See it in action
 
@@ -55,6 +56,18 @@ Start with one of the **18 example configurations** in [configurations/services]
 | AI agents | [MCP bait tools](configurations/services/mcp-8000.yaml) |
 
 Examples range from banners and selected responses to interactive exchanges. **LLM** examples require a configured provider; WordPress uses it for its catch-all route. Check your deployment's port mappings when enabling additional examples.
+
+### Decoy content pack and profiles
+
+The [content pack](configurations/services/decoys) adds static decoys for paths that scanners probe: phpMyAdmin, Jenkins, Grafana, Tomcat manager, router and admin logins, Docker and Kubernetes APIs, actuator endpoints, and exposed files such as `.env` and `.git/config`. All secrets in it are synthetic. These decoys start only when you select them:
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+The profiles are `web-stack`, `database`, `devops`, and `enterprise`. See [Decoy Profiles](docs/content/docs/recipes/decoy-profiles.mdx) for ports, paths, and where captured credentials appear.
 
 ## Get started
 

@@ -21,6 +21,9 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |
 | `GIDEON_MCP_DEPLOY_ENABLED` | boolean | Enable the operator-only `gideon:deploy` MCP tool; overrides `core.mcp-deploy.enabled` |
 | `GIDEON_MCP_DEPLOY_AUTH_TOKEN` | secret string | Token required by `gideon:deploy` calls |
+| `GIDEON_LIVE_EVENTS_ENABLED` | boolean | Enable the [live event stream](../../operations/live-events); overrides `core.tracings.liveEvents.enabled` |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | string | Stream listen address (default `127.0.0.1:2113`) |
+| `GIDEON_LIVE_EVENTS_TOKEN` | secret string | Bearer token required by the live event stream |
 | `GIDEON_SERVICES_CONFIG` | JSON array | Replace service-directory loading with inline service objects |
 | `OPEN_AI_SECRET_KEY` | secret string | OpenAI credential used by the LLM integration. When set, it overrides `openAISecretKey` unless that field references a set provider variable such as `${OPENROUTER_API_KEY}`. Sending it to a custom `plugin.host` this way is deprecated |
 | `*_API_KEY` | secret string | Provider keys a service can reference as `openAISecretKey: "${NAME_API_KEY}"`; when set they take precedence over `OPEN_AI_SECRET_KEY`. Other variables are never expanded in `openAISecretKey` |

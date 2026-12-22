@@ -1,0 +1,101 @@
+---
+title: Live Event Stream
+description: Push every tracer event to a dashboard in real time over Server-Sent Events.
+---
+
+The live event stream pushes each tracer event to connected clients the moment it is recorded, so a dashboard does not have to tail logs. It is off by default and adds to the other outputs: logs, RabbitMQ, and Cloud reporting keep working unchanged.
+
+## Enable The Stream
+
+Generate a long random token, keep it in your secret store, and pass it through the environment:
+
+```bash
+export GIDEON_LIVE_EVENTS_TOKEN="$(openssl rand -hex 32)"
+```
+
+```yaml
+core:
+  tracings:
+    liveEvents:
+      enabled: true
+      listenAddress: "127.0.0.1:2113"
+      bearerToken: "${GIDEON_LIVE_EVENTS_TOKEN}"
+```
+
+`GIDEON_LIVE_EVENTS_ENABLED=true` with a token is enough when you do not want to edit YAML. Then connect:
+
+```bash
+curl -N -H "Authorization: Bearer $GIDEON_LIVE_EVENTS_TOKEN" http://127.0.0.1:2113/events
+```
+
+Gideon refuses to start when the stream is enabled without a token, or when its address overlaps a honeypot service or the Prometheus listener. A service received later from Cloud or `gideon:deploy` cannot take the address either.
+
+## Keep It Private
+
+Events contain captured credentials, headers, and request bodies. Keep the listener on a loopback or management address: `gideon validate` warns about any other address. The listener speaks plain HTTP, so put a TLS reverse proxy in front of it before crossing a network, and turn off response buffering for `/events`.
+
+In a container with bridge networking, a loopback address is only reachable from inside the container. Set `listenAddress: ":2113"` there and publish the port to the host's loopback interface only, as `"127.0.0.1:2113:2113"`.
+
+There are no CORS headers, and the browser `EventSource` API cannot send an `Authorization` header. Consume the stream from your dashboard's backend, which also keeps the token out of the browser.
+
+## Event Contract: Live Stream
+
+### Request
+
+| Item | Value |
+| --- | --- |
+| Endpoint | `GET /events` on `core.tracings.liveEvents.listenAddress` (default `127.0.0.1:2113`) |
+| Authentication | `Authorization: Bearer <token>`; a token in the URL is not accepted |
+| `200` | The stream is open, with `Content-Type: text/event-stream` |
+| `401` | The token is missing or wrong |
+| `405` | The method is not `GET` |
+| `503` | 16 clients are already connected, or Gideon is shutting down; retry after the `Retry-After` seconds |
+
+### Framing
+
+```text
+retry: 3000
+: connected
+
+id: 41
+event: gideon.event
+data: {"DateTime":"2026-01-15T09:30:00Z","RemoteAddr":"192.0.2.10:51544","Protocol":"HTTP", ...}
+
+: heartbeat
+
+```
+
+- Every tracer event is one frame with an `id`, the event name `gideon.event`, and a single `data` line that holds one JSON object. Ignore event names you do not know.
+- Lines that start with `:` are comments. A heartbeat comment is sent every 15 seconds: treat 45 seconds without any data as a lost connection.
+- `id` is a decimal counter that grows by one for each event Gideon records, including while no client is connected. It starts again at 1 when Gideon restarts.
+- A gap between two IDs means your client missed events. Each client has a buffer of 256 events or 8 MiB, whichever fills first; when a client falls behind, its oldest events are dropped so that the honeypot never waits. A client that accepts no data for 10 seconds is disconnected.
+- There is no replay: `Last-Event-ID` is ignored. Use logs or RabbitMQ when you need every event.
+- IDs follow the order of publication. Events recorded at almost the same time may be published in a different order than they happened.
+
+### Event Fields
+
+The payload is the same JSON that RabbitMQ receives. Every field is a string unless noted. Fields that do not apply to an event are present and empty, except for the three marked as optional, which are left out.
+
+| Field | Content |
+| --- | --- |
+| `DateTime` | Time of the event, RFC 3339 in UTC with one-second resolution |
+| `Protocol` | `HTTP`, `SSH`, `TCP`, `TELNET`, or `MCP` |
+| `Status` | `Start`, `Interaction`, or `End` for sessions; `Stateless` for single requests and login attempts |
+| `Msg` | Human-readable event type, such as `HTTP New request` or `New SSH Login Attempt`; do not parse it |
+| `ID` | UUID of the session, shared by its `Start`, `Interaction`, and `End` events, or of the single request. It is not unique per event |
+| `Description` | The `description` of the service that recorded the event |
+| `Handler` | Name of the matching rule; empty or `not_found` when none matched |
+| `Severity` | Optional: `low`, `medium`, or `high`, when the matching rule sets it |
+| `SourceIp`, `SourcePort`, `RemoteAddr` | Client address. `End` events may leave these empty: use the `ID` to find the session |
+| `User`, `Password` | Credentials of SSH and Telnet login attempts |
+| `Client` | SSH client version |
+| `Environ` | SSH environment variables, separated by commas |
+| `Command`, `CommandOutput` | Input received and response sent, for SSH, Telnet, TCP, and MCP |
+| `CommandRaw` | Optional: the exact bytes as `\xNN` escapes, when a TCP input is not valid UTF-8 |
+| `HTTPMethod`, `RequestURI`, `HostHTTPRequest`, `UserAgent`, `Cookies`, `Body` | HTTP request data. Submitted login forms are in `Body` |
+| `Headers` | All HTTP headers as display text |
+| `HeadersMap` | Object that maps each HTTP header name to an array of values, or `null` for other protocols |
+| `TLSServerName` | Server name requested in the TLS handshake |
+| `Metadata` | Optional: object of strings added by plugins |
+
+New fields may be added, so ignore the ones you do not know. All values come from attackers: escape them before display and never use them in queries or commands without sanitizing.
