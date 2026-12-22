@@ -68,6 +68,8 @@ func TestGideonCloudStrategy_SendEventError(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -103,6 +105,8 @@ func TestGideonCloudStrategy_SendEventSuccess(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,

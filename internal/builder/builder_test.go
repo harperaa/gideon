@@ -579,6 +579,8 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -795,6 +797,8 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -1189,6 +1193,8 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
 		},
