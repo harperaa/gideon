@@ -210,11 +210,21 @@ func hashOf(content string) string {
 	return hex.EncodeToString(hash[:])
 }
 
+// write stores a file like the quarantine does: under a temporary name, then
+// renamed, so that a running worker never sees half of it.
+func (f fixture) write(t *testing.T, name, content string) {
+	t.Helper()
+	temp := filepath.Join(f.config.Quarantine, tempPrefix+name)
+	require.NoError(t, os.WriteFile(temp, []byte(content), 0o400))
+	require.NoError(t, os.Rename(temp, filepath.Join(f.config.Quarantine, name)))
+}
+
+// add stores an artifact and then its metadata, which must come last.
 func (f fixture) add(t *testing.T, name, content, metadata string) {
 	t.Helper()
-	require.NoError(t, os.WriteFile(filepath.Join(f.config.Quarantine, name), []byte(content), 0o400))
+	f.write(t, name, content)
 	if metadata != "" {
-		require.NoError(t, os.WriteFile(filepath.Join(f.config.Quarantine, name+".json"), []byte(metadata), 0o400))
+		f.write(t, name+".json", metadata)
 	}
 }
 
@@ -357,6 +367,34 @@ func TestWorker_RunPicksUpNewArtifacts(t *testing.T) {
 	name := f.addValid(t, "synthetic")
 	reports := f.reports(t)
 	assert.Eventually(t, func() bool { return reports.has(name) }, 10*time.Second, time.Millisecond)
+	cancel()
+	assert.NoError(t, <-done)
+}
+
+// The quarantine replaces the metadata when the same content arrives again. That
+// can happen at any moment, and must not make the worker give up on an artifact.
+func TestWorker_RunSurvivesReplacedMetadata(t *testing.T) {
+	f := newFixture(t)
+	worker, err := NewWorker(f.config)
+	require.NoError(t, err)
+	defer worker.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- worker.Run(ctx) }()
+
+	reports := f.reports(t)
+	var names []string
+	for i := range 20 {
+		name := f.addValid(t, fmt.Sprintf("synthetic %d", i))
+		names = append(names, name)
+		for range 50 {
+			f.write(t, name+".json", fmt.Sprintf(`{"schemaVersion":1,"sha256":%q}`, name))
+		}
+	}
+	for _, name := range names {
+		assert.Eventually(t, func() bool { return reports.has(name) }, 10*time.Second, time.Millisecond)
+	}
 	cancel()
 	assert.NoError(t, <-done)
 }
