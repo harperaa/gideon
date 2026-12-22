@@ -14,7 +14,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/analyst"
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/enrich"
 	"github.com/harperaa/gideon/v3/internal/liveevents"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
@@ -51,6 +53,10 @@ type Builder struct {
 	gideonCloud      *plugins.GideonCloud
 	liveEvents       *liveevents.Server
 	artifactCapture  *artifacts.Capturer
+	enricher         *enrich.Enricher
+	analyst          *analyst.Analyst
+	// analystModelAddress is set when the analyst uses a model on this machine.
+	analystModelAddress string
 
 	reloadMu sync.Mutex
 	closing  atomic.Bool
@@ -144,6 +150,11 @@ func (b *Builder) Close() error {
 	b.artifactCapture.Close(artifactDrainDeadline)
 	b.artifactCapture = nil
 
+	b.analyst.Close(operatorDrainDeadline)
+	b.analyst = nil
+	b.enricher.Close(operatorDrainDeadline)
+	b.enricher = nil
+
 	if b.gideonCloud != nil {
 		b.gideonCloud.Stop()
 	}
@@ -203,6 +214,12 @@ func (b *Builder) Run() error {
 		return err
 	}
 
+	// After the live event stream, which then also gets their events, and
+	// before the first use of the tracer.
+	if err := b.startOperatorFeatures(); err != nil {
+		return err
+	}
+
 	if err := b.startPrometheus(); err != nil {
 		return err
 	}
@@ -246,7 +263,7 @@ func (b *Builder) Run() error {
 		if honeypotsConfiguration, hash, err := cloud.GetHoneypotsConfigurations(); err != nil {
 			return err
 		} else {
-			b.gideonServicesConfiguration = b.withoutLiveEventsConflicts(honeypotsConfiguration)
+			b.gideonServicesConfiguration = b.withoutOperatorConflicts(honeypotsConfiguration)
 			cloudHash = hash
 		}
 	}
@@ -294,7 +311,7 @@ func (b *Builder) Reload(newConfigs []parser.GideonServiceConfiguration) error {
 		return errors.New("reload called before Run()")
 	}
 
-	newConfigs = b.withoutLiveEventsConflicts(newConfigs)
+	newConfigs = b.withoutOperatorConflicts(newConfigs)
 
 	// Failures are per service (fallback or pending) and logged by Reload;
 	// newConfigs is always the desired state from now on.
@@ -328,8 +345,8 @@ func (b *Builder) DeployService(cfg parser.GideonServiceConfiguration) error {
 	if prom := b.gideonCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(strings.TrimSpace(prom.Port), cfg.Address) {
 		return fmt.Errorf("service %s conflicts with the prometheus listener on %s", key, prom.Port)
 	}
-	if b.liveEvents != nil && addressesOverlap(b.liveEvents.Addr(), cfg.Address) {
-		return fmt.Errorf("service %s conflicts with the live event stream on %s", key, b.liveEvents.Addr())
+	if name := conflictingListener(b.operatorAddresses(), cfg.Address); name != "" {
+		return fmt.Errorf("service %s conflicts with the %s", key, name)
 	}
 	for _, existing := range b.gideonServicesConfiguration {
 		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
@@ -423,13 +440,8 @@ func (b *Builder) startLiveEvents() error {
 		address = parser.DefaultLiveEventsListenAddress
 	}
 
-	if prom := b.gideonCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(address, strings.TrimSpace(prom.Port)) {
-		return fmt.Errorf("live event stream address %s conflicts with the prometheus listener on %s", address, prom.Port)
-	}
-	for _, svc := range b.gideonServicesConfiguration {
-		if addressesOverlap(address, strings.TrimSpace(svc.Address)) {
-			return fmt.Errorf("live event stream address %s conflicts with honeypot service %s:%s", address, strings.ToLower(svc.Protocol), svc.Address)
-		}
+	if err := b.checkOperatorAddress(liveEventsName, address); err != nil {
+		return err
 	}
 
 	server, err := liveevents.Start(liveevents.Config{ListenAddress: address, BearerToken: config.BearerToken})
@@ -440,23 +452,6 @@ func (b *Builder) startLiveEvents() error {
 	b.traceStrategy = server.Wrap(b.traceStrategy)
 	log.Infof("Live event stream listening on %s", server.Addr())
 	return nil
-}
-
-// withoutLiveEventsConflicts removes the remotely supplied services whose
-// address overlaps the live event stream, so a decoy never shares its port.
-func (b *Builder) withoutLiveEventsConflicts(services []parser.GideonServiceConfiguration) []parser.GideonServiceConfiguration {
-	if b.liveEvents == nil {
-		return services
-	}
-	kept := make([]parser.GideonServiceConfiguration, 0, len(services))
-	for _, svc := range services {
-		if addressesOverlap(b.liveEvents.Addr(), strings.TrimSpace(svc.Address)) {
-			log.Errorf("skipping service %s:%s: its address conflicts with the live event stream", svc.Protocol, svc.Address)
-			continue
-		}
-		kept = append(kept, svc)
-	}
-	return kept
 }
 
 // artifactSource is implemented by the strategies that can capture artifacts.

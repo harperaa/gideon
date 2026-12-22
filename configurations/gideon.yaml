@@ -42,3 +42,46 @@ core:
     rateLimitRequests: 30
     rateLimitWindowSeconds: 60
     queueSize: 64
+  # Let a language model explain sessions and static analysis reports to you.
+  # The result is only traced as separate events: no honeypot client ever sees it.
+  # Captured input is sent to the model you choose.
+  #   provider "local":  an Ollama server, http://127.0.0.1:11434 with model
+  #                      llama3 unless GIDEON_ANALYST_HOST and _MODEL are set.
+  #   provider "openai": any OpenAI-compatible API. Needs GIDEON_ANALYST_HOST
+  #                      (such as https://openrouter.ai/api/v1/chat/completions),
+  #                      GIDEON_ANALYST_MODEL and GIDEON_ANALYST_API_KEY.
+  analyst:
+    enabled: false
+    provider: "local"
+    host: "${GIDEON_ANALYST_HOST}"
+    model: "${GIDEON_ANALYST_MODEL}"
+    apiKey: "${GIDEON_ANALYST_API_KEY}"
+    # Where `gideon analyze` writes its reports. Empty: artifacts are not explained.
+    reportsDirectory: ""
+    maxInteractions: 50
+    idleTimeoutSeconds: 300
+    maxAnalysesPerMinute: 6
+    sourceCooldownSeconds: 300
+    queueSize: 64
+    maxPromptBytes: 16384
+    maxResponseTokens: 2048
+    # Operator-only POST /analyst/ask. Keep it on a loopback or management
+    # address. Gideon refuses to start when it is enabled without a token.
+    chat:
+      enabled: false
+      listenAddress: "127.0.0.1:2114"
+      bearerToken: "${GIDEON_ANALYST_TOKEN}"
+      requestsPerMinute: 10
+  # Passive context about source addresses. Nothing connects to them.
+  # Reputation services are used only when ABUSEIPDB_API_KEY or GREYNOISE_API_KEY
+  # is set in the environment.
+  enrichment:
+    enabled: false
+    # Path of a MaxMind-format ASN database (.mmdb).
+    asnDatabase: ""
+    # The owner of an address can run the name server that answers, and then
+    # sees the query of your resolver.
+    reverseDNS: false
+    cacheTTLSeconds: 86400
+    lookupsPerMinute: 30
+    queueSize: 256

@@ -8,7 +8,6 @@ package liveevents
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/operatorauth"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 )
@@ -216,25 +216,13 @@ func (s *Server) unsubscribe(sub *subscriber) {
 	}
 }
 
-// authorized checks the bearer token in constant time. The token is accepted
-// only in the Authorization header, never in the URL, where it could end up in
-// logs and browser history.
-func (s *Server) authorized(r *http.Request) bool {
-	scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
-	if !ok || !strings.EqualFold(scheme, "Bearer") {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(token)), []byte(s.cfg.BearerToken)) == 1
-}
-
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	header := w.Header()
 	header.Set("Cache-Control", "no-store")
 	header.Set("X-Content-Type-Options", "nosniff")
 
-	if !s.authorized(r) {
-		header.Set("WWW-Authenticate", `Bearer realm="gideon"`)
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	if !operatorauth.Authorized(r, s.cfg.BearerToken) {
+		operatorauth.Deny(w)
 		return
 	}
 	if r.Method != http.MethodGet {

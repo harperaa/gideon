@@ -6,6 +6,7 @@
 logs
 state
 quarantine
+reports
 docs/node_modules
 coverage*.out
 /gideon
