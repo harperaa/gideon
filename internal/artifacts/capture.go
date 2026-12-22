@@ -24,6 +24,9 @@ const (
 	SourceInlinePayload = "inline_payload"
 	SourceSCPUpload     = "scp_upload"
 	SourceFTPUpload     = "ftp_upload"
+	// SourceDetonationDrop marks files a sample wrote in the sandbox. They come
+	// from the detonation controller, not from a honeypot client.
+	SourceDetonationDrop = "detonation_drop"
 )
 
 const (

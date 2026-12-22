@@ -203,12 +203,23 @@ func TestQuarantine_CountsExistingFiles(t *testing.T) {
 	used := q.used
 	assert.Equal(t, int64(2*blockSize), used)
 
-	require.NoError(t, os.WriteFile(filepath.Join(dir, tempPrefix+"left"), []byte("x"), 0o400))
+	left := filepath.Join(dir, tempPrefix+"left")
+	require.NoError(t, os.WriteFile(left, []byte("x"), 0o400))
+	old := time.Now().Add(-2 * staleTempAge)
+	require.NoError(t, os.Chtimes(left, old, old))
 	reopened, err := openQuarantine(dir, 1<<20)
 	require.NoError(t, err)
 	defer reopened.close()
 	assert.Equal(t, used, reopened.used)
-	assert.NoFileExists(t, filepath.Join(dir, tempPrefix+"left"))
+	assert.NoFileExists(t, left)
+
+	// Another process may still be writing a recent one.
+	recent := filepath.Join(dir, tempPrefix+"recent")
+	require.NoError(t, os.WriteFile(recent, []byte("x"), 0o400))
+	again, err := openQuarantine(dir, 1<<20)
+	require.NoError(t, err)
+	defer again.close()
+	assert.FileExists(t, recent)
 }
 
 func TestQuarantine_RefusesLinks(t *testing.T) {
