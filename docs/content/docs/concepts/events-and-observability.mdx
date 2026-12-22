@@ -9,6 +9,8 @@ When the matching command sets a [`severity`](../../reference/configuration#comm
 
 With [artifact capture](../../operations/artifact-capture) enabled, uploaded files and payloads add events with an `Artifact` object, and download URLs found in commands appear in `ArtifactURLs`. Both fields are omitted otherwise.
 
+The [operator analyst](../../operations/analyst) and [IP enrichment](../../operations/ip-enrichment), both off by default, add separate events with an `Analysis` or `Enrichment` object. All other events stay unchanged.
+
 Prometheus is disabled by default and binds no metrics port unless `core.prometheus.enabled` is `true` (or `GIDEON_PROMETHEUS_ENABLED=true`). When enabled, it exposes `gideon_events_total` plus protocol counters such as `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total`, and `gideon_mcp_events_total` at the configured endpoint (`:2112/metrics` in the repository configuration).
 
 RabbitMQ publishes structured JSON to the `event` queue when enabled. The opt-in [live event stream](../../operations/live-events) pushes the same JSON to dashboards in real time. Cloud reporting is optional; read [Cloud integration](../../operations/integrations) before sending captured data outside the host.

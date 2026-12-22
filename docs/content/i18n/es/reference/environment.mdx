@@ -24,6 +24,21 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | entero | Sobrescribe `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | entero | Sobrescribe `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | entero | Sobrescribe `core.artifacts.queueSize` |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | cadena | Directorio de informes de `gideon analyze` (por defecto `./reports`); también sobrescribe `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_ENABLED` | booleano | Habilita el [analista del operador](../../operations/analyst); sobrescribe `core.analyst.enabled` |
+| `GIDEON_ANALYST_PROVIDER` | cadena | `local` u `openai`; sobrescribe `core.analyst.provider` |
+| `GIDEON_ANALYST_HOST` | cadena | URL completa de la solicitud al modelo; sobrescribe `core.analyst.host` |
+| `GIDEON_ANALYST_MODEL` | cadena | Nombre del modelo; sobrescribe `core.analyst.model` |
+| `GIDEON_ANALYST_API_KEY` | cadena secreta | Clave para el proveedor `openai` del analista |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | entero | Sobrescribe `core.analyst.maxAnalysesPerMinute` |
+| `GIDEON_ANALYST_CHAT_ENABLED` | booleano | Habilita la API de chat del operador; sobrescribe `core.analyst.chat.enabled` |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | cadena | Dirección de escucha del chat (por defecto `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | cadena secreta | Token bearer que exige la API de chat del operador |
+| `GIDEON_ENRICHMENT_ENABLED` | booleano | Habilita el [enriquecimiento de IP](../../operations/ip-enrichment); sobrescribe `core.enrichment.enabled` |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | cadena | Sobrescribe `core.enrichment.asnDatabase` |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | booleano | Sobrescribe `core.enrichment.reverseDNS` |
+| `ABUSEIPDB_API_KEY` | cadena secreta | Usa AbuseIPDB para el enriquecimiento de IP |
+| `GREYNOISE_API_KEY` | cadena secreta | Usa GreyNoise para el enriquecimiento de IP |
 | `GIDEON_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Cloud |
 | `GIDEON_CLOUD_URI` | cadena | Endpoint de Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Cloud |

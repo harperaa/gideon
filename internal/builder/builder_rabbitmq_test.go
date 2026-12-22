@@ -260,6 +260,8 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
@@ -301,6 +303,8 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -411,6 +415,8 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -501,6 +507,8 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
+			Analyst     parser.Analyst     `yaml:"analyst"`
+			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{

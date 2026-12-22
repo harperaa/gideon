@@ -59,6 +59,71 @@ type Event struct {
 	// ArtifactURLs lists the download targets found in Command. They are
 	// recorded as text and never fetched.
 	ArtifactURLs []string `json:",omitempty"`
+	// Analysis is set only on the separate "Session analysis" and "Artifact
+	// analysis" events. It is meant for the operator: it never influences what a
+	// honeypot client sees.
+	Analysis *Analysis `json:",omitempty"`
+	// Enrichment is set only on the separate "IP enrichment" event, which is
+	// joined to other events by SourceIp.
+	Enrichment *Enrichment `json:",omitempty"`
+}
+
+// Values of Analysis.Status.
+const (
+	AnalysisOK = "ok"
+	// AnalysisUnavailable means that the model could not be reached or did not
+	// give a valid answer. Fields that need no model are still filled in.
+	AnalysisUnavailable = "unavailable"
+)
+
+// Analysis explains a session or a captured artifact. The text comes from a
+// language model that read untrusted input, so consumers must treat it as
+// untrusted. URLs, addresses and domains are defanged.
+type Analysis struct {
+	Status  string
+	Summary string
+	Intent  string `json:",omitempty"`
+	// Risk is low, medium or high.
+	Risk string `json:",omitempty"`
+	// Techniques holds MITRE ATT&CK technique IDs.
+	Techniques []string          `json:",omitempty"`
+	IOCs       []string          `json:",omitempty"`
+	Payloads   []AnalysisPayload `json:",omitempty"`
+	Provider   string            `json:",omitempty"`
+	Model      string            `json:",omitempty"`
+	// Trigger tells why a session was analyzed: end, idle or limit.
+	Trigger      string `json:",omitempty"`
+	Interactions int    `json:",omitempty"`
+	// RelatedIDs lists the other event IDs of a session made of several HTTP
+	// requests.
+	RelatedIDs []string `json:",omitempty"`
+	// Truncated is set when the model saw only a part of the input.
+	Truncated bool `json:",omitempty"`
+}
+
+// AnalysisPayload is content that was encoded in the input. Encoding and
+// Excerpt come from the decoder, Explanation from the model.
+type AnalysisPayload struct {
+	Encoding    string
+	Excerpt     string `json:",omitempty"`
+	Explanation string `json:",omitempty"`
+}
+
+// Enrichment holds what is known about a source address. All lookups are
+// passive.
+type Enrichment struct {
+	ASN        uint32       `json:",omitempty"`
+	ASOrg      string       `json:",omitempty"`
+	ReverseDNS []string     `json:",omitempty"`
+	Reputation []Reputation `json:",omitempty"`
+}
+
+// Reputation is the answer of one reputation service.
+type Reputation struct {
+	Source string
+	// Score goes from 0 to 100. It is omitted when the service has none.
+	Score      *int     `json:",omitempty"`
+	Categories []string `json:",omitempty"`
 }
 
 // Artifact identifies captured content by its hashes. The content itself is

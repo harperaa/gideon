@@ -1,0 +1,100 @@
+---
+title: Static Analysis
+description: Write a report for every quarantined artifact without executing it and without network access.
+---
+
+`gideon analyze` reads the quarantine that [artifact capture](../artifact-capture) fills and writes one JSON report per artifact: file type, binary headers, strings, indicators, decoded layers, and YARA rule matches.
+
+It is a separate command, not a part of `gideon run`. It never executes or unpacks an artifact, never writes to the quarantine, and opens no network connection. Nothing it does can affect a running honeypot.
+
+## Run It
+
+```bash
+gideon analyze --once
+gideon analyze --quarantine /quarantine/artifacts --reports /reports --rules ./rules
+```
+
+The first form analyzes what is there and exits. The second one keeps running and looks for new artifacts every five seconds.
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `--quarantine` | `GIDEON_ARTIFACTS_DIRECTORY`, or `./quarantine` | Quarantine directory, only read |
+| `--reports` | `GIDEON_ANALYSIS_REPORTS_DIRECTORY`, or `./reports` | Report directory, created with mode `0700` |
+| `--rules` | none | Directory with more YARA rules |
+| `--once` | off | Analyze what is there now and exit |
+| `--interval` | `5s` | Time between looks at the quarantine |
+| `--timeout` | `30s` | Time limit for one artifact |
+| `--max-bytes` | `16777216` | How much of one artifact is read; at most 64 MiB |
+
+The two directories must not contain each other, also not through a symbolic link. The command refuses a report directory that gives any access to group or others.
+
+An artifact is analyzed once. Delete its report to have it analyzed again, for example after you add rules.
+
+### Isolate The Worker
+
+Parsers that read hostile files are a target themselves. Run the worker in its own container, without a network, and give it only the two directories:
+
+```bash
+docker run --rm --network none --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --memory 512m \
+  -v /srv/quarantine:/quarantine:ro \
+  -v /srv/reports:/reports \
+  --entrypoint /main your-gideon-image \
+  analyze --quarantine /quarantine/artifacts --reports /reports/artifacts
+```
+
+The image runs as UID 65532. Use the same UID as the honeypot, because only the owner can read the quarantine. If the worker is stopped while it analyzes an artifact, for example by the memory limit, that artifact gets a `partial` report at the next start instead of stopping the worker again.
+
+## What A Report Contains
+
+Reports are named `<sha256>.json`. All text in them comes from the artifact, so treat it as untrusted. URLs, IP addresses, and domains are defanged, such as `hxxp://198[.]51[.]100[.]7/a`.
+
+| Field | Content |
+| --- | --- |
+| `schemaVersion` | `1`. It changes when a field changes its meaning or goes away |
+| `sha256`, `md5`, `size`, `mimeType`, `truncated`, `source` | Copied from the quarantine metadata |
+| `analyzedAt` | Time of the analysis, RFC 3339 in UTC |
+| `status`, `errors` | `complete`, or `partial` when a check failed or ran out of time; `errors` names the checks |
+| `bytesAnalyzed` | Smaller than `size` when the artifact exceeds `--max-bytes` |
+| `fileType` | `type`, `description`, and `script` with the language of a script |
+| `entropy` | Shannon entropy from 0 to 8 bits per byte. Values above 7.5 suggest packed or encrypted content |
+| `binary` | For ELF, PE, and Mach-O: `format`, `arch`, `bits`, `type`, `entry`, `sections` with their entropy, `libraries`, `imports`, `notes` |
+| `strings`, `stringsTruncated` | The first 200 printable strings, at most 256 bytes each |
+| `iocs` | Up to 100 objects with `type` (`url`, `ip`, `domain`, or `wallet`) and `value` |
+| `layers` | Up to 16 base64 or hex encoded layers, decoded up to three levels deep, with `depth`, `encoding`, `size`, `sha256`, `type`, and `excerpt` |
+| `rules` | Matching rules with `name`, `source`, `description`, `severity`, and `strings`; `layer` is the position in `layers`, from 1, when a decoded layer matched |
+| `excerpt` | The first 2 KiB of a text artifact |
+
+Fields without a value are omitted, and new fields may be added. A binary with damaged or crafted headers is not parsed: the report is `partial` and the other checks still run.
+
+Read a report once its `.json` file exists. Ignore names that start with a dot.
+
+## YARA Rules
+
+The built-in starter rules cover coin miners, flood bots, PHP and JSP web shells, download-and-execute commands, persistence, reverse shells, and UPX packing. They describe what a file resembles, not which family it belongs to, and they can be wrong.
+
+Put your own `.yar` or `.yara` files directly in the `--rules` directory. The `description` and `severity` metadata of a rule are copied to the report:
+
+```text
+rule example_marker {
+    meta:
+        description = "Synthetic example"
+        severity = "low"
+    strings:
+        $marker = "synthetic-marker" nocase
+    condition:
+        $marker
+}
+```
+
+The engine is written in Go and supports a subset of YARA:
+
+- Text, hex, and regular expression strings, with `nocase` and `fullword` on text strings.
+- Conditions with `and`, `or`, `not`, comparisons, `filesize`, `at`, `any of`, `all of`, and `uint8`, `uint16`, `uint32`, `uint16be`, and `uint32be`.
+- No counts such as `2 of them` or `#a`, no modules, no `wide` or `xor`, and no backtracking in regular expressions. An expression needs at least three fixed bytes in a row, is compared with the 512 bytes before and after them, and must write a literal `|` as `\|`, outside of square brackets.
+
+A rule that uses an unsupported feature stops the command with an error, so no rule is silently inactive.
+
+## Explain Reports
+
+Point the [operator analyst](../analyst) to the report directory to have a language model explain new reports. The analyst reads the reports, never the quarantine.

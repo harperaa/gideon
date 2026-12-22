@@ -9,6 +9,8 @@ description: 로그, Prometheus, RabbitMQ, 선택적 Cloud 리포팅을 통해 �
 
 [아티팩트 캡처](../../operations/artifact-capture)를 활성화하면 업로드된 파일과 페이로드마다 `Artifact` 객체가 포함된 이벤트가 추가되고, 명령에서 발견된 다운로드 URL은 `ArtifactURLs`에 기록됩니다. 그 외에는 두 필드 모두 생략됩니다.
 
+[운영자 분석가](../../operations/analyst)와 [IP 보강](../../operations/ip-enrichment)은 모두 기본적으로 비활성화되어 있으며, 활성화하면 `Analysis` 또는 `Enrichment` 객체가 포함된 별도의 이벤트를 추가합니다. 다른 이벤트는 바뀌지 않습니다.
+
 Prometheus는 기본적으로 비활성화되어 있으며, `core.prometheus.enabled`가 `true`(또는 `GIDEON_PROMETHEUS_ENABLED=true`)가 아니면 메트릭 포트를 바인딩하지 않습니다. 활성화하면 설정된 엔드포인트(저장소 설정에서는 `:2112/metrics`)에서 `gideon_events_total`과 함께 `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total`, `gideon_mcp_events_total` 같은 프로토콜별 카운터를 노출합니다.
 
 RabbitMQ는 활성화된 경우 구조화된 JSON을 `event` 큐에 게시합니다. 선택 사항인 [라이브 이벤트 스트림](../../operations/live-events)은 동일한 JSON을 실시간으로 대시보드에 전송합니다. Cloud 리포팅은 선택 사항입니다. 수집된 데이터를 호스트 외부로 보내기 전에 [Cloud 통합](../../operations/integrations)을 읽어 보세요.

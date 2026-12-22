@@ -35,6 +35,29 @@ Todos los ajustes principales están anidados bajo `core`.
 | `artifacts.rateLimitRequests` | entero | `30` | Artefactos aceptados de cada IP de origen por ventana |
 | `artifacts.rateLimitWindowSeconds` | entero | `60` | Duración de esa ventana en segundos |
 | `artifacts.queueSize` | entero | `64` | Artefactos que pueden esperar a ser procesados antes de descartar más; `10000` como máximo |
+| `analyst.enabled` | booleano | `false` | Permite que un modelo de lenguaje explique sesiones e informes al operador; consulta el [analista del operador](../../operations/analyst) |
+| `analyst.provider` | cadena | `local` | `local` (Ollama) u `openai` (cualquier API compatible con OpenAI) |
+| `analyst.host` | cadena | `${GIDEON_ANALYST_HOST}` | URL completa de la solicitud; obligatoria para `openai`. Vacía con `local`: `http://127.0.0.1:11434` |
+| `analyst.model` | cadena | `${GIDEON_ANALYST_MODEL}` | Nombre del modelo; obligatorio para `openai`. Vacío con `local`: `llama3` |
+| `analyst.apiKey` | cadena | `${GIDEON_ANALYST_API_KEY}` | Clave del proveedor; obligatoria para `openai`. Aquí no se expande ninguna otra variable |
+| `analyst.reportsDirectory` | cadena | vacío | Directorio de informes de [`gideon analyze`](../../operations/static-analysis); si está vacío, los archivos no se explican |
+| `analyst.maxInteractions` | entero | `50` | Comandos o solicitudes tras los que una sesión se analiza sin esperar a que termine |
+| `analyst.idleTimeoutSeconds` | entero | `300` | Tiempo sin entrada tras el que se analiza una sesión |
+| `analyst.maxAnalysesPerMinute` | entero | `6` | Análisis iniciados por minuto |
+| `analyst.sourceCooldownSeconds` | entero | `300` | Tiempo durante el que se omiten más sesiones de la misma IP de origen |
+| `analyst.queueSize` | entero | `64` | Sesiones e informes que pueden esperar antes de descartar más |
+| `analyst.maxPromptBytes` | entero | `16384` | Contenido capturado que se envía por análisis, de 1024 a 262144 |
+| `analyst.maxResponseTokens` | entero | `2048` | Límite de longitud que se envía al modelo |
+| `analyst.chat.enabled` | booleano | `false` | Inicia la [API de chat del operador](../../operations/analyst#operator-chat-api); requiere un token bearer |
+| `analyst.chat.listenAddress` | cadena | `127.0.0.1:2114` | Dirección de escucha del chat; no debe coincidir con la de un servicio ni con la de otro listener del operador |
+| `analyst.chat.bearerToken` | cadena | `${GIDEON_ANALYST_TOKEN}` | Token que debe enviar cada solicitud; aquí no se expande ninguna otra variable |
+| `analyst.chat.requestsPerMinute` | entero | `10` | Preguntas aceptadas por minuto |
+| `enrichment.enabled` | booleano | `false` | Consulta las direcciones de origen de forma pasiva; consulta el [enriquecimiento de IP](../../operations/ip-enrichment) |
+| `enrichment.asnDatabase` | cadena | vacío | Ruta de una base de datos ASN en formato MaxMind DB |
+| `enrichment.reverseDNS` | booleano | `false` | Consulta el nombre DNS inverso de cada dirección |
+| `enrichment.cacheTTLSeconds` | entero | `86400` | Tiempo antes de volver a consultar una dirección |
+| `enrichment.lookupsPerMinute` | entero | `30` | Direcciones procesadas por minuto |
+| `enrichment.queueSize` | entero | `256` | Direcciones que pueden esperar antes de omitir más |
 | `mcp-deploy.enabled` | booleano | `false` | Habilita la herramienta MCP `gideon:deploy`, solo para operadores; requiere `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | cadena | vacío | Token que cada llamada a `gideon:deploy` debe enviar como `auth_token`; da preferencia a un secreto de entorno |
 

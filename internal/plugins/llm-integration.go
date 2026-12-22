@@ -67,6 +67,9 @@ type LLMHoneypot struct {
 	RateLimitWindowSeconds  int
 	// ctx, when set, cancels the request to the LLM host with the session.
 	ctx context.Context
+	// maxTokens and jsonOutput are set only by ChatClient.
+	maxTokens  int
+	jsonOutput bool
 }
 
 type Choice struct {
@@ -93,6 +96,17 @@ type Request struct {
 	Model    string    `json:"model"`
 	Messages []Message `json:"messages"`
 	Stream   bool      `json:"stream"`
+
+	// Optional fields, see setLimits.
+	MaxTokens           int             `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int             `json:"max_completion_tokens,omitempty"`
+	Format              string          `json:"format,omitempty"`
+	Options             *RequestOptions `json:"options,omitempty"`
+}
+
+// RequestOptions holds model options of the Ollama API.
+type RequestOptions struct {
+	NumPredict int `json:"num_predict,omitempty"`
 }
 
 type Message struct {
@@ -154,12 +168,18 @@ func BuildHoneypot(
 	}
 }
 
-func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
-	// Inject the dependencies. Redirects are refused so the key is never
-	// replayed to another URL, and every request is bounded in time.
-	config.client = resty.New().
+// newLLMClient returns the HTTP client for LLM hosts. Redirects are refused so
+// the key is never replayed to another URL, and every request is bounded in
+// time.
+func newLLMClient() *resty.Client {
+	return resty.New().
 		SetTimeout(LLMRequestTimeout).
 		SetRedirectPolicy(resty.NoRedirectPolicy())
+}
+
+func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
+	// Inject the dependencies.
+	config.client = newLLMClient()
 
 	config.OpenAIKey = resolveOpenAIKey(config.OpenAIKey)
 
@@ -402,11 +422,13 @@ func (llmHoneypot *LLMHoneypot) ollamaCaller(messages []Message) (string, error)
 // the caller can log it without exposing the gateway, and nothing about it can
 // reach the attacker even if a protocol handler ever echoed errors.
 func (llmHoneypot *LLMHoneypot) post(messages []Message, bearer bool) (*Response, error) {
-	requestJSON, err := json.Marshal(Request{
+	body := Request{
 		Model:    llmHoneypot.Model,
 		Messages: messages,
 		Stream:   false,
-	})
+	}
+	llmHoneypot.setLimits(&body)
+	requestJSON, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
@@ -454,6 +476,8 @@ func gatewayTransportError(err error) error {
 		return fmt.Errorf("%w: timeout", ErrLLMGateway)
 	case errors.Is(err, context.Canceled):
 		return fmt.Errorf("%w: canceled", ErrLLMGateway)
+	case errors.Is(err, resty.ErrResponseBodyTooLarge):
+		return fmt.Errorf("%w: response is too large", ErrLLMGateway)
 	case errors.As(err, &syntaxErr), errors.As(err, &typeErr), errors.Is(err, io.ErrUnexpectedEOF):
 		return fmt.Errorf("%w: invalid response body", ErrLLMGateway)
 	default:

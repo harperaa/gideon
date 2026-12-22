@@ -24,6 +24,21 @@ Les valeurs d'environnement non vides du runtime remplacent le YAML core. Les va
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | entier | Remplace `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | entier | Remplace `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | entier | Remplace `core.artifacts.queueSize` |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | chaîne | Répertoire des rapports de `gideon analyze` (par défaut `./reports`) ; remplace aussi `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_ENABLED` | booléen | Active l'[analyste de l'opérateur](../../operations/analyst) ; remplace `core.analyst.enabled` |
+| `GIDEON_ANALYST_PROVIDER` | chaîne | `local` ou `openai` ; remplace `core.analyst.provider` |
+| `GIDEON_ANALYST_HOST` | chaîne | URL complète de la requête au modèle ; remplace `core.analyst.host` |
+| `GIDEON_ANALYST_MODEL` | chaîne | Nom du modèle ; remplace `core.analyst.model` |
+| `GIDEON_ANALYST_API_KEY` | chaîne secrète | Clé du fournisseur `openai` de l'analyste |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | entier | Remplace `core.analyst.maxAnalysesPerMinute` |
+| `GIDEON_ANALYST_CHAT_ENABLED` | booléen | Active l'API de chat de l'opérateur ; remplace `core.analyst.chat.enabled` |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | chaîne | Adresse d'écoute du chat (par défaut `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | chaîne secrète | Jeton bearer exigé par l'API de chat de l'opérateur |
+| `GIDEON_ENRICHMENT_ENABLED` | booléen | Active l'[enrichissement IP](../../operations/ip-enrichment) ; remplace `core.enrichment.enabled` |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | chaîne | Remplace `core.enrichment.asnDatabase` |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | booléen | Remplace `core.enrichment.reverseDNS` |
+| `ABUSEIPDB_API_KEY` | chaîne secrète | Utilise AbuseIPDB pour l'enrichissement IP |
+| `GREYNOISE_API_KEY` | chaîne secrète | Utilise GreyNoise pour l'enrichissement IP |
 | `GIDEON_CLOUD_ENABLED` | booléen | Active la remontée Cloud facultative |
 | `GIDEON_CLOUD_URI` | chaîne | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | chaîne secrète | Identifiant Cloud |

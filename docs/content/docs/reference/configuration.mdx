@@ -35,6 +35,29 @@ All core settings are nested below `core`.
 | `artifacts.rateLimitRequests` | integer | `30` | Artifacts accepted from each source IP per window |
 | `artifacts.rateLimitWindowSeconds` | integer | `60` | Length of that window in seconds |
 | `artifacts.queueSize` | integer | `64` | Artifacts that may wait to be processed before more are dropped; at most `10000` |
+| `analyst.enabled` | boolean | `false` | Let a language model explain sessions and reports to the operator; see [operator analyst](../../operations/analyst) |
+| `analyst.provider` | string | `local` | `local` (Ollama) or `openai` (any OpenAI-compatible API) |
+| `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | Full request URL; required for `openai`. Empty with `local`: `http://127.0.0.1:11434` |
+| `analyst.model` | string | `${GIDEON_ANALYST_MODEL}` | Model name; required for `openai`. Empty with `local`: `llama3` |
+| `analyst.apiKey` | string | `${GIDEON_ANALYST_API_KEY}` | Provider key; required for `openai`. No other variable is expanded here |
+| `analyst.reportsDirectory` | string | empty | Report directory of [`gideon analyze`](../../operations/static-analysis); when empty, files are not explained |
+| `analyst.maxInteractions` | integer | `50` | Commands or requests after which a session is analyzed without waiting for its end |
+| `analyst.idleTimeoutSeconds` | integer | `300` | Time without input after which a session is analyzed |
+| `analyst.maxAnalysesPerMinute` | integer | `6` | Analyses started per minute |
+| `analyst.sourceCooldownSeconds` | integer | `300` | Time during which further sessions of the same source IP are skipped |
+| `analyst.queueSize` | integer | `64` | Sessions and reports that may wait before more are dropped |
+| `analyst.maxPromptBytes` | integer | `16384` | Captured content sent per analysis, from 1024 to 262144 |
+| `analyst.maxResponseTokens` | integer | `2048` | Length limit sent to the model |
+| `analyst.chat.enabled` | boolean | `false` | Start the [operator chat API](../../operations/analyst#operator-chat-api); requires a bearer token |
+| `analyst.chat.listenAddress` | string | `127.0.0.1:2114` | Chat listen address; must not overlap a service or another operator listener |
+| `analyst.chat.bearerToken` | string | `${GIDEON_ANALYST_TOKEN}` | Token every request must send; no other variable is expanded here |
+| `analyst.chat.requestsPerMinute` | integer | `10` | Questions accepted per minute |
+| `enrichment.enabled` | boolean | `false` | Look up source addresses passively; see [IP enrichment](../../operations/ip-enrichment) |
+| `enrichment.asnDatabase` | string | empty | Path of an ASN database in MaxMind DB format |
+| `enrichment.reverseDNS` | boolean | `false` | Look up the reverse DNS name of each address |
+| `enrichment.cacheTTLSeconds` | integer | `86400` | Time before an address is looked up again |
+| `enrichment.lookupsPerMinute` | integer | `30` | Addresses processed per minute |
+| `enrichment.queueSize` | integer | `256` | Addresses that may wait before more are skipped |
 | `mcp-deploy.enabled` | boolean | `false` | Enable the operator-only `gideon:deploy` MCP tool; requires `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | string | empty | Token every `gideon:deploy` call must send as `auth_token`; prefer an environment secret |
 

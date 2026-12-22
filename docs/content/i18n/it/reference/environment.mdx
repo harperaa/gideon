@@ -24,6 +24,21 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | intero | Sovrascrive `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | intero | Sovrascrive `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | intero | Sovrascrive `core.artifacts.queueSize` |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | stringa | Directory dei report di `gideon analyze` (predefinita `./reports`); sovrascrive anche `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_ENABLED` | booleano | Abilita l'[analista dell'operatore](../../operations/analyst); sovrascrive `core.analyst.enabled` |
+| `GIDEON_ANALYST_PROVIDER` | stringa | `local` o `openai`; sovrascrive `core.analyst.provider` |
+| `GIDEON_ANALYST_HOST` | stringa | URL completo della richiesta al modello; sovrascrive `core.analyst.host` |
+| `GIDEON_ANALYST_MODEL` | stringa | Nome del modello; sovrascrive `core.analyst.model` |
+| `GIDEON_ANALYST_API_KEY` | stringa segreta | Chiave per il provider `openai` dell'analista |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | intero | Sovrascrive `core.analyst.maxAnalysesPerMinute` |
+| `GIDEON_ANALYST_CHAT_ENABLED` | booleano | Abilita l'API di chat dell'operatore; sovrascrive `core.analyst.chat.enabled` |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | stringa | Indirizzo di ascolto della chat (predefinito `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | stringa segreta | Token bearer richiesto dall'API di chat dell'operatore |
+| `GIDEON_ENRICHMENT_ENABLED` | booleano | Abilita l'[arricchimento IP](../../operations/ip-enrichment); sovrascrive `core.enrichment.enabled` |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | stringa | Sovrascrive `core.enrichment.asnDatabase` |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | booleano | Sovrascrive `core.enrichment.reverseDNS` |
+| `ABUSEIPDB_API_KEY` | stringa segreta | Usa AbuseIPDB per l'arricchimento IP |
+| `GREYNOISE_API_KEY` | stringa segreta | Usa GreyNoise per l'arricchimento IP |
 | `GIDEON_CLOUD_ENABLED` | booleano | Abilita il reporting Cloud opzionale |
 | `GIDEON_CLOUD_URI` | stringa | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | stringa segreta | Credenziale Cloud |

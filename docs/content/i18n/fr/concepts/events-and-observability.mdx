@@ -9,6 +9,8 @@ Lorsque la commande correspondante définit une [`severity`](../../reference/con
 
 Lorsque la [capture d'artefacts](../../operations/artifact-capture) est activée, les fichiers envoyés et les payloads ajoutent des événements avec un objet `Artifact`, et les URL de téléchargement trouvées dans les commandes figurent dans `ArtifactURLs`. Sinon, ces deux champs sont omis.
 
+L'[analyste de l'opérateur](../../operations/analyst) et l'[enrichissement IP](../../operations/ip-enrichment), tous deux désactivés par défaut, ajoutent des événements distincts avec un objet `Analysis` ou `Enrichment`. Les autres événements restent inchangés.
+
 Prometheus est désactivé par défaut et n'ouvre aucun port de métriques tant que `core.prometheus.enabled` ne vaut pas `true` (ou `GIDEON_PROMETHEUS_ENABLED=true`). Une fois activé, il expose `gideon_events_total` ainsi que des compteurs par protocole tels que `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total` et `gideon_mcp_events_total` sur l'endpoint configuré (`:2112/metrics` dans la configuration du dépôt).
 
 RabbitMQ publie du JSON structuré dans la file `event` lorsqu'il est activé. Le [flux d'événements en direct](../../operations/live-events), facultatif, envoie le même JSON aux tableaux de bord en temps réel. La remontée Cloud est facultative ; lisez l'[intégration Cloud](../../operations/integrations) avant d'envoyer des données capturées hors de l'hôte.

@@ -35,6 +35,29 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `artifacts.rateLimitRequests` | 整数 | `30` | 期間ごとに各送信元 IP から受け付けるアーティファクト数 |
 | `artifacts.rateLimitWindowSeconds` | 整数 | `60` | その期間の長さ (秒) |
 | `artifacts.queueSize` | 整数 | `64` | 処理を待機できるアーティファクト数。超えた分は破棄する。最大 `10000` |
+| `analyst.enabled` | 真偽値 | `false` | 言語モデルがセッションとレポートをオペレーターに説明する。[オペレーターアナリスト](../../operations/analyst)を参照 |
+| `analyst.provider` | 文字列 | `local` | `local` (Ollama) または `openai` (OpenAI 互換の任意の API) |
+| `analyst.host` | 文字列 | `${GIDEON_ANALYST_HOST}` | 完全なリクエスト URL。`openai` では必須。`local` で空の場合は `http://127.0.0.1:11434` |
+| `analyst.model` | 文字列 | `${GIDEON_ANALYST_MODEL}` | モデル名。`openai` では必須。`local` で空の場合は `llama3` |
+| `analyst.apiKey` | 文字列 | `${GIDEON_ANALYST_API_KEY}` | プロバイダーのキー。`openai` では必須。ここでは他の変数は展開されない |
+| `analyst.reportsDirectory` | 文字列 | 空 | [`gideon analyze`](../../operations/static-analysis) のレポートディレクトリ。空の場合、ファイルは説明されない |
+| `analyst.maxInteractions` | 整数 | `50` | 終了を待たずにセッションを分析するコマンド数またはリクエスト数 |
+| `analyst.idleTimeoutSeconds` | 整数 | `300` | 入力がないままセッションを分析するまでの時間 (秒) |
+| `analyst.maxAnalysesPerMinute` | 整数 | `6` | 1 分あたりに開始する分析の数 |
+| `analyst.sourceCooldownSeconds` | 整数 | `300` | 同じ送信元 IP の以降のセッションをスキップする時間 (秒) |
+| `analyst.queueSize` | 整数 | `64` | 待機できるセッションとレポートの数。超えた分は破棄する |
+| `analyst.maxPromptBytes` | 整数 | `16384` | 分析ごとに送信する取得内容のバイト数。1024 から 262144 |
+| `analyst.maxResponseTokens` | 整数 | `2048` | モデルに送信する長さの上限 |
+| `analyst.chat.enabled` | 真偽値 | `false` | [オペレーター用チャット API](../../operations/analyst#operator-chat-api) を起動する。Bearer トークンが必要 |
+| `analyst.chat.listenAddress` | 文字列 | `127.0.0.1:2114` | チャットの待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
+| `analyst.chat.bearerToken` | 文字列 | `${GIDEON_ANALYST_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
+| `analyst.chat.requestsPerMinute` | 整数 | `10` | 1 分あたりに受け付ける質問の数 |
+| `enrichment.enabled` | 真偽値 | `false` | 送信元アドレスの情報を受動的に調べる。[IP エンリッチメント](../../operations/ip-enrichment)を参照 |
+| `enrichment.asnDatabase` | 文字列 | 空 | MaxMind DB 形式の ASN データベースのパス |
+| `enrichment.reverseDNS` | 真偽値 | `false` | 各アドレスの逆引き DNS 名を調べる |
+| `enrichment.cacheTTLSeconds` | 整数 | `86400` | アドレスを再度調べるまでの時間 (秒) |
+| `enrichment.lookupsPerMinute` | 整数 | `30` | 1 分あたりに処理するアドレスの数 |
+| `enrichment.queueSize` | 整数 | `256` | 待機できるアドレスの数。超えた分はスキップする |
 | `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `gideon:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
 | `mcp-deploy.auth-token` | 文字列 | 空 | すべての `gideon:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
 

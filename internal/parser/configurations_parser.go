@@ -28,6 +28,8 @@ type GideonCoreConfigurations struct {
 		GideonCloud GideonCloud `yaml:"gideon-cloud"`
 		MCPDeploy   MCPDeploy   `yaml:"mcp-deploy"`
 		Artifacts   Artifacts   `yaml:"artifacts"`
+		Analyst     Analyst     `yaml:"analyst"`
+		Enrichment  Enrichment  `yaml:"enrichment"`
 	}
 }
 
@@ -359,9 +361,19 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_MCP_DEPLOY_ENABLED, GIDEON_MCP_DEPLOY_AUTH_TOKEN,
 //	GIDEON_LIVE_EVENTS_ENABLED, GIDEON_LIVE_EVENTS_LISTEN_ADDRESS,
 //	GIDEON_LIVE_EVENTS_TOKEN,
-//	GIDEON_ARTIFACTS_* (see Artifacts.applyEnv)
+//	GIDEON_ARTIFACTS_* (see Artifacts.applyEnv),
+//	GIDEON_ANALYST_* and GIDEON_ANALYSIS_REPORTS_DIRECTORY (see
+//	Analyst.applyEnv),
+//	GIDEON_ENRICHMENT_*, ABUSEIPDB_API_KEY, GREYNOISE_API_KEY (see
+//	Enrichment.applyEnv)
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	if err := cfg.Core.Artifacts.applyEnv(); err != nil {
+		return err
+	}
+	if err := cfg.Core.Analyst.applyEnv(); err != nil {
+		return err
+	}
+	if err := cfg.Core.Enrichment.applyEnv(); err != nil {
 		return err
 	}
 	parse := func(name, value string) (bool, error) {

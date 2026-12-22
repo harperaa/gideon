@@ -35,6 +35,29 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `artifacts.rateLimitRequests` | integer | `30` | 시간 창마다 각 출발지 IP에서 받는 아티팩트 수 |
 | `artifacts.rateLimitWindowSeconds` | integer | `60` | 해당 시간 창의 길이(초) |
 | `artifacts.queueSize` | integer | `64` | 처리를 기다릴 수 있는 아티팩트 수. 초과분은 버려집니다. 최대 `10000` |
+| `analyst.enabled` | boolean | `false` | 언어 모델이 세션과 보고서를 운영자에게 설명합니다. [운영자 분석가](../../operations/analyst)를 참조하세요 |
+| `analyst.provider` | string | `local` | `local`(Ollama) 또는 `openai`(OpenAI 호환 API) |
+| `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | 전체 요청 URL. `openai`에 필수입니다. `local`에서 비어 있으면 `http://127.0.0.1:11434` |
+| `analyst.model` | string | `${GIDEON_ANALYST_MODEL}` | 모델 이름. `openai`에 필수입니다. `local`에서 비어 있으면 `llama3` |
+| `analyst.apiKey` | string | `${GIDEON_ANALYST_API_KEY}` | 공급자 키. `openai`에 필수입니다. 여기서는 다른 변수가 확장되지 않습니다 |
+| `analyst.reportsDirectory` | string | 비어 있음 | [`gideon analyze`](../../operations/static-analysis)의 보고서 디렉터리. 비어 있으면 파일을 설명하지 않습니다 |
+| `analyst.maxInteractions` | integer | `50` | 종료를 기다리지 않고 세션을 분석하는 명령 또는 요청 수 |
+| `analyst.idleTimeoutSeconds` | integer | `300` | 입력이 없을 때 세션을 분석하기까지의 시간(초) |
+| `analyst.maxAnalysesPerMinute` | integer | `6` | 분당 시작하는 분석 수 |
+| `analyst.sourceCooldownSeconds` | integer | `300` | 같은 출발지 IP의 다음 세션을 건너뛰는 시간(초) |
+| `analyst.queueSize` | integer | `64` | 대기할 수 있는 세션과 보고서 수. 초과분은 버려집니다 |
+| `analyst.maxPromptBytes` | integer | `16384` | 분석마다 보내는 캡처 내용의 바이트 수. 1024~262144 |
+| `analyst.maxResponseTokens` | integer | `2048` | 모델에 보내는 길이 제한 |
+| `analyst.chat.enabled` | boolean | `false` | [운영자 채팅 API](../../operations/analyst#operator-chat-api)를 시작합니다. Bearer 토큰이 필요합니다 |
+| `analyst.chat.listenAddress` | string | `127.0.0.1:2114` | 채팅 수신 주소. 서비스나 다른 운영자 리스너와 겹치면 안 됩니다 |
+| `analyst.chat.bearerToken` | string | `${GIDEON_ANALYST_TOKEN}` | 모든 요청이 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
+| `analyst.chat.requestsPerMinute` | integer | `10` | 분당 받는 질문 수 |
+| `enrichment.enabled` | boolean | `false` | 출발지 주소 정보를 수동적으로 조회합니다. [IP 보강](../../operations/ip-enrichment)을 참조하세요 |
+| `enrichment.asnDatabase` | string | 비어 있음 | MaxMind DB 형식의 ASN 데이터베이스 경로 |
+| `enrichment.reverseDNS` | boolean | `false` | 각 주소의 역방향 DNS 이름을 조회합니다 |
+| `enrichment.cacheTTLSeconds` | integer | `86400` | 주소를 다시 조회하기까지의 시간(초) |
+| `enrichment.lookupsPerMinute` | integer | `30` | 분당 처리하는 주소 수 |
+| `enrichment.queueSize` | integer | `256` | 대기할 수 있는 주소 수. 초과분은 건너뜁니다 |
 | `mcp-deploy.enabled` | boolean | `false` | 운영자 전용 MCP 도구 `gideon:deploy`를 활성화합니다. `mcp-deploy.auth-token`이 필요합니다 |
 | `mcp-deploy.auth-token` | string | 비어 있음 | 모든 `gideon:deploy` 호출이 `auth_token`으로 보내야 하는 토큰. 환경 변수 시크릿 사용을 권장합니다 |
 
