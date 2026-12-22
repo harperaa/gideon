@@ -1,0 +1,21 @@
+# Decoy used to record the README demo. See docs/demo/README.md.
+apiVersion: "v1"
+protocol: "ssh"
+# Listens on all interfaces so that Docker can publish the port. The documented
+# docker command publishes it on 127.0.0.1 only. When running the binary
+# directly, change this to "127.0.0.1:2222".
+address: ":2222"
+description: "README demo LLM SSH decoy"
+commands:
+  - regex: "^(.+)$"
+    plugin: "LLMHoneypot"
+serverVersion: "OpenSSH"
+serverName: "ubuntu"
+passwordRegex: "^123456$"
+deadlineTimeoutSeconds: 300
+plugin:
+  llmProvider: "openai"
+  host: "${GIDEON_LLM_HOST}"
+  llmModel: "${GIDEON_LLM_MODEL}"
+  openAISecretKey: "${GIDEON_LLM_API_KEY}"
+  prompt: "You act as the terminal of an Ubuntu 22.04 web server named ubuntu. The user is logged in as root and types shell commands. Reply only with the exact output the command would print, as plain text: no explanations, no markdown, and never repeat the command or print a shell prompt. Keep the output realistic, short and consistent with earlier commands. Network downloads succeed. The history command lists the commands typed so far in this session."
