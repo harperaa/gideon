@@ -314,7 +314,7 @@ func (p *Persona) resolveHosts() error {
 	if !strings.Contains(p.HostnamePattern, rolePlaceholder) {
 		return fmt.Errorf("hostnamePattern %q must contain %s", p.HostnamePattern, rolePlaceholder)
 	}
-	p.Hosts = make(map[string]string, len(p.HostRoles)+1)
+	p.Hosts = make(map[string]string)
 	for _, role := range append([]string{p.HostRole}, p.HostRoles...) {
 		if !rolePattern.MatchString(role) {
 			return fmt.Errorf("host role %q must be lowercase letters and digits", role)
