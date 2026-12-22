@@ -130,6 +130,25 @@ type Plugin struct {
 	RateLimitEnabled        bool   `yaml:"rateLimitEnabled" json:"rateLimitEnabled,omitempty"`
 	RateLimitRequests       int    `yaml:"rateLimitRequests" json:"rateLimitRequests,omitempty"`
 	RateLimitWindowSeconds  int    `yaml:"rateLimitWindowSeconds" json:"rateLimitWindowSeconds,omitempty"`
+
+	// The global limit counts the requests of all clients of the service, in
+	// addition to the per-IP limit above. It is off by default.
+	GlobalRateLimitEnabled       bool `yaml:"globalRateLimitEnabled" json:"globalRateLimitEnabled,omitempty"`
+	GlobalRateLimitRequests      int  `yaml:"globalRateLimitRequests" json:"globalRateLimitRequests,omitempty"`
+	GlobalRateLimitWindowSeconds int  `yaml:"globalRateLimitWindowSeconds" json:"globalRateLimitWindowSeconds,omitempty"`
+}
+
+// rateLimitProblems describes every enabled limit whose values are not
+// positive.
+func (p Plugin) rateLimitProblems() []string {
+	var problems []string
+	if p.RateLimitEnabled && (p.RateLimitRequests <= 0 || p.RateLimitWindowSeconds <= 0) {
+		problems = append(problems, "rateLimitRequests and rateLimitWindowSeconds must be > 0")
+	}
+	if p.GlobalRateLimitEnabled && (p.GlobalRateLimitRequests <= 0 || p.GlobalRateLimitWindowSeconds <= 0) {
+		problems = append(problems, "globalRateLimitRequests and globalRateLimitWindowSeconds must be > 0")
+	}
+	return problems
 }
 
 // GideonServiceConfiguration is the struct that contains the configurations of the honeypot service
@@ -545,15 +564,13 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Gideon
 			continue
 		}
 
-		if gideonServiceConfiguration.Plugin.RateLimitEnabled {
-			if gideonServiceConfiguration.Plugin.RateLimitRequests <= 0 ||
-				gideonServiceConfiguration.Plugin.RateLimitWindowSeconds <= 0 {
-				if strict {
-					return nil, nil, fmt.Errorf("in file %s: invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0", filePath)
-				}
-				issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0", Filename: servicesName})
-				continue
+		if problems := gideonServiceConfiguration.Plugin.rateLimitProblems(); len(problems) > 0 {
+			message := strings.Join(problems, "; ")
+			if strict {
+				return nil, nil, fmt.Errorf("in file %s: invalid rate limiting config: %s", filePath, message)
 			}
+			issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: " + message, Filename: servicesName})
+			continue
 		}
 
 		if err := gideonServiceConfiguration.CompileCommandRegex(); err != nil {
@@ -641,14 +658,13 @@ func parseServicesFromEnv(jsonStr string, strict bool) ([]GideonServiceConfigura
 			continue
 		}
 
-		if svc.Plugin.RateLimitEnabled {
-			if svc.Plugin.RateLimitRequests <= 0 || svc.Plugin.RateLimitWindowSeconds <= 0 {
-				if strict {
-					return nil, nil, fmt.Errorf("invalid rate limiting config in GIDEON_SERVICES_CONFIG[%d]: rateLimitRequests and rateLimitWindowSeconds must be > 0", i)
-				}
-				issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0", Filename: svc.Filename})
-				continue
+		if problems := svc.Plugin.rateLimitProblems(); len(problems) > 0 {
+			message := strings.Join(problems, "; ")
+			if strict {
+				return nil, nil, fmt.Errorf("invalid rate limiting config in GIDEON_SERVICES_CONFIG[%d]: %s", i, message)
 			}
+			issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: " + message, Filename: svc.Filename})
+			continue
 		}
 
 		if err := svc.CompileCommandRegex(); err != nil {

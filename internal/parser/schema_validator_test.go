@@ -759,6 +759,43 @@ func TestValidateConfigSchema_RawConfig(t *testing.T) {
 	})
 }
 
+func TestValidateConfigSchema_GlobalRateLimit(t *testing.T) {
+	ResetSchemaCache()
+	defer ResetSchemaCache()
+
+	for _, tt := range []struct {
+		name    string
+		plugin  map[string]any
+		wantErr bool
+	}{
+		{"enabled", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 100, "globalRateLimitWindowSeconds": 3600}, false},
+		{"disabled without values", map[string]any{"globalRateLimitEnabled": false}, false},
+		{"zero requests", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 0, "globalRateLimitWindowSeconds": 3600}, true},
+		{"negative window", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 100, "globalRateLimitWindowSeconds": -1}, true},
+		{"missing window", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 100}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			issues := ValidateConfigSchema(GideonServiceConfiguration{
+				Protocol: "ssh", Address: ":22",
+				RawConfig: map[string]any{
+					"apiVersion":    "v1",
+					"protocol":      "ssh",
+					"address":       ":22",
+					"serverVersion": "OpenSSH",
+					"passwordRegex": "^(.+)$",
+					"commands":      []any{map[string]any{"regex": "^ls$", "handler": "files"}},
+					"plugin":        tt.plugin,
+				},
+			})
+			if tt.wantErr {
+				assert.NotEmpty(t, issues)
+			} else {
+				assert.Empty(t, issues)
+			}
+		})
+	}
+}
+
 func TestStructToRawJSON_MarshalError(t *testing.T) {
 	value, err := structToRawJSON(func() {})
 	assert.Error(t, err)

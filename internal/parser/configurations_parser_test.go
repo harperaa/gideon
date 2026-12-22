@@ -852,6 +852,59 @@ func TestReadConfigurationsServicesFromEnvInvalidRateLimit(t *testing.T) {
 	assert.Contains(t, err.Error(), "invalid rate limiting config")
 }
 
+func TestReadConfigurationsServicesGlobalRateLimit(t *testing.T) {
+	const wantMessage = "globalRateLimitRequests and globalRateLimitWindowSeconds must be > 0"
+	for _, tt := range []struct {
+		name     string
+		requests int
+		window   int
+		valid    bool
+	}{
+		{"valid", 100, 3600, true},
+		{"zero requests", 0, 3600, false},
+		{"negative requests", -1, 3600, false},
+		{"zero window", 100, 0, false},
+		{"negative window", 100, -1, false},
+	} {
+		check := func(t *testing.T, parser *configurationsParser) {
+			services, err := parser.ReadConfigurationsServices()
+			lenient, issues, lenientErr := parser.ReadConfigurationsServicesForValidation()
+			assert.NoError(t, lenientErr)
+			if !tt.valid {
+				assert.ErrorContains(t, err, wantMessage)
+				assert.Empty(t, lenient)
+				if assert.Len(t, issues, 1) {
+					assert.Equal(t, LevelError, issues[0].Level)
+					assert.Equal(t, "invalid rate limiting config: "+wantMessage, issues[0].Message)
+				}
+				return
+			}
+			assert.NoError(t, err)
+			assert.Empty(t, issues)
+			if assert.Len(t, services, 1) {
+				assert.True(t, services[0].Plugin.GlobalRateLimitEnabled)
+				assert.Equal(t, tt.requests, services[0].Plugin.GlobalRateLimitRequests)
+				assert.Equal(t, tt.window, services[0].Plugin.GlobalRateLimitWindowSeconds)
+				assert.False(t, services[0].Plugin.RateLimitEnabled)
+			}
+		}
+
+		t.Run(tt.name+"/env", func(t *testing.T) {
+			t.Setenv("GIDEON_SERVICES_CONFIG", fmt.Sprintf(`[{"protocol":"ssh","address":":2222","plugin":{"globalRateLimitEnabled":true,"globalRateLimitRequests":%d,"globalRateLimitWindowSeconds":%d}}]`, tt.requests, tt.window))
+			check(t, Init("", ""))
+		})
+		t.Run(tt.name+"/file", func(t *testing.T) {
+			t.Setenv("GIDEON_SERVICES_CONFIG", "")
+			parser := Init("", "")
+			parser.gelAllFilesNameByDirNameDependency = mockReadDirWithFilename
+			parser.readFileBytesByFilePathDependency = func(string) ([]byte, error) {
+				return []byte(fmt.Sprintf("protocol: ssh\naddress: \":2222\"\nplugin:\n  globalRateLimitEnabled: true\n  globalRateLimitRequests: %d\n  globalRateLimitWindowSeconds: %d\n", tt.requests, tt.window)), nil
+			}
+			check(t, parser)
+		})
+	}
+}
+
 func TestReadConfigurationsServicesFileFallbackWhenEnvAbsent(t *testing.T) {
 	os.Unsetenv("GIDEON_SERVICES_CONFIG")
 

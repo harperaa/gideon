@@ -12,14 +12,12 @@ import (
 	"os"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/go-resty/resty/v2"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
-	"golang.org/x/time/rate"
 )
 
 const (
@@ -46,8 +44,6 @@ var ErrLLMGateway = errors.New("llm gateway request failed")
 // LLMRequestTimeout bounds one request to the LLM host, including connecting,
 // so a slow or hung gateway cannot hold an attacker session open indefinitely.
 var LLMRequestTimeout = 20 * time.Second
-var globalRateLimiters = make(map[string]*rate.Limiter)
-var globalRateLimiterMutex sync.RWMutex
 
 type LLMHoneypot struct {
 	Histories               []Message
@@ -65,6 +61,18 @@ type LLMHoneypot struct {
 	RateLimitEnabled        bool
 	RateLimitRequests       int
 	RateLimitWindowSeconds  int
+
+	// The global limit counts the requests of all clients of the service. It
+	// applies in addition to the per-IP limit above.
+	GlobalRateLimitEnabled       bool
+	GlobalRateLimitRequests      int
+	GlobalRateLimitWindowSeconds int
+
+	// ServiceID keeps the rate-limit state of each service separate.
+	ServiceID string
+
+	// limiter holds the rate-limit state; nil means the process-wide one.
+	limiter *llmRateLimiter
 	// ctx, when set, cancels the request to the LLM host with the session.
 	ctx context.Context
 	// maxTokens and jsonOutput are set only by ChatClient.
@@ -165,6 +173,11 @@ func BuildHoneypot(
 		RateLimitEnabled:        servConf.Plugin.RateLimitEnabled,
 		RateLimitRequests:       servConf.Plugin.RateLimitRequests,
 		RateLimitWindowSeconds:  servConf.Plugin.RateLimitWindowSeconds,
+
+		GlobalRateLimitEnabled:       servConf.Plugin.GlobalRateLimitEnabled,
+		GlobalRateLimitRequests:      servConf.Plugin.GlobalRateLimitRequests,
+		GlobalRateLimitWindowSeconds: servConf.Plugin.GlobalRateLimitWindowSeconds,
+		ServiceID:                    serviceID(servConf),
 	}
 }
 
@@ -485,41 +498,49 @@ func gatewayTransportError(err error) error {
 	}
 }
 
-// getRateLimiter returns a rate limiter for the given client IP and if it doesn't exist,
-// it creates a new one based on the honeypot configuration. It uses a double-checked locking pattern to minimize lock contention.
-func (llmHoneypot *LLMHoneypot) getRateLimiter(clientIP string) *rate.Limiter {
-	globalRateLimiterMutex.RLock()
-	limiter, exists := globalRateLimiters[clientIP]
-	globalRateLimiterMutex.RUnlock()
-
-	if exists {
-		return limiter
-	}
-
-	globalRateLimiterMutex.Lock()
-	defer globalRateLimiterMutex.Unlock()
-
-	if limiter, exists = globalRateLimiters[clientIP]; !exists {
-		limit := rate.Limit(float64(llmHoneypot.RateLimitRequests) / float64(llmHoneypot.RateLimitWindowSeconds))
-		limiter = rate.NewLimiter(limit, llmHoneypot.RateLimitRequests)
-		globalRateLimiters[clientIP] = limiter
-	}
-
-	return limiter
-}
-
-// checkRateLimit verifies if the client IP is within rate limits.
-// Returns an error if the rate limit is exceeded.
-func (llmHoneypot *LLMHoneypot) checkRateLimit(clientIP string) error {
+// perIPLimit returns the configured per-IP limit, or no limit when it is off or
+// invalid.
+func (llmHoneypot *LLMHoneypot) perIPLimit() requestLimit {
 	if !llmHoneypot.RateLimitEnabled {
-		return nil
+		return requestLimit{}
 	}
 
-	if llmHoneypot.RateLimitRequests <= 0 || llmHoneypot.RateLimitWindowSeconds <= 0 {
+	limit := requestLimit{requests: llmHoneypot.RateLimitRequests, windowSeconds: llmHoneypot.RateLimitWindowSeconds}
+	if !limit.enabled() {
 		log.WithFields(log.Fields{
 			"rateLimitRequests":      llmHoneypot.RateLimitRequests,
 			"rateLimitWindowSeconds": llmHoneypot.RateLimitWindowSeconds,
 		}).Warn("Invalid rate limiting config; disabling rate limit for this request")
+		return requestLimit{}
+	}
+
+	return limit
+}
+
+// globalLimit returns the configured global limit, or no limit when it is off
+// or invalid.
+func (llmHoneypot *LLMHoneypot) globalLimit() requestLimit {
+	if !llmHoneypot.GlobalRateLimitEnabled {
+		return requestLimit{}
+	}
+
+	limit := requestLimit{requests: llmHoneypot.GlobalRateLimitRequests, windowSeconds: llmHoneypot.GlobalRateLimitWindowSeconds}
+	if !limit.enabled() {
+		log.WithFields(log.Fields{
+			"globalRateLimitRequests":      llmHoneypot.GlobalRateLimitRequests,
+			"globalRateLimitWindowSeconds": llmHoneypot.GlobalRateLimitWindowSeconds,
+		}).Warn("Invalid global rate limiting config; disabling global rate limit for this request")
+		return requestLimit{}
+	}
+
+	return limit
+}
+
+// checkRateLimit verifies that the request is within the service's per-IP and
+// global limits. Returns an error naming the limit that is exceeded.
+func (llmHoneypot *LLMHoneypot) checkRateLimit(clientIP string) error {
+	perIP, global := llmHoneypot.perIPLimit(), llmHoneypot.globalLimit()
+	if !perIP.enabled() && !global.enabled() {
 		return nil
 	}
 
@@ -527,14 +548,12 @@ func (llmHoneypot *LLMHoneypot) checkRateLimit(clientIP string) error {
 		clientIP = "unknown"
 	}
 
-	limiter := llmHoneypot.getRateLimiter(clientIP)
-	isAllowed := limiter.Allow()
-
-	if !isAllowed {
-		return fmt.Errorf("rate limit exceeded for IP %s", clientIP)
+	limiter := llmHoneypot.limiter
+	if limiter == nil {
+		limiter = llmRateLimits
 	}
 
-	return nil
+	return limiter.allow(llmHoneypot.ServiceID, clientIP, perIP, global)
 }
 
 // ExecuteModel calls the LLM provider to execute the model with guardrails and rate limiting as configured
@@ -543,6 +562,7 @@ func (llmHoneypot *LLMHoneypot) ExecuteModel(command string, clientIP string) (s
 		log.WithFields(log.Fields{
 			"client_ip": clientIP,
 			"command":   command,
+			"reason":    err.Error(),
 		}).Warn("Rate limit exceeded")
 		return "System busy, please try again later", ErrRateLimited
 	}

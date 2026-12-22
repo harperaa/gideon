@@ -190,6 +190,9 @@ Las herramientas MCP requieren un `name` no vacío. Pueden incluir `description`
 | `rateLimitEnabled` | booleano | Habilita la limitación de solicitudes por cliente |
 | `rateLimitRequests` | entero | Debe ser mayor que cero cuando la limitación está habilitada |
 | `rateLimitWindowSeconds` | entero | Debe ser mayor que cero cuando la limitación está habilitada |
+| `globalRateLimitEnabled` | booleano | Habilita un límite para el conjunto de clientes del servicio, además del límite por cliente; deshabilitado por defecto |
+| `globalRateLimitRequests` | entero | Debe ser mayor que cero cuando el límite global está habilitado |
+| `globalRateLimitWindowSeconds` | entero | Debe ser mayor que cero cuando el límite global está habilitado |
 
 `LLMHoneypot` requiere el proveedor y el modelo de LLM. `MazeHoneypot` está restringido a HTTP.
 

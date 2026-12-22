@@ -190,6 +190,9 @@ MCP ツールには、空でない `name` が必須です。`description`、静�
 | `rateLimitEnabled` | 真偽値 | クライアントごとのリクエスト制限を有効にする |
 | `rateLimitRequests` | 整数 | 制限が有効な場合は、0 より大きくなければならない |
 | `rateLimitWindowSeconds` | 整数 | 制限が有効な場合は、0 より大きくなければならない |
+| `globalRateLimitEnabled` | 真偽値 | クライアントごとの制限に加えて、サービスの全クライアント合計の制限を有効にする。デフォルトは無効 |
+| `globalRateLimitRequests` | 整数 | 全体の制限が有効な場合は、0 より大きくなければならない |
+| `globalRateLimitWindowSeconds` | 整数 | 全体の制限が有効な場合は、0 より大きくなければならない |
 
 `LLMHoneypot` には LLM のプロバイダーとモデルが必要です。`MazeHoneypot` は HTTP に限定されます。
 

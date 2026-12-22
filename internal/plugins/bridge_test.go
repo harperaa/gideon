@@ -76,6 +76,10 @@ func TestConfigFromServiceConf(t *testing.T) {
 			RateLimitEnabled:        true,
 			RateLimitRequests:       10,
 			RateLimitWindowSeconds:  60,
+
+			GlobalRateLimitEnabled:       true,
+			GlobalRateLimitRequests:      100,
+			GlobalRateLimitWindowSeconds: 3600,
 		},
 	}
 
@@ -93,6 +97,9 @@ func TestConfigFromServiceConf(t *testing.T) {
 	assert.True(t, cfg.RateLimitEnabled)
 	assert.Equal(t, 10, cfg.RateLimitRequests)
 	assert.Equal(t, 60, cfg.RateLimitWindowSeconds)
+	assert.True(t, cfg.GlobalRateLimitEnabled)
+	assert.Equal(t, 100, cfg.GlobalRateLimitRequests)
+	assert.Equal(t, 3600, cfg.GlobalRateLimitWindowSeconds)
 	assert.Equal(t, "Apache/2.4.41", cfg.ServerVersion)
 	assert.Equal(t, "test-server", cfg.ServerName)
 }
@@ -105,4 +112,5 @@ func TestConfigFromServiceConf_Defaults(t *testing.T) {
 	assert.False(t, cfg.InputValidationEnabled)
 	assert.False(t, cfg.OutputValidationEnabled)
 	assert.False(t, cfg.RateLimitEnabled)
+	assert.False(t, cfg.GlobalRateLimitEnabled)
 }

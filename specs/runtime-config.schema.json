@@ -300,6 +300,44 @@
           }
         }
       }
+    },
+    {
+      "$comment": "Global rate limiting: if plugin.globalRateLimitEnabled is true, globalRateLimitRequests and globalRateLimitWindowSeconds must be > 0",
+      "if": {
+        "required": [
+          "plugin"
+        ],
+        "properties": {
+          "plugin": {
+            "required": [
+              "globalRateLimitEnabled"
+            ],
+            "properties": {
+              "globalRateLimitEnabled": {
+                "const": true
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "plugin": {
+            "required": [
+              "globalRateLimitRequests",
+              "globalRateLimitWindowSeconds"
+            ],
+            "properties": {
+              "globalRateLimitRequests": {
+                "minimum": 1
+              },
+              "globalRateLimitWindowSeconds": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "definitions": {
@@ -738,6 +776,15 @@
           "type": "integer"
         },
         "rateLimitWindowSeconds": {
+          "type": "integer"
+        },
+        "globalRateLimitEnabled": {
+          "type": "boolean"
+        },
+        "globalRateLimitRequests": {
+          "type": "integer"
+        },
+        "globalRateLimitWindowSeconds": {
           "type": "integer"
         }
       },
