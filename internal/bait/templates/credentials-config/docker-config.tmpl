@@ -1,0 +1,13 @@
+{
+	"auths": {
+		"registry.{{.Persona.Domain}}": {
+			"auth": "{{base64 (print (canary "docker-registry" "user") ":" (canary "docker-registry" "password"))}}"
+		},
+		"registry.{{.Persona.Domain}}:5000": {
+			"auth": "{{base64 (print admin.Username ":" (fakePassword "registry-mirror"))}}"
+		}
+	},
+	"HttpHeaders": {
+		"User-Agent": "Docker-Client/24.0.7 (linux)"
+	}
+}

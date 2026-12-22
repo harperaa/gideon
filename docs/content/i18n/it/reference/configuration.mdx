@@ -84,6 +84,8 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `persona.name` | stringa | vuoto | Organizzazione a cui tutti i decoy sembrano appartenere: una [persona aziendale](../../recipes/company-persona) integrata o personalizzata; vuoto significa nessuna |
 | `persona.directory` | stringa | vuoto | Directory con i tuoi file di persona, `<name>.yaml` |
 | `persona.overrides` | oggetto | vuoto | Sostituisce singoli valori della persona; stesso formato di un file di persona |
+| `bait.seed` | stringa | `${GIDEON_BAIT_SEED}` | Determina il contenuto dei [template esca](../../recipes/bait-templates); vuoto significa contenuto diverso a ogni avvio; qui non viene espansa nessun'altra variabile |
+| `bait.templatesDirectory` | stringa | vuoto | Directory con i tuoi template esca, `<name>.tmpl` |
 | `mcp-deploy.enabled` | booleano | `false` | Abilita il tool MCP `gideon:deploy` riservato agli operatori; richiede `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | stringa | vuoto | Token che ogni chiamata a `gideon:deploy` deve inviare come `auth_token`; preferisci un segreto fornito dall'ambiente |
 
@@ -143,6 +145,7 @@ I comandi usano `regex` per il matching dell'input e possono restituire un `hand
 | --- | --- | --- |
 | `regex` | stringa | Espressione regolare Go; obbligatoria per le voci di `commands` |
 | `handler` | stringa | Corpo della risposta statica |
+| `bait` | stringa | HTTP: nome di un [template esca](../../recipes/bait-templates) che fornisce il corpo della risposta, al posto di `handler` e `plugin` |
 | `plugin` | stringa | Nome di un plugin integrato o compilato |
 | `name` | stringa | Nome visualizzato opzionale |
 | `severity` | stringa | Opzionale: `low`, `medium` o `high`, in minuscolo; viene registrata su ogni evento generato dal comando |

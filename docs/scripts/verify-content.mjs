@@ -93,10 +93,12 @@ try {
     if (validationResult.status !== 0) failures.push(`documentation examples failed full validation:\n${validationResult.stdout}${validationResult.stderr}`);
 
     const helpChecks = [
-      { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'detonate', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
+      { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'bait', 'detonate', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
       { args: ['scaffold', '--help'], expected: ['--list', '--profile', '--out', '--force', '--persona', '--persona-dir'] },
       { args: ['scaffold', '--list'], expected: ['web-stack', 'database', 'devops', 'enterprise'] },
-      { args: ['run', '--help'], expected: ['--mem-limit-mib'] },
+      { args: ['bait', '--help'], expected: ['--list', '--render', '--seed', '--persona', '--persona-dir', '--templates-dir'] },
+      { args: ['bait', '--list'], expected: ['env', 'database-dump', 'passwords', 'ci-pipeline', 'auth-log'] },
+      { args: ['run', '--help'],expected: ['--mem-limit-mib'] },
       { args: ['analyze', '--help'], expected: ['--quarantine', '--reports', '--rules', '--once', '--interval', '--timeout', '--max-bytes'] },
       { args: ['detonate', '--help'], expected: ['--sha256', '--force'] },
       { args: ['plugin', 'install', '--help'], expected: ['--ref', '--token', '--force', '--no-build'] },

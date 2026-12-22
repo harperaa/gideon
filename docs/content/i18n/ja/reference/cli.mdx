@@ -16,6 +16,7 @@ description: Gideon の実行、検証、確認、拡張のためのコマンド
 | `gideon run` | `-m, --mem-limit-mib` (デフォルトは `100`、`-1` で無効化) | 設定されたすべてのサービスを検証、構築、起動し、SIGINT/SIGTERM を受け取るとグレースフルに停止する |
 | `gideon validate` | ローカルフラグなし | リスナーを開かずに、スキーマと手続き的なルールを解析する。警告があっても終了ステータスは変わらない |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | [デコイプロファイル](../../recipes/decoy-profiles)を一覧表示するか、1 つをディレクトリに書き出す。`--force` を指定しない限り既存ファイルは保持される。`--persona` は[企業ペルソナ](../../recipes/company-persona)をファイルに適用する |
+| `gideon bait` | `--list`, `--render`, `--seed`, `--persona`, `--persona-dir`, `--templates-dir` | [ベイトテンプレート](../../recipes/bait-templates)を一覧表示するか、1 つから生成されるファイルを出力する。ファイルは書き込まない |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | 隔離された各アーティファクトの[静的解析](../../operations/static-analysis)レポートを、ネットワークにアクセスせずに書き出す。`--once` を指定しない限り動作し続ける |
 | `gideon detonate` | `--sha256`, `--force` | 隔離されたアーティファクトを利用者が用意したサンドボックスで実行し、[動的解析](../../operations/dynamic-analysis)レポートを書き出す。`--sha256` を指定しない場合は、オペレーター用 API と自動モードを提供する。既定では無効 |
 | `gideon version` | ローカルフラグなし | バージョン、コミット、ビルド日、Go のバージョン、OS/アーキテクチャを表示する |

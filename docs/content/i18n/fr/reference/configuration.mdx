@@ -84,6 +84,8 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `persona.name` | chaîne | vide | Organisation à laquelle tous les leurres semblent appartenir : un [persona d'entreprise](../../recipes/company-persona) intégré ou le vôtre ; vide signifie aucun |
 | `persona.directory` | chaîne | vide | Répertoire de vos propres fichiers de persona, `<name>.yaml` |
 | `persona.overrides` | objet | vide | Remplace certaines valeurs du persona ; même format qu'un fichier de persona |
+| `bait.seed` | chaîne | `${GIDEON_BAIT_SEED}` | Détermine le contenu des [modèles d'appâts](../../recipes/bait-templates) ; vide signifie un contenu différent à chaque démarrage ; aucune autre variable n'est développée ici |
+| `bait.templatesDirectory` | chaîne | vide | Répertoire de vos propres modèles d'appâts, `<name>.tmpl` |
 | `mcp-deploy.enabled` | booléen | `false` | Active l'outil MCP `gideon:deploy` réservé aux opérateurs ; requiert `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | chaîne | vide | Jeton que chaque appel à `gideon:deploy` doit envoyer comme `auth_token` ; préférez un secret fourni par l'environnement |
 
@@ -143,6 +145,7 @@ Les commandes utilisent `regex` pour faire correspondre l'entrée et peuvent ren
 | --- | --- | --- |
 | `regex` | chaîne | Expression régulière Go ; obligatoire pour les entrées de `commands` |
 | `handler` | chaîne | Corps de réponse statique |
+| `bait` | chaîne | HTTP : nom d'un [modèle d'appât](../../recipes/bait-templates) qui fournit le corps de réponse, à la place de `handler` et `plugin` |
 | `plugin` | chaîne | Nom d'un plugin intégré ou compilé |
 | `name` | chaîne | Nom d'affichage facultatif |
 | `severity` | chaîne | Facultatif : `low`, `medium` ou `high`, en minuscules ; enregistré sur chaque événement correspondant à la commande |

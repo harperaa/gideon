@@ -84,6 +84,8 @@ All core settings are nested below `core`.
 | `persona.name` | string | empty | Organization that all decoys pretend to belong to: a built-in or your own [company persona](../../recipes/company-persona); empty means none |
 | `persona.directory` | string | empty | Directory with your own persona files, `<name>.yaml` |
 | `persona.overrides` | object | empty | Replaces single values of the persona; same format as a persona file |
+| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Selects the content of [bait templates](../../recipes/bait-templates); empty means different content with every start; no other variable is expanded here |
+| `bait.templatesDirectory` | string | empty | Directory with your own bait templates, `<name>.tmpl` |
 | `mcp-deploy.enabled` | boolean | `false` | Enable the operator-only `gideon:deploy` MCP tool; requires `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | string | empty | Token every `gideon:deploy` call must send as `auth_token`; prefer an environment secret |
 
@@ -143,6 +145,7 @@ Commands use `regex` to match input and may return a static `handler` or invoke 
 | --- | --- | --- |
 | `regex` | string | Go regular expression; required for entries in `commands` |
 | `handler` | string | Static response body |
+| `bait` | string | HTTP: name of a [bait template](../../recipes/bait-templates) that gives the response body, instead of `handler` and `plugin` |
 | `plugin` | string | Built-in or compiled plugin name |
 | `name` | string | Optional display name |
 | `severity` | string | Optional: `low`, `medium`, or `high`, lowercase; recorded on each event the command matches |

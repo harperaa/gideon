@@ -35,10 +35,12 @@ func runValidate(corePath, servicesPath string) error {
 
 	p := parser.Init(corePath, servicesPath)
 
-	// The core configuration comes first because it selects the persona.
+	// The core configuration comes first because it selects the persona and
+	// provides the bait templates.
 	coreConf, coreErr := p.ReadConfigurationsCore()
 	if coreErr == nil {
 		p.UsePersona(coreConf.Core.Persona.Resolved)
+		p.UseBait(coreConf.Core.Bait.Engine)
 	}
 
 	services, parseIssues, err := p.ReadConfigurationsServicesForValidation()

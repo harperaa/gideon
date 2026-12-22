@@ -1,0 +1,55 @@
+-- MySQL dump 10.13  Distrib {{or .Persona.Versions.MySQL "8.0.39"}}, for Linux (x86_64)
+--
+-- Host: {{host "db"}}    Database: {{slug}}_prod
+-- ------------------------------------------------------
+
+/*!40101 SET NAMES utf8mb4 */;
+
+--
+-- Table structure for table `users`
+--
+
+DROP TABLE IF EXISTS `users`;
+CREATE TABLE `users` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `username` varchar(64) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `full_name` varchar(255) NOT NULL,
+  `password_hash` char(60) NOT NULL,
+  `role` varchar(16) NOT NULL DEFAULT 'staff',
+  `last_login` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+LOCK TABLES `users` WRITE;
+INSERT INTO `users` VALUES
+{{- range $i, $user := people 14}}{{if $i}},{{end}}
+({{add $i 1}},{{sqlString $user.Username}},{{sqlString $user.Email}},{{sqlString $user.Name}},'{{fakePasswordHash (print "user/" $user.Username)}}','{{if $i}}{{pick (print "role/" $i) "staff" "staff" "manager" "readonly"}}{{else}}admin{{end}}','{{date "2006-01-02 15:04" -1 (number (print "login/" $i) 0 700)}}:{{printf "%02d" (number (print "login-second/" $i) 0 59)}}')
+{{- end}};
+UNLOCK TABLES;
+
+--
+-- Table structure for table `customers`
+--
+
+DROP TABLE IF EXISTS `customers`;
+CREATE TABLE `customers` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `phone` varchar(32) DEFAULT NULL,
+  `city` varchar(128) DEFAULT NULL,
+  `balance` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+LOCK TABLES `customers` WRITE;
+INSERT INTO `customers` VALUES
+{{- range $i, $customer := contacts 60}}{{if $i}},{{end}}
+({{add $i 1001}},{{sqlString $customer.Name}},{{sqlString $customer.Email}},'{{$customer.Phone}}','{{$customer.City}}',{{number (print "balance/" $i) 0 4800}}.{{printf "%02d" (number (print "cents/" $i) 0 99)}},'{{date "2006-01-02 15:04" (add -720 $i) (number (print "created/" $i) 0 1000)}}:{{printf "%02d" (number (print "created-second/" $i) 0 59)}}')
+{{- end}};
+UNLOCK TABLES;
+
+-- Dump completed on {{date "2006-01-02 15:04:05" 0}}

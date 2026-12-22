@@ -270,6 +270,9 @@ func (s *session) cmdRetr(arg string) {
 		return
 	} else {
 		reader = newContentReader(n, offset)
+		for key, value := range n.bait.Metadata() {
+			s.note(key, value)
+		}
 	}
 
 	var sent int64

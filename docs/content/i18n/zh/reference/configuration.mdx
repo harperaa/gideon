@@ -84,6 +84,8 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `persona.name` | 字符串 | 空 | 所有诱饵看似所属的组织：内置或自定义的[公司角色](../../recipes/company-persona)；为空表示不使用 |
 | `persona.directory` | 字符串 | 空 | 存放自定义角色文件 `<name>.yaml` 的目录 |
 | `persona.overrides` | 对象 | 空 | 替换角色中的单个值；格式与角色文件相同 |
+| `bait.seed` | 字符串 | `${GIDEON_BAIT_SEED}` | 决定[诱饵文件模板](../../recipes/bait-templates)的内容；为空表示每次启动内容都不同；此处不展开其他变量 |
+| `bait.templatesDirectory` | 字符串 | 空 | 存放自定义诱饵文件模板 `<name>.tmpl` 的目录 |
 | `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `gideon:deploy`；需要 `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `gideon:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 
@@ -143,6 +145,7 @@ tools:
 | --- | --- | --- |
 | `regex` | 字符串 | Go 正则表达式；`commands` 中的条目必填 |
 | `handler` | 字符串 | 静态响应体 |
+| `bait` | 字符串 | HTTP：提供响应体的[诱饵文件模板](../../recipes/bait-templates)名称，用于代替 `handler` 和 `plugin` |
 | `plugin` | 字符串 | 内置插件或已编译插件的名称 |
 | `name` | 字符串 | 可选的显示名称 |
 | `severity` | 字符串 | 可选：`low`、`medium` 或 `high`，须为小写；会记录在该命令匹配的每个事件上 |

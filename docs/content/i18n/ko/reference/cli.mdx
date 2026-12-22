@@ -16,6 +16,7 @@ description: Gideon을 실행, 검증, 점검, 확장하기 위한 명령과 플
 | `gideon run` | `-m, --mem-limit-mib` (기본값 `100`, `-1`은 비활성화) | 설정된 모든 서비스를 검증, 빌드, 시작하고 SIGINT/SIGTERM을 받으면 정상적으로 종료합니다 |
 | `gideon validate` | 로컬 플래그 없음 | 리스너를 열지 않고 스키마와 절차적 규칙을 파싱합니다. 경고는 종료 상태를 바꾸지 않습니다 |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | [디코이 프로필](../../recipes/decoy-profiles)을 나열하거나 하나를 디렉터리에 씁니다. `--force`를 지정하지 않으면 기존 파일은 유지됩니다. `--persona`는 [회사 페르소나](../../recipes/company-persona)를 파일에 적용합니다 |
+| `gideon bait` | `--list`, `--render`, `--seed`, `--persona`, `--persona-dir`, `--templates-dir` | [미끼 템플릿](../../recipes/bait-templates)을 나열하거나 하나가 생성하는 파일을 출력합니다. 파일은 쓰지 않습니다 |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | 격리된 각 아티팩트의 [정적 분석](../../operations/static-analysis) 보고서를 네트워크 접근 없이 작성합니다. `--once`를 지정하지 않으면 계속 실행됩니다 |
 | `gideon detonate` | `--sha256`, `--force` | 격리된 아티팩트를 직접 제공한 샌드박스에서 실행하고 [동적 분석](../../operations/dynamic-analysis) 보고서를 작성합니다. `--sha256`을 지정하지 않으면 운영자 API와 자동 모드를 제공합니다. 기본적으로 비활성화되어 있습니다 |
 | `gideon version` | 로컬 플래그 없음 | 버전, 커밋, 빌드 날짜, Go 버전, OS/아키텍처를 출력합니다 |

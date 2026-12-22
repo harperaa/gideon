@@ -84,6 +84,8 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `persona.name` | string | 비어 있음 | 모든 디코이가 속한 것처럼 보이는 조직. 기본 제공 또는 직접 만든 [회사 페르소나](../../recipes/company-persona)를 지정합니다. 비어 있으면 사용하지 않습니다 |
 | `persona.directory` | string | 비어 있음 | 직접 만든 페르소나 파일 `<name>.yaml`이 있는 디렉터리 |
 | `persona.overrides` | object | 비어 있음 | 페르소나의 개별 값을 바꿉니다. 형식은 페르소나 파일과 같습니다 |
+| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | [미끼 템플릿](../../recipes/bait-templates)의 내용을 결정합니다. 비어 있으면 시작할 때마다 내용이 달라집니다. 여기서는 다른 변수가 확장되지 않습니다 |
+| `bait.templatesDirectory` | string | 비어 있음 | 직접 만든 미끼 템플릿 `<name>.tmpl`이 있는 디렉터리 |
 | `mcp-deploy.enabled` | boolean | `false` | 운영자 전용 MCP 도구 `gideon:deploy`를 활성화합니다. `mcp-deploy.auth-token`이 필요합니다 |
 | `mcp-deploy.auth-token` | string | 비어 있음 | 모든 `gideon:deploy` 호출이 `auth_token`으로 보내야 하는 토큰. 환경 변수 시크릿 사용을 권장합니다 |
 
@@ -143,6 +145,7 @@ tools:
 | --- | --- | --- |
 | `regex` | string | Go 정규식. `commands`의 항목에는 필수입니다 |
 | `handler` | string | 정적 응답 본문 |
+| `bait` | string | HTTP: `handler`와 `plugin` 대신 응답 본문을 제공하는 [미끼 템플릿](../../recipes/bait-templates)의 이름 |
 | `plugin` | string | 내장 또는 컴파일된 plugin 이름 |
 | `name` | string | 선택적 표시 이름 |
 | `severity` | string | 선택 사항. `low`, `medium`, `high` 중 하나를 소문자로 지정합니다. 명령이 매칭한 모든 이벤트에 기록됩니다 |

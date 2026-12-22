@@ -1,0 +1,19 @@
+{{$host := .Persona.Hostname}}{{$users := people 6 -}}
+{{range $i := seq 48 -}}
+{{$time := date "Jan _2 15:04" -1 (add (add $i $i) (number (print "minute/" $i) 0 1)) -}}
+{{$time = printf "%s:%02d" $time (number (print "second/" $i) 0 59) -}}
+{{$pid := number (print "pid/" $i) 11000 48000 -}}
+{{$port := number (print "port/" $i) 32768 60999 -}}
+{{$kind := pick (print "kind/" $i) "invalid" "invalid" "failed" "accepted" "sudo" -}}
+{{$user := index $users (number (print "user/" $i) 0 5) -}}
+{{if eq $kind "invalid" -}}
+{{$time}} {{$host}} sshd[{{$pid}}]: Failed password for invalid user {{pick (print "guess/" $i) "admin" "test" "oracle" "postgres" "ubuntu" "guest"}} from {{docIP (print "source/" $i)}} port {{$port}} ssh2
+{{else if eq $kind "failed" -}}
+{{$time}} {{$host}} sshd[{{$pid}}]: Failed password for root from {{docIP (print "source/" $i)}} port {{$port}} ssh2
+{{else if eq $kind "accepted" -}}
+{{$time}} {{$host}} sshd[{{$pid}}]: Accepted publickey for {{$user.Username}} from {{docIP (print "office/" $user.Username)}} port {{$port}} ssh2
+{{$time}} {{$host}} sshd[{{$pid}}]: pam_unix(sshd:session): session opened for user {{$user.Username}} by (uid=0)
+{{else -}}
+{{$time}} {{$host}} sudo: {{$user.Username}} : TTY=pts/0 ; PWD=/home/{{$user.Username}} ; USER=root ; COMMAND={{pick (print "command/" $i) "/usr/bin/systemctl restart nginx" "/usr/bin/tail -n 200 /var/log/syslog" "/opt/backup/run.sh" "/usr/bin/apt-get update"}}
+{{end -}}
+{{end -}}

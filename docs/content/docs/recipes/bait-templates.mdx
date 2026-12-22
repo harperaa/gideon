@@ -1,0 +1,152 @@
+---
+title: Bait Templates
+description: Fill decoy files and HTTP responses with realistic, always fake content.
+---
+
+A bait template gives the content of a file that attackers look for, such as a `.env` file, a database dump, or a password list. Set `bait` on an FTP file or an HTTP command instead of writing the content yourself.
+
+Nothing changes until a service uses `bait`. An unknown template stops the start and is reported by `gideon validate`.
+
+## Use A Template
+
+```yaml
+apiVersion: "v1"
+protocol: "http"
+address: ":8080"
+commands:
+  - regex: "^/\\.env$"
+    bait: "env"
+    statusCode: 200
+    severity: "high"
+fallbackCommand:
+  handler: "Not Found"
+  statusCode: 404
+```
+
+The rendered file is the response body. It gets a matching `Content-Type`, unless `headers` contains one.
+
+```yaml
+apiVersion: "v1"
+protocol: "ftp"
+address: ":2121"
+passwordRegex: "^(admin|backup)$"
+ftp:
+  files:
+    - path: "/backups/shop.sql"
+      bait: "database-dump"
+      modified: "2026-03-12"
+    - path: "/it/passwords.txt"
+      bait: "passwords"
+```
+
+`LIST`, `MLSD`, and `SIZE` report the size of the rendered file.
+
+`bait` replaces `handler` and `plugin` of an HTTP command, and `content` and `size` of an FTP file. Other protocols, and services started by the `gideon:deploy` tool, refuse it.
+
+## Built-in Templates
+
+| Category | Templates |
+| --- | --- |
+| `credentials-config` | `env`, `wp-config`, `aws-credentials`, `kubeconfig`, `ssh-private-key`, `docker-config` |
+| `databases` | `database-dump`, `customers-csv` |
+| `documents` | `passwords`, `salaries-csv`, `finance-report`, `employee-directory` |
+| `source-devops` | `git-config`, `ci-pipeline`, `dockerfile`, `deploy-script` |
+| `logs-backups` | `auth-log`, `access-log`, `backup-manifest` |
+
+List them with a description, or look at one before you use it:
+
+```bash
+gideon bait --list
+gideon bait --render database-dump --persona healthcare --seed preview
+```
+
+The command only prints. It takes its settings from the flags, not from the core configuration.
+
+Names, hosts, and domains come from the [company persona](../../recipes/company-persona). Without one, the files belong to "Example Company" with the domain `example.com`.
+
+## Seed
+
+```yaml
+core:
+  bait:
+    seed: "${GIDEON_BAIT_SEED}"
+```
+
+The same seed, persona, and templates always give the same files. A value that appears in several files, such as the database password, is the same in all of them.
+
+Without a seed, Gideon picks a random one at each start and logs a warning, because an attacker who returns would notice that the files changed. Use a random value of your own and keep it private: with the seed, anyone can calculate your bait files.
+
+Dates in the files do not depend on the current time, for the same reason.
+
+## Fake By Construction
+
+No generated secret can be a real one. Each contains a marker that the real format does not allow, or that identifies it as an example:
+
+| Value | Marker |
+| --- | --- |
+| AWS access key ID | Ends in `0EXAMPLE`. Real IDs never contain the digit 0 |
+| AWS secret access key | Ends in `EXAMPLEKEY` |
+| GitHub token | Ends in `EXAMPLE`, where a real token has a checksum that cannot look like this |
+| Other tokens, password hashes, JWTs | End in `EXAMPLE` |
+| Passwords and service users | End in `-example` |
+| Private keys and certificates | The decoded data contains `EXAMPLE NOT A KEY` where a length belongs, so no program can load it |
+
+IP addresses are from the ranges reserved for documentation, and phone numbers from the range reserved for fiction. Customers are invented and use `example.com`, `example.net`, or `example.org`.
+
+A careful attacker can recognize the markers. That is the price for never publishing something that works.
+
+## Write Your Own Templates
+
+Set `core.bait.templatesDirectory`, or `GIDEON_BAIT_TEMPLATES_DIRECTORY`, and put files named `<name>.tmpl` in it. Then use `<name>` as `bait`. Names consist of lowercase letters, digits, dots, hyphens, and underscores, and cannot be the name of a built-in template. The extension before `.tmpl` decides the content type: `staff.csv.tmpl` is the template `staff.csv` and is served as CSV.
+
+```text
+# {{.Persona.Company}} VPN accounts
+{{range people 5 -}}
+{{.Username}},{{.Email}},{{fakePassword "vpn" .Username}}
+{{end -}}
+```
+
+The format is that of the Go package [text/template](https://pkg.go.dev/text/template), with the [persona variables](../../recipes/company-persona#variables) and these functions. Gideon only reads the directory, and renders every file in it at the start, so that a mistake is reported right away.
+
+| Function | Result |
+| --- | --- |
+| `fakePassword`, `fakePasswordHash`, `fakeToken`, `fakeJWT` | Fake secrets |
+| `fakeAWSKey`, `fakeAWSSecret`, `fakeGitHubToken` | Fake credentials in the format of the provider |
+| `fakePrivateKey "OPENSSH" "label"`, `fakeCertificate` | PEM text that cannot be loaded; the kind is `OPENSSH` or `RSA` |
+| `canary "id"`, `canary "id" "user"`, `canary "id" "password"` | A token, user, or password for a [canary](#canaries) |
+| `admin`, `people 5` | The first employee, or a list; fields `.Name`, `.Username`, `.Email`, `.Department` |
+| `contacts 5` | Invented customers; fields `.Name`, `.Email`, `.Phone`, `.City` |
+| `departments`, `host "db"`, `slug` | Departments, the name of a host, and the first part of the domain |
+| `number "label" 1 100`, `money "label" 1000 90000` | A number in a range; `money` adds thousands separators |
+| `hex "label" 40`, `docIP "label"`, `phone "label"` | Hexadecimal digits, a documentation IP address, a fictional phone number |
+| `pick "label" "a" "b"` | One of the items |
+| `date "2006-01-02" -30`, `date "15:04" -30 90` | A date in Go format, moved by days and optionally minutes |
+| `seq 10`, `add 1 2` | The numbers from 0 to 9, and a sum |
+| `base64`, `csv`, `sqlString`, `html`, `words` | Encoded, quoted, or split text |
+
+The label selects the value: the same function with the same label gives the same value in every file. Fake secrets take any number of labels.
+
+Do not write real secrets or names of real people into a template. Everything in it is given to attackers.
+
+### Limits
+
+Templates are trusted configuration, but their functions are restricted anyway. They cannot read files or environment variables, use the network, or run programs. A template and its result can have at most 256 KiB, and a rendering ends with an error after 100,000 steps, so a loop without an end stops the start instead of hanging it.
+
+Templates are rendered while the configuration is loaded. Requests, uploads, and other input from clients are never used as a template, and never reach one.
+
+## Canaries
+
+`canary` marks credentials whose later use would be worth an alert. In this version it writes placeholders with the markers above, and nothing watches them.
+
+Code that embeds Gideon can supply values through the `CanaryResolver` interface of `internal/bait`. The IDs of supplied values then appear in the events.
+
+## Events
+
+Events of clients that read a bait file have these fields in `Metadata`:
+
+| Field | Meaning |
+| --- | --- |
+| `bait_template` | Name of the template |
+| `canary_id` | IDs of the canaries in the file, separated by commas. Absent for placeholders |
+
+This applies to the `RETR` command of FTP and to HTTP requests. Listings do not count as reading.

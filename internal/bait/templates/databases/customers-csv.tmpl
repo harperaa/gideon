@@ -1,0 +1,4 @@
+customer_id,name,email,phone,city,plan,monthly_value,customer_since
+{{range $i, $customer := contacts 90 -}}
+{{add $i 1001}},{{csv $customer.Name}},{{csv $customer.Email}},{{$customer.Phone}},{{csv $customer.City}},{{pick (print "plan/" $i) "basic" "standard" "standard" "premium"}},{{number (print "value/" $i) 19 890}}.00,{{date "2006-01-02" (add -900 (number (print "since/" $i) 0 860))}}
+{{end -}}

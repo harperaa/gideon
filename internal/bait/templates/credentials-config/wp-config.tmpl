@@ -1,0 +1,43 @@
+<?php
+/**
+ * The base configuration for WordPress
+ *
+ * Last change: {{date "2006-01-02" -210}} by {{admin.Username}}, moved the database to {{host "db"}}
+ *
+ * @package WordPress
+ */
+
+// ** Database settings ** //
+define( 'DB_NAME', '{{slug}}_wp' );
+define( 'DB_USER', 'wp_{{slug}}' );
+define( 'DB_PASSWORD', '{{fakePassword "wordpress-db"}}' );
+define( 'DB_HOST', '{{host "db"}}.{{.Persona.Domain}}' );
+define( 'DB_CHARSET', 'utf8mb4' );
+define( 'DB_COLLATE', '' );
+
+/**#@+
+ * Authentication unique keys and salts.
+ */
+{{range $name := words "AUTH_KEY SECURE_AUTH_KEY LOGGED_IN_KEY NONCE_KEY AUTH_SALT SECURE_AUTH_SALT LOGGED_IN_SALT NONCE_SALT" -}}
+define( '{{$name}}', '{{fakeToken (print $name "/1")}}{{fakeToken (print $name "/2")}}' );
+{{end -}}
+/**#@-*/
+
+$table_prefix = 'wp_';
+
+define( 'WP_DEBUG', false );
+define( 'WP_HOME', 'https://www.{{.Persona.Domain}}' );
+define( 'WP_SITEURL', 'https://www.{{.Persona.Domain}}' );
+
+// Plugin updates over FTP
+define( 'FTP_HOST', '{{host "files"}}.{{.Persona.Domain}}' );
+define( 'FTP_USER', '{{canary "wordpress-ftp" "user"}}' );
+define( 'FTP_PASS', '{{canary "wordpress-ftp" "password"}}' );
+
+/* That's all, stop editing! Happy publishing. */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+
+require_once ABSPATH . 'wp-settings.php';

@@ -1,0 +1,4 @@
+{{range $i := seq 60 -}}
+{{$path := pick (print "path/" $i) "/" "/" "/login" "/api/v2/orders" "/assets/app.js" "/assets/app.css" "/admin" "/backup/" "/favicon.ico" -}}
+{{docIP (print "visitor/" (number (print "visitor/" $i) 0 11))}} - - [{{date "02/Jan/2006:15:04" 0 $i}}:{{printf "%02d" (number (print "second/" $i) 0 59)}} +0000] "GET {{$path}} HTTP/1.1" {{if eq $path "/admin"}}302 154{{else if eq $path "/backup/"}}403 146{{else}}200 {{number (print "size/" $i) 410 58000}}{{end}} "-" "{{pick (print "agent/" $i) "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36" "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0" "curl/8.5.0"}}"
+{{end -}}

@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/harperaa/gideon/v3/internal/bait"
 )
 
 // FTP holds the settings that only FTP services use. A numeric field that is
@@ -45,6 +47,11 @@ type FTPFile struct {
 	// Modified is an RFC 3339 time or a date such as "2026-03-14".
 	Modified string `yaml:"modified,omitempty" json:"modified,omitempty"`
 	Content  string `yaml:"content,omitempty" json:"content,omitempty"`
+	// Bait is the name of the bait template that gives the content, instead of
+	// Content and Size.
+	Bait string `yaml:"bait,omitempty" json:"bait,omitempty"`
+	// BaitFile is the rendered template, set by ApplyBait.
+	BaitFile *bait.File `yaml:"-" json:"-"`
 }
 
 // Bounds of a configured passive port range.

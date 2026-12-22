@@ -1,0 +1,4 @@
+employee_id,name,email,department,annual_salary_usd,bonus_percent,last_review,next_review
+{{range $i, $person := people 32 -}}
+E{{printf "%04d" (add $i 1)}},{{csv $person.Name}},{{csv $person.Email}},{{csv $person.Department}},{{number (print "salary/" $i) 420 1650}}00,{{number (print "bonus/" $i) 0 15}},{{date "2006-01-02" (add -330 $i)}},{{date "2006-01-02" (add 35 $i)}}
+{{end -}}

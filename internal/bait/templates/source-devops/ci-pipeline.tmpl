@@ -1,0 +1,43 @@
+stages:
+  - test
+  - build
+  - deploy
+
+variables:
+  REGISTRY: registry.{{.Persona.Domain}}
+  IMAGE: registry.{{.Persona.Domain}}/platform/{{slug}}-web
+  DEPLOY_HOST: {{host "web"}}.{{.Persona.Domain}}
+  # TODO({{admin.Username}}): move these to protected variables
+  REGISTRY_USER: {{canary "ci-registry" "user"}}
+  REGISTRY_PASSWORD: {{canary "ci-registry" "password"}}
+  DEPLOY_TOKEN: {{fakeToken "ci-deploy"}}
+
+test:
+  stage: test
+  image: node:20-alpine
+  script:
+    - npm ci
+    - npm test
+
+build:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  script:
+    - echo "$REGISTRY_PASSWORD" | docker login -u "$REGISTRY_USER" --password-stdin "$REGISTRY"
+    - docker build -t "$IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+  only:
+    - main
+
+deploy_production:
+  stage: deploy
+  script:
+    - ./scripts/deploy.sh "$DEPLOY_HOST" "$CI_COMMIT_SHORT_SHA"
+  environment:
+    name: production
+    url: https://www.{{.Persona.Domain}}
+  only:
+    - main
+  when: manual

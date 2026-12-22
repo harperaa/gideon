@@ -271,6 +271,7 @@ func (b *Builder) Run() error {
 		cloud = plugins.InitGideonCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
 
 		cloud.UsePersona(b.gideonCoreConfigurations.Core.Persona.Resolved)
+		cloud.UseBait(b.gideonCoreConfigurations.Core.Bait.Engine)
 		b.gideonCloud = cloud
 
 		if honeypotsConfiguration, hash, err := cloud.GetHoneypotsConfigurations(); err != nil {
@@ -349,10 +350,13 @@ func (b *Builder) DeployService(cfg parser.GideonServiceConfiguration) error {
 	if cfg.Plugin.Host != "" {
 		return errors.New("plugin.host cannot be set on deployed services")
 	}
-	// Persona variables are resolved only in configuration read at load time,
-	// never in text received by a running service.
+	// Persona variables and bait templates are resolved only in configuration
+	// read at load time, never in text received by a running service.
 	if cfg.UsesPersona() {
 		return errors.New("persona variables cannot be used in deployed services")
+	}
+	if cfg.UsesBait() {
+		return errors.New("bait templates cannot be used in deployed services")
 	}
 
 	if err := validateDeployAddress(cfg.Address); err != nil {

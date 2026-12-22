@@ -30,7 +30,8 @@
               "tlsFraming": false,
               "nextFraming": false,
               "binaryOutput": false,
-              "patches": false
+              "patches": false,
+              "bait": false
             }
           }
         },
@@ -41,7 +42,8 @@
             "tlsFraming": false,
             "nextFraming": false,
             "binaryOutput": false,
-            "patches": false
+            "patches": false,
+            "bait": false
           }
         },
         "tools": false

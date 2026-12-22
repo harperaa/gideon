@@ -84,6 +84,8 @@ Todos los ajustes principales están anidados bajo `core`.
 | `persona.name` | cadena | vacío | Organización a la que aparentan pertenecer todos los señuelos: una [persona de empresa](../../recipes/company-persona) integrada o propia; vacío significa ninguna |
 | `persona.directory` | cadena | vacío | Directorio con tus propios archivos de persona, `<name>.yaml` |
 | `persona.overrides` | objeto | vacío | Sustituye valores concretos de la persona; mismo formato que un archivo de persona |
+| `bait.seed` | cadena | `${GIDEON_BAIT_SEED}` | Determina el contenido de las [plantillas de cebo](../../recipes/bait-templates); vacío significa contenido distinto en cada inicio; aquí no se expande ninguna otra variable |
+| `bait.templatesDirectory` | cadena | vacío | Directorio con tus propias plantillas de cebo, `<name>.tmpl` |
 | `mcp-deploy.enabled` | booleano | `false` | Habilita la herramienta MCP `gideon:deploy`, solo para operadores; requiere `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | cadena | vacío | Token que cada llamada a `gideon:deploy` debe enviar como `auth_token`; da preferencia a un secreto de entorno |
 
@@ -143,6 +145,7 @@ Los comandos usan `regex` para comparar la entrada y pueden devolver un `handler
 | --- | --- | --- |
 | `regex` | cadena | Expresión regular de Go; obligatoria para las entradas de `commands` |
 | `handler` | cadena | Cuerpo de respuesta estático |
+| `bait` | cadena | HTTP: nombre de una [plantilla de cebo](../../recipes/bait-templates) que proporciona el cuerpo de respuesta, en lugar de `handler` y `plugin` |
 | `plugin` | cadena | Nombre de un plugin integrado o compilado |
 | `name` | cadena | Nombre para mostrar opcional |
 | `severity` | cadena | Opcional: `low`, `medium` o `high`, en minúsculas; se registra en cada evento que coincide con el comando |

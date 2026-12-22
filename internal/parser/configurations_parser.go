@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
@@ -34,6 +35,7 @@ type GideonCoreConfigurations struct {
 		Detonation  Detonation  `yaml:"detonation"`
 
 		Persona PersonaConfig `yaml:"persona"`
+		Bait    BaitConfig    `yaml:"bait"`
 	}
 }
 
@@ -286,6 +288,11 @@ type Command struct {
 	// Severity classifies the interactions this command matches: one of the
 	// Severity* constants. It is optional; empty leaves the events unclassified.
 	Severity string `yaml:"severity" json:"severity,omitempty"`
+	// Bait is the name of the bait template that gives the response body. Only
+	// HTTP supports it, and it replaces Handler and Plugin.
+	Bait string `yaml:"bait,omitempty" json:"bait,omitempty"`
+	// BaitFile is the rendered template, set by ApplyBait.
+	BaitFile *bait.File `yaml:"-" json:"-"`
 }
 
 // Severity levels a Command can assign to the interactions it matches.
@@ -335,6 +342,8 @@ type configurationsParser struct {
 	gelAllFilesNameByDirNameDependency GelAllFilesNameByDirName
 	// persona is applied to every service, see UsePersona.
 	persona *persona.Persona
+	// bait renders the bait templates that services name, see UseBait.
+	bait *bait.Engine
 }
 
 type ReadFileBytesByFilePath func(filePath string) ([]byte, error)
@@ -375,6 +384,9 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 	if err := gideonConfiguration.Core.Persona.resolve(); err != nil {
 		return nil, err
 	}
+	if err := gideonConfiguration.Core.Bait.resolve(gideonConfiguration.Core.Persona.Resolved); err != nil {
+		return nil, err
+	}
 	if gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds <= 0 {
 		gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds = 15
 	}
@@ -400,7 +412,8 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	Enrichment.applyEnv),
 //	GIDEON_DETONATION_* (see Detonation.applyEnv)
 //
-// GIDEON_PERSONA_* is applied by PersonaConfig.resolve.
+// GIDEON_PERSONA_* is applied by PersonaConfig.resolve, and GIDEON_BAIT_* by
+// BaitConfig.resolve.
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	if err := cfg.Core.Artifacts.applyEnv(); err != nil {
 		return err
@@ -525,7 +538,7 @@ func (bp configurationsParser) readConfigurationsServices(strict bool) ([]Gideon
 	if err != nil {
 		return nil, nil, err
 	}
-	return applyPersona(services, issues, bp.persona, strict)
+	return applyDeception(services, issues, bp.persona, bp.bait, strict)
 }
 
 func (bp configurationsParser) parseConfigurationsServices(strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {

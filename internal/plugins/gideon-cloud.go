@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/go-resty/resty/v2"
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/tracer"
@@ -59,6 +60,8 @@ type GideonCloud struct {
 	onChange        OnConfigChanged
 	// persona is applied to every service configuration that is loaded.
 	persona *persona.Persona
+	// bait renders the bait templates that these configurations name.
+	bait *bait.Engine
 
 	// warnedMu guards warned, the configs whose validation issues were
 	// already logged, so each poll does not repeat the same warning.
@@ -97,6 +100,12 @@ func InitGideonCloud(uri, authToken string, onChange OnConfigChanged, pollingInt
 // before the first load.
 func (gideonCloud *GideonCloud) UsePersona(p *persona.Persona) {
 	gideonCloud.persona = p
+}
+
+// UseBait renders the bait templates of the service configurations loaded from
+// now on with engine. Call it before the first load.
+func (gideonCloud *GideonCloud) UseBait(engine *bait.Engine) {
+	gideonCloud.bait = engine
 }
 
 // StartPolling starts the change-detection loop seeded with baselineHash, the
@@ -182,6 +191,9 @@ func (gideonCloud *GideonCloud) GetHoneypotsConfigurations() ([]parser.GideonSer
 			return nil, "", err
 		}
 		if err := honeypotsConfig.ApplyPersona(gideonCloud.persona); err != nil {
+			return nil, "", fmt.Errorf("unable to load service config from cloud: %w", err)
+		}
+		if err := honeypotsConfig.ApplyBait(gideonCloud.bait); err != nil {
 			return nil, "", fmt.Errorf("unable to load service config from cloud: %w", err)
 		}
 		if err := honeypotsConfig.CompileCommandRegex(); err != nil {

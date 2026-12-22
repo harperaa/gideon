@@ -1,0 +1,29 @@
+{{.Persona.Company}}
+QUARTERLY FINANCE REPORT - INTERNAL, NOT FOR DISTRIBUTION
+Prepared {{date "2 January 2006" -12}} for the management board
+
+1. Summary (USD)
+
+   Revenue              {{printf "%14s" (money "revenue" 4200000 9800000)}}
+   Cost of revenue      {{printf "%14s" (money "cost" 1500000 3900000)}}
+   Operating expenses   {{printf "%14s" (money "expenses" 1200000 2600000)}}
+   Cash at quarter end  {{printf "%14s" (money "cash" 2100000 7400000)}}
+   Open receivables     {{printf "%14s" (money "receivables" 310000 1250000)}}
+
+   Revenue changed by +{{number "growth" 2 14}}.{{number "growth-tenth" 0 9}} % compared to the previous quarter.
+
+2. Spending by department (USD)
+
+{{range $department := departments -}}
+{{printf "   %-28s %12s" $department (money (print "department/" $department) 90000 880000)}}
+{{end}}
+3. Payments that need approval
+
+{{range $i := seq 6 -}}
+{{printf "   INV-%d  %s  %12s USD  %s" (number (print "invoice/" $i) 20000 89999) (date "2006-01-02" (add -40 $i)) (money (print "amount/" $i) 4000 96000) (pick (print "status/" $i) "waiting for approval" "approved" "on hold")}}
+{{end}}
+4. Notes
+
+   - The supplier contracts end next quarter. Renewal terms are in the finance
+     share on {{host "files"}}.
+   - Direct questions to finance@{{.Persona.Domain}}.

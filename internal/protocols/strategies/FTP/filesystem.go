@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
 )
 
@@ -43,6 +44,8 @@ type node struct {
 	// unreadable marks entries whose content does not exist: uploads, which are
 	// never served back, and files that appear only in a generated listing.
 	unreadable bool
+	// bait is the rendered template that content comes from, or nil.
+	bait *bait.File
 }
 
 func (n *node) name() string { return path.Base(n.path) }
@@ -86,9 +89,16 @@ func newFilesystem(files []parser.FTPFile, now time.Time) (*filesystem, error) {
 			modified = fallback
 		}
 		n := &node{path: file.Path, dir: file.Directory, modified: modified, content: file.Content}
-		if n.dir {
+		switch {
+		case n.dir:
 			n.size = directorySize
-		} else {
+		case file.Bait != "":
+			if file.BaitFile == nil {
+				return nil, fmt.Errorf("ftp.files[%d]: bait template %q was not rendered", i, file.Bait)
+			}
+			n.bait, n.content = file.BaitFile, file.BaitFile.Content
+			n.size = int64(len(n.content))
+		default:
 			n.size = max(file.Size, int64(len(file.Content)))
 		}
 		fs.nodes[file.Path] = n
