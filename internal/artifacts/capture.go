@@ -27,6 +27,9 @@ const (
 	// SourceDetonationDrop marks files a sample wrote in the sandbox. They come
 	// from the detonation controller, not from a honeypot client.
 	SourceDetonationDrop = "detonation_drop"
+	// SourceOperatorUpload marks files the operator submitted through the upload
+	// API. They do not come from a honeypot client either.
+	SourceOperatorUpload = "operator_upload"
 )
 
 const (
@@ -88,6 +91,10 @@ type Sample struct {
 	Name        string
 	ContentType string
 	URLs        []string
+
+	// reply is set by Store, which waits for the outcome. It has room for it, so
+	// that the worker never waits.
+	reply chan<- storeReply
 }
 
 // Capturer hashes and stores samples on a background worker. A nil *Capturer is
@@ -184,24 +191,29 @@ func (c *Capturer) Capture(sample Sample) bool {
 		sample.Data = sample.Data[:c.config.MaxArtifactBytes]
 		sample.Truncated = true
 	}
+	return c.submit(sample) == ""
+}
+
+// submit applies the rate limit and the queue limits. It returns the reason the
+// sample was dropped, or "" when it was queued.
+func (c *Capturer) submit(sample Sample) string {
 	if !c.limiter.allow(sample.SourceIP) {
 		c.drop(dropRateLimited)
-		return false
+		return dropRateLimited
 	}
 
 	size := int64(len(sample.Data))
 	if c.pendingBytes.Add(size) > c.maxPending {
 		c.pendingBytes.Add(-size)
 		c.drop(dropQueueFull)
-		return false
+		return dropQueueFull
 	}
 	reason := c.enqueue(sample)
 	if reason != "" {
 		c.pendingBytes.Add(-size)
 		c.drop(reason)
-		return false
 	}
-	return true
+	return reason
 }
 
 // enqueue returns the reason the sample was dropped, or "" when it was queued.
@@ -276,16 +288,23 @@ func (c *Capturer) work() {
 	defer close(c.done)
 	defer c.quarantine.close()
 	for sample := range c.queue {
+		reply := storeReply{err: ErrClosed}
 		if c.aborted.Load() {
 			c.drop(dropShutdown)
 		} else {
-			c.process(sample)
+			reply = c.process(sample)
 		}
 		c.pendingBytes.Add(-int64(len(sample.Data)))
+		if sample.reply != nil {
+			sample.reply <- reply
+		}
 	}
 }
 
-func (c *Capturer) process(sample Sample) {
+// process returns the outcome of the last artifact in the sample. Only a
+// multipart body has more than one.
+func (c *Capturer) process(sample Sample) (reply storeReply) {
+	reply.err = errNotProcessed
 	defer func() {
 		if r := recover(); r != nil {
 			log.Errorf("panic while processing an artifact: %v", r)
@@ -297,19 +316,22 @@ func (c *Capturer) process(sample Sample) {
 			c.drop(dropRateLimited)
 			continue
 		}
-		c.record(part)
+		reply.result, reply.err = c.record(part)
 	}
+	return reply
 }
 
 // record hashes and stores one artifact, then traces it. The event is traced
-// even when the artifact could not be stored.
-func (c *Capturer) record(sample Sample) {
+// even when the artifact could not be stored. A full quarantine is not an error:
+// the result then says that the artifact is not stored.
+func (c *Capturer) record(sample Sample) (Result, error) {
 	digest := computeDigest(sample.Data)
 	capturedTotal.Inc()
 
 	outcome, err := c.quarantine.put(digest, sample)
 	switch {
 	case errors.Is(err, errQuarantineFull):
+		err = nil
 		if c.fullWarning.allow() {
 			log.Warnf("Artifact quarantine reached its limit of %d bytes: artifacts are hashed and logged, but not stored", c.config.MaxTotalBytes)
 		}
@@ -342,6 +364,15 @@ func (c *Capturer) record(sample Sample) {
 			Stored:    outcome != outcomeNotStored,
 		},
 	})
+	return Result{
+		SHA256:    digest.SHA256,
+		MD5:       digest.MD5,
+		SSDeep:    digest.SSDeep,
+		Size:      digest.Size,
+		MimeType:  digest.MimeType,
+		Stored:    outcome != outcomeNotStored,
+		Duplicate: outcome == outcomeDuplicate,
+	}, err
 }
 
 // throttle allows one call per warnInterval.

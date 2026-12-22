@@ -42,6 +42,14 @@ core:
     rateLimitRequests: 30
     rateLimitWindowSeconds: 60
     queueSize: 64
+    # Operator-only POST /artifacts, which puts a file of yours in the
+    # quarantine. Needs artifacts.enabled. Keep it on a loopback or management
+    # address. Gideon refuses to start when it is enabled without a token.
+    upload:
+      enabled: false
+      listenAddress: "127.0.0.1:2116"
+      bearerToken: "${GIDEON_UPLOAD_TOKEN}"
+      requestsPerMinute: 10
   # Let a language model explain sessions and static analysis reports to you.
   # The result is only traced as separate events: no honeypot client ever sees it.
   # Captured input is sent to the model you choose.

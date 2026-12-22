@@ -22,6 +22,7 @@ func TestArtifacts_OffByDefault(t *testing.T) {
 	assert.Equal(t, Artifacts{
 		Directory: "./quarantine", MinBodyBytes: 256, MaxArtifactBytes: 5 << 20, MaxTotalBytes: 1 << 30,
 		RateLimitRequests: 30, RateLimitWindowSeconds: 60, QueueSize: 64,
+		Upload: ArtifactUpload{ListenAddress: "127.0.0.1:2116", RequestsPerMinute: 10},
 	}, core.Core.Artifacts.WithDefaults())
 }
 
@@ -37,11 +38,17 @@ core:
     rateLimitRequests: 4
     rateLimitWindowSeconds: 5
     queueSize: 6
+    upload:
+      enabled: true
+      listenAddress: "127.0.0.1:9003"
+      bearerToken: "synthetic-token"
+      requestsPerMinute: 7
 `)
 	require.NoError(t, err)
 	want := Artifacts{
 		Enabled: true, Directory: "/quarantine/artifacts", MinBodyBytes: 1, MaxArtifactBytes: 2, MaxTotalBytes: 3,
 		RateLimitRequests: 4, RateLimitWindowSeconds: 5, QueueSize: 6,
+		Upload: ArtifactUpload{Enabled: true, ListenAddress: "127.0.0.1:9003", BearerToken: "synthetic-token", RequestsPerMinute: 7},
 	}
 	assert.Equal(t, want, core.Core.Artifacts)
 	assert.Equal(t, want, core.Core.Artifacts.WithDefaults())
