@@ -307,6 +307,10 @@ func (r *Reports) recoverInterrupted(now time.Time) error {
 	return nil
 }
 
+// errReplaced is returned by readRegular when another file took the name while
+// it was opened. Reading it again can succeed.
+var errReplaced = errors.New("replaced while it was opened")
+
 // readRegular reads at most limit bytes of a regular file. Links and special
 // files are refused. It also returns the size of the whole file.
 func readRegular(root *os.Root, name string, limit int64) ([]byte, int64, error) {
@@ -327,7 +331,7 @@ func readRegular(root *os.Root, name string, limit int64) ([]byte, int64, error)
 		return nil, 0, err
 	}
 	if !os.SameFile(checked, opened) {
-		return nil, 0, fmt.Errorf("%s was replaced while it was opened", name)
+		return nil, 0, fmt.Errorf("%s: %w", name, errReplaced)
 	}
 	data, err := io.ReadAll(io.LimitReader(file, limit))
 	if err != nil {
