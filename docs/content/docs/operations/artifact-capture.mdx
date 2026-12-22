@@ -168,7 +168,7 @@ The same content is stored once, however often it is sent. File names never cont
 
 ### Read It From Another Process
 
-An analysis tool can read the directory while Gideon runs:
+[`gideon analyze`](../static-analysis) writes a static analysis report for each artifact. Any other tool can also read the directory while Gideon runs:
 
 - Give it a read-only mount and run it under the same UID, because only the owner has access.
 - Process an artifact once its `.json` file exists. That file is written last.

@@ -24,6 +24,21 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | 整数 | `core.artifacts.rateLimitRequests` を上書きする |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | 整数 | `core.artifacts.rateLimitWindowSeconds` を上書きする |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | 整数 | `core.artifacts.queueSize` を上書きする |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | 文字列 | `gideon analyze` のレポートディレクトリ (既定値 `./reports`)。`core.analyst.reportsDirectory` も上書きする |
+| `GIDEON_ANALYST_ENABLED` | 真偽値 | [オペレーターアナリスト](../../operations/analyst)を有効にする。`core.analyst.enabled` を上書きする |
+| `GIDEON_ANALYST_PROVIDER` | 文字列 | `local` または `openai`。`core.analyst.provider` を上書きする |
+| `GIDEON_ANALYST_HOST` | 文字列 | モデルへの完全なリクエスト URL。`core.analyst.host` を上書きする |
+| `GIDEON_ANALYST_MODEL` | 文字列 | モデル名。`core.analyst.model` を上書きする |
+| `GIDEON_ANALYST_API_KEY` | シークレット文字列 | アナリストの `openai` プロバイダーのキー |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | 整数 | `core.analyst.maxAnalysesPerMinute` を上書きする |
+| `GIDEON_ANALYST_CHAT_ENABLED` | 真偽値 | オペレーター用チャット API を有効にする。`core.analyst.chat.enabled` を上書きする |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | 文字列 | チャットの待ち受けアドレス (既定値 `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | シークレット文字列 | オペレーター用チャット API が要求する Bearer トークン |
+| `GIDEON_ENRICHMENT_ENABLED` | 真偽値 | [IP エンリッチメント](../../operations/ip-enrichment)を有効にする。`core.enrichment.enabled` を上書きする |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | 文字列 | `core.enrichment.asnDatabase` を上書きする |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | 真偽値 | `core.enrichment.reverseDNS` を上書きする |
+| `ABUSEIPDB_API_KEY` | シークレット文字列 | IP エンリッチメントに AbuseIPDB を使用する |
+| `GREYNOISE_API_KEY` | シークレット文字列 | IP エンリッチメントに GreyNoise を使用する |
 | `GIDEON_CLOUD_ENABLED` | 真偽値 | オプションの Cloud レポートを有効にする |
 | `GIDEON_CLOUD_URI` | 文字列 | Cloud のエンドポイント |
 | `GIDEON_CLOUD_AUTH_TOKEN` | シークレット文字列 | Cloud の認証情報 |

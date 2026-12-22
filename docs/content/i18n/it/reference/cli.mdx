@@ -16,6 +16,7 @@ I flag globali sono ereditati da ogni sottocomando e possono comparire prima o d
 | `gideon run` | `-m, --mem-limit-mib` (predefinito `100`; `-1` lo disabilita) | Valida, costruisce e avvia ogni servizio configurato; si arresta in modo ordinato su SIGINT/SIGTERM |
 | `gideon validate` | nessun flag locale | Verifica schemi e regole procedurali senza aprire listener; gli avvisi non modificano il codice di uscita |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | Elenca i [profili di decoy](../../recipes/decoy-profiles) o ne scrive uno in una directory; i file esistenti vengono mantenuti a meno che non si usi `--force` |
+| `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | Scrive un report di [analisi statica](../../operations/static-analysis) per ogni artefatto in quarantena, senza accesso alla rete; resta in esecuzione a meno che non si usi `--once` |
 | `gideon version` | nessun flag locale | Stampa versione, commit, data di build, versione di Go e sistema operativo/architettura |
 | `gideon plugin list` | nessun flag locale | Confronta i plugin presenti nel lockfile con quelli compilati nel binario |
 | `gideon plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | Installa un repository e lo dichiara, oppure installa tutte le dichiarazioni quando non viene fornito alcun link |

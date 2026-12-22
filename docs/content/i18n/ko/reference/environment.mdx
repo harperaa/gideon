@@ -24,6 +24,21 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | integer | `core.artifacts.rateLimitRequests`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | `core.artifacts.rateLimitWindowSeconds`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | `core.artifacts.queueSize`를 재정의합니다 |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | `gideon analyze`의 보고서 디렉터리(기본값 `./reports`). `core.analyst.reportsDirectory`도 재정의합니다 |
+| `GIDEON_ANALYST_ENABLED` | boolean | [운영자 분석가](../../operations/analyst)를 활성화합니다. `core.analyst.enabled`를 재정의합니다 |
+| `GIDEON_ANALYST_PROVIDER` | string | `local` 또는 `openai`. `core.analyst.provider`를 재정의합니다 |
+| `GIDEON_ANALYST_HOST` | string | 모델의 전체 요청 URL. `core.analyst.host`를 재정의합니다 |
+| `GIDEON_ANALYST_MODEL` | string | 모델 이름. `core.analyst.model`을 재정의합니다 |
+| `GIDEON_ANALYST_API_KEY` | secret string | 분석가의 `openai` 공급자 키 |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | integer | `core.analyst.maxAnalysesPerMinute`를 재정의합니다 |
+| `GIDEON_ANALYST_CHAT_ENABLED` | boolean | 운영자 채팅 API를 활성화합니다. `core.analyst.chat.enabled`를 재정의합니다 |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | string | 채팅 수신 주소(기본값 `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | secret string | 운영자 채팅 API에 필요한 Bearer 토큰 |
+| `GIDEON_ENRICHMENT_ENABLED` | boolean | [IP 보강](../../operations/ip-enrichment)을 활성화합니다. `core.enrichment.enabled`를 재정의합니다 |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | string | `core.enrichment.asnDatabase`를 재정의합니다 |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | boolean | `core.enrichment.reverseDNS`를 재정의합니다 |
+| `ABUSEIPDB_API_KEY` | secret string | IP 보강에 AbuseIPDB를 사용합니다 |
+| `GREYNOISE_API_KEY` | secret string | IP 보강에 GreyNoise를 사용합니다 |
 | `GIDEON_CLOUD_ENABLED` | boolean | 선택적 Cloud 리포팅을 활성화합니다 |
 | `GIDEON_CLOUD_URI` | string | Cloud 엔드포인트 |
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud 자격 증명 |

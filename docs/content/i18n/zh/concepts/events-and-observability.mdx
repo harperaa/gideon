@@ -9,6 +9,8 @@ description: 通过日志、Prometheus、RabbitMQ 和可选的 Cloud 上报收�
 
 启用[工件捕获](../../operations/artifact-capture)后，上传的文件和载荷会额外产生带有 `Artifact` 对象的事件，在命令中发现的下载 URL 则记录在 `ArtifactURLs` 中。其他情况下，这两个字段都会省略。
 
+[运维分析助手](../../operations/analyst)和 [IP 信息补充](../../operations/ip-enrichment)默认均为禁用，启用后会额外产生带有 `Analysis` 或 `Enrichment` 对象的独立事件。所有其他事件保持不变。
+
 Prometheus 默认处于禁用状态，除非 `core.prometheus.enabled` 为 `true`（或 `GIDEON_PROMETHEUS_ENABLED=true`），否则不会绑定任何指标端口。启用后，它会在已配置的端点（仓库配置中为 `:2112/metrics`）暴露 `gideon_events_total`，以及 `gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_ftp_events_total` 和 `gideon_mcp_events_total` 等协议计数器。
 
 启用 RabbitMQ 后，结构化的 JSON 会被发布到 `event` 队列。可选的[实时事件流](../../operations/live-events)会将相同的 JSON 实时推送到仪表板。Cloud 上报是可选的；在将捕获的数据发送到主机之外以前，请先阅读 [Cloud 集成](../../operations/integrations)。

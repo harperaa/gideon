@@ -24,6 +24,21 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | integer | Overrides `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | integer | Overrides `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | integer | Overrides `core.artifacts.queueSize` |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | Report directory of `gideon analyze` (default `./reports`); also overrides `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_ENABLED` | boolean | Enable the [operator analyst](../../operations/analyst); overrides `core.analyst.enabled` |
+| `GIDEON_ANALYST_PROVIDER` | string | `local` or `openai`; overrides `core.analyst.provider` |
+| `GIDEON_ANALYST_HOST` | string | Full request URL of the model; overrides `core.analyst.host` |
+| `GIDEON_ANALYST_MODEL` | string | Model name; overrides `core.analyst.model` |
+| `GIDEON_ANALYST_API_KEY` | secret string | Key for the `openai` provider of the analyst |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | integer | Overrides `core.analyst.maxAnalysesPerMinute` |
+| `GIDEON_ANALYST_CHAT_ENABLED` | boolean | Enable the operator chat API; overrides `core.analyst.chat.enabled` |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | string | Chat listen address (default `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | secret string | Bearer token required by the operator chat API |
+| `GIDEON_ENRICHMENT_ENABLED` | boolean | Enable [IP enrichment](../../operations/ip-enrichment); overrides `core.enrichment.enabled` |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | string | Overrides `core.enrichment.asnDatabase` |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | boolean | Overrides `core.enrichment.reverseDNS` |
+| `ABUSEIPDB_API_KEY` | secret string | Use AbuseIPDB for IP enrichment |
+| `GREYNOISE_API_KEY` | secret string | Use GreyNoise for IP enrichment |
 | `GIDEON_CLOUD_ENABLED` | boolean | Enable optional Cloud reporting |
 | `GIDEON_CLOUD_URI` | string | Cloud endpoint |
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |

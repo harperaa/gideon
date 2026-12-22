@@ -24,6 +24,21 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | Integer | Überschreibt `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | Integer | Überschreibt `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | Integer | Überschreibt `core.artifacts.queueSize` |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | String | Berichtsverzeichnis von `gideon analyze` (Standard `./reports`); überschreibt auch `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_ENABLED` | Boolean | Aktiviert den [Operator Analyst](../../operations/analyst); überschreibt `core.analyst.enabled` |
+| `GIDEON_ANALYST_PROVIDER` | String | `local` oder `openai`; überschreibt `core.analyst.provider` |
+| `GIDEON_ANALYST_HOST` | String | Vollständige Anfrage-URL des Modells; überschreibt `core.analyst.host` |
+| `GIDEON_ANALYST_MODEL` | String | Modellname; überschreibt `core.analyst.model` |
+| `GIDEON_ANALYST_API_KEY` | Secret-String | Schlüssel für den Anbieter `openai` des Analyst |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | Integer | Überschreibt `core.analyst.maxAnalysesPerMinute` |
+| `GIDEON_ANALYST_CHAT_ENABLED` | Boolean | Aktiviert die Chat-API für Betreiber; überschreibt `core.analyst.chat.enabled` |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | String | Listen-Adresse des Chats (Standard `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | Secret-String | Bearer-Token, das die Chat-API verlangt |
+| `GIDEON_ENRICHMENT_ENABLED` | Boolean | Aktiviert die [IP-Anreicherung](../../operations/ip-enrichment); überschreibt `core.enrichment.enabled` |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | String | Überschreibt `core.enrichment.asnDatabase` |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | Boolean | Überschreibt `core.enrichment.reverseDNS` |
+| `ABUSEIPDB_API_KEY` | Secret-String | AbuseIPDB für die IP-Anreicherung verwenden |
+| `GREYNOISE_API_KEY` | Secret-String | GreyNoise für die IP-Anreicherung verwenden |
 | `GIDEON_CLOUD_ENABLED` | Boolean | Optionales Cloud-Reporting aktivieren |
 | `GIDEON_CLOUD_URI` | String | Cloud-Endpunkt |
 | `GIDEON_CLOUD_AUTH_TOKEN` | Secret-String | Cloud-Zugangsdaten |

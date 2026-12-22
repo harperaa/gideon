@@ -35,6 +35,29 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `artifacts.rateLimitRequests` | 整数 | `30` | 每个时间窗口内从每个源 IP 接受的工件数 |
 | `artifacts.rateLimitWindowSeconds` | 整数 | `60` | 该时间窗口的长度（秒） |
 | `artifacts.queueSize` | 整数 | `64` | 可等待处理的工件数，超出的会被丢弃；最大 `10000` |
+| `analyst.enabled` | 布尔值 | `false` | 由语言模型向运维人员解释会话和报告；参见[运维分析助手](../../operations/analyst) |
+| `analyst.provider` | 字符串 | `local` | `local`（Ollama）或 `openai`（任何兼容 OpenAI 的 API） |
+| `analyst.host` | 字符串 | `${GIDEON_ANALYST_HOST}` | 完整的请求 URL；`openai` 必填。`local` 留空时为 `http://127.0.0.1:11434` |
+| `analyst.model` | 字符串 | `${GIDEON_ANALYST_MODEL}` | 模型名称；`openai` 必填。`local` 留空时为 `llama3` |
+| `analyst.apiKey` | 字符串 | `${GIDEON_ANALYST_API_KEY}` | 提供商密钥；`openai` 必填。此处不会展开其他变量 |
+| `analyst.reportsDirectory` | 字符串 | 空 | [`gideon analyze`](../../operations/static-analysis) 的报告目录；为空时不解释文件 |
+| `analyst.maxInteractions` | 整数 | `50` | 达到此命令数或请求数后立即分析会话，不等待其结束 |
+| `analyst.idleTimeoutSeconds` | 整数 | `300` | 无输入达到此时长（秒）后分析会话 |
+| `analyst.maxAnalysesPerMinute` | 整数 | `6` | 每分钟启动的分析数 |
+| `analyst.sourceCooldownSeconds` | 整数 | `300` | 跳过同一源 IP 后续会话的时长（秒） |
+| `analyst.queueSize` | 整数 | `64` | 可等待的会话和报告数，超出的会被丢弃 |
+| `analyst.maxPromptBytes` | 整数 | `16384` | 每次分析发送的捕获内容字节数，1024 至 262144 |
+| `analyst.maxResponseTokens` | 整数 | `2048` | 发送给模型的长度限制 |
+| `analyst.chat.enabled` | 布尔值 | `false` | 启动[运维聊天 API](../../operations/analyst#operator-chat-api)；需要 Bearer 令牌 |
+| `analyst.chat.listenAddress` | 字符串 | `127.0.0.1:2114` | 聊天的监听地址；不得与服务或其他运维监听器重叠 |
+| `analyst.chat.bearerToken` | 字符串 | `${GIDEON_ANALYST_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
+| `analyst.chat.requestsPerMinute` | 整数 | `10` | 每分钟接受的问题数 |
+| `enrichment.enabled` | 布尔值 | `false` | 被动查询源地址信息；参见 [IP 信息补充](../../operations/ip-enrichment) |
+| `enrichment.asnDatabase` | 字符串 | 空 | MaxMind DB 格式的 ASN 数据库路径 |
+| `enrichment.reverseDNS` | 布尔值 | `false` | 查询每个地址的反向 DNS 名称 |
+| `enrichment.cacheTTLSeconds` | 整数 | `86400` | 再次查询同一地址前的时长（秒） |
+| `enrichment.lookupsPerMinute` | 整数 | `30` | 每分钟处理的地址数 |
+| `enrichment.queueSize` | 整数 | `256` | 可等待的地址数，超出的会被跳过 |
 | `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `gideon:deploy`；需要 `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `gideon:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 

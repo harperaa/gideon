@@ -1,0 +1,50 @@
+---
+title: IP Enrichment
+description: Add network, reverse DNS, and reputation context to source addresses with passive lookups only.
+---
+
+IP enrichment records what is known about an address that contacted a decoy: the network it belongs to, its reverse DNS name, and what reputation services say about it. It is off by default.
+
+The lookups are passive. Gideon never connects to the address, scans it, or sends it anything.
+
+## Enable It
+
+At least one source must be set, otherwise Gideon refuses to start:
+
+```yaml
+core:
+  enrichment:
+    enabled: true
+    asnDatabase: "/data/asn.mmdb"
+    reverseDNS: false
+```
+
+| Source | Enabled by | What leaves the host |
+| --- | --- | --- |
+| ASN database | `asnDatabase` | Nothing. The file is read at startup and lookups are local |
+| Reverse DNS | `reverseDNS: true` | A `PTR` query to your resolver |
+| AbuseIPDB | `ABUSEIPDB_API_KEY` | The source address, sent to that service |
+| GreyNoise | `GREYNOISE_API_KEY` | The source address, sent to that service |
+
+### ASN Database
+
+Use any database in MaxMind DB format with the fields `autonomous_system_number` and `autonomous_system_organization`, up to 64 MiB. Gideon does not ship or download one. Restart Gideon to load a newer file.
+
+### Reverse DNS
+
+The owner of an address can run the name server that answers for it. That server then sees a query from your resolver shortly after the contact, which can hint at a monitored host. Leave `reverseDNS` off when that matters, or use a shared public resolver.
+
+### Reputation Services
+
+The keys are read only from the environment. Free plans have small quotas and their own terms of use. When a service answers with `401`, `403`, or `429`, Gideon pauses it for an hour, or for as long as its `Retry-After` header says. GreyNoise has no numeric score, so its result has only `Categories`.
+
+## Limits
+
+- Private, loopback, link-local, and documentation addresses are never looked up.
+- Each address is looked up once per `cacheTTLSeconds` (default one day), and at most `lookupsPerMinute` addresses are processed per minute (default 30).
+- Up to `queueSize` addresses wait (default 256). When the queue is full, an address is skipped and counted in `gideon_enrichment_dropped_total`.
+- A failed lookup only means that a field is missing. It never delays a decoy or its events.
+
+## Result
+
+Each address produces one separate event with `Msg` set to `IP enrichment`. Join it to other events by `SourceIp`. The fields are described in the [event contract](../analyst#event-contract-analysis-and-enrichment).

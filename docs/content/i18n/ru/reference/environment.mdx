@@ -24,6 +24,21 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | целое число | Переопределяет `core.artifacts.rateLimitRequests` |
 | `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | целое число | Переопределяет `core.artifacts.rateLimitWindowSeconds` |
 | `GIDEON_ARTIFACTS_QUEUE_SIZE` | целое число | Переопределяет `core.artifacts.queueSize` |
+| `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | строка | Каталог отчётов `gideon analyze` (по умолчанию `./reports`); также переопределяет `core.analyst.reportsDirectory` |
+| `GIDEON_ANALYST_ENABLED` | логический | Включает [аналитика оператора](../../operations/analyst); переопределяет `core.analyst.enabled` |
+| `GIDEON_ANALYST_PROVIDER` | строка | `local` или `openai`; переопределяет `core.analyst.provider` |
+| `GIDEON_ANALYST_HOST` | строка | Полный URL запроса к модели; переопределяет `core.analyst.host` |
+| `GIDEON_ANALYST_MODEL` | строка | Имя модели; переопределяет `core.analyst.model` |
+| `GIDEON_ANALYST_API_KEY` | секретная строка | Ключ для провайдера `openai` аналитика |
+| `GIDEON_ANALYST_MAX_ANALYSES_PER_MINUTE` | целое число | Переопределяет `core.analyst.maxAnalysesPerMinute` |
+| `GIDEON_ANALYST_CHAT_ENABLED` | логический | Включает чат-API оператора; переопределяет `core.analyst.chat.enabled` |
+| `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | строка | Адрес прослушивания чата (по умолчанию `127.0.0.1:2114`) |
+| `GIDEON_ANALYST_TOKEN` | секретная строка | Bearer-токен, который требует чат-API оператора |
+| `GIDEON_ENRICHMENT_ENABLED` | логический | Включает [обогащение IP-адресов](../../operations/ip-enrichment); переопределяет `core.enrichment.enabled` |
+| `GIDEON_ENRICHMENT_ASN_DATABASE` | строка | Переопределяет `core.enrichment.asnDatabase` |
+| `GIDEON_ENRICHMENT_REVERSE_DNS` | логический | Переопределяет `core.enrichment.reverseDNS` |
+| `ABUSEIPDB_API_KEY` | секретная строка | Использовать AbuseIPDB для обогащения IP-адресов |
+| `GREYNOISE_API_KEY` | секретная строка | Использовать GreyNoise для обогащения IP-адресов |
 | `GIDEON_CLOUD_ENABLED` | логический | Включить необязательную отправку отчётов в Cloud |
 | `GIDEON_CLOUD_URI` | строка | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | секретная строка | Учётные данные Cloud |

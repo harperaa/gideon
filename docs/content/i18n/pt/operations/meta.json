@@ -1,4 +1,4 @@
 {
   "title": "Operações",
-  "pages": ["docker", "kubernetes", "hosting", "observability", "live-events", "artifact-capture", "integrations", "production-safety"]
+  "pages": ["docker", "kubernetes", "hosting", "observability", "live-events", "artifact-capture", "static-analysis", "analyst", "ip-enrichment","integrations", "production-safety"]
 }
