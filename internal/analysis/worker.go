@@ -212,6 +212,11 @@ func (w *Worker) RunOnce(ctx context.Context) (int, error) {
 		}
 		report, err := w.analyzeOne(ctx, name)
 		w.reports.end(name)
+		if errors.Is(err, errReplaced) {
+			// The quarantine replaces the metadata when the same content arrives
+			// again. The next look reads the new file.
+			continue
+		}
 		if err != nil {
 			w.failed[name] = true
 			log.Warnf("analysis: skipping artifact %s: %s", name, err.Error())
