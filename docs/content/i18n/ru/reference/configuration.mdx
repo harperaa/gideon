@@ -17,6 +17,9 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `logging.logsPath` | строка | `./logs` | Каталог для файлов логов |
 | `tracings.rabbit-mq.enabled` | логический | `false` | Публиковать события трассировки в RabbitMQ |
 | `tracings.rabbit-mq.uri` | строка | пусто | URI подключения AMQP |
+| `tracings.liveEvents.enabled` | логическое | `false` | Запускает [поток событий в реальном времени](../../operations/live-events); требуется bearer-токен |
+| `tracings.liveEvents.listenAddress` | строка | `127.0.0.1:2113` | Адрес прослушивания потока; не должен пересекаться с адресом сервиса или Prometheus |
+| `tracings.liveEvents.bearerToken` | строка | `${GIDEON_LIVE_EVENTS_TOKEN}` | Токен, который должен передавать каждый клиент; другие переменные здесь не подставляются |
 | `prometheus.enabled` | логический | `false` | Запустить listener метрик; если значение false или не указано, порт метрик не занимается |
 | `prometheus.path` | строка | `/metrics` | HTTP-путь метрик, когда они включены |
 | `prometheus.port` | строка | `:2112` | Адрес прослушивания для метрик |

@@ -19,6 +19,9 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_CLOUD_ENABLED` | boolean | 선택적 Cloud 리포팅을 활성화합니다 |
 | `GIDEON_CLOUD_URI` | string | Cloud 엔드포인트 |
 | `GIDEON_CLOUD_AUTH_TOKEN` | secret string | Cloud 자격 증명 |
+| `GIDEON_LIVE_EVENTS_ENABLED` | boolean | [라이브 이벤트 스트림](../../operations/live-events)을 활성화합니다. `core.tracings.liveEvents.enabled`보다 우선합니다 |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | string | 스트림 수신 주소(기본값 `127.0.0.1:2113`) |
+| `GIDEON_LIVE_EVENTS_TOKEN` | secret string | 라이브 이벤트 스트림에 필요한 Bearer 토큰 |
 | `GIDEON_SERVICES_CONFIG` | JSON 배열 | 서비스 디렉터리 로딩을 인라인 서비스 객체로 대체합니다 |
 | `OPEN_AI_SECRET_KEY` | secret string | LLM 통합에서 사용하는 OpenAI 자격 증명 |
 | `GIDEON_GITHUB_TOKEN` | secret string | plugin 명령과 설치 프로그램을 위한 비공개 GitHub 저장소 자격 증명 |

@@ -54,6 +54,8 @@ LLM 기반 decoy가 공격자의 입력에 응답하는 모습을 확인하세�
 
 예제는 배너와 선별된 응답만 제공하는 것부터 대화형 교환까지 다양합니다. **LLM** 예제에는 프로바이더 설정이 필요하며, WordPress는 catch-all 라우트에 LLM을 사용합니다. 추가 예제를 활성화할 때는 배포 환경의 포트 매핑을 확인하세요.
 
+[콘텐츠 팩](../../configurations/services/decoys)은 관리자 로그인과 노출된 파일처럼 스캐너가 자주 탐색하는 경로를 위한 정적 디코이를 추가합니다. 포함된 시크릿은 모두 가상의 값입니다. `gideon scaffold --list`는 [디코이 프로필](../content/docs/recipes/decoy-profiles.mdx)(`web-stack`, `database`, `devops`, `enterprise`)을 보여 주고, `gideon scaffold --profile web-stack --out ./my-decoys`는 하나를 디렉터리에 씁니다. 선택 사항인 [라이브 이벤트 스트림](../content/docs/operations/live-events.mdx)은 모든 이벤트를 Server-Sent Events로 자체 대시보드에 전송합니다.
+
 ## 시작하기
 
 **Git, 셸, 그리고 Compose v2가 포함된 Docker Engine**이 필요합니다. 설정된 모든 리스너에 대해 승인을 받은 **격리된 랩 호스트**를 사용하세요. 설치 프로그램은 특권 포트를 포함한 예제 서비스 묶음을 시작합니다. Linux에서는 **호스트 네트워킹**을 활성화할 수 있으며, 이 모드에서는 Docker가 네트워크 격리를 제공하지 않습니다.

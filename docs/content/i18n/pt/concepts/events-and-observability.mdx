@@ -9,4 +9,4 @@ Quando o comando correspondente define uma [`severity`](../../reference/configur
 
 O Prometheus fica desabilitado por padrão e não abre nenhuma porta de métricas, a menos que `core.prometheus.enabled` seja `true` (ou `GIDEON_PROMETHEUS_ENABLED=true`). Quando habilitado, ele expõe `gideon_events_total` e contadores por protocolo, como `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total` e `gideon_mcp_events_total`, no endpoint configurado (`:2112/metrics` na configuração do repositório).
 
-O RabbitMQ publica JSON estruturado na fila `event` quando habilitado. O envio de relatórios ao Cloud é opcional; leia [integração com o Cloud](../../operations/integrations) antes de enviar dados capturados para fora do host.
+O RabbitMQ publica JSON estruturado na fila `event` quando habilitado. O [fluxo de eventos ao vivo](../../operations/live-events), opcional, envia o mesmo JSON aos painéis em tempo real. O envio de relatórios ao Cloud é opcional; leia [integração com o Cloud](../../operations/integrations) antes de enviar dados capturados para fora do host.

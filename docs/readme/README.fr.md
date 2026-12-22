@@ -54,6 +54,8 @@ Commencez par l'une des **18 configurations d'exemple** de [configurations/servi
 
 Les exemples vont de simples bannières et réponses ciblées à des échanges interactifs. Les exemples **LLM** nécessitent un fournisseur configuré ; WordPress l'utilise pour sa route catch-all. Vérifiez les mappages de ports de votre déploiement avant d'activer des exemples supplémentaires.
 
+Le [pack de contenu](../../configurations/services/decoys) ajoute des leurres statiques pour les chemins souvent sondés par les scanners, comme les connexions d'administration et les fichiers exposés ; tous ses secrets sont synthétiques. `gideon scaffold --list` affiche les [profils de leurres](../content/docs/recipes/decoy-profiles.mdx) (`web-stack`, `database`, `devops`, `enterprise`) et `gideon scaffold --profile web-stack --out ./my-decoys` en écrit un dans un répertoire. Le [flux d'événements en direct](../content/docs/operations/live-events.mdx), facultatif, envoie chaque événement à votre propre tableau de bord via Server-Sent Events.
+
 ## Prise en main
 
 Il vous faut **Git, un shell et Docker Engine avec Compose v2**. Utilisez un **hôte de laboratoire isolé** sur lequel tous les listeners configurés sont autorisés : l'installateur démarre un lot de services d'exemple, y compris sur des ports privilégiés. Sous Linux, il peut activer le **mode réseau host** ; dans ce mode, Docker n'assure aucune isolation réseau.

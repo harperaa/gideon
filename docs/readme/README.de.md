@@ -54,6 +54,8 @@ Beginnen Sie mit einer der **18 Beispielkonfigurationen** in [configurations/ser
 
 Die Beispiele reichen von Bannern und ausgewählten Antworten bis hin zu interaktiven Dialogen. **LLM**-Beispiele setzen einen konfigurierten Provider voraus; WordPress nutzt ihn für seine Catch-all-Route. Prüfen Sie die Port-Mappings Ihrer Bereitstellung, wenn Sie weitere Beispiele aktivieren.
 
+Das [Content-Pack](../../configurations/services/decoys) ergänzt statische Decoys für häufig gescannte Pfade, etwa Admin-Logins und offengelegte Dateien; alle enthaltenen Secrets sind synthetisch. `gideon scaffold --list` zeigt die [Decoy-Profile](../content/docs/recipes/decoy-profiles.mdx) (`web-stack`, `database`, `devops`, `enterprise`), und `gideon scaffold --profile web-stack --out ./my-decoys` schreibt eines in ein Verzeichnis. Der optionale [Live-Event-Stream](../content/docs/operations/live-events.mdx) überträgt jedes Event per Server-Sent Events an Ihr eigenes Dashboard.
+
 ## Erste Schritte
 
 Sie benötigen **Git, eine Shell und Docker Engine mit Compose v2**. Verwenden Sie einen **isolierten Lab-Host**, auf dem alle konfigurierten Listener autorisiert sind: Der Installer startet ein Bündel von Beispieldiensten, darunter auch solche auf privilegierten Ports. Unter Linux kann er **Host-Networking** aktivieren; in diesem Modus bietet Docker keine Netzwerkisolation.

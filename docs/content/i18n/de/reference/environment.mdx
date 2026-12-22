@@ -19,6 +19,9 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_CLOUD_ENABLED` | Boolean | Optionales Cloud-Reporting aktivieren |
 | `GIDEON_CLOUD_URI` | String | Cloud-Endpunkt |
 | `GIDEON_CLOUD_AUTH_TOKEN` | Secret-String | Cloud-Zugangsdaten |
+| `GIDEON_LIVE_EVENTS_ENABLED` | Boolean | Aktiviert den [Live-Event-Stream](../../operations/live-events); überschreibt `core.tracings.liveEvents.enabled` |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | String | Listen-Adresse des Streams (Standard `127.0.0.1:2113`) |
+| `GIDEON_LIVE_EVENTS_TOKEN` | Secret-String | Bearer-Token, das der Live-Event-Stream verlangt |
 | `GIDEON_SERVICES_CONFIG` | JSON-Array | Das Laden aus dem Dienstverzeichnis durch Inline-Dienstobjekte ersetzen |
 | `OPEN_AI_SECRET_KEY` | Secret-String | OpenAI-Zugangsdaten, die die LLM-Integration verwendet |
 | `GIDEON_GITHUB_TOKEN` | Secret-String | Zugangsdaten für private GitHub-Repositorys, verwendet von den Plugin-Befehlen und dem Installer |

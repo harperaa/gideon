@@ -19,6 +19,9 @@ Os valores não vazios do ambiente do runtime sobrescrevem o YAML core. Os valor
 | `GIDEON_CLOUD_ENABLED` | boolean | Habilita o envio opcional de relatórios ao Cloud |
 | `GIDEON_CLOUD_URI` | string | Endpoint do Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | string secreta | Credencial do Cloud |
+| `GIDEON_LIVE_EVENTS_ENABLED` | booleano | Habilita o [fluxo de eventos ao vivo](../../operations/live-events); prevalece sobre `core.tracings.liveEvents.enabled` |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | string | Endereço de escuta do fluxo (padrão `127.0.0.1:2113`) |
+| `GIDEON_LIVE_EVENTS_TOKEN` | string secreta | Token bearer exigido pelo fluxo de eventos ao vivo |
 | `GIDEON_SERVICES_CONFIG` | array JSON | Substitui o carregamento do diretório de serviços por objetos de serviço inline |
 | `OPEN_AI_SECRET_KEY` | string secreta | Credencial da OpenAI usada pela integração com LLM |
 | `GIDEON_GITHUB_TOKEN` | string secreta | Credencial de repositórios privados do GitHub para os comandos de plugin e o instalador |

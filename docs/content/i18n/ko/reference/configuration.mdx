@@ -17,6 +17,9 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `logging.logsPath` | string | `./logs` | 로그 파일 디렉터리 |
 | `tracings.rabbit-mq.enabled` | boolean | `false` | 트레이싱 이벤트를 RabbitMQ에 게시합니다 |
 | `tracings.rabbit-mq.uri` | string | 비어 있음 | AMQP 연결 URI |
+| `tracings.liveEvents.enabled` | boolean | `false` | [라이브 이벤트 스트림](../../operations/live-events)을 시작합니다. Bearer 토큰이 필요합니다 |
+| `tracings.liveEvents.listenAddress` | string | `127.0.0.1:2113` | 스트림 수신 주소. 서비스나 Prometheus 리스너와 겹치면 안 됩니다 |
+| `tracings.liveEvents.bearerToken` | string | `${GIDEON_LIVE_EVENTS_TOKEN}` | 모든 클라이언트가 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
 | `prometheus.enabled` | boolean | `false` | 메트릭 리스너를 시작합니다. false이거나 생략되면 메트릭 포트를 바인딩하지 않습니다 |
 | `prometheus.path` | string | `/metrics` | 활성화된 경우 메트릭의 HTTP 경로 |
 | `prometheus.port` | string | `:2112` | 메트릭 수신 주소 |

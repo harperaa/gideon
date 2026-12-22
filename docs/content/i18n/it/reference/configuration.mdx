@@ -17,6 +17,9 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `logging.logsPath` | stringa | `./logs` | Directory dei file di log |
 | `tracings.rabbit-mq.enabled` | booleano | `false` | Pubblica gli eventi di tracing su RabbitMQ |
 | `tracings.rabbit-mq.uri` | stringa | vuoto | URI di connessione AMQP |
+| `tracings.liveEvents.enabled` | booleano | `false` | Avvia lo [stream di eventi in tempo reale](../../operations/live-events); richiede un token bearer |
+| `tracings.liveEvents.listenAddress` | stringa | `127.0.0.1:2113` | Indirizzo di ascolto dello stream; non deve sovrapporsi a un servizio o al listener Prometheus |
+| `tracings.liveEvents.bearerToken` | stringa | `${GIDEON_LIVE_EVENTS_TOKEN}` | Token che ogni client deve inviare; qui non viene espansa nessun'altra variabile |
 | `prometheus.enabled` | booleano | `false` | Avvia il listener delle metriche; quando è false oppure omesso, non viene aperta alcuna porta per le metriche |
 | `prometheus.path` | stringa | `/metrics` | Percorso HTTP delle metriche quando sono abilitate |
 | `prometheus.port` | stringa | `:2112` | Indirizzo di ascolto delle metriche |

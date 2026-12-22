@@ -17,6 +17,9 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `logging.logsPath` | chaîne | `./logs` | Répertoire des fichiers de log |
 | `tracings.rabbit-mq.enabled` | booléen | `false` | Publie les événements de tracing vers RabbitMQ |
 | `tracings.rabbit-mq.uri` | chaîne | vide | URI de connexion AMQP |
+| `tracings.liveEvents.enabled` | booléen | `false` | Démarre le [flux d'événements en direct](../../operations/live-events) ; nécessite un jeton bearer |
+| `tracings.liveEvents.listenAddress` | chaîne | `127.0.0.1:2113` | Adresse d'écoute du flux ; ne doit pas chevaucher celle d'un service ni celle de Prometheus |
+| `tracings.liveEvents.bearerToken` | chaîne | `${GIDEON_LIVE_EVENTS_TOKEN}` | Jeton que chaque client doit envoyer ; aucune autre variable n'est interprétée ici |
 | `prometheus.enabled` | booléen | `false` | Démarre le listener de métriques ; s'il vaut false ou est omis, aucun port de métriques n'est ouvert |
 | `prometheus.path` | chaîne | `/metrics` | Chemin HTTP des métriques lorsqu'elles sont activées |
 | `prometheus.port` | chaîne | `:2112` | Adresse d'écoute des métriques |

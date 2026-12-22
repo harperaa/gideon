@@ -19,6 +19,9 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `GIDEON_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Cloud |
 | `GIDEON_CLOUD_URI` | cadena | Endpoint de Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Cloud |
+| `GIDEON_LIVE_EVENTS_ENABLED` | booleano | Habilita el [flujo de eventos en vivo](../../operations/live-events); prevalece sobre `core.tracings.liveEvents.enabled` |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | cadena | Dirección de escucha del flujo (por defecto `127.0.0.1:2113`) |
+| `GIDEON_LIVE_EVENTS_TOKEN` | cadena secreta | Token bearer que exige el flujo de eventos en vivo |
 | `GIDEON_SERVICES_CONFIG` | array JSON | Sustituye la carga desde el directorio de servicios por objetos de servicio en línea |
 | `OPEN_AI_SECRET_KEY` | cadena secreta | Credencial de OpenAI usada por la integración con LLM |
 | `GIDEON_GITHUB_TOKEN` | cadena secreta | Credencial de repositorios privados de GitHub para los comandos de plugins y el instalador |

@@ -19,6 +19,9 @@ Les valeurs d'environnement non vides du runtime remplacent le YAML core. Les va
 | `GIDEON_CLOUD_ENABLED` | booléen | Active la remontée Cloud facultative |
 | `GIDEON_CLOUD_URI` | chaîne | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | chaîne secrète | Identifiant Cloud |
+| `GIDEON_LIVE_EVENTS_ENABLED` | booléen | Active le [flux d'événements en direct](../../operations/live-events) ; prévaut sur `core.tracings.liveEvents.enabled` |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | chaîne | Adresse d'écoute du flux (par défaut `127.0.0.1:2113`) |
+| `GIDEON_LIVE_EVENTS_TOKEN` | chaîne secrète | Jeton bearer exigé par le flux d'événements en direct |
 | `GIDEON_SERVICES_CONFIG` | tableau JSON | Remplace le chargement du répertoire des services par des objets de service en ligne |
 | `OPEN_AI_SECRET_KEY` | chaîne secrète | Identifiant OpenAI utilisé par l'intégration LLM |
 | `GIDEON_GITHUB_TOKEN` | chaîne secrète | Identifiant d'accès aux dépôts GitHub privés pour les commandes de plugin et l'installateur |
