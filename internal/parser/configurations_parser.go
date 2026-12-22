@@ -33,6 +33,7 @@ type GideonCoreConfigurations struct {
 		Analyst     Analyst     `yaml:"analyst"`
 		Enrichment  Enrichment  `yaml:"enrichment"`
 		Detonation  Detonation  `yaml:"detonation"`
+		Canaries    Canaries    `yaml:"canaries"`
 
 		Persona PersonaConfig `yaml:"persona"`
 		Bait    BaitConfig    `yaml:"bait"`
@@ -410,7 +411,9 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	Analyst.applyEnv),
 //	GIDEON_ENRICHMENT_*, ABUSEIPDB_API_KEY, GREYNOISE_API_KEY (see
 //	Enrichment.applyEnv),
-//	GIDEON_DETONATION_* (see Detonation.applyEnv)
+//	GIDEON_DETONATION_* (see Detonation.applyEnv),
+//	GIDEON_CANARIES_*, GIDEON_CANARY_API_ENABLED, GIDEON_CANARY_LISTEN_ADDRESS
+//	and GIDEON_CANARY_TOKEN (see Canaries.applyEnv)
 //
 // GIDEON_PERSONA_* is applied by PersonaConfig.resolve, and GIDEON_BAIT_* by
 // BaitConfig.resolve.
@@ -425,6 +428,9 @@ func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 		return err
 	}
 	if err := cfg.Core.Detonation.applyEnv(); err != nil {
+		return err
+	}
+	if err := cfg.Core.Canaries.applyEnv(); err != nil {
 		return err
 	}
 	parse := func(name, value string) (bool, error) {

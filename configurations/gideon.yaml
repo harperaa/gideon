@@ -149,3 +149,31 @@ core:
       listenAddress: "127.0.0.1:2115"
       bearerToken: "${GIDEON_DETONATION_TOKEN}"
       requestsPerMinute: 30
+  # Canaries: passwords, API keys and URLs that nobody has a reason to use.
+  # Gideon traces "Canary triggered" when a client sends one to a decoy. The
+  # values are derived from GIDEON_CANARY_KEY (at least 32 bytes), which is read
+  # only from the environment. Gideon refuses to start without it.
+  canaries:
+    enabled: false
+    # Describes the canaries, without their values. Its directory must be
+    # private (0700), and outside the quarantine and the report directories.
+    registry: "./canaries/registry.json"
+    rateLimitRequests: 30
+    rateLimitWindowSeconds: 60
+    queueSize: 1024
+    # Created at startup when the registry does not have them, for example:
+    #   - type: credential # or api_key, or url
+    #     label: app-database # used by the bait template "env"
+    #     username: svc-app
+    #     placements:
+    #       - service: ftp
+    #         location: /backup/.env
+    tokens: []
+    # Operator-only API that creates, lists and revokes canaries. Keep it on a
+    # loopback or management address. Gideon refuses to start when it is enabled
+    # without a token.
+    api:
+      enabled: false
+      listenAddress: "127.0.0.1:2117"
+      bearerToken: "${GIDEON_CANARY_TOKEN}"
+      requestsPerMinute: 30

@@ -16,6 +16,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/analyst"
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/enrich"
 	"github.com/harperaa/gideon/v3/internal/liveevents"
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -55,6 +56,9 @@ type Builder struct {
 	liveEvents       *liveevents.Server
 	artifactCapture  *artifacts.Capturer
 	sampleUpload     *sampleupload.Server
+	canaryRegistry   *canary.Registry
+	canaries         *canary.Detector
+	canaryAPI        *canary.API
 	enricher         *enrich.Enricher
 	analyst          *analyst.Analyst
 	// analystModelAddress is set when the analyst uses a model on this machine.
@@ -158,6 +162,7 @@ func (b *Builder) Close() error {
 	// After the servers above, which feed it, and before the event outputs.
 	b.artifactCapture.Close(artifactDrainDeadline)
 	b.artifactCapture = nil
+	b.closeCanaries()
 
 	b.analyst.Close(operatorDrainDeadline)
 	b.analyst = nil
@@ -260,6 +265,9 @@ func (b *Builder) Run() error {
 		return err
 	}
 	if err := b.startSampleUpload(); err != nil {
+		return err
+	}
+	if err := b.startCanaries(); err != nil {
 		return err
 	}
 

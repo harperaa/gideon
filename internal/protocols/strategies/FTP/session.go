@@ -298,6 +298,7 @@ func (s *session) cmdPass(password string) {
 	s.trace("New FTP Login Attempt", tracer.Stateless, func(event *tracer.Event) {
 		event.Password = printable(password)
 	})
+	defer s.srv.canaries.Login(s.origin(), tracer.CanaryFTPLogin, s.user, password)
 	if s.user == "" {
 		s.reply(503, "Login with USER first.")
 	} else if s.srv.login(s.user, password) {

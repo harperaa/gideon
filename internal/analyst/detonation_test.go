@@ -110,3 +110,10 @@ func TestObserve_IgnoresDetonationEvents(t *testing.T) {
 	_, found := a.sessions.find("job-1")
 	assert.False(t, found)
 }
+
+func TestObserve_IgnoresCanaryEvents(t *testing.T) {
+	a, _, _ := testAnalyst(t, testConfig(), validReply)
+	a.Observe(tracer.Event{ID: "s1", Status: tracer.Stateless.String(), Command: "id", Canary: &tracer.Canary{CanaryID: "a"}})
+	_, found := a.sessions.find("s1")
+	assert.False(t, found)
+}

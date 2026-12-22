@@ -306,7 +306,7 @@ func TestHandleSession_RawCommand(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "ls", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "bin")
 	assert.GreaterOrEqual(t, len(mt.events), 1)
@@ -328,7 +328,7 @@ func TestHandleSession_RawCommand_NotFound(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "unknown", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	// Should fall through to terminal session
 	assert.GreaterOrEqual(t, len(mt.events), 2)
@@ -348,7 +348,7 @@ func TestHandleSession_RawCommand_WithExit(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "exit", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.GreaterOrEqual(t, len(mt.events), 1)
 	assert.Equal(t, "SSH Raw Command", mt.events[0].Msg)
@@ -361,7 +361,7 @@ func TestHandlePassword_Match(t *testing.T) {
 		PasswordRegex: "^root|admin$",
 	}
 
-	result := handlePassword(ctx, "root", servConf, mt)
+	result := handlePassword(ctx, "root", servConf, mt, nil)
 	assert.True(t, result)
 
 	assert.GreaterOrEqual(t, len(mt.events), 1)
@@ -375,7 +375,7 @@ func TestHandlePassword_NoMatch(t *testing.T) {
 		PasswordRegex: "^admin$",
 	}
 
-	result := handlePassword(ctx, "wrongpass", servConf, mt)
+	result := handlePassword(ctx, "wrongpass", servConf, mt, nil)
 	assert.False(t, result)
 }
 
@@ -386,7 +386,7 @@ func TestHandlePassword_InvalidRegex(t *testing.T) {
 		PasswordRegex: "[invalid",
 	}
 
-	result := handlePassword(ctx, "test", servConf, mt)
+	result := handlePassword(ctx, "test", servConf, mt, nil)
 	assert.False(t, result)
 }
 
@@ -402,7 +402,7 @@ func TestHandleSession_PluginCommand(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "ping", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "ssh-plugin-output")
 	assert.GreaterOrEqual(t, len(mt.events), 1)
@@ -420,7 +420,7 @@ func TestHandleSession_PluginCommandError(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "fail", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "command not found")
 }
@@ -442,7 +442,7 @@ func TestHandleSession_TerminalCommand(t *testing.T) {
 		readBuf: []byte("ls\nexit\n"),
 	}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	// Should have terminal interaction and end session events
 	foundInteraction := false
@@ -476,7 +476,7 @@ func TestHandleSession_TerminalUnknownCommand(t *testing.T) {
 		readBuf: []byte("unknown\nexit\n"),
 	}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	// Unknown command just loops back, no interaction event
 	foundInteraction := false
@@ -498,7 +498,7 @@ func TestHandleSession_EndSession(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	// No raw command → enters terminal loop → Read returns EOF → exits → end session trace
 	foundEnd := false
@@ -580,7 +580,7 @@ func TestHandleSession_TerminalWithPlugin(t *testing.T) {
 		readBuf: []byte("ping\nexit\n"),
 	}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "terminal-plugin-output")
 	foundInteraction := false
@@ -617,7 +617,7 @@ func TestHandleSession_TerminalWithPluginError(t *testing.T) {
 		readBuf: []byte("fail\nexit\n"),
 	}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "command not found")
 }
@@ -639,7 +639,7 @@ func TestHandleSession_TerminalWithUnknownPlugin(t *testing.T) {
 		readBuf: []byte("unknown\nexit\n"),
 	}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	foundEnd := false
 	for _, e := range mt.events {
@@ -671,7 +671,7 @@ func TestHandleSession_TerminalWithHistory(t *testing.T) {
 		readBuf: []byte("history\nexit\n"),
 	}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "history-output")
 }
@@ -691,7 +691,7 @@ func TestHandleSession_TerminalRawCommandWithHistory(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "ls", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	assert.Contains(t, string(sess.writeBuf), "bin")
 	assert.GreaterOrEqual(t, len(mt.events), 1)
@@ -951,7 +951,7 @@ func TestHandleSession_RawCommandWithUnknownPlugin(t *testing.T) {
 	}
 	sess := &mockSession{rawCmd: "ls", user: "root"}
 
-	handleSession(sess, servConf, mt, sessions, nil)
+	handleSession(sess, servConf, mt, sessions, nil, nil)
 
 	// When plugin is unknown, commandOutput stays as command.Handler (empty)
 	// session should complete normally with the Empty String message

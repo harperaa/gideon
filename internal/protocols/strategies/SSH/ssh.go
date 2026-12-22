@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
@@ -34,6 +35,13 @@ type SSHStrategy struct {
 	cleanerOnce sync.Once
 	// capture is nil unless artifact capture is enabled.
 	capture *artifacts.Capturer
+	// canaries is nil unless canaries are enabled.
+	canaries *canary.Detector
+}
+
+// SetCanaries makes services started from now on look for canaries.
+func (sshStrategy *SSHStrategy) SetCanaries(canaries *canary.Detector) {
+	sshStrategy.canaries = canaries
 }
 
 // SetArtifactCapture makes services started from now on capture uploads and
@@ -64,17 +72,17 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		go sshStrategy.Sessions.HistoryCleaner()
 	})
 
-	capture := sshStrategy.capture
+	capture, canaries := sshStrategy.capture, sshStrategy.canaries
 	server := &ssh.Server{
 		Addr:        servConf.Address,
 		MaxTimeout:  time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
 		IdleTimeout: time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
 		Version:     servConf.ServerVersion,
 		Handler: func(sess ssh.Session) {
-			handleSession(sess, servConf, tr, sshStrategy.Sessions, capture)
+			handleSession(sess, servConf, tr, sshStrategy.Sessions, capture, canaries)
 		},
 		PasswordHandler: func(ctx ssh.Context, password string) bool {
-			return handlePassword(ctx, password, servConf, tr)
+			return handlePassword(ctx, password, servConf, tr, canaries)
 		},
 	}
 
@@ -117,7 +125,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 	return nil
 }
 
-func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore, capture *artifacts.Capturer) {
+func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore, capture *artifacts.Capturer, canaries *canary.Detector) {
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
@@ -147,6 +155,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 			Command:     sess.RawCommand(),
 			Handler:     "scp_upload",
 		})
+		canaries.Command(origin, sess.RawCommand())
 		if err := receiveSCP(sess, capture, origin); err != nil {
 			log.Debugf("SCP upload ended early: %s", err.Error())
 		}
@@ -204,6 +213,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					Severity:      command.Severity,
 					ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
 				})
+				canaries.Command(origin, sess.RawCommand())
 				return
 			}
 		}
@@ -223,6 +233,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		// Set when a raw command matched no rule and fell through to here.
 		ArtifactURLs: capture.Command(origin, sess.RawCommand()),
 	})
+	canaries.Command(origin, sess.RawCommand())
 
 	terminal := term.NewTerminal(sess, buildPrompt(sess.User(), servConf.ServerName))
 	var histories []plugins.Message
@@ -288,6 +299,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 				break
 			}
 		}
+		canaries.Command(origin, commandInput)
 		if matched {
 			continue
 		}
@@ -316,8 +328,9 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	})
 }
 
-func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServiceConfiguration, tr tracer.Tracer) bool {
+func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, canaries *canary.Detector) bool {
 	host, port, _ := net.SplitHostPort(ctx.RemoteAddr().String())
+	id := uuid.New().String()
 
 	tr.TraceEvent(tracer.Event{
 		Msg:         "New SSH Login Attempt",
@@ -329,9 +342,18 @@ func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServ
 		RemoteAddr:  ctx.RemoteAddr().String(),
 		SourceIp:    host,
 		SourcePort:  port,
-		ID:          uuid.New().String(),
+		ID:          id,
 		Description: servConf.Description,
 	})
+	canaries.Login(artifacts.Origin{
+		Protocol:       tracer.SSH.String(),
+		Service:        servConf.Description,
+		ServiceAddress: servConf.Address,
+		SessionID:      id,
+		RemoteAddr:     ctx.RemoteAddr().String(),
+		SourceIP:       host,
+		SourcePort:     port,
+	}, tracer.CanarySSHLogin, ctx.User(), password)
 	matched, err := regexp.MatchString(servConf.PasswordRegex, password)
 	if err != nil {
 		log.Errorf("error matching password regex: %s", err.Error())

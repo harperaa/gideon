@@ -19,13 +19,36 @@ const maxTracedBody = 1024 * 1024
 
 type requestIDKey struct{}
 
-// requestID returns the event ID of the request. Requests with an upload get
-// theirs before they are handled, so that artifact events can share it.
+// requestID returns the event ID of the request. Requests that other events can
+// refer to get theirs before they are handled.
 func requestID(request *http.Request) string {
 	if id, ok := request.Context().Value(requestIDKey{}).(string); ok {
 		return id
 	}
 	return uuid.New().String()
+}
+
+// withRequestID returns a request that keeps its event ID.
+func withRequestID(request *http.Request) *http.Request {
+	return request.WithContext(context.WithValue(request.Context(), requestIDKey{}, requestID(request)))
+}
+
+// requestOrigin describes the request for the events about its content.
+func requestOrigin(request *http.Request, servConf parser.GideonServiceConfiguration) artifacts.Origin {
+	host, port := realClientAddr(request, servConf.TrustedProxiesNets)
+	remoteAddr := host
+	if port != "" {
+		remoteAddr = net.JoinHostPort(host, port)
+	}
+	return artifacts.Origin{
+		Protocol:       tracer.HTTP.String(),
+		Service:        servConf.Description,
+		ServiceAddress: servConf.Address,
+		SessionID:      requestID(request),
+		RemoteAddr:     remoteAddr,
+		SourceIP:       host,
+		SourcePort:     port,
+	}
 }
 
 // captureUploads passes the bodies of POST, PUT and PATCH requests to capture
@@ -38,7 +61,7 @@ func captureUploads(next http.HandlerFunc, servConf parser.GideonServiceConfigur
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
 		switch request.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch:
-			request = request.WithContext(context.WithValue(request.Context(), requestIDKey{}, uuid.New().String()))
+			request = withRequestID(request)
 			captureBody(request, servConf, capture)
 		}
 		next(responseWriter, request)
@@ -70,22 +93,9 @@ func captureBody(request *http.Request, servConf parser.GideonServiceConfigurati
 		io.Closer
 	}{body, original}
 
-	host, port := realClientAddr(request, servConf.TrustedProxiesNets)
-	remoteAddr := host
-	if port != "" {
-		remoteAddr = net.JoinHostPort(host, port)
-	}
 	capture.Capture(artifacts.Sample{
-		Origin: artifacts.Origin{
-			Protocol:       tracer.HTTP.String(),
-			Service:        servConf.Description,
-			ServiceAddress: servConf.Address,
-			SessionID:      requestID(request),
-			RemoteAddr:     remoteAddr,
-			SourceIP:       host,
-			SourcePort:     port,
-		},
-		Source:      artifacts.SourceHTTPBody,
+		Origin:      requestOrigin(request, servConf),
+		Source:     artifacts.SourceHTTPBody,
 		Data:        data,
 		Truncated:   truncated,
 		ContentType: request.Header.Get("Content-Type"),

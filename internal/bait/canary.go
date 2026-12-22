@@ -1,6 +1,7 @@
 package bait
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -28,6 +29,49 @@ type CanaryResolver interface {
 	ResolveCanary(id string, field CanaryField) (value string, found bool, err error)
 }
 
+// CanaryShaper is implemented by a CanaryResolver that still knows the shape of
+// a canary without a value, such as a revoked one.
+type CanaryShaper interface {
+	// CanaryShape returns the shape of the token, or "" for an unknown canary.
+	CanaryShape(id string) Shape
+}
+
+// UseCanaries sets the resolver, and renders the templates that use canaries
+// again.
+func (e *Engine) UseCanaries(resolver CanaryResolver) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.canaries = resolver
+	return e.refresh()
+}
+
+// RefreshCanaries renders the templates that use canaries again. It is called
+// after a canary was revoked. File.Current then returns the new content.
+func (e *Engine) RefreshCanaries() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.refresh()
+}
+
+// refresh must be called with mu held.
+func (e *Engine) refresh() error {
+	var errs []error
+	for name, file := range e.rendered {
+		if file.latest == nil {
+			continue
+		}
+		fresh, err := e.render(e.templates[name])
+		if err != nil {
+			errs = append(errs, fmt.Errorf("bait template %q: %w", name, err))
+			continue
+		}
+		fresh.latest = file.latest
+		fresh.latest.Store(fresh)
+		e.rendered[name] = fresh
+	}
+	return errors.Join(errs...)
+}
+
 const maxCanaryBytes = 1024
 
 var canaryIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -46,6 +90,7 @@ func (r *rendering) canary(id string, fields ...string) (string, error) {
 		return "", fmt.Errorf(`canary %q: the only optional argument is "user" or "password"`, id)
 	}
 
+	r.usesCanary = true
 	if resolver := r.engine.canaries; resolver != nil {
 		value, found, err := resolver.ResolveCanary(id, field)
 		if err != nil {
@@ -67,9 +112,13 @@ func (r *rendering) canary(id string, fields ...string) (string, error) {
 	case CanaryUser:
 		return r.engine.fakeUser(label), nil
 	case CanaryPassword:
-		return r.engine.fakePassword(label), nil
+		return r.engine.placeholder(ShapePassword, label), nil
 	}
-	return r.engine.fakeToken(label), nil
+	shape := ShapeToken
+	if shaper, ok := r.engine.canaries.(CanaryShaper); ok {
+		shape = cmp.Or(shaper.CanaryShape(id), ShapeToken)
+	}
+	return r.engine.placeholder(shape, label), nil
 }
 
 // checkCanary accepts one line of text, which cannot break the file around it.

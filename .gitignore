@@ -25,3 +25,6 @@ package-lock.json
 /quarantine/
 /reports/
 /detonation/
+
+# Canary registry
+/canaries/

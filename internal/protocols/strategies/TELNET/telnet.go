@@ -14,6 +14,7 @@ import (
 	log "github.com/sirupsen/logrus"
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
@@ -48,6 +49,14 @@ type TelnetStrategy struct {
 	handlers *sync.WaitGroup
 	// capture is nil unless artifact capture is enabled.
 	capture *artifacts.Capturer
+	// canaries is nil unless canaries are enabled.
+	canaries *canary.Detector
+}
+
+// SetCanaries makes the strategy look for canaries. It must be called before
+// Init.
+func (telnetStrategy *TelnetStrategy) SetCanaries(canaries *canary.Detector) {
+	telnetStrategy.canaries = canaries
 }
 
 // SetArtifactCapture makes the strategy record download URLs and capture
@@ -288,6 +297,17 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		return
 	}
 
+	origin := artifacts.Origin{
+		Protocol:       tracer.TELNET.String(),
+		Service:        servConf.Description,
+		ServiceAddress: servConf.Address,
+		SessionID:      uuid.New().String(), // of the login only
+		RemoteAddr:     conn.RemoteAddr().String(),
+		SourceIP:       host,
+		SourcePort:     port,
+	}
+	capture, canaries := telnetStrategy.capture, telnetStrategy.canaries
+
 	tr.TraceEvent(tracer.Event{
 		Msg:         "New TELNET Login Attempt",
 		Protocol:    tracer.TELNET.String(),
@@ -297,9 +317,10 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		RemoteAddr:  conn.RemoteAddr().String(),
 		SourceIp:    host,
 		SourcePort:  port,
-		ID:          uuid.New().String(),
+		ID:          origin.SessionID,
 		Description: servConf.Description,
 	})
+	canaries.Login(origin, tracer.CanaryTelnetLogin, username, password)
 
 	matched, err := regexp.MatchString(servConf.PasswordRegex, password)
 	if err != nil {
@@ -315,16 +336,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 
 	uuidSession := uuid.New()
 	sessionKey := "TELNET" + host + username
-	capture := telnetStrategy.capture
-	origin := artifacts.Origin{
-		Protocol:       tracer.TELNET.String(),
-		Service:        servConf.Description,
-		ServiceAddress: servConf.Address,
-		SessionID:      uuidSession.String(),
-		RemoteAddr:     conn.RemoteAddr().String(),
-		SourceIP:       host,
-		SourcePort:     port,
-	}
+	origin.SessionID = uuidSession.String()
 
 	tr.TraceEvent(tracer.Event{
 		Msg:         "New TELNET Terminal Session",
@@ -417,6 +429,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 					Severity:      command.Severity,
 					ArtifactURLs:  capture.Command(origin, commandInput),
 				})
+				canaries.Command(origin, commandInput)
 
 				break
 			}
@@ -444,6 +457,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 				Handler:       "not_found",
 				ArtifactURLs:  capture.Command(origin, commandInput),
 			})
+			canaries.Command(origin, commandInput)
 		}
 	}
 

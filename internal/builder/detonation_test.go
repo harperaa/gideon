@@ -51,6 +51,10 @@ func TestCheckDetonationAPI(t *testing.T) {
 			c.Core.Artifacts.Upload.Enabled = true
 			c.Core.Detonation.API.ListenAddress = parser.DefaultUploadListenAddress
 		},
+		canaryAPIName: func(c *parser.GideonCoreConfigurations) {
+			c.Core.Canaries = parser.Canaries{Enabled: true, API: parser.CanaryAPI{Enabled: true}}
+			c.Core.Detonation.API.ListenAddress = parser.DefaultCanaryAPIListenAddress
+		},
 	} {
 		t.Run(want, func(t *testing.T) {
 			core := detonationCore("")

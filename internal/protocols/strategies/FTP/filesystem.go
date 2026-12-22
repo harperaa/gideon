@@ -50,6 +50,19 @@ type node struct {
 
 func (n *node) name() string { return path.Base(n.path) }
 
+// current returns the node with the newest content of its template, which
+// changes when a canary is minted or revoked. It returns nil for a nil node.
+func (n *node) current() *node {
+	if n == nil || n.bait.Current() == n.bait {
+		return n
+	}
+	fresh := *n
+	fresh.bait = n.bait.Current()
+	fresh.content = fresh.bait.Content
+	fresh.size = int64(len(fresh.content))
+	return &fresh
+}
+
 // filesystem is the static tree of a service. It only exists in memory: no path
 // in it refers to a file on the host.
 type filesystem struct {
@@ -156,9 +169,9 @@ func newView(base *filesystem) *view {
 
 func (v *view) lookup(name string) *node {
 	if n, changed := v.changes[name]; changed {
-		return n
+		return n.current()
 	}
-	return v.base.nodes[name]
+	return v.base.nodes[name].current()
 }
 
 func (v *view) isDir(name string) bool {
@@ -170,12 +183,12 @@ func (v *view) list(dir string) []*node {
 	var entries []*node
 	for _, n := range v.base.children[dir] {
 		if _, changed := v.changes[n.path]; !changed {
-			entries = append(entries, n)
+			entries = append(entries, n.current())
 		}
 	}
 	for name, n := range v.changes {
 		if n != nil && name != "/" && path.Dir(name) == dir {
-			entries = append(entries, n)
+			entries = append(entries, n.current())
 		}
 	}
 	sortNodes(entries)
