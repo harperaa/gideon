@@ -83,7 +83,7 @@ type server struct {
 	tracer       tracer.Tracer
 	capture      uploadCapturer
 	canaries     *canary.Detector
-	run         *runState
+	run          *runState
 
 	listener net.Listener
 	stopped  chan struct{}

@@ -95,7 +95,7 @@ func captureBody(request *http.Request, servConf parser.GideonServiceConfigurati
 
 	capture.Capture(artifacts.Sample{
 		Origin:      requestOrigin(request, servConf),
-		Source:     artifacts.SourceHTTPBody,
+		Source:      artifacts.SourceHTTPBody,
 		Data:        data,
 		Truncated:   truncated,
 		ContentType: request.Header.Get("Content-Type"),
