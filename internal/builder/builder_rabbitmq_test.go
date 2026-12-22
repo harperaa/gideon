@@ -259,6 +259,7 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
@@ -299,6 +300,7 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -408,6 +410,7 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -497,6 +500,7 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{

@@ -16,6 +16,14 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_PROMETHEUS_ENABLED` | 真偽値 | メトリクスのリスナーを有効にする (デフォルトは `false`)。`core.prometheus.enabled` を上書きする |
 | `GIDEON_PROMETHEUS_PATH` | 文字列 | メトリクスの HTTP パス。リスナーを有効にするものではない |
 | `GIDEON_PROMETHEUS_PORT` | 文字列 | メトリクスの待ち受けアドレス。例: `:2112` |
+| `GIDEON_ARTIFACTS_ENABLED` | 真偽値 | [アーティファクトの取得](../../operations/artifact-capture)を有効にする。`core.artifacts.enabled` を上書きする |
+| `GIDEON_ARTIFACTS_DIRECTORY` | 文字列 | 隔離ディレクトリ (デフォルトは `./quarantine`) |
+| `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | 整数 | `core.artifacts.minBodyBytes` を上書きする |
+| `GIDEON_ARTIFACTS_MAX_ARTIFACT_BYTES` | 整数 | `core.artifacts.maxArtifactBytes` を上書きする |
+| `GIDEON_ARTIFACTS_MAX_TOTAL_BYTES` | 整数 | `core.artifacts.maxTotalBytes` を上書きする |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | 整数 | `core.artifacts.rateLimitRequests` を上書きする |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | 整数 | `core.artifacts.rateLimitWindowSeconds` を上書きする |
+| `GIDEON_ARTIFACTS_QUEUE_SIZE` | 整数 | `core.artifacts.queueSize` を上書きする |
 | `GIDEON_CLOUD_ENABLED` | 真偽値 | オプションの Cloud レポートを有効にする |
 | `GIDEON_CLOUD_URI` | 文字列 | Cloud のエンドポイント |
 | `GIDEON_CLOUD_AUTH_TOKEN` | シークレット文字列 | Cloud の認証情報 |

@@ -67,6 +67,7 @@ func TestGideonCloudStrategy_SendEventError(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -101,6 +102,7 @@ func TestGideonCloudStrategy_SendEventSuccess(t *testing.T) {
 			Prometheus  parser.Prometheus  `yaml:"prometheus"`
 			GideonCloud parser.GideonCloud `yaml:"gideon-cloud"`
 			MCPDeploy   parser.MCPDeploy   `yaml:"mcp-deploy"`
+			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,

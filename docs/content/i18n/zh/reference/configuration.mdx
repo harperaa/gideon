@@ -27,6 +27,14 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `gideon-cloud.uri` | 字符串 | 空 | Cloud 端点 |
 | `gideon-cloud.auth-token` | 字符串 | 空 | Cloud 凭据；建议通过环境密钥提供 |
 | `gideon-cloud.pollingIntervalSeconds` | 整数 | `15` | 两次轮询 Cloud 配置之间的秒数；小于或等于零的值使用默认值 |
+| `artifacts.enabled` | 布尔值 | `false` | 将上传的文件和载荷存入隔离目录，并记录下载 URL；参见[工件捕获](../../operations/artifact-capture) |
+| `artifacts.directory` | 字符串 | `./quarantine` | 隔离目录；只有其所有者可以访问 |
+| `artifacts.minBodyBytes` | 整数 | `256` | 捕获的最小 HTTP 请求体；上传的文件无论大小都会被捕获 |
+| `artifacts.maxArtifactBytes` | 整数 | `5242880` | 超过此长度的工件会被截断；最大 64 MiB |
+| `artifacts.maxTotalBytes` | 整数 | `1073741824` | 隔离目录达到此大小后停止存储；哈希计算和日志记录会继续 |
+| `artifacts.rateLimitRequests` | 整数 | `30` | 每个时间窗口内从每个源 IP 接受的工件数 |
+| `artifacts.rateLimitWindowSeconds` | 整数 | `60` | 该时间窗口的长度（秒） |
+| `artifacts.queueSize` | 整数 | `64` | 可等待处理的工件数，超出的会被丢弃；最大 `10000` |
 | `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `gideon:deploy`；需要 `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `gideon:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 

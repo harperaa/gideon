@@ -12,12 +12,12 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 
-	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -30,6 +30,13 @@ type HTTPStrategy struct {
 	listeners map[string]net.Listener
 	// draining holds servers removed by Stop whose requests are still open.
 	draining map[*http.Server]struct{}
+	// capture is nil unless artifact capture is enabled.
+	capture *artifacts.Capturer
+}
+
+// SetArtifactCapture makes services started from now on capture uploads.
+func (httpStrategy *HTTPStrategy) SetArtifactCapture(capture *artifacts.Capturer) {
+	httpStrategy.capture = capture
 }
 
 type httpResponse struct {
@@ -41,7 +48,7 @@ type httpResponse struct {
 func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	serverMux := http.NewServeMux()
 
-	serverMux.HandleFunc("/", newHTTPHandler(servConf, tr))
+	serverMux.HandleFunc("/", captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture))
 
 	srv := &http.Server{
 		Addr:    servConf.Address,
@@ -251,7 +258,7 @@ func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tra
 		StatusCode: command.StatusCode,
 	}
 
-	bodyBytes, err := io.ReadAll(io.LimitReader(request.Body, 1024*1024))
+	bodyBytes, err := io.ReadAll(io.LimitReader(request.Body, maxTracedBody))
 	body := ""
 	if err == nil {
 		body = string(bodyBytes)
@@ -326,7 +333,7 @@ func traceRequest(request *http.Request, tr tracer.Tracer, command parser.Comman
 		RemoteAddr:      remoteAddr,
 		SourceIp:        host,
 		SourcePort:      port,
-		ID:              uuid.New().String(),
+		ID:              requestID(request),
 		Description:     HoneypotDescription,
 		Handler:         command.Name,
 		Severity:        command.Severity,

@@ -27,6 +27,7 @@ type GideonCoreConfigurations struct {
 		Prometheus  Prometheus  `yaml:"prometheus"`
 		GideonCloud GideonCloud `yaml:"gideon-cloud"`
 		MCPDeploy   MCPDeploy   `yaml:"mcp-deploy"`
+		Artifacts   Artifacts   `yaml:"artifacts"`
 	}
 }
 
@@ -355,8 +356,12 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_CLOUD_ENABLED, GIDEON_CLOUD_URI, GIDEON_CLOUD_AUTH_TOKEN,
 //	GIDEON_MCP_DEPLOY_ENABLED, GIDEON_MCP_DEPLOY_AUTH_TOKEN,
 //	GIDEON_LIVE_EVENTS_ENABLED, GIDEON_LIVE_EVENTS_LISTEN_ADDRESS,
-//	GIDEON_LIVE_EVENTS_TOKEN
+//	GIDEON_LIVE_EVENTS_TOKEN,
+//	GIDEON_ARTIFACTS_* (see Artifacts.applyEnv)
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
+	if err := cfg.Core.Artifacts.applyEnv(); err != nil {
+		return err
+	}
 	parse := func(name, value string) (bool, error) {
 		parsed, err := strconv.ParseBool(value)
 		if err != nil {

@@ -5,6 +5,7 @@
 .tmp
 logs
 state
+quarantine
 docs/node_modules
 coverage*.out
 /gideon

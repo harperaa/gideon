@@ -7,6 +7,8 @@ description: Собирайте свидетельства взаимодейс�
 
 Если совпавшая команда задаёт [`severity`](../../reference/configuration#commands-and-fallbacks), событие содержит её в поле `Severity` (`low`, `medium` или `high`). Если команда её не задаёт или ни одна команда не совпала, поле опускается в JSON логов, RabbitMQ и Cloud, поэтому существующие потребители получают события без изменений.
 
+Если включён [захват артефактов](../../operations/artifact-capture), загруженные файлы и полезная нагрузка добавляют события с объектом `Artifact`, а URL загрузок, найденные в командах, попадают в `ArtifactURLs`. В остальных случаях оба поля отсутствуют.
+
 Prometheus по умолчанию отключён и не занимает порт метрик, пока `core.prometheus.enabled` не равно `true` (или `GIDEON_PROMETHEUS_ENABLED=true`). Во включённом состоянии он публикует `gideon_events_total`, а также счётчики по протоколам, такие как `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total` и `gideon_mcp_events_total`, на настроенном endpoint (`:2112/metrics` в конфигурации из репозитория).
 
 RabbitMQ, если он включён, публикует структурированный JSON в очередь `event`. Необязательный [поток событий](../../operations/live-events) передаёт тот же JSON на панели мониторинга в реальном времени. Отправка отчётов в Cloud необязательна; прежде чем передавать собранные данные за пределы хоста, прочитайте раздел [интеграция с Cloud](../../operations/integrations).

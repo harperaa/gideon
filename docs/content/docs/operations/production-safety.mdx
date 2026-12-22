@@ -12,6 +12,7 @@ Before exposure:
 - Use synthetic identities and secrets. Never place an OpenAI key or operational credential in service YAML.
 - Treat external plugins as arbitrary in-process code; review, pin, test, and rebuild deliberately.
 - Configure `trustedProxies` only for known proxy CIDRs, and protect TLS keys and captured logs.
+- If you enable [artifact capture](../artifact-capture), keep the quarantine on a separate volume mounted `noexec,nosuid,nodev`, and treat its content as live malware.
 - Monitor metrics and event delivery, test shutdown, and rehearse data deletion.
 
 The runtime is a research and detection component, not a security boundary. Validate every configuration with `gideon validate` and perform an authenticated, authorized smoke test before enabling ingress.

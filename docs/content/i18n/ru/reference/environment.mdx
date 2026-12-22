@@ -16,6 +16,14 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_PROMETHEUS_ENABLED` | логический | Включить listener метрик (по умолчанию `false`); переопределяет `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | строка | HTTP-путь метрик; не включает listener |
 | `GIDEON_PROMETHEUS_PORT` | строка | Адрес прослушивания для метрик, например `:2112` |
+| `GIDEON_ARTIFACTS_ENABLED` | логический | Включить [захват артефактов](../../operations/artifact-capture); переопределяет `core.artifacts.enabled` |
+| `GIDEON_ARTIFACTS_DIRECTORY` | строка | Каталог карантина (по умолчанию `./quarantine`) |
+| `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | целое число | Переопределяет `core.artifacts.minBodyBytes` |
+| `GIDEON_ARTIFACTS_MAX_ARTIFACT_BYTES` | целое число | Переопределяет `core.artifacts.maxArtifactBytes` |
+| `GIDEON_ARTIFACTS_MAX_TOTAL_BYTES` | целое число | Переопределяет `core.artifacts.maxTotalBytes` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_REQUESTS` | целое число | Переопределяет `core.artifacts.rateLimitRequests` |
+| `GIDEON_ARTIFACTS_RATE_LIMIT_WINDOW_SECONDS` | целое число | Переопределяет `core.artifacts.rateLimitWindowSeconds` |
+| `GIDEON_ARTIFACTS_QUEUE_SIZE` | целое число | Переопределяет `core.artifacts.queueSize` |
 | `GIDEON_CLOUD_ENABLED` | логический | Включить необязательную отправку отчётов в Cloud |
 | `GIDEON_CLOUD_URI` | строка | Endpoint Cloud |
 | `GIDEON_CLOUD_AUTH_TOKEN` | секретная строка | Учётные данные Cloud |
