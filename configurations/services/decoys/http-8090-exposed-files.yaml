@@ -1,0 +1,148 @@
+# Misconfigured web server that exposes files scanners look for: .env,
+# .git/config, cloud credentials, database dumps, server-status, phpinfo and
+# CGI scripts. Every secret is synthetic: replace the EXAMPLE values with your
+# own canary tokens to learn when stolen values are used.
+apiVersion: "v1"
+protocol: "http"
+address: ":8090"
+description: "Web server with exposed files"
+commands:
+  - regex: '^/(?:index\.(?:html|php))?(?:\?.*)?$'
+    name: "index"
+    severity: "low"
+    handler: "<!DOCTYPE html><html><head><title>Apache2 Ubuntu Default Page: It works</title></head><body><h1>It works!</h1></body></html>"
+    headers:
+      - "Content-Type: text/html; charset=UTF-8"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 200
+  - regex: '^/(?:[A-Za-z0-9_-]+/)?\.env(?:\.[A-Za-z0-9_-]+)*(?:\?.*)?$'
+    name: "env-file"
+    severity: "high"
+    handler: |
+      APP_NAME=orders
+      APP_ENV=production
+      APP_KEY=base64:EXAMPLE-canary-app-key
+      APP_DEBUG=false
+      APP_URL=https://www.example.com
+      DB_CONNECTION=mysql
+      DB_HOST=db.example.com
+      DB_DATABASE=orders
+      DB_USERNAME=orders_example
+      DB_PASSWORD=EXAMPLE-canary-db-password
+      MAIL_HOST=mail.example.com
+      MAIL_PASSWORD=EXAMPLE-canary-mail-password
+    headers:
+      - "Content-Type: text/plain"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Accept-Ranges: bytes"
+    statusCode: 200
+  - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/config(?:\?.*)?$'
+    name: "git-config"
+    severity: "high"
+    handler: |
+      [core]
+      	repositoryformatversion = 0
+      	filemode = true
+      	bare = false
+      [remote "origin"]
+      	url = https://deploy:EXAMPLE-canary-git-token@git.example.com/web/orders.git
+      	fetch = +refs/heads/*:refs/remotes/origin/*
+      [branch "main"]
+      	remote = origin
+      	merge = refs/heads/main
+    headers:
+      - "Content-Type: text/plain"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 200
+  - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/HEAD(?:\?.*)?$'
+    name: "git-head"
+    severity: "high"
+    handler: "ref: refs/heads/main\n"
+    headers:
+      - "Content-Type: text/plain"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 200
+  - regex: '^/(?:[A-Za-z0-9_-]+/)?\.aws/(?:credentials|config)(?:\?.*)?$'
+    name: "aws-credentials"
+    severity: "high"
+    # The access key pair is the documentation example, not a real credential.
+    handler: |
+      [default]
+      aws_access_key_id = AKIAIOSFODNN7EXAMPLE
+      aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+      region = us-east-1
+    headers:
+      - "Content-Type: text/plain"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 200
+  - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:backup|dump|db|database|mysql|site|www)\.sql(?:\?.*)?$'
+    name: "sql-backup"
+    severity: "high"
+    handler: |
+      -- MySQL dump 10.13  Distrib 8.0.36, for Linux (x86_64)
+      -- Host: localhost    Database: orders
+      DROP TABLE IF EXISTS `users`;
+      CREATE TABLE `users` (`id` int NOT NULL AUTO_INCREMENT, `email` varchar(255), `password` varchar(255), PRIMARY KEY (`id`));
+      INSERT INTO `users` VALUES (1,'admin@example.com','EXAMPLE-canary-hash-1'),(2,'editor@example.com','EXAMPLE-canary-hash-2');
+      -- Dump completed
+    headers:
+      - "Content-Type: application/sql"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 200
+  - regex: '^/server-(?:status|info)/?(?:\?.*)?$'
+    name: "server-status"
+    severity: "medium"
+    handler: |
+      <!DOCTYPE HTML><html><head><title>Apache Status</title></head><body>
+      <h1>Apache Server Status for www.example.com (via 192.0.2.10)</h1>
+      <dl><dt>Server Version: Apache/2.4.52 (Ubuntu)</dt><dt>Server uptime: 12 days 4 hours 31 minutes</dt>
+      <dt>Total accesses: 48213 - Total Traffic: 1.2 GB</dt><dt>3 requests currently being processed, 7 idle workers</dt></dl>
+      <table border="0"><tr><th>Srv</th><th>Client</th><th>VHost</th><th>Request</th></tr>
+      <tr><td>0-0</td><td>198.51.100.23</td><td>www.example.com:80</td><td>GET /admin/orders HTTP/1.1</td></tr>
+      <tr><td>1-0</td><td>198.51.100.41</td><td>www.example.com:80</td><td>GET /backup.sql HTTP/1.1</td></tr></table>
+      </body></html>
+    headers:
+      - "Content-Type: text/html; charset=ISO-8859-1"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 200
+  - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:phpinfo|info|test|php_info|i|pinfo)\.php(?:\?.*)?$'
+    name: "phpinfo"
+    severity: "medium"
+    handler: |
+      <!DOCTYPE html><html><head><title>PHP 8.1.2 - phpinfo()</title></head><body>
+      <h1>PHP Version 8.1.2-1ubuntu2.14</h1>
+      <table>
+      <tr><td>System</td><td>Linux web01.example.com 5.15.0-91-generic x86_64</td></tr>
+      <tr><td>Server API</td><td>Apache 2.0 Handler</td></tr>
+      <tr><td>Loaded Configuration File</td><td>/etc/php/8.1/apache2/php.ini</td></tr>
+      <tr><td>DOCUMENT_ROOT</td><td>/var/www/html</td></tr>
+      <tr><td>allow_url_include</td><td>Off</td></tr>
+      </table></body></html>
+    headers:
+      - "Content-Type: text/html; charset=UTF-8"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "X-Powered-By: PHP/8.1.2-1ubuntu2.14"
+    statusCode: 200
+  - regex: '^/cgi-bin/?(?:\?.*)?$'
+    name: "cgi-bin-index"
+    severity: "medium"
+    handler: "<!DOCTYPE HTML><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><p>You don't have permission to access this resource.</p></body></html>"
+    headers:
+      - "Content-Type: text/html; charset=iso-8859-1"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 403
+  - regex: '^/cgi-bin/.'
+    name: "cgi-bin-script-probe"
+    severity: "high"
+    handler: "<!DOCTYPE HTML><html><head><title>500 Internal Server Error</title></head><body><h1>Internal Server Error</h1><p>The server encountered an internal error or misconfiguration and was unable to complete your request.</p></body></html>"
+    headers:
+      - "Content-Type: text/html; charset=iso-8859-1"
+      - "Server: Apache/2.4.52 (Ubuntu)"
+    statusCode: 500
+fallbackCommand:
+  name: "not-found"
+  handler: "<!DOCTYPE HTML><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL was not found on this server.</p><hr><address>Apache/2.4.52 (Ubuntu) Server</address></body></html>"
+  headers:
+    - "Content-Type: text/html; charset=iso-8859-1"
+    - "Server: Apache/2.4.52 (Ubuntu)"
+  statusCode: 404

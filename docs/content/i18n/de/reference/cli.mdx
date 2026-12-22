@@ -15,6 +15,7 @@ Globale Flags werden an jeden Unterbefehl vererbt und können vor oder nach dem 
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (Standard `100`; `-1` deaktiviert das Limit) | Validiert, baut und startet jeden konfigurierten Dienst; beendet sich bei SIGINT/SIGTERM geordnet |
 | `gideon validate` | keine lokalen Flags | Prüft Schemas und prozedurale Regeln, ohne Listener zu öffnen; Warnungen ändern den Exit-Status nicht |
+| `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | Listet die [Decoy-Profile](../../recipes/decoy-profiles) auf oder schreibt eines in ein Verzeichnis; vorhandene Dateien bleiben ohne `--force` erhalten |
 | `gideon version` | keine lokalen Flags | Gibt Version, Commit, Build-Datum, Go-Version und Betriebssystem/Architektur aus |
 | `gideon plugin list` | keine lokalen Flags | Vergleicht die im Lockfile fixierten Plugins mit den in das Binary einkompilierten |
 | `gideon plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | Installiert ein Repository und deklariert es oder installiert alle Deklarationen, wenn kein Link angegeben ist |

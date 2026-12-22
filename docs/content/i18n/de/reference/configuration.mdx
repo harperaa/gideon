@@ -17,6 +17,9 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `logging.logsPath` | String | `./logs` | Verzeichnis für Log-Dateien |
 | `tracings.rabbit-mq.enabled` | Boolean | `false` | Tracing-Events an RabbitMQ veröffentlichen |
 | `tracings.rabbit-mq.uri` | String | leer | AMQP-Verbindungs-URI |
+| `tracings.liveEvents.enabled` | Boolean | `false` | Startet den [Live-Event-Stream](../../operations/live-events); erfordert ein Bearer-Token |
+| `tracings.liveEvents.listenAddress` | String | `127.0.0.1:2113` | Listen-Adresse des Streams; darf sich nicht mit einem Service oder dem Prometheus-Listener überschneiden |
+| `tracings.liveEvents.bearerToken` | String | `${GIDEON_LIVE_EVENTS_TOKEN}` | Token, das jeder Client senden muss; andere Variablen werden hier nicht expandiert |
 | `prometheus.enabled` | Boolean | `false` | Den Metrik-Listener starten; bei false oder fehlendem Wert wird kein Metrik-Port gebunden |
 | `prometheus.path` | String | `/metrics` | HTTP-Pfad für Metriken, wenn aktiviert |
 | `prometheus.port` | String | `:2112` | Listen-Adresse für Metriken |

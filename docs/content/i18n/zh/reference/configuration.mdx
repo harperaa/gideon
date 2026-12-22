@@ -17,6 +17,9 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `logging.logsPath` | 字符串 | `./logs` | 日志文件目录 |
 | `tracings.rabbit-mq.enabled` | 布尔值 | `false` | 将追踪事件发布到 RabbitMQ |
 | `tracings.rabbit-mq.uri` | 字符串 | 空 | AMQP 连接 URI |
+| `tracings.liveEvents.enabled` | 布尔值 | `false` | 启动[实时事件流](../../operations/live-events)；需要 Bearer 令牌 |
+| `tracings.liveEvents.listenAddress` | 字符串 | `127.0.0.1:2113` | 事件流的监听地址；不得与服务或 Prometheus 监听器重叠 |
+| `tracings.liveEvents.bearerToken` | 字符串 | `${GIDEON_LIVE_EVENTS_TOKEN}` | 每个客户端都必须发送的令牌；此处不会展开其他变量 |
 | `prometheus.enabled` | 布尔值 | `false` | 启动指标监听器；为 false 或省略时，不绑定任何指标端口 |
 | `prometheus.path` | 字符串 | `/metrics` | 启用时指标的 HTTP 路径 |
 | `prometheus.port` | 字符串 | `:2112` | 指标监听地址 |

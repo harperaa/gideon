@@ -15,6 +15,7 @@ description: Gideon の実行、検証、確認、拡張のためのコマンド
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (デフォルトは `100`、`-1` で無効化) | 設定されたすべてのサービスを検証、構築、起動し、SIGINT/SIGTERM を受け取るとグレースフルに停止する |
 | `gideon validate` | ローカルフラグなし | リスナーを開かずに、スキーマと手続き的なルールを解析する。警告があっても終了ステータスは変わらない |
+| `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | [デコイプロファイル](../../recipes/decoy-profiles)を一覧表示するか、1 つをディレクトリに書き出す。`--force` を指定しない限り既存ファイルは保持される |
 | `gideon version` | ローカルフラグなし | バージョン、コミット、ビルド日、Go のバージョン、OS/アーキテクチャを表示する |
 | `gideon plugin list` | ローカルフラグなし | ロックされたプラグインと、バイナリにコンパイルされたプラグインを比較する |
 | `gideon plugin install [github-link]` | `--ref`、`--token`、`--force`、`--no-build` | 1 つのリポジトリをインストールして宣言する。リンクを指定しない場合は、宣言されているものをすべてインストールする |

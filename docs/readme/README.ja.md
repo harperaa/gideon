@@ -54,6 +54,8 @@ LLM を利用したデコイが攻撃者の入力に応答する様子をご覧�
 
 サンプルは、バナーや特定の応答を返すだけのものから、対話的なやり取りを行うものまでさまざまです。**LLM** のサンプルにはプロバイダーの設定が必要で、WordPress ではキャッチオールルートに LLM を使用します。サンプルを追加で有効にする場合は、デプロイ環境のポートマッピングを確認してください。
 
+[コンテンツパック](../../configurations/services/decoys)は、管理画面のログインや公開されたファイルなど、スキャナーがよく探索するパス向けの静的なデコイを追加します。含まれるシークレットはすべて架空のものです。`gideon scaffold --list` で[デコイプロファイル](../content/docs/recipes/decoy-profiles.mdx)(`web-stack`、`database`、`devops`、`enterprise`)を一覧表示し、`gideon scaffold --profile web-stack --out ./my-decoys` でディレクトリに書き出せます。オプションの[ライブイベントストリーム](../content/docs/operations/live-events.mdx)は、すべてのイベントを Server-Sent Events で独自のダッシュボードに送信します。
+
 ## はじめに
 
 必要なものは **Git、シェル、Compose v2 を備えた Docker Engine** です。設定されたすべてのリスナーについて許可を得た、**隔離されたラボ用ホスト**を使用してください。インストーラーは、特権ポートを含むサンプルサービス一式を起動します。Linux では**ホストネットワーク**を有効にする場合があり、このモードでは Docker によるネットワーク分離は行われません。

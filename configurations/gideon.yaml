@@ -8,6 +8,13 @@ core:
     rabbit-mq:
       enabled: false
       uri: ""
+    # Live event stream (Server-Sent Events at GET /events) for dashboards.
+    # Events contain captured credentials: keep it on a loopback or management
+    # address. Gideon refuses to start when it is enabled without a token.
+    liveEvents:
+      enabled: false
+      listenAddress: "127.0.0.1:2113"
+      bearerToken: "${GIDEON_LIVE_EVENTS_TOKEN}"
   prometheus:
     enabled: false
     path: "/metrics"

@@ -17,6 +17,9 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `logging.logsPath` | 文字列 | `./logs` | ログファイルのディレクトリ |
 | `tracings.rabbit-mq.enabled` | 真偽値 | `false` | トレーシングイベントを RabbitMQ にパブリッシュする |
 | `tracings.rabbit-mq.uri` | 文字列 | 空 | AMQP の接続 URI |
+| `tracings.liveEvents.enabled` | 真偽値 | `false` | [ライブイベントストリーム](../../operations/live-events)を起動する。Bearer トークンが必要 |
+| `tracings.liveEvents.listenAddress` | 文字列 | `127.0.0.1:2113` | ストリームの待ち受けアドレス。サービスや Prometheus のリスナーと重複してはならない |
+| `tracings.liveEvents.bearerToken` | 文字列 | `${GIDEON_LIVE_EVENTS_TOKEN}` | すべてのクライアントが送信するトークン。ここでは他の変数は展開されない |
 | `prometheus.enabled` | 真偽値 | `false` | メトリクスのリスナーを起動する。false または省略時は、メトリクス用のポートをバインドしない |
 | `prometheus.path` | 文字列 | `/metrics` | 有効時のメトリクスの HTTP パス |
 | `prometheus.port` | 文字列 | `:2112` | メトリクスの待ち受けアドレス |

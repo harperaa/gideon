@@ -15,6 +15,7 @@ Global flags are inherited by every subcommand and may appear before or after th
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (default `100`; `-1` disables) | Validate, build, and start every configured service; stop gracefully on SIGINT/SIGTERM |
 | `gideon validate` | no local flags | Parse schemas and procedural rules without opening listeners; warnings do not change the exit status |
+| `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | List the [decoy profiles](../../recipes/decoy-profiles), or write one to a directory; existing files are kept unless `--force` is set |
 | `gideon version` | no local flags | Print version, commit, build date, Go version, and OS/architecture |
 | `gideon plugin list` | no local flags | Compare locked plugins with plugins compiled into the binary |
 | `gideon plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | Install one repository and declare it, or install every declaration when no link is supplied |

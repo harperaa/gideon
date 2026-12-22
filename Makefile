@@ -63,6 +63,7 @@ test.dependencies.down:
 .PHONY: validate-specs
 validate-specs:
 	go run ./cmd/validate-specs
+	go run ./cmd/validate-specs -configs configurations/services/decoys
 
 # validate-all runs both schema validation and the full Go validator.
 .PHONY: validate-all

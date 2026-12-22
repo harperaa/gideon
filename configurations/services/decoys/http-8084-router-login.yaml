@@ -1,0 +1,63 @@
+# Router / IoT device administration page. Submitted credentials are recorded in
+# the event's Body field, or in Headers (Authorization) for Basic auth attempts.
+apiVersion: "v1"
+protocol: "http"
+address: ":8084"
+description: "Wireless router administration"
+commands:
+  - regex: '(?i)^/(?:(?:index|login|admin|home)\.(?:html?|asp|cgi|php))?(?:\?.*)?$'
+    name: "router-login-page"
+    severity: "low"
+    methods: [GET, HEAD]
+    handler: |
+      <html>
+      <head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>Wireless Router</title></head>
+      <body>
+      <h2>Wireless Router WR-1200</h2>
+      <form name="loginForm" method="post" action="/login.cgi">
+      User name <input type="text" name="username" value="admin"><br>
+      Password <input type="password" name="password"><br>
+      <input type="submit" value="Login">
+      </form>
+      <p>Firmware 1.0.4 Build 20190412</p>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Server: Router Webserver"
+      - "Connection: close"
+    statusCode: 200
+  - regex: '(?i)^/(?:(?:index|login|admin|home)\.(?:html?|asp|cgi|php))?(?:\?.*)?$'
+    name: "router-login-attempt"
+    severity: "medium"
+    handler: "<html><head><title>Wireless Router</title></head><body><script>alert('Incorrect user name or password.');location.href='/';</script></body></html>"
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Server: Router Webserver"
+      - "Connection: close"
+    statusCode: 200
+  # Device management endpoints that botnets probe for command injection.
+  - regex: '(?i)^/HNAP1/?(?:\?.*)?$'
+    name: "router-hnap-probe"
+    severity: "high"
+    handler: '<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><GetDeviceSettingsResponse xmlns="http://purenetworks.com/HNAP1/"><GetDeviceSettingsResult>OK</GetDeviceSettingsResult><DeviceName>WR-1200</DeviceName><FirmwareVersion>1.04</FirmwareVersion></GetDeviceSettingsResponse></soap:Body></soap:Envelope>'
+    headers:
+      - "Content-Type: text/xml; charset=utf-8"
+      - "Server: Router Webserver"
+    statusCode: 200
+  - regex: '(?i)^/(?:cgi-bin/|goform/|boaform/|setup\.cgi|shell|apply\.cgi|ping\.cgi|GponForm/|ctrlt/|device\.rsp)'
+    name: "router-command-probe"
+    severity: "high"
+    handler: "<html><head><title>401 Unauthorized</title></head><body><h1>401 Unauthorized</h1></body></html>"
+    headers:
+      - "Content-Type: text/html"
+      - "Server: Router Webserver"
+      - 'WWW-Authenticate: Basic realm="Wireless Router WR-1200"'
+    statusCode: 401
+fallbackCommand:
+  name: "not-found"
+  handler: "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  headers:
+    - "Content-Type: text/html"
+    - "Server: Router Webserver"
+  statusCode: 404

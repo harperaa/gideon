@@ -9,4 +9,4 @@ Wenn das passende Command eine [`severity`](../../reference/configuration#comman
 
 Prometheus ist standardmäßig deaktiviert und bindet keinen Metrik-Port, solange `core.prometheus.enabled` nicht `true` ist (oder `GIDEON_PROMETHEUS_ENABLED=true` gesetzt wurde). Ist es aktiviert, stellt es am konfigurierten Endpunkt (`:2112/metrics` in der Konfiguration des Repositorys) `gideon_events_total` sowie Protokollzähler wie `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total` und `gideon_mcp_events_total` bereit.
 
-RabbitMQ veröffentlicht, sofern aktiviert, strukturiertes JSON in der Queue `event`. Das Cloud-Reporting ist optional; lesen Sie die Seite zur [Cloud-Integration](../../operations/integrations), bevor Sie erfasste Daten vom Host nach außen senden.
+RabbitMQ veröffentlicht, sofern aktiviert, strukturiertes JSON in der Queue `event`. Der optionale [Live-Event-Stream](../../operations/live-events) überträgt dasselbe JSON in Echtzeit an Dashboards. Das Cloud-Reporting ist optional; lesen Sie die Seite zur [Cloud-Integration](../../operations/integrations), bevor Sie erfasste Daten vom Host nach außen senden.

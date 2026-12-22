@@ -15,6 +15,7 @@ description: 用于运行、校验、查看和扩展 Gideon 的命令与标志�
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib`（默认 `100`；`-1` 表示禁用） | 校验、构建并启动每个已配置的服务；收到 SIGINT/SIGTERM 时优雅停止 |
 | `gideon validate` | 无本地标志 | 解析 schema 和流程性规则，但不打开监听器；警告不会改变退出状态 |
+| `gideon scaffold` | `--list`, `--profile`, `--out`, `--force` | 列出[诱饵配置集](../../recipes/decoy-profiles)，或将其中一个写入目录；除非设置 `--force`，否则保留现有文件 |
 | `gideon version` | 无本地标志 | 打印版本、commit、构建日期、Go 版本以及操作系统/架构 |
 | `gideon plugin list` | 无本地标志 | 将已锁定的插件与编译进二进制文件的插件进行比较 |
 | `gideon plugin install [github-link]` | `--ref`、`--token`、`--force`、`--no-build` | 安装一个仓库并声明它；未提供链接时则安装所有已声明的插件 |

@@ -1,0 +1,61 @@
+---
+title: Decoy Profiles
+description: Scaffold a themed set of decoys and adapt the ready-made HTTP content pack.
+---
+
+`gideon scaffold` writes a ready-made set of service files into a directory. The files are embedded in the binary: nothing is downloaded, started, or executed.
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon validate --conf-services ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+The command creates the directory when it is missing. It refuses to replace existing files, and then writes nothing at all, unless you pass `--force`.
+
+## Profiles
+
+| Profile | Decoys and ports |
+| --- | --- |
+| `web-stack` | WordPress (80), phpMyAdmin (8082), admin login (8083), router login (8084), Java actuator (8089), exposed files (8090), Tomcat manager (8180), directory maze (8888) |
+| `database` | SQL Server (1433), MySQL (3306), PostgreSQL (5432), Redis (6379), Memcached (11211) |
+| `devops` | Docker API (2375), Grafana (3000), Kubernetes API (8001), Jenkins (8080), Ollama (11434) |
+| `enterprise` | SSH (22), Telnet (23), LDAP (389), SMB (445), RDP (3389), VNC (5900) |
+
+Ports do not overlap between profiles, so you can write several to one directory. All responses are static: no profile needs an LLM provider.
+
+## The Content Pack
+
+The new decoys are in `configurations/services/decoys/`. Gideon does not read subdirectories, so `gideon run` never starts them by default. Copy the files you want into your services directory, or use a profile. `http-8080-jenkins.yaml` and the `http-8080.yaml` example share a port: load only one of them.
+
+| File | Paths it answers |
+| --- | --- |
+| `http-8082-phpmyadmin.yaml` | `/`, `/phpmyadmin/`, `/pma/`, setup scripts |
+| `http-8083-admin-login.yaml` | `/`, `/admin`, `/login`, `/admin/login`, `/api/login` |
+| `http-8084-router-login.yaml` | `/`, `/login.cgi`, `/HNAP1/`, `/goform/`, `/boaform/`, `/cgi-bin/` |
+| `http-8089-actuator.yaml` | `/actuator`, `/actuator/health`, `/actuator/env`, heap dump and gateway probes |
+| `http-8090-exposed-files.yaml` | `/.env`, `/.git/config`, `/.aws/credentials`, `/backup.sql`, `/server-status`, `/phpinfo.php`, `/cgi-bin/` |
+| `http-8180-tomcat-manager.yaml` | `/manager/html`, `/manager/text`, `/host-manager/html` |
+| `http-8080-jenkins.yaml` | `/login`, `/j_spring_security_check`, `/script`, `/cli` |
+| `http-3000-grafana.yaml` | `/login`, `/api/health`, `/api/` |
+| `http-2375-docker-api.yaml` | `/version`, `/containers/json`, `/containers/create`, exec and image calls |
+| `http-8001-kubernetes-api.yaml` | `/version`, `/api/v1/namespaces`, `/api/v1/pods`, secrets |
+| `tcp-5432-postgresql.yaml` | PostgreSQL startup and password exchange |
+
+## Captured Credentials
+
+No decoy accepts a login. What the client sent is in the event:
+
+- Login forms and JSON logins: the `Body` field.
+- HTTP Basic authentication, as on the Tomcat manager: the `Authorization` entry of `HeadersMap`, encoded in base64.
+- PostgreSQL: the `Command` field of the event with the handler `password_attempt`.
+
+Each rule sets a `name` and most set a `severity`, so you can filter on the event's `Handler` and `Severity` fields.
+
+## Before You Deploy
+
+- Every secret in the pack is synthetic and contains `EXAMPLE`. Replace these values with your own canary tokens to learn when stolen values are used, and never with real credentials.
+- Change product versions, host names, and session cookies. Unmodified defaults make a decoy easy to recognize.
+- The HTTP server normalizes paths that contain `..` or `//` with a redirect before any rule runs, so those requests are not recorded.
+- Ports below 1024 need extra privileges. Change `address` or map the port in your container configuration.

@@ -19,6 +19,9 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_CLOUD_ENABLED` | 布尔值 | 启用可选的 Cloud 上报 |
 | `GIDEON_CLOUD_URI` | 字符串 | Cloud 端点 |
 | `GIDEON_CLOUD_AUTH_TOKEN` | 密钥字符串 | Cloud 凭据 |
+| `GIDEON_LIVE_EVENTS_ENABLED` | 布尔值 | 启用[实时事件流](../../operations/live-events)；覆盖 `core.tracings.liveEvents.enabled` |
+| `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | 字符串 | 事件流的监听地址（默认 `127.0.0.1:2113`） |
+| `GIDEON_LIVE_EVENTS_TOKEN` | 密钥字符串 | 实时事件流要求的 Bearer 令牌 |
 | `GIDEON_SERVICES_CONFIG` | JSON 数组 | 用内联的服务对象取代从服务目录加载 |
 | `OPEN_AI_SECRET_KEY` | 密钥字符串 | LLM 集成使用的 OpenAI 凭据 |
 | `GIDEON_GITHUB_TOKEN` | 密钥字符串 | 供插件命令和安装脚本使用的 GitHub 私有仓库凭据 |

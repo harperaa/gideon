@@ -1,0 +1,73 @@
+# Grafana login. Submitted credentials (JSON user and password) are recorded in
+# the event's Body field.
+apiVersion: "v1"
+protocol: "http"
+address: ":3000"
+description: "Grafana 10.2.3"
+commands:
+  - regex: '^/login(?:\?.*)?$'
+    name: "grafana-login-page"
+    severity: "low"
+    methods: [GET, HEAD]
+    handler: |
+      <!DOCTYPE html>
+      <html lang="en-US">
+      <head><meta charset="utf-8"><title>Grafana</title></head>
+      <body class="theme-dark app-grafana">
+      <div id="reactRoot"><h1>Welcome to Grafana</h1>
+      <form method="post" action="/login">
+      <label>Email or username <input name="user" type="text" placeholder="email or username"></label>
+      <label>Password <input name="password" type="password" placeholder="password"></label>
+      <button type="submit">Log in</button>
+      </form></div>
+      <script>window.grafanaBootData = {"user":{"isSignedIn":false},"settings":{"buildInfo":{"version":"10.2.3","edition":"Open Source"}}};</script>
+      </body>
+      </html>
+    headers:
+      - "Content-Type: text/html; charset=UTF-8"
+      - "Cache-Control: no-store"
+      - "X-Content-Type-Options: nosniff"
+      - "X-Frame-Options: deny"
+      - "X-Xss-Protection: 1; mode=block"
+    statusCode: 200
+  - regex: '^/login(?:\?.*)?$'
+    name: "grafana-login-attempt"
+    severity: "medium"
+    handler: '{"message":"Invalid username or password","messageId":"password-auth.failed","statusCode":401,"traceID":""}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-store"
+      - "X-Content-Type-Options: nosniff"
+    statusCode: 401
+  - regex: '^/api/health(?:\?.*)?$'
+    name: "grafana-health"
+    severity: "low"
+    handler: '{"commit":"1e84fede54","database":"ok","version":"10.2.3"}'
+    headers:
+      - "Content-Type: application/json; charset=UTF-8"
+    statusCode: 200
+  # API and plugin assets, a common target of credential and file-read probes.
+  - regex: '^/(?:api|public/plugins)/'
+    name: "grafana-api-probe"
+    severity: "medium"
+    handler: '{"message":"Unauthorized","messageId":"auth.unauthorized","statusCode":401,"traceID":""}'
+    headers:
+      - "Content-Type: application/json"
+      - "Cache-Control: no-store"
+    statusCode: 401
+  - regex: '^/(?:\?.*)?$'
+    name: "grafana-root"
+    severity: "low"
+    handler: '<a href="/login">Found</a>.'
+    headers:
+      - "Content-Type: text/html; charset=utf-8"
+      - "Location: /login"
+      - "Cache-Control: no-store"
+    statusCode: 302
+fallbackCommand:
+  name: "not-found"
+  handler: '{"message":"Not found"}'
+  headers:
+    - "Content-Type: application/json"
+    - "Cache-Control: no-store"
+  statusCode: 404

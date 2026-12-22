@@ -54,6 +54,8 @@ Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱�
 
 示例涵盖从 banner 和特定响应到交互式会话的各种场景。带 **LLM** 标记的示例需要配置提供商；WordPress 示例将其用于兜底路由。启用更多示例时，请检查你的部署中的端口映射。
 
+[内容包](../../configurations/services/decoys)为扫描器经常探测的路径（例如管理后台登录页和暴露的文件）添加静态诱饵；其中的所有密钥均为虚构。`gideon scaffold --list` 会列出[诱饵配置集](../content/docs/recipes/decoy-profiles.mdx)（`web-stack`、`database`、`devops`、`enterprise`），`gideon scaffold --profile web-stack --out ./my-decoys` 会将其中一个写入目录。可选的[实时事件流](../content/docs/operations/live-events.mdx)通过 Server-Sent Events 将每个事件推送到你自己的仪表板。
+
 ## 快速开始
 
 你需要 **Git、shell，以及带有 Compose v2 的 Docker Engine**。请使用一台**隔离的实验主机**，并确保所有已配置的监听器均已获得授权：安装脚本会启动一组示例服务，其中包括特权端口。在 Linux 上，它可能会启用**主机网络模式**；在该模式下 Docker 不提供网络隔离。
