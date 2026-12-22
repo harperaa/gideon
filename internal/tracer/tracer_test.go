@@ -101,6 +101,7 @@ func newTracerWithMockCounters(strategy Strategy) (*tracer, map[string]*mockCoun
 		"http":   {},
 		"mcp":    {},
 		"telnet": {},
+		"ftp":    {},
 	}
 	tr := &tracer{
 		strategy:          strategy,
@@ -111,6 +112,7 @@ func newTracerWithMockCounters(strategy Strategy) (*tracer, map[string]*mockCoun
 		eventsHTTPTotal:   counters["http"],
 		eventsMCPTotal:    counters["mcp"],
 		eventsTelnetTotal: counters["telnet"],
+		eventsFTPTotal:    counters["ftp"],
 	}
 	return tr, counters
 }
@@ -125,6 +127,7 @@ func TestUpdatePrometheusCounters(t *testing.T) {
 		{TCP.String(), "tcp"},
 		{MCP.String(), "mcp"},
 		{TELNET.String(), "telnet"},
+		{FTP.String(), "ftp"},
 	}
 
 	for _, tt := range tests {
@@ -148,7 +151,7 @@ func TestUpdatePrometheusCounters(t *testing.T) {
 func TestUpdatePrometheusCounters_UnknownProtocol(t *testing.T) {
 	tr, counters := newTracerWithMockCounters(func(event Event) {})
 
-	tr.updatePrometheusCounters("ftp")
+	tr.updatePrometheusCounters("gopher")
 
 	assert.Equal(t, 1, counters["total"].count, "total should still be incremented for unknown protocol")
 	assert.Equal(t, 0, counters["ssh"].count)
@@ -156,6 +159,7 @@ func TestUpdatePrometheusCounters_UnknownProtocol(t *testing.T) {
 	assert.Equal(t, 0, counters["tcp"].count)
 	assert.Equal(t, 0, counters["mcp"].count)
 	assert.Equal(t, 0, counters["telnet"].count)
+	assert.Equal(t, 0, counters["ftp"].count)
 }
 
 func TestGetStrategy(t *testing.T) {
@@ -178,6 +182,7 @@ func TestProtocolFromString(t *testing.T) {
 		{"tcp", TCP, true},
 		{"mcp", MCP, true},
 		{"telnet", TELNET, true},
+		{"ftp", FTP, true},
 		{"HTTP", 0, false},
 		{"unknown", 0, false},
 		{"", 0, false},
@@ -200,6 +205,7 @@ func TestStringProtocol(t *testing.T) {
 	assert.Equal(t, "TCP", TCP.String())
 	assert.Equal(t, "MCP", MCP.String())
 	assert.Equal(t, "TELNET", TELNET.String())
+	assert.Equal(t, "FTP", FTP.String())
 }
 
 func TestSetGetStrategyConcurrency(t *testing.T) {

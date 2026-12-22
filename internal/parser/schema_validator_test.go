@@ -446,7 +446,7 @@ func TestValidateConfigSchema_UnknownProtocol(t *testing.T) {
 
 	config := GideonServiceConfiguration{
 		ApiVersion: "v1",
-		Protocol:   "ftp", Address: ":21",
+		Protocol:   "gopher", Address: ":70",
 	}
 	issues := ValidateConfigSchema(config)
 	assert.NotEmpty(t, issues)

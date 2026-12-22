@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/harperaa/gideon/v3/cli"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/FTP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"

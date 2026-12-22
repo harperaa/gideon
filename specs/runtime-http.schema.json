@@ -15,6 +15,7 @@
         "wireEncoding": false,
         "framing": false,
         "wirePlugins": false,
+        "ftp": false,
         "commands": {
           "minItems": 1,
           "items": {

@@ -19,7 +19,8 @@
         "http",
         "tcp",
         "telnet",
-        "mcp"
+        "mcp",
+        "ftp"
       ],
       "description": "Honeypot protocol type. Determines which per-protocol schema and validators are applied."
     },
@@ -43,7 +44,7 @@
     "deadlineTimeoutSeconds": {
       "type": "integer",
       "minimum": 0,
-      "description": "Connection deadline in seconds for TCP, TELNET, and SSH. HTTP does not use this field. TCP and SSH treat 0 as no deadline; TELNET preserves its existing immediate-deadline behavior."
+      "description": "Connection deadline in seconds for TCP, TELNET, SSH, and FTP. HTTP does not use this field. TCP and SSH treat 0 as no deadline; TELNET preserves its existing immediate-deadline behavior; FTP uses 600."
     },
     "maxHistory": {
       "type": "integer",
@@ -78,7 +79,10 @@
     },
     "passwordRegex": {
       "type": "string",
-      "description": "Regex pattern for accepted passwords. Required for SSH and TELNET. Syntax validated by Go at runtime."
+      "description": "Regex pattern for accepted passwords. Required for SSH and TELNET, and for FTP without anonymous access. Syntax validated by Go at runtime."
+    },
+    "ftp": {
+      "$ref": "#/definitions/FTP"
     },
     "trustedProxies": {
       "type": "array",
@@ -365,6 +369,118 @@
           "description": "Severity recorded on every event this command matches. Omit it to leave those events unclassified."
         }
       },
+      "additionalProperties": false
+    },
+    "FTP": {
+      "type": "object",
+      "description": "FTP-only settings. A limit of 0 uses the runtime default.",
+      "properties": {
+        "anonymous": {
+          "type": "boolean",
+          "description": "Accept the users anonymous and ftp with any password."
+        },
+        "userRegex": {
+          "type": "string",
+          "description": "Regex pattern for users that may log in with passwordRegex. Empty accepts every user."
+        },
+        "passivePorts": {
+          "type": "string",
+          "pattern": "^[0-9]{4,5}(-[0-9]{4,5})?$",
+          "description": "Inclusive range of passive data ports, such as 50000-50019. Empty lets the system pick a free port."
+        },
+        "passiveAddress": {
+          "type": "string",
+          "format": "ipv4",
+          "description": "IPv4 address sent in PASV replies. Empty uses the address the client connected to."
+        },
+        "idleTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600
+        },
+        "dataTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "maxCommandLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8192
+        },
+        "maxCommandsPerSession": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "maxLoginAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "maxSessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "maxSessionsPerIp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "maxDataConnections": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "maxTransfersPerSession": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "maxDownloadBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1073741824
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FTPFile"
+          },
+          "maxItems": 2000,
+          "description": "The fake file tree. Parent directories are implied."
+        }
+      },
+      "additionalProperties": false
+    },
+    "FTPFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "Absolute path without a trailing slash."
+        },
+        "directory": {
+          "type": "boolean"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Size in bytes. Bytes beyond content are generated."
+        },
+        "modified": {
+          "type": "string",
+          "description": "RFC 3339 time or YYYY-MM-DD date."
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
       "additionalProperties": false
     },
     "Framing": {

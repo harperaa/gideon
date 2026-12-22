@@ -171,6 +171,8 @@ type GideonServiceConfiguration struct {
 	// headers are ignored and the immediate TCP peer is used as source IP.
 	TrustedProxies     []string     `yaml:"trustedProxies,omitempty" json:"trustedProxies,omitempty"`
 	TrustedProxiesNets []*net.IPNet `yaml:"-" json:"-"`
+	// FTP holds the FTP-only settings and the fake file tree.
+	FTP *FTP `yaml:"ftp,omitempty" json:"ftp,omitempty"`
 	// RawConfig is the original parsed document (from YAML or the
 	// GIDEON_SERVICES_CONFIG JSON) before unmarshalling into this struct.
 	// Schema validation prefers it over the struct round-trip so that unknown

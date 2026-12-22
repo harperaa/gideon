@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	_ "github.com/harperaa/gideon/v3/internal/plugins"
+	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/FTP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
 	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"

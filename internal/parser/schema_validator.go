@@ -48,6 +48,7 @@ var protocolSchemaURLs = map[string]string{
 	"tcp":    "https://harperaa.github.io/gideon/specs/runtime-tcp.schema.json",
 	"telnet": "https://harperaa.github.io/gideon/specs/runtime-telnet.schema.json",
 	"mcp":    "https://harperaa.github.io/gideon/specs/runtime-mcp.schema.json",
+	"ftp":    "https://harperaa.github.io/gideon/specs/runtime-ftp.schema.json",
 }
 
 // ResetSchemaCache clears the compiled schema cache. Used in tests.
