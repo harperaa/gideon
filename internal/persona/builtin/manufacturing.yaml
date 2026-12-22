@@ -1,0 +1,23 @@
+# Synthetic organization. All names are invented and the domain is reserved.
+company: "Brackenfold Industries"
+domain: "brackenfold.example"
+description: "A maker of machine parts with two plants. Its servers collect production data, drive label printing and exchange files with suppliers, and many of them run software that is years old."
+os: "CentOS Linux 7 (Core)"
+hostnamePattern: "plant1-{role}"
+hostRole: "mes"
+hosts: ["erp", "scada", "historian", "files", "db", "backup"]
+departments: ["Production", "Quality", "Maintenance", "Procurement", "IT"]
+employees:
+  - { name: "Terry Example", username: "texample", department: "IT" }
+  - { name: "Jo Placeholder", username: "jplaceholder", department: "Maintenance" }
+  - { name: "Frankie Sample", username: "fsample", department: "Production" }
+  - { name: "Ellis Testcase", username: "etestcase", department: "Quality" }
+versions:
+  ssh: "OpenSSH_7.4"
+  http: "Apache/2.4.6 (CentOS)"
+  ftp: "(vsFTPd 3.0.2)"
+  telnet: "CentOS Linux 7 (Core)"
+  mysql: "5.7.44"
+  postgresql: "9.2.24"
+  redis: "3.2.12"
+  mssql: "14.0.3465.1"

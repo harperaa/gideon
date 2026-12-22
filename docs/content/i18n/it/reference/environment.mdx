@@ -16,6 +16,8 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 | `GIDEON_PROMETHEUS_ENABLED` | booleano | Abilita il listener delle metriche (predefinito `false`); sovrascrive `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | stringa | Percorso HTTP delle metriche; non abilita il listener |
 | `GIDEON_PROMETHEUS_PORT` | stringa | Indirizzo di ascolto delle metriche, ad esempio `:2112` |
+| `GIDEON_PERSONA_NAME` | stringa | Seleziona una [persona aziendale](../../recipes/company-persona); sovrascrive `core.persona.name` |
+| `GIDEON_PERSONA_DIRECTORY` | stringa | Sovrascrive `core.persona.directory` |
 | `GIDEON_ARTIFACTS_ENABLED` | booleano | Abilita la [cattura degli artefatti](../../operations/artifact-capture); sovrascrive `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | stringa | Directory di quarantena (predefinita `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | intero | Sovrascrive `core.artifacts.minBodyBytes` |

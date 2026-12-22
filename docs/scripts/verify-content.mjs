@@ -94,7 +94,7 @@ try {
 
     const helpChecks = [
       { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'detonate', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
-      { args: ['scaffold', '--help'], expected: ['--list', '--profile', '--out', '--force'] },
+      { args: ['scaffold', '--help'], expected: ['--list', '--profile', '--out', '--force', '--persona', '--persona-dir'] },
       { args: ['scaffold', '--list'], expected: ['web-stack', 'database', 'devops', 'enterprise'] },
       { args: ['run', '--help'], expected: ['--mem-limit-mib'] },
       { args: ['analyze', '--help'], expected: ['--quarantine', '--reports', '--rules', '--once', '--interval', '--timeout', '--max-bytes'] },

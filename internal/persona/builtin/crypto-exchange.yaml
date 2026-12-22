@@ -1,0 +1,23 @@
+# Synthetic organization. All names are invented and the domain is reserved.
+company: "Varnholt Digital Exchange"
+domain: "varnholt.example"
+description: "An exchange for digital assets with web and API trading. Its servers handle order matching, hot wallet signing jobs and withdrawal queues, and the staff is careful about access."
+os: "Debian GNU/Linux 12 (bookworm)"
+hostnamePattern: "vdx-{role}-01"
+hostRole: "gateway"
+hosts: ["api", "wallet", "matching", "db", "cache", "backup"]
+departments: ["Trading Platform", "Wallet Operations", "Security", "Compliance", "Customer Support"]
+employees:
+  - { name: "Jordan Example", username: "jexample", department: "Security" }
+  - { name: "Noor Placeholder", username: "nplaceholder", department: "Wallet Operations" }
+  - { name: "Chris Sample", username: "csample", department: "Trading Platform" }
+  - { name: "Dana Testcase", username: "dtestcase", department: "Compliance" }
+versions:
+  ssh: "OpenSSH_9.2p1 Debian-2+deb12u3"
+  http: "nginx/1.22.1"
+  ftp: "(vsFTPd 3.0.3)"
+  telnet: "Debian GNU/Linux 12"
+  mysql: "8.0.37"
+  postgresql: "15.8 (Debian 15.8-0+deb12u1)"
+  redis: "7.0.15"
+  mssql: "16.0.4125.3"

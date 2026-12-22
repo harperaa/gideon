@@ -52,6 +52,7 @@ func (l *llmPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (str
 		GlobalRateLimitRequests:      req.Config.GlobalRateLimitRequests,
 		GlobalRateLimitWindowSeconds: req.Config.GlobalRateLimitWindowSeconds,
 		ServiceID:                    req.Config.ServiceID,
+		PersonaContext:               req.Config.PersonaContext,
 	}
 
 	hp.ctx = ctx

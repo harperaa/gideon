@@ -81,6 +81,9 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `detonation.api.listenAddress` | stringa | `127.0.0.1:2115` | Indirizzo di ascolto dell'API; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |
 | `detonation.api.bearerToken` | stringa | `${GIDEON_DETONATION_TOKEN}` | Token che ogni richiesta deve inviare; qui non viene espansa nessun'altra variabile |
 | `detonation.api.requestsPerMinute` | intero | `30` | Richieste API accettate al minuto |
+| `persona.name` | stringa | vuoto | Organizzazione a cui tutti i decoy sembrano appartenere: una [persona aziendale](../../recipes/company-persona) integrata o personalizzata; vuoto significa nessuna |
+| `persona.directory` | stringa | vuoto | Directory con i tuoi file di persona, `<name>.yaml` |
+| `persona.overrides` | oggetto | vuoto | Sostituisce singoli valori della persona; stesso formato di un file di persona |
 | `mcp-deploy.enabled` | booleano | `false` | Abilita il tool MCP `gideon:deploy` riservato agli operatori; richiede `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | stringa | vuoto | Token che ogni chiamata a `gideon:deploy` deve inviare come `auth_token`; preferisci un segreto fornito dall'ambiente |
 

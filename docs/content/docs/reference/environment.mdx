@@ -16,6 +16,8 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_PROMETHEUS_ENABLED` | boolean | Enable the metrics listener (default `false`); overrides `core.prometheus.enabled` |
 | `GIDEON_PROMETHEUS_PATH` | string | Metrics HTTP path; does not enable the listener |
 | `GIDEON_PROMETHEUS_PORT` | string | Metrics listen address, such as `:2112` |
+| `GIDEON_PERSONA_NAME` | string | Select a [company persona](../../recipes/company-persona); overrides `core.persona.name` |
+| `GIDEON_PERSONA_DIRECTORY` | string | Overrides `core.persona.directory` |
 | `GIDEON_ARTIFACTS_ENABLED` | boolean | Enable [artifact capture](../../operations/artifact-capture); overrides `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | string | Quarantine directory (default `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | integer | Overrides `core.artifacts.minBodyBytes` |

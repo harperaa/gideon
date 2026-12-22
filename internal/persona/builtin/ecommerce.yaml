@@ -1,0 +1,23 @@
+# Synthetic organization. All names are invented and the domain is reserved.
+company: "Thistlecart"
+domain: "thistlecart.example"
+description: "An online shop for home and garden goods. Its servers run the storefront, stock imports from suppliers and nightly order exports, and an agency maintains part of the code."
+os: "Debian GNU/Linux 11 (bullseye)"
+hostnamePattern: "shop-{role}-1"
+hostRole: "web"
+hosts: ["db", "cache", "search", "images", "staging", "backup"]
+departments: ["Storefront", "Warehouse", "Marketing", "Customer Care", "IT"]
+employees:
+  - { name: "Charlie Example", username: "charlie", department: "IT" }
+  - { name: "Sasha Placeholder", username: "sasha", department: "Storefront" }
+  - { name: "Pat Sample", username: "pat", department: "Warehouse" }
+  - { name: "Riley Testcase", username: "riley", department: "Marketing" }
+versions:
+  ssh: "OpenSSH_8.4p1 Debian-5+deb11u3"
+  http: "Apache/2.4.61 (Debian)"
+  ftp: "ProFTPD Server (Debian) ready."
+  telnet: "Debian GNU/Linux 11"
+  mysql: "5.5.5-10.5.23-MariaDB-0+deb11u1"
+  postgresql: "13.16 (Debian 13.16-0+deb11u1)"
+  redis: "6.0.16"
+  mssql: "15.0.4375.4"

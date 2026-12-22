@@ -71,6 +71,10 @@ type LLMHoneypot struct {
 	// ServiceID keeps the rate-limit state of each service separate.
 	ServiceID string
 
+	// PersonaContext is added to the built-in system prompts. A custom prompt
+	// is used as it is.
+	PersonaContext string
+
 	// limiter holds the rate-limit state; nil means the process-wide one.
 	limiter *llmRateLimiter
 	// ctx, when set, cancels the request to the LLM host with the session.
@@ -178,6 +182,7 @@ func BuildHoneypot(
 		GlobalRateLimitRequests:      servConf.Plugin.GlobalRateLimitRequests,
 		GlobalRateLimitWindowSeconds: servConf.Plugin.GlobalRateLimitWindowSeconds,
 		ServiceID:                    serviceID(servConf),
+		PersonaContext:               servConf.Persona.PromptContext(),
 	}
 }
 
@@ -253,16 +258,24 @@ func isDefaultOpenAIHost(host string) bool {
 	return strings.EqualFold(u.Scheme, "https") && strings.EqualFold(u.Hostname(), "api.openai.com") && u.Port() == "" && u.User == nil
 }
 
+// systemPrompt returns the custom prompt, or builtin with the persona context.
+func (llmHoneypot *LLMHoneypot) systemPrompt(builtin string) string {
+	switch {
+	case llmHoneypot.CustomPrompt != "":
+		return llmHoneypot.CustomPrompt
+	case llmHoneypot.PersonaContext != "":
+		return builtin + "\n\n" + llmHoneypot.PersonaContext
+	}
+	return builtin
+}
+
 func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {
 	var messages []Message
 	var prompt string
 
 	switch llmHoneypot.Protocol {
 	case tracer.SSH, tracer.TELNET:
-		prompt = systemPromptVirtualizeLinuxTerminal
-		if llmHoneypot.CustomPrompt != "" {
-			prompt = llmHoneypot.CustomPrompt
-		}
+		prompt = llmHoneypot.systemPrompt(systemPromptVirtualizeLinuxTerminal)
 		messages = append(messages, Message{
 			Role:    SYSTEM.String(),
 			Content: prompt,
@@ -279,10 +292,7 @@ func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {
 			messages = append(messages, history)
 		}
 	case tracer.HTTP:
-		prompt = systemPromptVirtualizeHTTPServer
-		if llmHoneypot.CustomPrompt != "" {
-			prompt = llmHoneypot.CustomPrompt
-		}
+		prompt = llmHoneypot.systemPrompt(systemPromptVirtualizeHTTPServer)
 		messages = append(messages, Message{
 			Role:    SYSTEM.String(),
 			Content: prompt,
@@ -296,10 +306,7 @@ func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {
 			Content: "<html><body>Hello, World!</body></html>",
 		})
 	case tracer.FTP:
-		prompt = systemPromptVirtualizeFTPServer
-		if llmHoneypot.CustomPrompt != "" {
-			prompt = llmHoneypot.CustomPrompt
-		}
+		prompt = llmHoneypot.systemPrompt(systemPromptVirtualizeFTPServer)
 		messages = append(messages,
 			Message{Role: SYSTEM.String(), Content: prompt},
 			Message{Role: USER.String(), Content: "LIST /pub"},

@@ -1,0 +1,23 @@
+# Synthetic organization. All names are invented and the domain is reserved.
+company: "Pennarrow Payments"
+domain: "pennarrow.example"
+description: "A payment processor for small merchants. Its servers run settlement batches, a merchant API and reconciliation reports on enterprise Linux, with change tickets for every release."
+os: "Red Hat Enterprise Linux 9.4 (Plow)"
+hostnamePattern: "pnr-{role}-p01"
+hostRole: "edge"
+hosts: ["api", "ledger", "settlement", "db", "vault", "backup"]
+departments: ["Payments Engineering", "Risk", "Settlement", "Merchant Support", "Infrastructure"]
+employees:
+  - { name: "Avery Example", username: "aexample", department: "Infrastructure" }
+  - { name: "Rowan Placeholder", username: "rplaceholder", department: "Payments Engineering" }
+  - { name: "Casey Sample", username: "csample", department: "Settlement" }
+  - { name: "Quinn Testcase", username: "qtestcase", department: "Risk" }
+versions:
+  ssh: "OpenSSH_8.7"
+  http: "Apache/2.4.57 (Red Hat Enterprise Linux)"
+  ftp: "(vsFTPd 3.0.5)"
+  telnet: "Red Hat Enterprise Linux 9.4 (Plow)"
+  mysql: "8.0.36"
+  postgresql: "15.8"
+  redis: "6.2.7"
+  mssql: "16.0.4135.4"
