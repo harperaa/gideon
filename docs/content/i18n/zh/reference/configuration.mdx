@@ -190,6 +190,9 @@ MCP 工具必须有非空的 `name`。它们可以包含 `description`、静态�
 | `rateLimitEnabled` | 布尔值 | 启用按客户端的请求限流 |
 | `rateLimitRequests` | 整数 | 启用限流时必须大于零 |
 | `rateLimitWindowSeconds` | 整数 | 启用限流时必须大于零 |
+| `globalRateLimitEnabled` | 布尔值 | 在按客户端限流之外，启用针对该服务所有客户端总量的限流；默认关闭 |
+| `globalRateLimitRequests` | 整数 | 启用全局限流时必须大于零 |
+| `globalRateLimitWindowSeconds` | 整数 | 启用全局限流时必须大于零 |
 
 `LLMHoneypot` 需要 LLM 提供商和模型。`MazeHoneypot` 仅限用于 HTTP。
 

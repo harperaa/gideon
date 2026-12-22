@@ -56,6 +56,21 @@ func TestValidateDerivedConfigurationReportsOnceWithFilenameWithoutMutation(t *t
 	assert.Nil(t, services[0].Commands[0].Regex)
 }
 
+func TestValidateDerivedConfigurationReportsEachInvalidRateLimit(t *testing.T) {
+	invalid := Plugin{RateLimitEnabled: true, GlobalRateLimitEnabled: true}
+	issues := validateDerivedConfiguration(GideonServiceConfiguration{Plugin: invalid})
+	assert.Len(t, issues, 2)
+	assert.True(t, hasIssue(issues, LevelError, "invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0"))
+	assert.True(t, hasIssue(issues, LevelError, "invalid rate limiting config: globalRateLimitRequests and globalRateLimitWindowSeconds must be > 0"))
+
+	// Values are only checked for a limit that is enabled.
+	off := Plugin{RateLimitRequests: -1, GlobalRateLimitRequests: -1}
+	assert.Empty(t, validateDerivedConfiguration(GideonServiceConfiguration{Plugin: off}))
+
+	valid := Plugin{GlobalRateLimitEnabled: true, GlobalRateLimitRequests: 100, GlobalRateLimitWindowSeconds: 3600}
+	assert.Empty(t, validateDerivedConfiguration(GideonServiceConfiguration{Plugin: valid}))
+}
+
 func hasIssue(issues []ValidationIssue, level, message string) bool {
 	for _, issue := range issues {
 		if issue.Level == level && issue.Message == message {

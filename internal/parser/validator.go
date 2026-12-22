@@ -122,8 +122,8 @@ func Validate(services []GideonServiceConfiguration, parseIssues []ValidationIss
 // on the file/JSON parser having run first.
 func validateDerivedConfiguration(svc GideonServiceConfiguration) []ValidationIssue {
 	var issues []ValidationIssue
-	if svc.Plugin.RateLimitEnabled && (svc.Plugin.RateLimitRequests <= 0 || svc.Plugin.RateLimitWindowSeconds <= 0) {
-		issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: rateLimitRequests and rateLimitWindowSeconds must be > 0"})
+	for _, problem := range svc.Plugin.rateLimitProblems() {
+		issues = append(issues, ValidationIssue{Level: LevelError, Message: "invalid rate limiting config: " + problem})
 	}
 	if err := svc.CompileTrustedProxies(); err != nil {
 		issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error()})

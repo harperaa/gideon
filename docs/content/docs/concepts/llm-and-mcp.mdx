@@ -10,3 +10,26 @@ Output validation sends the model-generated response (not the attacker's origina
 MCP services expose decoy tools over Streamable HTTP at `/mcp`. A tool invocation that should never occur under normal agent behavior is a high-signal prompt-injection indicator. Make tool descriptions realistic, log the exact invocation, and isolate the MCP service from real tools and credentials.
 
 LLM output is untrusted input. Apply guardrails, limit egress, avoid real secrets, and test provider failure behavior before exposing a service.
+
+## Rate Limiting
+
+Each service can limit how many client requests it answers with the LLM. Both limits are optional and off by default:
+
+- `rateLimitEnabled`, `rateLimitRequests`, and `rateLimitWindowSeconds` limit each client IP.
+- `globalRateLimitEnabled`, `globalRateLimitRequests`, and `globalRateLimitWindowSeconds` limit all clients of the service together, so that many addresses cannot add up to unbounded LLM usage.
+
+```yaml
+plugin:
+  llmProvider: "openai"
+  llmModel: "example-model"
+  rateLimitEnabled: true
+  rateLimitRequests: 10
+  rateLimitWindowSeconds: 60
+  globalRateLimitEnabled: true
+  globalRateLimitRequests: 500
+  globalRateLimitWindowSeconds: 3600
+```
+
+When both are enabled, a request must be within both. A request refused by one limit does not count against the other. The number of requests is also the largest burst; it is then refilled evenly over the window. Input and output validation make extra LLM calls, so one request can cause up to three.
+
+A request over either limit gets the same fallback as a failed LLM call, and the reason only appears in Gideon's log. Counters are kept in memory, separately for each service, and restart from zero with the process. Clients that have been idle for the window (at least five minutes) are forgotten, and each service tracks at most 10,000 client IPs, dropping the least recently seen first.

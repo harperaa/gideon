@@ -195,13 +195,19 @@ func sshInteractive(t *testing.T, addr, command string) string {
 
 func tcpExchange(t *testing.T, addr, payload string) string {
 	t.Helper()
+	return tcpExchangeLen(t, addr, payload, len(tcpCanned))
+}
+
+// tcpExchangeLen sends payload and returns the reply once it has at least want
+// bytes.
+func tcpExchangeLen(t *testing.T, addr, payload string, want int) string {
+	t.Helper()
 	conn, err := net.DialTimeout("tcp", addr, 2*time.Second)
 	require.NoError(t, err)
 	defer conn.Close()
 	require.NoError(t, conn.SetDeadline(time.Now().Add(10*time.Second)))
 	_, err = io.WriteString(conn, payload)
 	require.NoError(t, err)
-	want := len(tcpCanned)
 	buf := make([]byte, 0, 4096)
 	tmp := make([]byte, 4096)
 	for len(buf) < want {
@@ -336,7 +342,31 @@ func TestLLMDecoysFailClosed(t *testing.T) {
 	}
 }
 
+// Each decoy has limits of its own, and answers with its canned reply once
+// either of them is hit.
 func TestLLMDecoysLocalRateLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		limit func(t *testing.T, p *parser.Plugin)
+	}{
+		{"per-IP limit", func(t *testing.T, p *parser.Plugin) {
+			require.True(t, p.RateLimitEnabled, "the LLM decoys rate limit LLM calls")
+			p.RateLimitRequests = 1
+			p.RateLimitWindowSeconds = 3600
+		}},
+		{"global limit", func(_ *testing.T, p *parser.Plugin) {
+			p.RateLimitEnabled = false
+			p.GlobalRateLimitEnabled = true
+			p.GlobalRateLimitRequests = 1
+			p.GlobalRateLimitWindowSeconds = 3600
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) { testLLMDecoysLocalRateLimit(t, tt.limit) })
+	}
+}
+
+func testLLMDecoysLocalRateLimit(t *testing.T, limit func(t *testing.T, p *parser.Plugin)) {
+	t.Helper()
 	logs := setUp(t)
 	host := stub(t, func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "Bearer "+stubKey, r.Header.Get("Authorization"))
@@ -349,12 +379,9 @@ func TestLLMDecoysLocalRateLimit(t *testing.T) {
 	services := testServices(t, host)
 	sshSvc := services["llm-ssh.yaml"]
 	tcpSvc := services["llm-tcp.yaml"]
-	// One request per hour from 127.0.0.1, shared by both decoys.
-	for _, svc := range []*parser.GideonServiceConfiguration{&sshSvc, &tcpSvc} {
-		require.True(t, svc.Plugin.RateLimitEnabled, "the LLM decoys rate limit LLM calls")
-		svc.Plugin.RateLimitRequests = 1
-		svc.Plugin.RateLimitWindowSeconds = 3600
-	}
+	// One request per hour for each decoy.
+	limit(t, &sshSvc.Plugin)
+	limit(t, &tcpSvc.Plugin)
 	tr := &recordingTracer{}
 	sshAddr := startSSH(t, sshSvc, tr)
 	tcpAddr := startTCP(t, tcpSvc, tr)
@@ -363,6 +390,9 @@ func TestLLMDecoysLocalRateLimit(t *testing.T) {
 	out := sshExec(t, sshAddr, "id")
 	assert.Equal(t, sshCanned+"\n", out, "over the limit: canned reply")
 	assertNothingLeaks(t, out, host)
+
+	out = tcpExchangeLen(t, tcpAddr, "PING\r\n", len("llm-answer"))
+	assert.Equal(t, "llm-answer", out, "the other decoy's limit is untouched")
 	out = tcpExchange(t, tcpAddr, "PING\r\n")
 	assert.Equal(t, tcpCanned, out)
 	assertNothingLeaks(t, out, host)

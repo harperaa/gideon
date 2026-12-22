@@ -178,4 +178,13 @@ type Config struct {
 	RateLimitWindowSeconds  int
 	ServerVersion           string
 	ServerName              string
+
+	// The global limit counts the requests of all clients of the service.
+	GlobalRateLimitEnabled       bool
+	GlobalRateLimitRequests      int
+	GlobalRateLimitWindowSeconds int
+
+	// ServiceID identifies the configured service, so that a plugin can keep
+	// state per service. It is opaque: compare it, do not parse it.
+	ServiceID string
 }

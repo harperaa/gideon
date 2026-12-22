@@ -190,6 +190,9 @@ MCP-Tools erfordern einen nicht leeren `name`. Sie können eine `description`, e
 | `rateLimitEnabled` | Boolean | Request-Begrenzung pro Client aktivieren |
 | `rateLimitRequests` | Integer | Muss größer als null sein, wenn die Begrenzung aktiviert ist |
 | `rateLimitWindowSeconds` | Integer | Muss größer als null sein, wenn die Begrenzung aktiviert ist |
+| `globalRateLimitEnabled` | Boolean | Begrenzung über alle Clients des Service hinweg aktivieren, zusätzlich zur Begrenzung pro Client; standardmäßig deaktiviert |
+| `globalRateLimitRequests` | Integer | Muss größer als null sein, wenn die globale Begrenzung aktiviert ist |
+| `globalRateLimitWindowSeconds` | Integer | Muss größer als null sein, wenn die globale Begrenzung aktiviert ist |
 
 `LLMHoneypot` erfordert LLM-Provider und Modell. `MazeHoneypot` ist auf HTTP beschränkt.
 

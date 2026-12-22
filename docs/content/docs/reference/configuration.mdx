@@ -190,6 +190,11 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `rateLimitEnabled` | boolean | Enable per-client request limiting |
 | `rateLimitRequests` | integer | Must be greater than zero when limiting is enabled |
 | `rateLimitWindowSeconds` | integer | Must be greater than zero when limiting is enabled |
+| `globalRateLimitEnabled` | boolean | Enable a limit across all clients of the service, in addition to the per-client one; off by default |
+| `globalRateLimitRequests` | integer | Must be greater than zero when the global limit is enabled |
+| `globalRateLimitWindowSeconds` | integer | Must be greater than zero when the global limit is enabled |
+
+Every service has its own limits and counters. See [rate limiting](../../concepts/llm-and-mcp#rate-limiting) for how they behave.
 
 `LLMHoneypot` requires the LLM provider and model. `MazeHoneypot` is restricted to HTTP.
 

@@ -190,6 +190,9 @@ MCP 도구에는 비어 있지 않은 `name`이 필요합니다. `description`, 
 | `rateLimitEnabled` | boolean | 클라이언트별 요청 제한을 활성화합니다 |
 | `rateLimitRequests` | integer | 제한이 활성화된 경우 0보다 커야 합니다 |
 | `rateLimitWindowSeconds` | integer | 제한이 활성화된 경우 0보다 커야 합니다 |
+| `globalRateLimitEnabled` | boolean | 클라이언트별 제한에 더해 서비스의 모든 클라이언트를 합산한 제한을 활성화합니다. 기본값은 비활성화입니다 |
+| `globalRateLimitRequests` | integer | 전체 제한이 활성화된 경우 0보다 커야 합니다 |
+| `globalRateLimitWindowSeconds` | integer | 전체 제한이 활성화된 경우 0보다 커야 합니다 |
 
 `LLMHoneypot`에는 LLM 프로바이더와 모델이 필요합니다. `MazeHoneypot`은 HTTP에서만 사용할 수 있습니다.
 
