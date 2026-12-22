@@ -70,6 +70,7 @@ func TestGideonCloudStrategy_SendEventError(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -107,6 +108,7 @@ func TestGideonCloudStrategy_SendEventSuccess(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,

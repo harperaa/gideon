@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -72,6 +73,7 @@ func TestAPI_RequestLifecycle(t *testing.T) {
 			require.NoError(t, json.Unmarshal([]byte(body), &report))
 		} else {
 			require.Equal(t, http.StatusAccepted, response.StatusCode, body)
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	assert.Equal(t, state.ID, report.JobID)

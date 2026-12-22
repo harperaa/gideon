@@ -150,6 +150,9 @@ func Start(config Config, runner Runner, tr tracer.Tracer) (*Controller, error) 
 		config.MaxOutputBytes <= 0 || config.MaxReportsBytes <= 0 {
 		return nil, errors.New("detonation limits must be greater than zero")
 	}
+	if config.Auto.Enabled && (config.Auto.MaxPerHour <= 0 || len(config.Auto.MimeTypes) == 0) {
+		return nil, errors.New("detonation auto mode requires MIME types and an hourly limit")
+	}
 	if config.grace <= 0 {
 		config.grace = defaultGrace
 	}

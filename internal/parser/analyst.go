@@ -57,6 +57,9 @@ type Analyst struct {
 	// ReportsDirectory is where `gideon analyze` writes its reports. Artifacts
 	// are not explained when it is empty.
 	ReportsDirectory string `yaml:"reportsDirectory"`
+	// DetonationReportsDirectory is where `gideon detonate` writes its reports.
+	// They are not explained when it is empty.
+	DetonationReportsDirectory string `yaml:"detonationReportsDirectory"`
 	// MaxInteractions and IdleTimeoutSeconds end a session that has no end
 	// event yet.
 	MaxInteractions    int `yaml:"maxInteractions"`
@@ -149,13 +152,14 @@ func resolveEnvInt(target *int, name string) error {
 // applyEnv overrides the settings with the GIDEON_ANALYST_* variables.
 func (a *Analyst) applyEnv() error {
 	for name, target := range map[string]*string{
-		"GIDEON_ANALYST_PROVIDER":            &a.Provider,
-		"GIDEON_ANALYST_HOST":                &a.Host,
-		"GIDEON_ANALYST_MODEL":               &a.Model,
-		AnalystAPIKeyEnvVar:                  &a.APIKey,
-		"GIDEON_ANALYSIS_REPORTS_DIRECTORY":  &a.ReportsDirectory,
-		"GIDEON_ANALYST_CHAT_LISTEN_ADDRESS": &a.Chat.ListenAddress,
-		AnalystTokenEnvVar:                   &a.Chat.BearerToken,
+		"GIDEON_ANALYST_PROVIDER":                     &a.Provider,
+		"GIDEON_ANALYST_HOST":                         &a.Host,
+		"GIDEON_ANALYST_MODEL":                        &a.Model,
+		AnalystAPIKeyEnvVar:                           &a.APIKey,
+		"GIDEON_ANALYSIS_REPORTS_DIRECTORY":           &a.ReportsDirectory,
+		"GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY": &a.DetonationReportsDirectory,
+		"GIDEON_ANALYST_CHAT_LISTEN_ADDRESS":          &a.Chat.ListenAddress,
+		AnalystTokenEnvVar:                            &a.Chat.BearerToken,
 	} {
 		resolveEnvSetting(target, name)
 	}

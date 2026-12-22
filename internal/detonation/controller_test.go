@@ -430,6 +430,7 @@ func TestStart_RefusesUnsafeSetups(t *testing.T) {
 		"output in the reports":     func(_ *testing.T, c *Config) { c.Output = filepath.Join(c.Reports, "output") },
 		"no quarantine":             func(_ *testing.T, c *Config) { c.Artifacts.Directory += "-missing" },
 		"no timeout":                func(_ *testing.T, c *Config) { c.Timeout = 0 },
+		"auto without a limit":      func(_ *testing.T, c *Config) { c.Auto = AutoConfig{Enabled: true, MimeTypes: []string{"a/b"}} },
 		"open report directory": func(t *testing.T, c *Config) {
 			require.NoError(t, os.Mkdir(c.Reports, 0o700))
 			require.NoError(t, os.Chmod(c.Reports, 0o755))

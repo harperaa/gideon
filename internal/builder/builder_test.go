@@ -581,6 +581,7 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -799,6 +800,7 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -1195,6 +1197,7 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 			Artifacts   parser.Artifacts   `yaml:"artifacts"`
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
+			Detonation  parser.Detonation  `yaml:"detonation"`
 		}{
 			GideonCloud: parser.GideonCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
 		},
