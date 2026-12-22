@@ -94,6 +94,7 @@ func detonateForever(ctx context.Context) error {
 	if config.API.Enabled {
 		p := parser.Init(rootConfCore, rootConfServices)
 		p.UsePersona(core.Core.Persona.Resolved)
+		p.UseBait(core.Core.Bait.Engine)
 		services, err := p.ReadConfigurationsServices()
 		if err != nil {
 			return fmt.Errorf("reading services config: %w", err)

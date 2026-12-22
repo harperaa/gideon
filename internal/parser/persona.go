@@ -7,6 +7,7 @@ import (
 	"net"
 	"strings"
 
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"gopkg.in/yaml.v3"
 )
@@ -87,12 +88,17 @@ var personaFields = map[string]bool{
 
 var errNoPersona = errors.New("persona variables are used, but core.persona.name is not set")
 
-// applyPersona applies p to services that were read successfully. In lenient
-// mode a service that fails is reported as an issue and dropped.
-func applyPersona(services []GideonServiceConfiguration, issues []ValidationIssue, p *persona.Persona, strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
+// applyDeception applies the persona and the bait templates to services that
+// were read successfully. In lenient mode a service that fails is reported as an
+// issue and dropped.
+func applyDeception(services []GideonServiceConfiguration, issues []ValidationIssue, p *persona.Persona, engine *bait.Engine, strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
 	kept := services[:0]
 	for i := range services {
-		if err := services[i].ApplyPersona(p); err != nil {
+		err := services[i].ApplyPersona(p)
+		if err == nil {
+			err = services[i].ApplyBait(engine)
+		}
+		if err != nil {
 			if strict {
 				return nil, nil, fmt.Errorf("in %s: %w", services[i].Filename, err)
 			}

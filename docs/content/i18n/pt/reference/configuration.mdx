@@ -84,6 +84,8 @@ Todas as configurações core ficam aninhadas em `core`.
 | `persona.name` | string | vazio | Organização à qual todos os decoys parecem pertencer: uma [persona de empresa](../../recipes/company-persona) integrada ou própria; vazio significa nenhuma |
 | `persona.directory` | string | vazio | Diretório com seus próprios arquivos de persona, `<name>.yaml` |
 | `persona.overrides` | object | vazio | Substitui valores individuais da persona; mesmo formato de um arquivo de persona |
+| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Determina o conteúdo dos [modelos de isca](../../recipes/bait-templates); vazio significa conteúdo diferente a cada início; nenhuma outra variável é expandida aqui |
+| `bait.templatesDirectory` | string | vazio | Diretório com seus próprios modelos de isca, `<name>.tmpl` |
 | `mcp-deploy.enabled` | boolean | `false` | Habilita a ferramenta MCP `gideon:deploy`, exclusiva para operadores; exige `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | string | vazio | Token que toda chamada a `gideon:deploy` deve enviar como `auth_token`; prefira um segredo de ambiente |
 
@@ -143,6 +145,7 @@ Os comandos usam `regex` para fazer a correspondência com a entrada e podem ret
 | --- | --- | --- |
 | `regex` | string | Expressão regular Go; obrigatória nas entradas de `commands` |
 | `handler` | string | Corpo da resposta estática |
+| `bait` | string | HTTP: nome de um [modelo de isca](../../recipes/bait-templates) que fornece o corpo da resposta, no lugar de `handler` e `plugin` |
 | `plugin` | string | Nome de um plugin embutido ou compilado |
 | `name` | string | Nome de exibição opcional |
 | `severity` | string | Opcional: `low`, `medium` ou `high`, em minúsculas; registrada em cada evento que corresponde ao comando |

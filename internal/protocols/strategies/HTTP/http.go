@@ -218,7 +218,7 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 			// If none of the main commands matched, and we have a fallback command configured, process it here.
 			// The regexp is ignored for fallback commands, as they are catch-all for any request.
 			command := servConf.FallbackCommand
-			if command.Handler != "" || command.Plugin != "" {
+			if command.Handler != "" || command.Plugin != "" || command.BaitFile != nil {
 				resp, err = buildHTTPResponse(servConf, tr, command, request)
 				if err != nil {
 					log.Errorf("error building http response: %s: %v", request.RequestURI, err)
@@ -228,7 +228,7 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 			}
 		}
 		// With a persona, responses that name no server get the one of the service.
-		if servConf.Persona != nil && servConf.ServerVersion != "" && !namesServer(resp.Headers) {
+		if servConf.Persona != nil && servConf.ServerVersion != "" && !hasHeader(resp.Headers, "Server") {
 			responseWriter.Header().Set("Server", servConf.ServerVersion)
 		}
 		setResponseHeaders(responseWriter, resp.Headers, resp.StatusCode)
@@ -260,6 +260,13 @@ func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tra
 		Body:       command.Handler,
 		Headers:    command.Headers,
 		StatusCode: command.StatusCode,
+	}
+	if file := command.BaitFile; file != nil {
+		resp.Body = file.Content
+		if !hasHeader(resp.Headers, "Content-Type") {
+			// Cloned, because concurrent requests share the configured headers.
+			resp.Headers = append(slices.Clone(resp.Headers), "Content-Type:"+file.ContentType)
+		}
 	}
 
 	bodyBytes, err := io.ReadAll(io.LimitReader(request.Body, maxTracedBody))
@@ -341,6 +348,7 @@ func traceRequest(request *http.Request, tr tracer.Tracer, command parser.Comman
 		Description:     HoneypotDescription,
 		Handler:         command.Name,
 		Severity:        command.Severity,
+		Metadata:        command.BaitFile.Metadata(),
 	}
 	if request.TLS != nil {
 		event.Msg = "HTTPS New Request"
@@ -441,11 +449,11 @@ func mapCookiesToString(cookies []*http.Cookie) string {
 	return cookiesString
 }
 
-// namesServer reports whether headers contain a Server header.
-func namesServer(headers []string) bool {
+// hasHeader reports whether configured headers contain one with this name.
+func hasHeader(headers []string, name string) bool {
 	return slices.ContainsFunc(headers, func(header string) bool {
-		name, _, found := strings.Cut(header, ":")
-		return found && strings.EqualFold(strings.TrimSpace(name), "Server")
+		key, _, found := strings.Cut(header, ":")
+		return found && strings.EqualFold(strings.TrimSpace(key), name)
 	})
 }
 

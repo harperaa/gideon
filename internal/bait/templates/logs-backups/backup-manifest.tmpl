@@ -1,0 +1,17 @@
+{
+  "generated_at": "{{date "2006-01-02T15:04:05Z" 0}}",
+  "host": "{{host "backup"}}.{{.Persona.Domain}}",
+  "retention_days": 14,
+  "encrypted": false,
+  "archives": [
+{{- range $i := seq 10}}{{if $i}},{{end}}
+    {
+      "file": "/backups/{{slug}}_{{pick (print "source/" $i) "prod_db" "www" "home" "mail"}}_{{date "2006-01-02" (add -10 $i)}}.tar.gz",
+      "source": "{{host (pick (print "host/" $i) "db" "web" "files")}}",
+      "size_bytes": {{number (print "size/" $i) 18000000 940000000}},
+      "sha256": "{{hex (print "archive/" $i) 64}}",
+      "status": "{{if eq $i 6}}incomplete{{else}}ok{{end}}"
+    }
+{{- end}}
+  ]
+}

@@ -128,6 +128,9 @@ func validateDerivedConfiguration(svc GideonServiceConfiguration) []ValidationIs
 	if err := svc.CompileTrustedProxies(); err != nil {
 		issues = append(issues, ValidationIssue{Level: LevelError, Message: err.Error()})
 	}
+	if _, rendered := svc.baitState(); !rendered {
+		issues = append(issues, ValidationIssue{Level: LevelError, Message: "bait templates were not rendered"})
+	}
 	return issues
 }
 
@@ -196,7 +199,7 @@ func validateCommands(svc GideonServiceConfiguration) []ValidationIssue {
 		}
 
 		// An FTP rule may only classify what it matches: the reply is built in.
-		if cmd.Handler == "" && cmd.Plugin == "" && svc.Protocol != "ftp" && !isIntentionalHTTPEmptyResponse(svc, cmd) {
+		if cmd.Handler == "" && cmd.Plugin == "" && cmd.Bait == "" && svc.Protocol != "ftp" && !isIntentionalHTTPEmptyResponse(svc, cmd) {
 			issues = append(issues, ValidationIssue{
 				Level:   LevelWarning,
 				Message: fmt.Sprintf("command[%d] has empty handler and no plugin, matched requests will produce no output", j),
@@ -218,7 +221,7 @@ func validateCommands(svc GideonServiceConfiguration) []ValidationIssue {
 func validateFallbackCommand(svc GideonServiceConfiguration) []ValidationIssue {
 	var issues []ValidationIssue
 	fb := svc.FallbackCommand
-	if fb.Handler == "" && fb.Plugin == "" {
+	if fb.Handler == "" && fb.Plugin == "" && fb.Bait == "" {
 		return nil
 	}
 

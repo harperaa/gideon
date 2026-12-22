@@ -21,7 +21,7 @@ func (v *HTTPValidator) Validate(config parser.GideonServiceConfiguration) []par
 
 	issues = append(issues, parser.ValidateTLSConfig(config.TLSCertPath, config.TLSKeyPath, config.Filename)...)
 
-	if len(config.Commands) > 0 && config.FallbackCommand.Handler == "" && config.FallbackCommand.Plugin == "" && !hasCatchAllCommand(config.Commands) {
+	if len(config.Commands) > 0 && config.FallbackCommand.Handler == "" && config.FallbackCommand.Plugin == "" && config.FallbackCommand.Bait == "" && !hasCatchAllCommand(config.Commands) {
 		issues = append(issues, parser.ValidationIssue{
 			Level:   parser.LevelWarning,
 			Message: "HTTP service has commands but no fallbackCommand — unmatched requests will return empty 200 OK",

@@ -1,0 +1,9 @@
+{{.Persona.Company}} - employee directory
+Exported {{date "2006-01-02" -5}}. Internal use only.
+
+{{printf "%-24s %-20s %-36s %-16s %s" "NAME" "DEPARTMENT" "EMAIL" "PHONE" "LOGIN"}}
+{{range $person := people 28 -}}
+{{printf "%-24s %-20s %-36s %-16s %s" $person.Name $person.Department $person.Email (phone (print "employee/" $person.Username)) $person.Username}}
+{{end}}
+IT helpdesk: helpdesk@{{.Persona.Domain}}, {{phone "helpdesk"}}
+Accounts and access: {{admin.Name}} ({{admin.Email}})

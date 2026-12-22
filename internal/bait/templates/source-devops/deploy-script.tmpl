@@ -1,0 +1,26 @@
+#!/bin/bash
+# Deploys {{slug}}-web to production.
+# {{admin.Name}} <{{admin.Email}}>, {{date "2006-01-02" -96}}
+set -euo pipefail
+
+HOST="${1:-{{host "web"}}.{{.Persona.Domain}}}"
+VERSION="${2:?usage: deploy.sh [host] version}"
+IMAGE="registry.{{.Persona.Domain}}/platform/{{slug}}-web"
+SSH_USER="deploy"
+
+# The database migration needs the owner account
+export DB_HOST="{{host "db"}}.{{.Persona.Domain}}"
+export DB_USER="{{canary "deploy-database" "user"}}"
+export DB_PASS="{{canary "deploy-database" "password"}}"
+
+echo "[deploy] backup before the migration"
+ssh "$SSH_USER@{{host "backup"}}.{{.Persona.Domain}}" "/opt/backup/run.sh {{slug}}_prod"
+
+echo "[deploy] migration"
+docker run --rm -e DB_HOST -e DB_USER -e DB_PASS "$IMAGE:$VERSION" npm run migrate
+
+echo "[deploy] restart on $HOST"
+ssh "$SSH_USER@$HOST" "docker pull $IMAGE:$VERSION && docker rm -f web && docker run -d --name web -p 3000:3000 $IMAGE:$VERSION"
+
+curl -fsS -H "Authorization: Bearer {{fakeToken "deploy-hook"}}" "https://status.{{.Persona.Domain}}/api/deployments?version=$VERSION"
+echo "[deploy] done"

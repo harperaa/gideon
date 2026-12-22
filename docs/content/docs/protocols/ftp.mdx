@@ -76,6 +76,7 @@ Each entry of `files` has these fields:
 | `path` | Absolute path, required. Parent directories are created as needed |
 | `directory` | `true` for a directory, needed only for an empty one or to set its date |
 | `content` | Text of the file |
+| `bait` | Name of a [bait template](../../recipes/bait-templates) that gives the content, instead of `content` and `size` |
 | `size` | Size in bytes. Bytes beyond `content` are generated: the text repeats, and a file without `content` holds random-looking bytes that start like its file type |
 | `modified` | RFC 3339 time or `YYYY-MM-DD`. Without it, the file is 45 days old |
 
@@ -147,6 +148,7 @@ Fields of `FTP Session Interaction`:
 | `Severity` | the rule has one | `low`, `medium`, or `high` |
 | `Metadata.ftp_path` | `RETR` and uploads with a data connection | Absolute path in the fake tree |
 | `Metadata.ftp_bytes` | same | Bytes sent or received |
+| `Metadata.bait_template` | `RETR` of a file with `bait` | Name of the template |
 | `Metadata.ftp_upload_name` | uploads | File name as the client sent it |
 | `Metadata.ftp_upload_captured` | uploads | `true` when the content was accepted for capture |
 | `Metadata.ftp_requested_address` | valid `PORT` or `EPRT` | The address and port the client asked for, such as `192.0.2.5:4444` |

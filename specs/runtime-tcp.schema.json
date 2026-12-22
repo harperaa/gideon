@@ -74,7 +74,8 @@
                     },
                     "maxItems": 32,
                     "description": "Generic or WirePlugin-defined transformations applied to the response."
-                  }
+                  },
+                  "bait": false
                 }
               },
               {

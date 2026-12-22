@@ -405,6 +405,10 @@
             "high"
           ],
           "description": "Severity recorded on every event this command matches. Omit it to leave those events unclassified."
+        },
+        "bait": {
+          "type": "string",
+          "description": "Name of the bait template that gives the HTTP response body, instead of handler or plugin."
         }
       },
       "additionalProperties": false
@@ -514,6 +518,10 @@
         },
         "content": {
           "type": "string"
+        },
+        "bait": {
+          "type": "string",
+          "description": "Name of the bait template that gives the content and size, instead of content and size."
         }
       },
       "required": [

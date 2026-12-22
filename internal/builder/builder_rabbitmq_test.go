@@ -265,6 +265,7 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
+			Bait    parser.BaitConfig    `yaml:"bait"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
@@ -311,6 +312,7 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
+			Bait    parser.BaitConfig    `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -426,6 +428,7 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
+			Bait    parser.BaitConfig    `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -521,6 +524,7 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
+			Bait    parser.BaitConfig    `yaml:"bait"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{

@@ -43,6 +43,7 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 	}
 
 	p.UsePersona(coreConfigurations.Core.Persona.Resolved)
+	p.UseBait(coreConfigurations.Core.Bait.Engine)
 	gideonServicesConfiguration, err := p.ReadConfigurationsServices()
 	if err != nil {
 		return fmt.Errorf("reading services config: %w", err)

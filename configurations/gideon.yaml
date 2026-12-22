@@ -16,6 +16,14 @@ core:
     #   versions:
     #     http: "nginx/1.24.0"
     overrides: {}
+  # Templates for decoy files, used where a service sets "bait". List them with
+  # `gideon bait --list`. Generated secrets are always fake.
+  bait:
+    # Keeps the files the same across restarts. Use a random value of your own
+    # and keep it private. Empty: the files change with every start.
+    seed: "${GIDEON_BAIT_SEED}"
+    # Your own templates, <name>.tmpl. They are only read.
+    templatesDirectory: ""
   tracings:
     rabbit-mq:
       enabled: false

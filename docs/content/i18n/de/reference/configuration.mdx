@@ -84,6 +84,8 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `persona.name` | String | leer | Organisation, zu der alle Decoys scheinbar gehören: eine integrierte oder eigene [Unternehmens-Persona](../../recipes/company-persona); leer bedeutet keine |
 | `persona.directory` | String | leer | Verzeichnis mit eigenen Persona-Dateien, `<name>.yaml` |
 | `persona.overrides` | Objekt | leer | Ersetzt einzelne Werte der Persona; gleiches Format wie eine Persona-Datei |
+| `bait.seed` | String | `${GIDEON_BAIT_SEED}` | Bestimmt den Inhalt der [Köder-Templates](../../recipes/bait-templates); leer bedeutet bei jedem Start anderen Inhalt; andere Variablen werden hier nicht aufgelöst |
+| `bait.templatesDirectory` | String | leer | Verzeichnis mit eigenen Köder-Templates, `<name>.tmpl` |
 | `mcp-deploy.enabled` | Boolean | `false` | Das nur für Betreiber bestimmte MCP-Tool `gideon:deploy` aktivieren; erfordert `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | String | leer | Token, das jeder `gideon:deploy`-Aufruf als `auth_token` senden muss; bevorzugen Sie ein Secret aus der Umgebung |
 
@@ -143,6 +145,7 @@ Commands verwenden `regex`, um Eingaben zu matchen, und können einen statischen
 | --- | --- | --- |
 | `regex` | String | Regulärer Go-Ausdruck; für Einträge in `commands` erforderlich |
 | `handler` | String | Statischer Antwort-Body |
+| `bait` | String | HTTP: Name eines [Köder-Templates](../../recipes/bait-templates), das den Antwort-Body liefert, anstelle von `handler` und `plugin` |
 | `plugin` | String | Name eines integrierten oder einkompilierten Plugins |
 | `name` | String | Optionaler Anzeigename |
 | `severity` | String | Optional: `low`, `medium` oder `high`, kleingeschrieben; wird in jedes Event übernommen, das dieses Command erkennt |
