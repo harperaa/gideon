@@ -31,6 +31,15 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_UPLOAD_ENABLED` | boolean | [운영자 업로드 API](../../operations/artifact-capture#operator-upload-api)를 활성화합니다. `core.artifacts.upload.enabled`를 재정의합니다 |
 | `GIDEON_UPLOAD_LISTEN_ADDRESS` | string | 업로드 수신 주소(기본값 `127.0.0.1:2116`) |
 | `GIDEON_UPLOAD_TOKEN` | secret string | 운영자 업로드 API에 필요한 Bearer 토큰 |
+| `GIDEON_CANARIES_ENABLED` | boolean | [카나리아](../../operations/canaries)를 활성화합니다. `core.canaries.enabled`를 재정의합니다 |
+| `GIDEON_CANARY_KEY` | secret string | 카나리아 값을 파생하는 32바이트 이상의 키. 환경 변수에서만 읽습니다 |
+| `GIDEON_CANARIES_REGISTRY` | string | `core.canaries.registry`를 재정의합니다 |
+| `GIDEON_CANARIES_RATE_LIMIT_REQUESTS` | integer | `core.canaries.rateLimitRequests`를 재정의합니다 |
+| `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | integer | `core.canaries.rateLimitWindowSeconds`를 재정의합니다 |
+| `GIDEON_CANARIES_QUEUE_SIZE` | integer | `core.canaries.queueSize`를 재정의합니다 |
+| `GIDEON_CANARY_API_ENABLED` | boolean | [카나리아 API](../../operations/canaries#operator-api)를 활성화합니다. `core.canaries.api.enabled`를 재정의합니다 |
+| `GIDEON_CANARY_LISTEN_ADDRESS` | string | 카나리아 API 수신 주소(기본값 `127.0.0.1:2117`) |
+| `GIDEON_CANARY_TOKEN` | secret string | 카나리아 API에 필요한 Bearer 토큰 |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | `gideon analyze`의 보고서 디렉터리(기본값 `./reports`). `core.analyst.reportsDirectory`도 재정의합니다 |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | `core.analyst.detonationReportsDirectory`를 재정의합니다 |
 | `GIDEON_ANALYST_ENABLED` | boolean | [운영자 분석가](../../operations/analyst)를 활성화합니다. `core.analyst.enabled`를 재정의합니다 |

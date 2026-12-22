@@ -17,6 +17,7 @@ description: 用于运行、校验、查看和扩展 Gideon 的命令与标志�
 | `gideon validate` | 无本地标志 | 解析 schema 和流程性规则，但不打开监听器；警告不会改变退出状态 |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | 列出[诱饵配置集](../../recipes/decoy-profiles)，或将其中一个写入目录；除非设置 `--force`，否则保留现有文件。`--persona` 将[公司角色](../../recipes/company-persona)应用到这些文件 |
 | `gideon bait` | `--list`, `--render`, `--seed`, `--persona`, `--persona-dir`, `--templates-dir` | 列出[诱饵文件模板](../../recipes/bait-templates)，或输出其中一个生成的文件；不写入任何文件 |
+| `gideon canary mint` | `--type`, `--label`, `--username`, `--service`, `--location` | 在核心配置的注册表中创建一个[金丝雀令牌](../../operations/canaries)，并仅输出一次其值；需要 `GIDEON_CANARY_KEY`，且在 Gideon 运行时不可用 |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | 在不访问网络的情况下为每个隔离的工件写入[静态分析](../../operations/static-analysis)报告；除非设置 `--once`，否则持续运行 |
 | `gideon detonate` | `--sha256`, `--force` | 在您提供的沙箱中运行一个隔离的工件，并写入[动态分析](../../operations/dynamic-analysis)报告；未设置 `--sha256` 时，提供运维 API 和自动模式。默认禁用 |
 | `gideon version` | 无本地标志 | 打印版本、commit、构建日期、Go 版本以及操作系统/架构 |

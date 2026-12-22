@@ -98,6 +98,6 @@ The payload is the same JSON that RabbitMQ receives. Every field is a string unl
 | `TLSServerName` | Server name requested in the TLS handshake |
 | `Metadata` | Optional: object of strings added by plugins, by FTP for [transfers and active mode requests](../../protocols/ftp), and by FTP and HTTP for [bait files](../../recipes/bait-templates#events) |
 
-[Artifact capture](../artifact-capture#event-contract-artifacts), the [operator analyst](../analyst#event-contract-analysis-and-enrichment), and [IP enrichment](../ip-enrichment) add further optional fields when you enable them. Events of [dynamic analysis](../dynamic-analysis#event-contract-detonation) come from another process and are not part of this stream.
+[Artifact capture](../artifact-capture#event-contract-artifacts), the [operator analyst](../analyst#event-contract-analysis-and-enrichment), [IP enrichment](../ip-enrichment), and [canaries](../canaries#event-contract-canary) add further optional fields when you enable them. Events of [dynamic analysis](../dynamic-analysis#event-contract-detonation) come from another process and are not part of this stream.
 
 New fields may be added, so ignore the ones you do not know. All values come from attackers: escape them before display and never use them in queries or commands without sanitizing.

@@ -31,6 +31,15 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_UPLOAD_ENABLED` | логический | Включает [API загрузки для оператора](../../operations/artifact-capture#operator-upload-api); переопределяет `core.artifacts.upload.enabled` |
 | `GIDEON_UPLOAD_LISTEN_ADDRESS` | строка | Адрес прослушивания для загрузок (по умолчанию `127.0.0.1:2116`) |
 | `GIDEON_UPLOAD_TOKEN` | секретная строка | Bearer-токен, который требует API загрузки для оператора |
+| `GIDEON_CANARIES_ENABLED` | логический | Включает [канарейки](../../operations/canaries); переопределяет `core.canaries.enabled` |
+| `GIDEON_CANARY_KEY` | секретная строка | Ключ, из которого выводятся значения канареек, не менее 32 байт; читается только из окружения |
+| `GIDEON_CANARIES_REGISTRY` | строка | Переопределяет `core.canaries.registry` |
+| `GIDEON_CANARIES_RATE_LIMIT_REQUESTS` | целое число | Переопределяет `core.canaries.rateLimitRequests` |
+| `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | целое число | Переопределяет `core.canaries.rateLimitWindowSeconds` |
+| `GIDEON_CANARIES_QUEUE_SIZE` | целое число | Переопределяет `core.canaries.queueSize` |
+| `GIDEON_CANARY_API_ENABLED` | логический | Включает [API канареек](../../operations/canaries#operator-api); переопределяет `core.canaries.api.enabled` |
+| `GIDEON_CANARY_LISTEN_ADDRESS` | строка | Адрес прослушивания API канареек (по умолчанию `127.0.0.1:2117`) |
+| `GIDEON_CANARY_TOKEN` | секретная строка | Bearer-токен, который требует API канареек |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | строка | Каталог отчётов `gideon analyze` (по умолчанию `./reports`); также переопределяет `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | строка | Переопределяет `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | логический | Включает [аналитика оператора](../../operations/analyst); переопределяет `core.analyst.enabled` |

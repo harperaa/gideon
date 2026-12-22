@@ -263,6 +263,7 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`
@@ -310,6 +311,7 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`
@@ -426,6 +428,7 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`
@@ -522,6 +525,7 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`

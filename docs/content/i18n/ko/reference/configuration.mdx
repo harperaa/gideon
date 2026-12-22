@@ -86,6 +86,16 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `persona.overrides` | object | 비어 있음 | 페르소나의 개별 값을 바꿉니다. 형식은 페르소나 파일과 같습니다 |
 | `bait.seed` | string | `${GIDEON_BAIT_SEED}` | [미끼 템플릿](../../recipes/bait-templates)의 내용을 결정합니다. 비어 있으면 시작할 때마다 내용이 달라집니다. 여기서는 다른 변수가 확장되지 않습니다 |
 | `bait.templatesDirectory` | string | 비어 있음 | 직접 만든 미끼 템플릿 `<name>.tmpl`이 있는 디렉터리 |
+| `canaries.enabled` | boolean | `false` | 클라이언트가 디코이로 보낸 [카나리아](../../operations/canaries)를 감지합니다. 환경 변수 `GIDEON_CANARY_KEY`가 필요합니다 |
+| `canaries.registry` | string | `./canaries/registry.json` | 카나리아를 값 없이 기록하는 파일. 디렉터리는 비공개여야 하며 격리 디렉터리와 보고서 디렉터리 밖에 있어야 합니다 |
+| `canaries.rateLimitRequests` | integer | `30` | 시간 창마다 각 출발지 주소의 카나리아 이벤트 수 |
+| `canaries.rateLimitWindowSeconds` | integer | `60` | 해당 시간 창의 길이(초) |
+| `canaries.queueSize` | integer | `1024` | 검사를 기다릴 수 있는 클라이언트 입력 수. 초과분은 검사하지 않습니다 |
+| `canaries.tokens` | 배열 | 비어 있음 | 없을 때 시작 시 생성할 카나리아: `type`, `label`, 선택적으로 `username`과 `placements` |
+| `canaries.api.enabled` | boolean | `false` | [카나리아 API](../../operations/canaries#operator-api)를 시작합니다. Bearer 토큰이 필요합니다 |
+| `canaries.api.listenAddress` | string | `127.0.0.1:2117` | API 수신 주소. 서비스나 다른 운영자 리스너와 겹치면 안 됩니다 |
+| `canaries.api.bearerToken` | string | `${GIDEON_CANARY_TOKEN}` | 모든 요청이 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
+| `canaries.api.requestsPerMinute` | integer | `30` | 분당 받는 API 요청 수 |
 | `mcp-deploy.enabled` | boolean | `false` | 운영자 전용 MCP 도구 `gideon:deploy`를 활성화합니다. `mcp-deploy.auth-token`이 필요합니다 |
 | `mcp-deploy.auth-token` | string | 비어 있음 | 모든 `gideon:deploy` 호출이 `auth_token`으로 보내야 하는 토큰. 환경 변수 시크릿 사용을 권장합니다 |
 
