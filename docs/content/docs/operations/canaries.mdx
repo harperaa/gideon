@@ -255,7 +255,7 @@ Gideon keeps the fingerprint. If someone who copied the value earlier still uses
 - **Values are not stored.** A value is derived with HMAC-SHA256 from the key, the ID, the type, and a random nonce. The registry has the nonce and a keyed hash, the fingerprint. Without the key, neither gives the value.
 - **The key exists only in the environment.** It is not accepted in the configuration or as a flag, and never written to logs, events, or answers.
 - **The value is shown once.** Only `POST /canaries` and `gideon canary mint` return it. The output of the command can stay in a terminal or a log of yours, so handle it with care.
-- **Ordinary events can contain a value.** Raw login, command and request events record attacker input verbatim, so a canary value an attacker uses can appear in those ordinary events; only the `Canary triggered` event, the registry and the operator API are guaranteed to never contain it.
+- **Ordinary events can contain a value.** Raw login, command and request events record attacker input verbatim, so a canary value an attacker uses can appear in those ordinary events; only the `Canary triggered` event, the registry and the operator API, apart from the one `POST /canaries` response that creates it, are guaranteed to never contain it.
 - **The registry is private.** The file has mode `0600`, in a directory with mode `0700`. Gideon refuses symbolic links, wider permissions, and a location inside the quarantine or a report directory. A chosen username is stored only in encrypted form.
 - **One process at a time.** A lock file next to the registry keeps two processes from overwriting each other's changes.
 
