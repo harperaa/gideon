@@ -184,6 +184,20 @@ func Overlap(a, b string) (bool, error) {
 	return contains(first, second) || contains(second, first), nil
 }
 
+// Inside reports whether path is dir or in it, also through links. Neither has
+// to exist.
+func Inside(dir, path string) (bool, error) {
+	parent, err := resolve(dir)
+	if err != nil {
+		return false, err
+	}
+	child, err := resolve(path)
+	if err != nil {
+		return false, err
+	}
+	return contains(parent, child), nil
+}
+
 // resolve makes path absolute and follows the links in the part of it that
 // exists.
 func resolve(path string) (string, error) {

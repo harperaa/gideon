@@ -70,6 +70,45 @@ type Event struct {
 	// to other events by Artifact.SHA256. The honeypot never traces it: it comes
 	// from the detonation controller, a process of its own.
 	Detonation *Detonation `json:",omitempty"`
+	// Canary is set only on the separate "Canary triggered" event, which has the
+	// ID of the session or request that used the canary.
+	Canary *Canary `json:",omitempty"`
+}
+
+// Values of Canary.Where.
+const (
+	CanarySSHLogin    = "ssh_login"
+	CanaryTelnetLogin = "telnet_login"
+	CanaryFTPLogin    = "ftp_login"
+	CanaryHTTPLogin   = "http_login"
+	CanaryHTTPHeader  = "http_header"
+	CanaryHTTPQuery   = "http_query"
+	CanaryHTTPBody    = "http_body"
+	CanaryHTTPPath    = "http_path"
+	CanaryCommand     = "command"
+)
+
+// Canary tells which planted canary a client used. The value of the canary is
+// never part of an event.
+type Canary struct {
+	CanaryID string
+	// Type is credential, api_key or url.
+	Type  string
+	Label string
+	// PlacedIn lists where the operator put the canary.
+	PlacedIn []CanaryPlacement
+	// Where tells how the client used it.
+	Where    string
+	FirstHit bool
+	HitCount int
+	// Revoked is set when the canary was revoked before this use.
+	Revoked bool `json:",omitempty"`
+}
+
+// CanaryPlacement is a place where the operator put a canary.
+type CanaryPlacement struct {
+	Service  string
+	Location string
 }
 
 // Detonation is what a captured artifact did in the operator's sandbox. The

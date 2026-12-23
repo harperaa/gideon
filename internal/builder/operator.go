@@ -208,6 +208,7 @@ const (
 	analystChatName  = "analyst chat"
 	analystModelName = "local analyst model"
 	sampleUploadName = "sample upload"
+	canaryAPIName    = "canary API"
 )
 
 type operatorAddress struct {
@@ -229,6 +230,9 @@ func (b *Builder) operatorAddresses() []operatorAddress {
 	}
 	if b.sampleUpload != nil {
 		used = append(used, operatorAddress{sampleUploadName, b.sampleUpload.Addr()})
+	}
+	if b.canaryAPI != nil {
+		used = append(used, operatorAddress{canaryAPIName, b.canaryAPI.Addr()})
 	}
 	if address := detonationAPIAddress(b.gideonCoreConfigurations); address != "" {
 		used = append(used, operatorAddress{detonationAPIName, address})

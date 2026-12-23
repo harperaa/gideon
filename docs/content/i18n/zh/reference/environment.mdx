@@ -31,6 +31,15 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_UPLOAD_ENABLED` | 布尔值 | 启用[运维上传 API](../../operations/artifact-capture#operator-upload-api)；覆盖 `core.artifacts.upload.enabled` |
 | `GIDEON_UPLOAD_LISTEN_ADDRESS` | 字符串 | 上传的监听地址（默认 `127.0.0.1:2116`） |
 | `GIDEON_UPLOAD_TOKEN` | 密钥字符串 | 运维上传 API 要求的 Bearer 令牌 |
+| `GIDEON_CANARIES_ENABLED` | 布尔值 | 启用[金丝雀令牌](../../operations/canaries)；覆盖 `core.canaries.enabled` |
+| `GIDEON_CANARY_KEY` | 密钥字符串 | 用于派生金丝雀令牌值的密钥，至少 32 字节；仅从环境变量读取 |
+| `GIDEON_CANARIES_REGISTRY` | 字符串 | 覆盖 `core.canaries.registry` |
+| `GIDEON_CANARIES_RATE_LIMIT_REQUESTS` | 整数 | 覆盖 `core.canaries.rateLimitRequests` |
+| `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | 整数 | 覆盖 `core.canaries.rateLimitWindowSeconds` |
+| `GIDEON_CANARIES_QUEUE_SIZE` | 整数 | 覆盖 `core.canaries.queueSize` |
+| `GIDEON_CANARY_API_ENABLED` | 布尔值 | 启用[金丝雀令牌 API](../../operations/canaries#operator-api)；覆盖 `core.canaries.api.enabled` |
+| `GIDEON_CANARY_LISTEN_ADDRESS` | 字符串 | 金丝雀令牌 API 的监听地址（默认 `127.0.0.1:2117`） |
+| `GIDEON_CANARY_TOKEN` | 密钥字符串 | 金丝雀令牌 API 要求的 Bearer 令牌 |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | 字符串 | `gideon analyze` 的报告目录（默认 `./reports`）；同时覆盖 `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | 字符串 | 覆盖 `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | 布尔值 | 启用[运维分析助手](../../operations/analyst)；覆盖 `core.analyst.enabled` |

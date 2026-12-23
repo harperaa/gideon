@@ -86,6 +86,16 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `persona.overrides` | oggetto | vuoto | Sostituisce singoli valori della persona; stesso formato di un file di persona |
 | `bait.seed` | stringa | `${GIDEON_BAIT_SEED}` | Determina il contenuto dei [template esca](../../recipes/bait-templates); vuoto significa contenuto diverso a ogni avvio; qui non viene espansa nessun'altra variabile |
 | `bait.templatesDirectory` | stringa | vuoto | Directory con i tuoi template esca, `<name>.tmpl` |
+| `canaries.enabled` | booleano | `false` | Riconosce i [canary](../../operations/canaries) che i client inviano a un'esca; richiede `GIDEON_CANARY_KEY` nell'ambiente |
+| `canaries.registry` | stringa | `./canaries/registry.json` | File che descrive i canary, senza i loro valori; la sua directory deve essere privata e fuori dalla quarantena e dalle directory dei report |
+| `canaries.rateLimitRequests` | intero | `30` | Eventi canary di ogni indirizzo di origine per finestra |
+| `canaries.rateLimitWindowSeconds` | intero | `60` | Durata di tale finestra in secondi |
+| `canaries.queueSize` | intero | `1024` | Input dei client che possono attendere il controllo; gli altri non vengono controllati |
+| `canaries.tokens` | array | vuoto | Canary da creare all'avvio se non esistono: `type`, `label` e, facoltativamente, `username` e `placements` |
+| `canaries.api.enabled` | booleano | `false` | Avvia l'[API dei canary](../../operations/canaries#operator-api); richiede un token bearer |
+| `canaries.api.listenAddress` | stringa | `127.0.0.1:2117` | Indirizzo di ascolto dell'API; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |
+| `canaries.api.bearerToken` | stringa | `${GIDEON_CANARY_TOKEN}` | Token che ogni richiesta deve inviare; qui non viene espansa nessun'altra variabile |
+| `canaries.api.requestsPerMinute` | intero | `30` | Richieste API accettate al minuto |
 | `mcp-deploy.enabled` | booleano | `false` | Abilita il tool MCP `gideon:deploy` riservato agli operatori; richiede `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | stringa | vuoto | Token che ogni chiamata a `gideon:deploy` deve inviare come `auth_token`; preferisci un segreto fornito dall'ambiente |
 

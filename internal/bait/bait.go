@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"text/template"
 	"text/template/parse"
 
@@ -51,6 +52,22 @@ type File struct {
 	// CanaryIDs are the canaries in Content that a CanaryResolver provided, in
 	// the order of their first use. Placeholders are not listed.
 	CanaryIDs []string
+
+	// latest is shared by all renderings of a template that uses canaries, and
+	// nil for the others.
+	latest *atomic.Pointer[File]
+}
+
+// Current returns the newest rendering of the file. It differs from f only when
+// a canary in the file changed. It returns nil for a nil file.
+func (f *File) Current() *File {
+	if f == nil || f.latest == nil {
+		return f
+	}
+	if latest := f.latest.Load(); latest != nil {
+		return latest
+	}
+	return f
 }
 
 // Keys of the event Metadata that describe a bait file.
@@ -197,6 +214,9 @@ func (e *Engine) Render(name string) (*File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("bait template %q: %w", name, err)
 	}
+	if file.latest != nil {
+		file.latest.Store(file)
+	}
 	e.rendered[name] = file
 	return file, nil
 }
@@ -220,7 +240,11 @@ func (e *Engine) render(t Template) (*File, error) {
 	if strings.TrimSpace(content) == "" {
 		return nil, errors.New("the file is empty")
 	}
-	return &File{Template: t.Name, Content: content, ContentType: contentType(t.File), CanaryIDs: r.canaries}, nil
+	file := &File{Template: t.Name, Content: content, ContentType: contentType(t.File), CanaryIDs: r.canaries}
+	if r.usesCanary {
+		file.latest = new(atomic.Pointer[File])
+	}
+	return file, nil
 }
 
 // countSteps makes every loop in a list write an empty text on each pass, which

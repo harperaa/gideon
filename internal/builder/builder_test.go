@@ -582,6 +582,7 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`
@@ -804,6 +805,7 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`
@@ -1204,6 +1206,7 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`

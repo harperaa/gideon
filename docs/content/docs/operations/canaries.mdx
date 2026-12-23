@@ -1,0 +1,262 @@
+---
+title: Canaries
+description: Plant passwords, API keys, and URLs that nobody has a reason to use, and get an event when a client sends one to a decoy.
+---
+
+A canary is a fake secret with an identity. You leave it in a decoy file, a page, or a document. When a client later sends it to one of your decoys, Gideon traces a `Canary triggered` event that names the canary and the places where you put it. This connects two visits that otherwise look unrelated: whoever logs in with that password has read that file.
+
+Canaries are off by default.
+
+| Type | Value | Recognized in |
+| --- | --- | --- |
+| `credential` | A username and a password | Logins over SSH, Telnet, FTP, and HTTP |
+| `api_key` | A key in the form of a provider: `AKIA…`, `ghp_…`, or `sk_prod_…` | HTTP headers, query strings, and bodies; SSH and Telnet commands |
+| `url` | A unique path, `/share/…` | The path of an HTTP request |
+
+<Callout type="info" title="Only your own decoys can see a canary">
+Detection is passive. No canary makes a program contact you, and Gideon opens no listener to receive them. If someone uses a canary anywhere else, for example at the real provider of an API key, Gideon cannot know.
+</Callout>
+
+## Enable Canaries
+
+Create a key and keep it like a password. It must have at least 32 bytes:
+
+```bash
+export GIDEON_CANARY_KEY="$(openssl rand -hex 32)"
+```
+
+```yaml
+core:
+  canaries:
+    enabled: true
+    registry: "./canaries/registry.json"
+    tokens:
+      - type: credential
+        label: app-database
+        username: svc-app
+        placements:
+          - service: ftp
+            location: /backup/.env
+```
+
+The key is read only from the environment. Gideon refuses to start canaries if it is missing, too short, or not the key that the registry was made with. If you lose the key, delete the registry and mint new canaries.
+
+`tokens` lists canaries that Gideon creates at startup if the registry does not have them. Their values are never shown: use them for [bait files](#put-a-canary-in-a-bait-file). A revoked canary is not created again. All fields are in the [configuration reference](../../reference/configuration).
+
+## Mint A Canary
+
+You see the value of a canary exactly once, when you create it. There are two ways:
+
+- While Gideon is stopped, run `gideon canary mint`. It prints the canary with its value to standard output.
+- While Gideon runs, use the [operator API](#operator-api). The running process holds the registry, so the command refuses to work then.
+
+```bash
+gideon canary mint --type credential --label app-database --username svc-app
+gideon canary mint --type api_key --label aws-backup --service ftp --location /backup/.env
+gideon canary mint --type url --label shared-report
+```
+
+The label also gives the ID: `App database` becomes `app-database`. A label, and an ID, can be used only once, also after a revocation. For an `api_key`, a word of the ID selects the form: `aws` gives `AKIA…`, `github` gives `ghp_…`, and all others give `sk_prod_…`.
+
+All keys and passwords contain the marker `EXAMPLE` or `example`, so they cannot work at a real provider, and secret scanners can tell that they are not real.
+
+`placements` are notes for you. They are copied to the events, and do not limit where a canary is recognized.
+
+## Put A Canary In A Bait File
+
+[Bait templates](../../recipes/bait-templates) name a canary by its ID:
+
+```text
+DB_USERNAME={{canary "app-database" "user"}}
+DB_PASSWORD={{canary "app-database" "password"}}
+API_TOKEN={{canary "internal-api"}}
+```
+
+The file contains the value while the canary is active. If the ID is unknown or revoked, the file contains a placeholder of the same form that triggers nothing, so a file never breaks. Files change as soon as you mint or revoke a canary, without a restart.
+
+The built-in templates use these IDs:
+
+| ID | Type | Template |
+| --- | --- | --- |
+| `app-database` | `credential` | `env` |
+| `internal-api` | `api_key` | `env` |
+| `docker-registry` | `credential` | `docker-config` |
+| `wordpress-ftp` | `credential` | `wp-config` |
+| `shared-vpn` | `credential` | `passwords` |
+| `ci-registry` | `credential` | `ci-pipeline` |
+| `deploy-database` | `credential` | `deploy-script` |
+
+When a client reads such a file with `RETR` over FTP or with an HTTP request, the event of that read has the IDs in `Metadata.canary_id`, separated by commas.
+
+## Detection
+
+Every login, command, and HTTP request that a decoy receives is checked after the decoy has handled it, in a separate worker:
+
+- A login triggers a canary if its password is the password of a `credential`, whatever the username is.
+- Gideon looks at the complete `Authorization`, `X-API-Key`, and `Api-Key` headers and at the request path.
+- In commands, query strings, and bodies, it searches for text that has the form of its own values. It looks at the first 64 KiB of each input, and at no more of an HTTP body than the decoy reads.
+- One input triggers the same canary at most once.
+
+The check never delays a reply. Inputs wait in a queue of `queueSize` entries. When it is full, new inputs are not checked. `rateLimitRequests` limits the events of one source address in each window of `rateLimitWindowSeconds`; the first use of each canary is always traced. Two Prometheus counters show what happened:
+
+| Counter | Meaning |
+| --- | --- |
+| `gideon_canary_hits_total` | Uses that were traced |
+| `gideon_canary_dropped_total` | Inputs that were not checked, with the `reason` `queue_full` or `shutdown`, and uses that were not traced, with the `reason` `rate_limited` |
+
+## Event Contract: Canary
+
+A use adds one event to all event outputs. The value is never part of it.
+
+```json
+{
+  "Msg": "Canary triggered",
+  "Status": "Stateless",
+  "ID": "4b0a1d8e-6f0e-4a53-9f0c-2f6b7e1f3c55",
+  "Protocol": "SSH",
+  "SourceIp": "192.0.2.10",
+  "SourcePort": "51544",
+  "RemoteAddr": "192.0.2.10:51544",
+  "Description": "SSH bastion",
+  "Canary": {
+    "CanaryID": "app-database",
+    "Type": "credential",
+    "Label": "app-database",
+    "PlacedIn": [{ "Service": "ftp", "Location": "/backup/.env" }],
+    "Where": "ssh_login",
+    "FirstHit": true,
+    "HitCount": 1
+  }
+}
+```
+
+| Field of `Canary` | Type | Meaning |
+| --- | --- | --- |
+| `CanaryID` | string | ID of the canary |
+| `Type` | string | `credential`, `api_key`, or `url` |
+| `Label` | string | Label you gave it |
+| `PlacedIn` | array | Your placements, each with `Service` and `Location` |
+| `Where` | string | Where it was found, see below |
+| `FirstHit` | boolean | This is the first use |
+| `HitCount` | integer | Number of traced uses, including this one |
+| `Revoked` | boolean | `true` if you revoked the canary before; left out otherwise |
+
+| `Where` | Meaning |
+| --- | --- |
+| `ssh_login`, `telnet_login`, `ftp_login` | Password of a login |
+| `http_login` | Password of a `credential` in any part of an HTTP request, such as a login form or Basic authentication |
+| `http_header`, `http_query`, `http_body` | An `api_key` in that part of a request |
+| `http_path` | A `url` was requested |
+| `command` | An `api_key` in an SSH or Telnet command |
+
+`ID` is the ID of the session or request, so you can find the other events of the same client. Those events still record what the client sent, which includes the canary: treat them as before. The [operator analyst](../analyst) does not use canary events.
+
+## Operator API
+
+The API creates, lists, and revokes canaries. It is off by default and has its own listener, which never shares an address with a decoy, Prometheus, or another operator listener:
+
+```bash
+export GIDEON_CANARY_TOKEN="$(openssl rand -hex 32)"
+```
+
+```yaml
+core:
+  canaries:
+    enabled: true
+    api:
+      enabled: true
+      listenAddress: "127.0.0.1:2117"
+      bearerToken: "${GIDEON_CANARY_TOKEN}"
+      requestsPerMinute: 30
+```
+
+Gideon refuses to start if the API is enabled without a token. Keep it on a loopback or management address, and put a TLS reverse proxy in front of it before crossing a network. There are no CORS headers: call it from the backend of your dashboard, not from the browser.
+
+Every request needs the header `Authorization: Bearer <token>`.
+
+| Request | Answer |
+| --- | --- |
+| `POST /canaries` | `201` with the metadata and the value |
+| `GET /canaries` | `200` with `{"canaries": […]}`, the metadata of all canaries |
+| `GET /canaries/{id}` | `200` with the metadata of one canary |
+| `DELETE /canaries/{id}` | `204`; the canary is [revoked](#revoke-a-canary) |
+| `GET /canaries/{id}/hits?limit=` | `200` with `{"hits": […]}`, the latest events of the canary, newest first |
+
+### Create A Canary
+
+```bash
+curl -s http://127.0.0.1:2117/canaries \
+  -H "Authorization: Bearer $GIDEON_CANARY_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"type":"credential","label":"app-database","username":"svc-app","placements":[{"service":"ftp","location":"/backup/.env"}]}'
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `type` | yes | `credential`, `api_key`, or `url` |
+| `label` | yes | 1 to 100 printable characters |
+| `username` | no | Only for a `credential`; generated if absent |
+| `placements` | no | Up to 20 objects with `service` and `location` |
+
+The answer is the only one that ever contains the value. A `credential` has `username` and `password`; the other types have `value`:
+
+```json
+{
+  "id": "app-database",
+  "type": "credential",
+  "label": "app-database",
+  "createdAt": "2026-01-15T09:30:00Z",
+  "placements": [{ "service": "ftp", "location": "/backup/.env" }],
+  "hitCount": 0,
+  "username": "svc-app",
+  "password": "<shown once>"
+}
+```
+
+### Metadata
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id`, `type`, `label` | string | Identity of the canary |
+| `createdAt` | string | Time of creation, RFC 3339 |
+| `revokedAt` | string | Time of the revocation; absent while the canary is active |
+| `placements` | array | Objects with `service` and `location` |
+| `hitCount` | integer | Number of traced uses |
+| `lastHitAt` | string | Time of the last traced use; absent before the first |
+
+### Hits
+
+Hits have the form of the [event](#event-contract-canary). Gideon keeps the last 100 of each canary in memory, so they are gone after a restart; `hitCount` and `lastHitAt` stay. `limit` is 100 if it is absent or higher.
+
+### Errors
+
+| Status | Meaning |
+| --- | --- |
+| `400` | The request is not valid; the reason is in `error` |
+| `401` | The token is missing or wrong |
+| `404` | The path is wrong, or no canary has this ID |
+| `405` | The method is not possible for this path |
+| `409` | A canary with this label or ID exists |
+| `413` | The request is larger than 16 KiB |
+| `415` | The content type is not `application/json`, or there is a `Content-Encoding` |
+| `429` | `requestsPerMinute` is reached; retry after the `Retry-After` seconds |
+| `503` | The registry could not be written, holds 500 canaries, or Gideon is stopping |
+
+Except for `401`, errors have a JSON body with an `error` string.
+
+## Revoke A Canary
+
+A revocation is final. It sets `revokedAt` and deletes the random part from which the value was derived, so nobody can compute the value again, not even with the key. Bait files get a placeholder instead.
+
+Gideon keeps the fingerprint. If someone who copied the value earlier still uses it, you get the event with `Revoked` set to `true`.
+
+## Security Model
+
+- **Values are not stored.** A value is derived with HMAC-SHA256 from the key, the ID, the type, and a random nonce. The registry has the nonce and a keyed hash, the fingerprint. Without the key, neither gives the value.
+- **The key exists only in the environment.** It is not accepted in the configuration or as a flag, and never written to logs, events, or answers.
+- **The value is shown once.** Only `POST /canaries` and `gideon canary mint` return it. The output of the command can stay in a terminal or a log of yours, so handle it with care.
+- **Ordinary events can contain a value.** Raw login, command and request events record attacker input verbatim, so a canary value an attacker uses can appear in those ordinary events; only the `Canary triggered` event, the registry and the operator API, apart from the one `POST /canaries` response that creates it, are guaranteed to never contain it.
+- **The registry is private.** The file has mode `0600`, in a directory with mode `0700`. Gideon refuses symbolic links, wider permissions, and a location inside the quarantine or a report directory. A chosen username is stored only in encrypted form.
+- **One process at a time.** A lock file next to the registry keeps two processes from overwriting each other's changes.
+
+Whoever has both the key and the registry can compute the active values. Back them up separately.

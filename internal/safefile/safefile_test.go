@@ -123,5 +123,9 @@ func TestOverlap(t *testing.T) {
 		got, err := Overlap(quarantine, path)
 		require.NoError(t, err)
 		assert.Equal(t, want, got, path)
+
+		inside, err := Inside(quarantine, path)
+		require.NoError(t, err)
+		assert.Equal(t, want && path != dir, inside, path)
 	}
 }

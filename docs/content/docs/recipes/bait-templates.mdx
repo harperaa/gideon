@@ -132,13 +132,13 @@ Do not write real secrets or names of real people into a template. Everything in
 
 Templates are trusted configuration, but their functions are restricted anyway. They cannot read files or environment variables, use the network, or run programs. A template and its result can have at most 256 KiB, and a rendering ends with an error after 100,000 steps, so a loop without an end stops the start instead of hanging it.
 
-Templates are rendered while the configuration is loaded. Requests, uploads, and other input from clients are never used as a template, and never reach one.
+Templates are rendered while the configuration is loaded, and again when a [canary](#canaries) in them changes. Requests, uploads, and other input from clients are never used as a template, and never reach one.
 
 ## Canaries
 
-`canary` marks credentials whose later use would be worth an alert. In this version it writes placeholders with the markers above, and nothing watches them.
+`canary` writes a password, key, or path whose later use at a decoy raises an event. Enable [canaries](../../operations/canaries) and mint one with the ID that the template names. Files with canaries are rendered again when you mint or revoke one.
 
-Code that embeds Gideon can supply values through the `CanaryResolver` interface of `internal/bait`. The IDs of supplied values then appear in the events.
+Without an active canary of that ID, the function writes a placeholder of the same form, which has the markers above and which nothing watches.
 
 ## Events
 

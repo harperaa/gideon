@@ -31,6 +31,15 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_UPLOAD_ENABLED` | 真偽値 | [オペレーター用アップロード API](../../operations/artifact-capture#operator-upload-api) を有効にする。`core.artifacts.upload.enabled` を上書きする |
 | `GIDEON_UPLOAD_LISTEN_ADDRESS` | 文字列 | アップロードの待ち受けアドレス (既定値 `127.0.0.1:2116`) |
 | `GIDEON_UPLOAD_TOKEN` | シークレット文字列 | オペレーター用アップロード API が要求する Bearer トークン |
+| `GIDEON_CANARIES_ENABLED` | 真偽値 | [カナリア](../../operations/canaries)を有効にする。`core.canaries.enabled` を上書きする |
+| `GIDEON_CANARY_KEY` | シークレット文字列 | カナリアの値を導出する 32 バイト以上の鍵。環境変数からのみ読み取られる |
+| `GIDEON_CANARIES_REGISTRY` | 文字列 | `core.canaries.registry` を上書きする |
+| `GIDEON_CANARIES_RATE_LIMIT_REQUESTS` | 整数 | `core.canaries.rateLimitRequests` を上書きする |
+| `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | 整数 | `core.canaries.rateLimitWindowSeconds` を上書きする |
+| `GIDEON_CANARIES_QUEUE_SIZE` | 整数 | `core.canaries.queueSize` を上書きする |
+| `GIDEON_CANARY_API_ENABLED` | 真偽値 | [カナリア API](../../operations/canaries#operator-api) を有効にする。`core.canaries.api.enabled` を上書きする |
+| `GIDEON_CANARY_LISTEN_ADDRESS` | 文字列 | カナリア API の待ち受けアドレス (既定値 `127.0.0.1:2117`) |
+| `GIDEON_CANARY_TOKEN` | シークレット文字列 | カナリア API が要求する Bearer トークン |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | 文字列 | `gideon analyze` のレポートディレクトリ (既定値 `./reports`)。`core.analyst.reportsDirectory` も上書きする |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | 文字列 | `core.analyst.detonationReportsDirectory` を上書きする |
 | `GIDEON_ANALYST_ENABLED` | 真偽値 | [オペレーターアナリスト](../../operations/analyst)を有効にする。`core.analyst.enabled` を上書きする |

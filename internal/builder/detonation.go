@@ -55,6 +55,9 @@ func CheckDetonationAPI(core *parser.GideonCoreConfigurations, services []parser
 	if upload := core.Core.Artifacts.WithDefaults().Upload; upload.Enabled {
 		used = append(used, operatorAddress{sampleUploadName, upload.ListenAddress})
 	}
+	if canaries := core.Core.Canaries.WithDefaults(); canaries.Enabled && canaries.API.Enabled {
+		used = append(used, operatorAddress{canaryAPIName, canaries.API.ListenAddress})
+	}
 	for _, service := range services {
 		used = append(used, operatorAddress{"honeypot service " + strings.ToLower(service.Protocol), strings.TrimSpace(service.Address)})
 	}

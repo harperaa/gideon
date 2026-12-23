@@ -271,7 +271,7 @@ func (a *Analyst) Wrap(next tracer.Strategy) tracer.Strategy {
 
 // Observe adds event to its session. It never blocks.
 func (a *Analyst) Observe(event tracer.Event) {
-	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
+	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || event.Canary != nil || a.ctx.Err() != nil {
 		return
 	}
 	closed, evicted := a.sessions.observe(event)

@@ -412,7 +412,7 @@ func TestCanary(t *testing.T) {
 	// Without a resolver every canary is a placeholder.
 	content, err := renderSource(t, source)
 	require.NoError(t, err)
-	assert.Regexp(t, `^\w{25}EXAMPLE svc-[a-z]+-example [A-Z][a-z]+-\w{5}-example \w{25}EXAMPLE$`, content)
+	assert.Regexp(t, `^\w{25}EXAMPLE svc-[a-z]+-example [A-Z][a-z]+-\w{16}-example \w{25}EXAMPLE$`, content)
 
 	resolver := &fakeResolver{value: "resolved"}
 	file, err := newEngine(t, Options{Seed: "test", Canaries: resolver}).render(Template{Name: "test", source: source})
@@ -432,6 +432,62 @@ func TestCanary(t *testing.T) {
 		_, err := renderSource(t, source)
 		assert.Error(t, err, source)
 	}
+}
+
+// shapingResolver has no value for a canary, and still knows its shape.
+type shapingResolver struct {
+	fakeResolver
+	shape Shape
+}
+
+func (s *shapingResolver) CanaryShape(string) Shape { return s.shape }
+
+func TestCanary_PlaceholderHasTheShape(t *testing.T) {
+	for shape, want := range map[Shape]string{
+		"":               `^\w{25}EXAMPLE$`,
+		ShapeToken:       `^\w{25}EXAMPLE$`,
+		ShapeAWSKey:      `^AKIA[A-Z2-7]{8}0EXAMPLE$`,
+		ShapeGitHubToken: `^ghp_[A-Za-z0-9]{29}EXAMPLE$`,
+		ShapeSecretKey:   `^sk_prod_[A-Za-z0-9]{24}EXAMPLE$`,
+		ShapePassword:    `^[A-Z][a-z]+-[A-Za-z0-9]{16}-example$`,
+		ShapePath:        `^/share/[a-z0-9]{24}$`,
+	} {
+		e := newEngine(t, Options{Seed: "test", Canaries: &shapingResolver{shape: shape}})
+		file, err := e.render(Template{Name: "test", source: `{{canary "unused"}}`})
+		require.NoError(t, err)
+		assert.Regexp(t, want, file.Content, "shape %q", shape)
+		assert.Empty(t, file.CanaryIDs)
+	}
+	first := func(alphabet string, n int) string { return strings.Repeat(alphabet[:1], n) }
+	assert.Equal(t, "svc-backup-example", EncodeUser(first))
+}
+
+func TestUseCanaries_RendersAgain(t *testing.T) {
+	var none *File
+	assert.Nil(t, none.Current())
+
+	e := newEngine(t, Options{Seed: "test"})
+	placeholder, plain := render(t, e, "env"), render(t, e, "git-config")
+	assert.Same(t, placeholder, placeholder.Current())
+	assert.Empty(t, placeholder.CanaryIDs)
+
+	resolver := &fakeResolver{value: "resolved"}
+	require.NoError(t, e.UseCanaries(resolver))
+	active := placeholder.Current()
+	assert.Contains(t, active.Content, "DB_PASSWORD=resolved")
+	assert.Contains(t, active.CanaryIDs, "app-database")
+	assert.Same(t, active, render(t, e, "env"))
+	assert.Same(t, active, active.Current())
+	assert.Same(t, plain, plain.Current(), "a file without canaries stays as it is")
+
+	// A failure keeps the last good content.
+	resolver.err = errors.New("resolver failed")
+	require.ErrorContains(t, e.RefreshCanaries(), "resolver failed")
+	assert.Same(t, active, placeholder.Current())
+
+	require.NoError(t, e.UseCanaries(nil))
+	assert.Equal(t, placeholder.Content, active.Current().Content)
+	assert.Empty(t, active.Current().CanaryIDs)
 }
 
 func TestMetadata(t *testing.T) {

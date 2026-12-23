@@ -86,6 +86,16 @@ All core settings are nested below `core`.
 | `persona.overrides` | object | empty | Replaces single values of the persona; same format as a persona file |
 | `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Selects the content of [bait templates](../../recipes/bait-templates); empty means different content with every start; no other variable is expanded here |
 | `bait.templatesDirectory` | string | empty | Directory with your own bait templates, `<name>.tmpl` |
+| `canaries.enabled` | boolean | `false` | Recognize [canaries](../../operations/canaries) that clients send to a decoy; requires `GIDEON_CANARY_KEY` in the environment |
+| `canaries.registry` | string | `./canaries/registry.json` | File that describes the canaries, without their values; its directory must be private and outside the quarantine and the report directories |
+| `canaries.rateLimitRequests` | integer | `30` | Canary events for one source address per window |
+| `canaries.rateLimitWindowSeconds` | integer | `60` | Length of the window |
+| `canaries.queueSize` | integer | `1024` | Client inputs that can wait for the check; more are not checked |
+| `canaries.tokens` | array | empty | Canaries to create at startup if they do not exist: `type`, `label`, and optionally `username` and `placements` |
+| `canaries.api.enabled` | boolean | `false` | Start the [canary API](../../operations/canaries#operator-api); requires a bearer token |
+| `canaries.api.listenAddress` | string | `127.0.0.1:2117` | API listen address; must not overlap a service or another operator listener |
+| `canaries.api.bearerToken` | string | `${GIDEON_CANARY_TOKEN}` | Token every request must send; no other variable is expanded here |
+| `canaries.api.requestsPerMinute` | integer | `30` | API requests accepted per minute |
 | `mcp-deploy.enabled` | boolean | `false` | Enable the operator-only `gideon:deploy` MCP tool; requires `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | string | empty | Token every `gideon:deploy` call must send as `auth_token`; prefer an environment secret |
 

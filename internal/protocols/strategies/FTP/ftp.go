@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
@@ -55,6 +56,8 @@ type FTPStrategy struct {
 	run *runState
 	// capture is nil unless artifact capture is enabled.
 	capture uploadCapturer
+	// canaries is nil unless canaries are enabled.
+	canaries *canary.Detector
 }
 
 type runState struct {
@@ -79,6 +82,7 @@ type server struct {
 	files        *filesystem
 	tracer       tracer.Tracer
 	capture      uploadCapturer
+	canaries     *canary.Detector
 	run          *runState
 
 	listener net.Listener
@@ -96,6 +100,13 @@ func (ftpStrategy *FTPStrategy) SetArtifactCapture(capture *artifacts.Capturer) 
 	ftpStrategy.mu.Lock()
 	defer ftpStrategy.mu.Unlock()
 	ftpStrategy.capture = capture
+}
+
+// SetCanaries makes services started from now on look for canaries.
+func (ftpStrategy *FTPStrategy) SetCanaries(canaries *canary.Detector) {
+	ftpStrategy.mu.Lock()
+	defer ftpStrategy.mu.Unlock()
+	ftpStrategy.canaries = canaries
 }
 
 func newServer(conf parser.GideonServiceConfiguration, tr tracer.Tracer) (*server, error) {
@@ -164,6 +175,7 @@ func (ftpStrategy *FTPStrategy) Init(servConf parser.GideonServiceConfiguration,
 	}
 	srv.run = ftpStrategy.run
 	srv.capture = ftpStrategy.capture
+	srv.canaries = ftpStrategy.canaries
 	if srv.capture == nil {
 		srv.capture = (*artifacts.Capturer)(nil)
 	}

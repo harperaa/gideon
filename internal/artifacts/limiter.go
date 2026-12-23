@@ -38,6 +38,19 @@ type ipLimiter struct {
 	recent *list.List // of *ipBucket, most recently seen first
 }
 
+// IPLimiter is the limiter of artifact capture, for other features that count
+// per source IP.
+type IPLimiter struct{ limiter *ipLimiter }
+
+// NewIPLimiter allows each source IP the given number of requests per window.
+// Both must be greater than zero.
+func NewIPLimiter(requests, windowSeconds int) *IPLimiter {
+	return &IPLimiter{limiter: newIPLimiter(requests, windowSeconds)}
+}
+
+// Allow reports whether ip has a request left, and uses it.
+func (l *IPLimiter) Allow(ip string) bool { return l.limiter.allow(ip) }
+
 func newIPLimiter(requests, windowSeconds int) *ipLimiter {
 	return &ipLimiter{
 		limit:  rate.Limit(float64(requests) / float64(windowSeconds)),

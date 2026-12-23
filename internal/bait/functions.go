@@ -19,6 +19,8 @@ type rendering struct {
 	out      bytes.Buffer
 	steps    int
 	canaries []string
+	// usesCanary is set when the template asked for a canary, active or not.
+	usesCanary bool
 }
 
 func (r *rendering) Write(p []byte) (int, error) {

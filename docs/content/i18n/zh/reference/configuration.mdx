@@ -86,6 +86,16 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `persona.overrides` | 对象 | 空 | 替换角色中的单个值；格式与角色文件相同 |
 | `bait.seed` | 字符串 | `${GIDEON_BAIT_SEED}` | 决定[诱饵文件模板](../../recipes/bait-templates)的内容；为空表示每次启动内容都不同；此处不展开其他变量 |
 | `bait.templatesDirectory` | 字符串 | 空 | 存放自定义诱饵文件模板 `<name>.tmpl` 的目录 |
+| `canaries.enabled` | 布尔值 | `false` | 识别客户端发送给诱饵的[金丝雀令牌](../../operations/canaries)；需要环境变量 `GIDEON_CANARY_KEY` |
+| `canaries.registry` | 字符串 | `./canaries/registry.json` | 描述金丝雀令牌但不含其值的文件；其目录必须为私有，且位于隔离区和报告目录之外 |
+| `canaries.rateLimitRequests` | 整数 | `30` | 每个时间窗口内每个源地址的金丝雀令牌事件数 |
+| `canaries.rateLimitWindowSeconds` | 整数 | `60` | 该时间窗口的长度（秒） |
+| `canaries.queueSize` | 整数 | `1024` | 可等待检查的客户端输入数；超出的输入不会被检查 |
+| `canaries.tokens` | 数组 | 空 | 启动时若不存在则创建的金丝雀令牌：`type`、`label`，以及可选的 `username` 和 `placements` |
+| `canaries.api.enabled` | 布尔值 | `false` | 启动[金丝雀令牌 API](../../operations/canaries#operator-api)；需要 Bearer 令牌 |
+| `canaries.api.listenAddress` | 字符串 | `127.0.0.1:2117` | API 监听地址；不得与服务或其他运维监听器重叠 |
+| `canaries.api.bearerToken` | 字符串 | `${GIDEON_CANARY_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
+| `canaries.api.requestsPerMinute` | 整数 | `30` | 每分钟接受的 API 请求数 |
 | `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `gideon:deploy`；需要 `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `gideon:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 

@@ -31,6 +31,15 @@ Os valores não vazios do ambiente do runtime sobrescrevem o YAML core. Os valor
 | `GIDEON_UPLOAD_ENABLED` | boolean | Habilita a [API de envio do operador](../../operations/artifact-capture#operator-upload-api); sobrescreve `core.artifacts.upload.enabled` |
 | `GIDEON_UPLOAD_LISTEN_ADDRESS` | string | Endereço de escuta para envios (padrão `127.0.0.1:2116`) |
 | `GIDEON_UPLOAD_TOKEN` | string secreta | Token bearer exigido pela API de envio do operador |
+| `GIDEON_CANARIES_ENABLED` | boolean | Habilita os [canários](../../operations/canaries); sobrescreve `core.canaries.enabled` |
+| `GIDEON_CANARY_KEY` | string secreta | Chave da qual derivam os valores dos canários, com pelo menos 32 bytes; lida apenas do ambiente |
+| `GIDEON_CANARIES_REGISTRY` | string | Sobrescreve `core.canaries.registry` |
+| `GIDEON_CANARIES_RATE_LIMIT_REQUESTS` | integer | Sobrescreve `core.canaries.rateLimitRequests` |
+| `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | integer | Sobrescreve `core.canaries.rateLimitWindowSeconds` |
+| `GIDEON_CANARIES_QUEUE_SIZE` | integer | Sobrescreve `core.canaries.queueSize` |
+| `GIDEON_CANARY_API_ENABLED` | boolean | Habilita a [API de canários](../../operations/canaries#operator-api); sobrescreve `core.canaries.api.enabled` |
+| `GIDEON_CANARY_LISTEN_ADDRESS` | string | Endereço de escuta da API de canários (padrão `127.0.0.1:2117`) |
+| `GIDEON_CANARY_TOKEN` | string secreta | Token bearer exigido pela API de canários |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | Diretório de relatórios do `gideon analyze` (padrão `./reports`); também sobrescreve `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | Sobrescreve `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | boolean | Habilita o [analista do operador](../../operations/analyst); sobrescreve `core.analyst.enabled` |

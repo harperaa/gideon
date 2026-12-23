@@ -86,6 +86,16 @@ Todos los ajustes principales están anidados bajo `core`.
 | `persona.overrides` | objeto | vacío | Sustituye valores concretos de la persona; mismo formato que un archivo de persona |
 | `bait.seed` | cadena | `${GIDEON_BAIT_SEED}` | Determina el contenido de las [plantillas de cebo](../../recipes/bait-templates); vacío significa contenido distinto en cada inicio; aquí no se expande ninguna otra variable |
 | `bait.templatesDirectory` | cadena | vacío | Directorio con tus propias plantillas de cebo, `<name>.tmpl` |
+| `canaries.enabled` | booleano | `false` | Reconoce los [canarios](../../operations/canaries) que los clientes envían a un señuelo; requiere `GIDEON_CANARY_KEY` en el entorno |
+| `canaries.registry` | cadena | `./canaries/registry.json` | Archivo que describe los canarios, sin sus valores; su directorio debe ser privado y estar fuera de la cuarentena y de los directorios de informes |
+| `canaries.rateLimitRequests` | entero | `30` | Eventos de canarios de cada dirección de origen por ventana |
+| `canaries.rateLimitWindowSeconds` | entero | `60` | Duración de esa ventana en segundos |
+| `canaries.queueSize` | entero | `1024` | Entradas de clientes que pueden esperar la comprobación; las demás no se comprueban |
+| `canaries.tokens` | array | vacío | Canarios que se crean al iniciar si no existen: `type`, `label` y, de forma opcional, `username` y `placements` |
+| `canaries.api.enabled` | booleano | `false` | Inicia la [API de canarios](../../operations/canaries#operator-api); requiere un token bearer |
+| `canaries.api.listenAddress` | cadena | `127.0.0.1:2117` | Dirección de escucha de la API; no debe coincidir con la de un servicio ni con la de otro listener del operador |
+| `canaries.api.bearerToken` | cadena | `${GIDEON_CANARY_TOKEN}` | Token que debe enviar cada solicitud; aquí no se expande ninguna otra variable |
+| `canaries.api.requestsPerMinute` | entero | `30` | Solicitudes a la API aceptadas por minuto |
 | `mcp-deploy.enabled` | booleano | `false` | Habilita la herramienta MCP `gideon:deploy`, solo para operadores; requiere `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | cadena | vacío | Token que cada llamada a `gideon:deploy` debe enviar como `auth_token`; da preferencia a un secreto de entorno |
 

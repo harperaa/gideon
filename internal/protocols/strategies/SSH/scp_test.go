@@ -193,7 +193,7 @@ func TestHandleSession_SCPUpload(t *testing.T) {
 		Commands:    []parser.Command{{Regex: regexp.MustCompile("^(.+)$"), Handler: "catch-all"}},
 	}
 	sess := &mockSession{rawCmd: "scp -t /tmp", user: "root", readBuf: []byte("C0644 9 x\nsynthetic\x00")}
-	handleSession(sess, servConf, tr, historystore.NewHistoryStore(), capture)
+	handleSession(sess, servConf, tr, historystore.NewHistoryStore(), capture, nil)
 	capture.Close(10 * time.Second)
 
 	session, captured := tr.split()
@@ -218,7 +218,7 @@ func TestHandleSession_ArtifactURLs(t *testing.T) {
 	t.Run("raw command", func(t *testing.T) {
 		tr := &lockedTracer{}
 		capture, _ := newCapture(t, tr)
-		handleSession(&mockSession{rawCmd: "cd /tmp; wget http://192.0.2.1/a"}, servConf, tr, historystore.NewHistoryStore(), capture)
+		handleSession(&mockSession{rawCmd: "cd /tmp; wget http://192.0.2.1/a"}, servConf, tr, historystore.NewHistoryStore(), capture, nil)
 		session, _ := tr.split()
 		require.Len(t, session, 1)
 		assert.Equal(t, want, session[0].ArtifactURLs)
@@ -226,7 +226,7 @@ func TestHandleSession_ArtifactURLs(t *testing.T) {
 	t.Run("raw command without a rule", func(t *testing.T) {
 		tr := &lockedTracer{}
 		capture, _ := newCapture(t, tr)
-		handleSession(&mockSession{rawCmd: "wget http://192.0.2.1/a"}, servConf, tr, historystore.NewHistoryStore(), capture)
+		handleSession(&mockSession{rawCmd: "wget http://192.0.2.1/a"}, servConf, tr, historystore.NewHistoryStore(), capture, nil)
 		session, _ := tr.split()
 		require.NotEmpty(t, session)
 		assert.Equal(t, "New SSH Terminal Session", session[0].Msg)
@@ -236,7 +236,7 @@ func TestHandleSession_ArtifactURLs(t *testing.T) {
 		tr := &lockedTracer{}
 		capture, _ := newCapture(t, tr)
 		input := "curl http://192.0.2.1/a\rwget http://192.0.2.1/a\runame -a\rexit\r"
-		handleSession(&mockSession{readBuf: []byte(input)}, servConf, tr, historystore.NewHistoryStore(), capture)
+		handleSession(&mockSession{readBuf: []byte(input)}, servConf, tr, historystore.NewHistoryStore(), capture, nil)
 		session, _ := tr.split()
 		require.Len(t, session, 4, "start, matched, download without a rule, end")
 		assert.Empty(t, session[0].ArtifactURLs)
@@ -248,7 +248,7 @@ func TestHandleSession_ArtifactURLs(t *testing.T) {
 	})
 	t.Run("disabled", func(t *testing.T) {
 		tr := &lockedTracer{}
-		handleSession(&mockSession{rawCmd: "cd /tmp; wget http://192.0.2.1/a"}, servConf, tr, historystore.NewHistoryStore(), nil)
+		handleSession(&mockSession{rawCmd: "cd /tmp; wget http://192.0.2.1/a"}, servConf, tr, historystore.NewHistoryStore(), nil, nil)
 		session, _ := tr.split()
 		require.Len(t, session, 1)
 		assert.Empty(t, session[0].ArtifactURLs)

@@ -31,6 +31,15 @@ Les valeurs d'environnement non vides du runtime remplacent le YAML core. Les va
 | `GIDEON_UPLOAD_ENABLED` | booléen | Active l'[API d'envoi de l'opérateur](../../operations/artifact-capture#operator-upload-api) ; remplace `core.artifacts.upload.enabled` |
 | `GIDEON_UPLOAD_LISTEN_ADDRESS` | chaîne | Adresse d'écoute pour les envois (par défaut `127.0.0.1:2116`) |
 | `GIDEON_UPLOAD_TOKEN` | chaîne secrète | Jeton bearer exigé par l'API d'envoi de l'opérateur |
+| `GIDEON_CANARIES_ENABLED` | booléen | Active les [canaris](../../operations/canaries) ; remplace `core.canaries.enabled` |
+| `GIDEON_CANARY_KEY` | chaîne secrète | Clé dont sont dérivées les valeurs des canaris, d'au moins 32 octets ; lue uniquement dans l'environnement |
+| `GIDEON_CANARIES_REGISTRY` | chaîne | Remplace `core.canaries.registry` |
+| `GIDEON_CANARIES_RATE_LIMIT_REQUESTS` | entier | Remplace `core.canaries.rateLimitRequests` |
+| `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | entier | Remplace `core.canaries.rateLimitWindowSeconds` |
+| `GIDEON_CANARIES_QUEUE_SIZE` | entier | Remplace `core.canaries.queueSize` |
+| `GIDEON_CANARY_API_ENABLED` | booléen | Active l'[API des canaris](../../operations/canaries#operator-api) ; remplace `core.canaries.api.enabled` |
+| `GIDEON_CANARY_LISTEN_ADDRESS` | chaîne | Adresse d'écoute de l'API des canaris (par défaut `127.0.0.1:2117`) |
+| `GIDEON_CANARY_TOKEN` | chaîne secrète | Jeton bearer exigé par l'API des canaris |
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | chaîne | Répertoire des rapports de `gideon analyze` (par défaut `./reports`) ; remplace aussi `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | chaîne | Remplace `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | booléen | Active l'[analyste de l'opérateur](../../operations/analyst) ; remplace `core.analyst.enabled` |

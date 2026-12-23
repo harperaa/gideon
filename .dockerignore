@@ -8,6 +8,7 @@ state
 quarantine
 reports
 detonation
+/canaries
 docs/node_modules
 coverage*.out
 /gideon

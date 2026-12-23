@@ -71,6 +71,7 @@ func TestGideonCloudStrategy_SendEventError(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`
@@ -112,6 +113,7 @@ func TestGideonCloudStrategy_SendEventSuccess(t *testing.T) {
 			Analyst     parser.Analyst     `yaml:"analyst"`
 			Enrichment  parser.Enrichment  `yaml:"enrichment"`
 			Detonation  parser.Detonation  `yaml:"detonation"`
+			Canaries    parser.Canaries    `yaml:"canaries"`
 
 			Persona parser.PersonaConfig `yaml:"persona"`
 			Bait    parser.BaitConfig    `yaml:"bait"`

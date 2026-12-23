@@ -86,6 +86,16 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `persona.overrides` | オブジェクト | 空 | ペルソナの個々の値を置き換える。形式はペルソナファイルと同じ |
 | `bait.seed` | 文字列 | `${GIDEON_BAIT_SEED}` | [ベイトテンプレート](../../recipes/bait-templates)の内容を決める。空の場合は起動ごとに内容が変わる。ここでは他の変数は展開されない |
 | `bait.templatesDirectory` | 文字列 | 空 | 独自のベイトテンプレート `<name>.tmpl` を置くディレクトリ |
+| `canaries.enabled` | 真偽値 | `false` | クライアントがデコイに送信した[カナリア](../../operations/canaries)を検出する。環境変数 `GIDEON_CANARY_KEY` が必要 |
+| `canaries.registry` | 文字列 | `./canaries/registry.json` | カナリアの情報を値なしで記録するファイル。ディレクトリは非公開で、隔離領域とレポートディレクトリの外に置く必要がある |
+| `canaries.rateLimitRequests` | 整数 | `30` | 期間ごとの、各送信元アドレスのカナリアイベント数 |
+| `canaries.rateLimitWindowSeconds` | 整数 | `60` | その期間の長さ (秒) |
+| `canaries.queueSize` | 整数 | `1024` | 検査を待てるクライアント入力の数。超えた分は検査されない |
+| `canaries.tokens` | 配列 | 空 | 存在しない場合に起動時に作成するカナリア。`type`、`label`、任意で `username` と `placements` |
+| `canaries.api.enabled` | 真偽値 | `false` | [カナリア API](../../operations/canaries#operator-api) を起動する。Bearer トークンが必要 |
+| `canaries.api.listenAddress` | 文字列 | `127.0.0.1:2117` | API の待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
+| `canaries.api.bearerToken` | 文字列 | `${GIDEON_CANARY_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
+| `canaries.api.requestsPerMinute` | 整数 | `30` | 1 分あたりに受け付ける API リクエストの数 |
 | `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `gideon:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
 | `mcp-deploy.auth-token` | 文字列 | 空 | すべての `gideon:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
 

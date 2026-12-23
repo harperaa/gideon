@@ -86,6 +86,16 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `persona.overrides` | objet | vide | Remplace certaines valeurs du persona ; même format qu'un fichier de persona |
 | `bait.seed` | chaîne | `${GIDEON_BAIT_SEED}` | Détermine le contenu des [modèles d'appâts](../../recipes/bait-templates) ; vide signifie un contenu différent à chaque démarrage ; aucune autre variable n'est développée ici |
 | `bait.templatesDirectory` | chaîne | vide | Répertoire de vos propres modèles d'appâts, `<name>.tmpl` |
+| `canaries.enabled` | booléen | `false` | Reconnaît les [canaris](../../operations/canaries) que des clients envoient à un leurre ; requiert `GIDEON_CANARY_KEY` dans l'environnement |
+| `canaries.registry` | chaîne | `./canaries/registry.json` | Fichier qui décrit les canaris, sans leurs valeurs ; son répertoire doit être privé et hors de la quarantaine et des répertoires de rapports |
+| `canaries.rateLimitRequests` | entier | `30` | Événements de canari de chaque adresse source par fenêtre |
+| `canaries.rateLimitWindowSeconds` | entier | `60` | Durée de cette fenêtre en secondes |
+| `canaries.queueSize` | entier | `1024` | Entrées de clients pouvant attendre la vérification ; les suivantes ne sont pas vérifiées |
+| `canaries.tokens` | tableau | vide | Canaris créés au démarrage s'ils n'existent pas : `type`, `label` et, facultativement, `username` et `placements` |
+| `canaries.api.enabled` | booléen | `false` | Démarre l'[API des canaris](../../operations/canaries#operator-api) ; requiert un jeton bearer |
+| `canaries.api.listenAddress` | chaîne | `127.0.0.1:2117` | Adresse d'écoute de l'API ; ne doit pas recouvrir celle d'un service ni d'un autre listener de l'opérateur |
+| `canaries.api.bearerToken` | chaîne | `${GIDEON_CANARY_TOKEN}` | Jeton que chaque requête doit envoyer ; aucune autre variable n'est développée ici |
+| `canaries.api.requestsPerMinute` | entier | `30` | Requêtes d'API acceptées par minute |
 | `mcp-deploy.enabled` | booléen | `false` | Active l'outil MCP `gideon:deploy` réservé aux opérateurs ; requiert `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | chaîne | vide | Jeton que chaque appel à `gideon:deploy` doit envoyer comme `auth_token` ; préférez un secret fourni par l'environnement |
 

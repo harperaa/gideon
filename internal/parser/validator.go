@@ -492,6 +492,7 @@ func ValidateCore(config *GideonCoreConfigurations, filename string) ValidateRes
 	issues = append(issues, validateAnalyst(config.Core.Analyst, filename)...)
 	issues = append(issues, validateEnrichment(config.Core.Enrichment, filename)...)
 	issues = append(issues, validateDetonation(config.Core.Detonation, config.Core.Artifacts.WithDefaults().Directory, filename)...)
+	issues = append(issues, validateCanaries(config, filename)...)
 
 	if config.Core.Logging.LogsPath != "" {
 		parentDir := filepath.Dir(config.Core.Logging.LogsPath)

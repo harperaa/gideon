@@ -62,7 +62,10 @@ func (e *Engine) bytes(kind, label string, n int) []byte {
 }
 
 func (e *Engine) text(kind, label, alphabet string, n int) string {
-	r := e.rand(kind, label)
+	return randomText(e.rand(kind, label), alphabet, n)
+}
+
+func randomText(r *rand.Rand, alphabet string, n int) string {
 	out := make([]byte, n)
 	for i := range out {
 		out[i] = alphabet[r.IntN(len(alphabet))]
@@ -71,7 +74,7 @@ func (e *Engine) text(kind, label, alphabet string, n int) string {
 }
 
 func (e *Engine) fakeAWSKey(label string) string {
-	return "AKIA" + e.text("aws-key", label, base32, 8) + "0" + Marker
+	return e.placeholder(ShapeAWSKey, label)
 }
 
 func (e *Engine) fakeAWSSecret(label string) string {
@@ -79,11 +82,11 @@ func (e *Engine) fakeAWSSecret(label string) string {
 }
 
 func (e *Engine) fakeGitHubToken(label string) string {
-	return "ghp_" + e.text("github-token", label, base62, 29) + Marker
+	return e.placeholder(ShapeGitHubToken, label)
 }
 
 func (e *Engine) fakeToken(label string) string {
-	return e.text("token", label, base62, 25) + Marker
+	return e.placeholder(ShapeToken, label)
 }
 
 func (e *Engine) fakePasswordHash(label string) string {
@@ -96,8 +99,10 @@ func (e *Engine) fakePassword(label string) string {
 	return choose(e.rand("password-word", label), passwordWords) + "-" + e.text("password", label, base62, 5) + MarkerPassword
 }
 
+var userWords = []string{"backup", "deploy", "monitor", "report", "sync"}
+
 func (e *Engine) fakeUser(label string) string {
-	return "svc-" + choose(e.rand("user", label), []string{"backup", "deploy", "monitor", "report", "sync"}) + MarkerPassword
+	return "svc-" + choose(e.rand("user", label), userWords) + MarkerPassword
 }
 
 func (e *Engine) fakeJWT(label string) string {

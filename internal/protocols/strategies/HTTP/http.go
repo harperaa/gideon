@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
@@ -32,11 +33,18 @@ type HTTPStrategy struct {
 	draining map[*http.Server]struct{}
 	// capture is nil unless artifact capture is enabled.
 	capture *artifacts.Capturer
+	// canaries is nil unless canaries are enabled.
+	canaries *canary.Detector
 }
 
 // SetArtifactCapture makes services started from now on capture uploads.
 func (httpStrategy *HTTPStrategy) SetArtifactCapture(capture *artifacts.Capturer) {
 	httpStrategy.capture = capture
+}
+
+// SetCanaries makes services started from now on look for canaries.
+func (httpStrategy *HTTPStrategy) SetCanaries(canaries *canary.Detector) {
+	httpStrategy.canaries = canaries
 }
 
 type httpResponse struct {
@@ -48,7 +56,8 @@ type httpResponse struct {
 func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	serverMux := http.NewServeMux()
 
-	serverMux.HandleFunc("/", captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture))
+	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
+	serverMux.HandleFunc("/", watchCanaries(handler, servConf, httpStrategy.canaries))
 
 	srv := &http.Server{
 		Addr:    servConf.Address,
@@ -256,6 +265,8 @@ func matchHTTPCommand(commands []parser.Command, request *http.Request) (*parser
 }
 
 func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, command parser.Command, request *http.Request) (httpResponse, error) {
+	// Taken once, so that the event names the canaries of the content sent.
+	command.BaitFile = command.BaitFile.Current()
 	resp := httpResponse{
 		Body:       command.Handler,
 		Headers:    command.Headers,
