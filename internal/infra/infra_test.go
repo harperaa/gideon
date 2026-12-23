@@ -274,7 +274,7 @@ func TestRender_PlacementProblems(t *testing.T) {
 		{"modules: [{module: jenkins}]\ncanaries: [{id: '{{x}}', type: url, service: jenkins, path: /a}]", "/canaries/0/id"},
 		{"modules: [{module: jenkins}]\ncanaries: [{id: a--b, type: url, service: jenkins, path: /a}]", "/canaries/0/id"},
 		{"modules: [{module: jenkins}]\ncanaries: [{id: a-, type: url, service: jenkins, path: /a}]", "/canaries/0/id"},
-		{"modules: [{module: jenkins}]\ncanaries: [&c{id: a, type: url, service: jenkins, path: /a}, *c]", "placed twice"},
+		{"modules: [{module: jenkins}]\ncanaries: [&c {id: a, type: url, service: jenkins, path: /a}, *c]", "placed twice"},
 		{"modules: [{module: jenkins}, {module: jenkins, port: 81}]", "two modules are called"},
 		{"modules: [{module: redis, count: 2}, {module: mysql, name: redis-1}]", "two services are called"},
 		{"modules: [{module: nope}]", "unknown module"},
