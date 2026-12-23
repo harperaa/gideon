@@ -16,6 +16,9 @@ description: Gideon을 실행, 검증, 점검, 확장하기 위한 명령과 플
 | `gideon run` | `-m, --mem-limit-mib` (기본값 `100`, `-1`은 비활성화) | 설정된 모든 서비스를 검증, 빌드, 시작하고 SIGINT/SIGTERM을 받으면 정상적으로 종료합니다 |
 | `gideon validate` | 로컬 플래그 없음 | 리스너를 열지 않고 스키마와 절차적 규칙을 파싱합니다. 경고는 종료 상태를 바꾸지 않습니다 |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | [디코이 프로필](../../recipes/decoy-profiles)을 나열하거나 하나를 디렉터리에 씁니다. `--force`를 지정하지 않으면 기존 파일은 유지됩니다. `--persona`는 [회사 페르소나](../../recipes/company-persona)를 파일에 적용합니다 |
+| `gideon infra build` | `--spec`, `--out`, `--force`, `--dry-run` | 스펙을 검증하고 [합성 환경](../../recipes/infra-builder)을 디렉터리에 씁니다. 모든 파일을 쓰거나 아무것도 쓰지 않습니다. `--force`를 지정하지 않으면 기존 파일은 유지됩니다. `--dry-run`은 결과만 보여 줍니다 |
+| `gideon infra modules` | `--list` | 스펙에서 사용할 수 있는 모듈을 나열합니다 |
+| `gideon infra example` | `--persona` (기본값 `startup`) | 내장 페르소나용 시작 스펙을 출력합니다 |
 | `gideon bait` | `--list`, `--render`, `--seed`, `--persona`, `--persona-dir`, `--templates-dir` | [미끼 템플릿](../../recipes/bait-templates)을 나열하거나 하나가 생성하는 파일을 출력합니다. 파일은 쓰지 않습니다 |
 | `gideon canary mint` | `--type`, `--label`, `--username`, `--service`, `--location` | 코어 설정의 레지스트리에 [카나리아](../../operations/canaries)를 만들고 값을 한 번만 출력합니다. `GIDEON_CANARY_KEY`가 필요하며 Gideon이 실행 중일 때는 사용할 수 없습니다 |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | 격리된 각 아티팩트의 [정적 분석](../../operations/static-analysis) 보고서를 네트워크 접근 없이 작성합니다. `--once`를 지정하지 않으면 계속 실행됩니다 |

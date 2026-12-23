@@ -10,6 +10,7 @@ const names = [
   'runtime-telnet.schema',
   'runtime-ftp.schema',
   'runtime-mcp.schema',
+  'infra-spec.schema',
 ];
 
 export const getStaticPaths: GetStaticPaths = () => names.map((name) => ({ params: { name } }));

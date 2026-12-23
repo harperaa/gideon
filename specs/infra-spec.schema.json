@@ -1,0 +1,237 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://harperaa.github.io/gideon/specs/infra-spec.schema.json",
+  "title": "Gideon Infrastructure Spec",
+  "description": "Input of `gideon infra build`: a synthetic environment composed of service modules.",
+  "type": "object",
+  "required": [
+    "apiVersion",
+    "modules"
+  ],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "enum": [
+        "v1"
+      ],
+      "description": "Version of the spec format."
+    },
+    "persona": {
+      "type": "object",
+      "description": "Organization that the environment belongs to. Same fields as core.persona.",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+          "description": "Built-in persona, or the name of a file in directory without .yaml."
+        },
+        "directory": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Directory with your own persona files."
+        },
+        "overrides": {
+          "type": "object",
+          "description": "Replaces single values of the persona, in the format of a persona file."
+        }
+      },
+      "additionalProperties": false
+    },
+    "ports": {
+      "type": "object",
+      "description": "Port plan. A port of the module wins over basePort, which wins over the default of the module.",
+      "properties": {
+        "basePort": {
+          "$ref": "#/definitions/Port",
+          "description": "First of the consecutive ports that services without an own port get, in the order of modules."
+        },
+        "services": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/Name"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/Port"
+          },
+          "description": "Maps names of module entries to ports."
+        },
+        "reserved": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Port"
+          },
+          "uniqueItems": true,
+          "maxItems": 100,
+          "description": "Further ports that no service may use. 2112 to 2117 are always reserved for metrics and operator endpoints."
+        }
+      },
+      "additionalProperties": false
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "module"
+        ],
+        "properties": {
+          "module": {
+            "$ref": "#/definitions/Name",
+            "description": "Name of the module, see `gideon infra modules --list`."
+          },
+          "name": {
+            "$ref": "#/definitions/Name",
+            "description": "Unique name of the entry, which gives the file name. Default: the name of the module."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 1,
+            "description": "Number of services. They get the suffixes -1, -2 and so on, and consecutive ports."
+          },
+          "port": {
+            "$ref": "#/definitions/Port",
+            "description": "Port of the first service of the entry."
+          },
+          "banner": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9 ()._/+~-]{1,128}$",
+            "description": "Software version that clients see."
+          },
+          "bait": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "required": [
+                "template"
+              ],
+              "properties": {
+                "template": {
+                  "$ref": "#/definitions/Template"
+                },
+                "path": {
+                  "$ref": "#/definitions/Path"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "Bait files of this entry."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "bait": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "template",
+          "service"
+        ],
+        "properties": {
+          "template": {
+            "$ref": "#/definitions/Template"
+          },
+          "service": {
+            "$ref": "#/definitions/Name",
+            "description": "Name of a module entry with the protocol http or ftp."
+          },
+          "path": {
+            "$ref": "#/definitions/Path"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Bait files, listed apart from the modules."
+    },
+    "canaries": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "service",
+          "path"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "label"
+            ]
+          }
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "ID of the canary: lowercase letters and digits, with single hyphens between them."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Label of the canary, from which the ID follows: \"App database\" is app-database."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "credential",
+              "api_key",
+              "url"
+            ],
+            "description": "Type of the canary. It decides what the file shows."
+          },
+          "service": {
+            "$ref": "#/definitions/Name",
+            "description": "Name of a module entry with the protocol http or ftp."
+          },
+          "path": {
+            "$ref": "#/definitions/Path"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "References to canaries, by ID or label. A spec never contains the value of a canary."
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "Name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,40}$"
+    },
+    "Port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "Template": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "description": "Name of a built-in bait template, see `gideon bait --list`."
+    },
+    "Path": {
+      "type": "string",
+      "maxLength": 255,
+      "pattern": "^(/[A-Za-z0-9._-]+)+$",
+      "description": "Absolute path of the file in the FTP tree or URL. Default for bait: the usual name of the template."
+    }
+  }
+}

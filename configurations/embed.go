@@ -1,6 +1,6 @@
 // Package configurations provides embedded access to the example services and
-// the decoy content pack, so that the scaffold command works from the binary
-// alone.
+// the decoy content pack, so that the scaffold and infra commands work from the
+// binary alone.
 package configurations
 
 import "embed"

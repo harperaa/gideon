@@ -3,21 +3,15 @@ package scaffold
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"testing"
 
 	"github.com/harperaa/gideon/v3/configurations"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	// Register the protocol and plugin validators.
-	_ "github.com/harperaa/gideon/v3/internal/plugins"
-	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/FTP"
-	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
-	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
-	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
-	_ "github.com/harperaa/gideon/v3/internal/protocols/strategies/TELNET"
 )
 
 func loadAndValidate(t *testing.T, dir string) ([]parser.GideonServiceConfiguration, parser.ValidateResult) {
@@ -35,8 +29,67 @@ func mustFind(t *testing.T, name string) Profile {
 	return profile
 }
 
+// The profiles are built by package infra. This list is what they contained
+// before, and the files must still be exact copies.
+func TestProfiles_WriteTheSameFilesAsBefore(t *testing.T) {
+	want := map[string][]string{
+		"web-stack": {
+			"services/http-80.yaml",
+			"services/decoys/http-8082-phpmyadmin.yaml",
+			"services/decoys/http-8083-admin-login.yaml",
+			"services/decoys/http-8084-router-login.yaml",
+			"services/decoys/http-8089-actuator.yaml",
+			"services/decoys/http-8090-exposed-files.yaml",
+			"services/decoys/http-8180-tomcat-manager.yaml",
+			"services/http-maze-8888.yaml",
+		},
+		"database": {
+			"services/tcp-6379-redis.yaml",
+			"services/tcp-3306.yaml",
+			"services/decoys/tcp-5432-postgresql.yaml",
+			"services/tcp-1433-mssql.yaml",
+			"services/tcp-11211-memcached.yaml",
+		},
+		"devops": {
+			"services/decoys/http-2375-docker-api.yaml",
+			"services/decoys/http-8080-jenkins.yaml",
+			"services/decoys/http-3000-grafana.yaml",
+			"services/decoys/http-8001-kubernetes-api.yaml",
+			"services/http-11434-ollama.yaml",
+		},
+		"enterprise": {
+			"services/ftp-2121.yaml",
+			"services/tcp-445-smb.yaml",
+			"services/tcp-389-ldap.yaml",
+			"services/tcp-3389-rdp.yaml",
+			"services/tcp-5900-vnc.yaml",
+			"services/ssh-22.yaml",
+			"services/telnet-23.yaml",
+		},
+	}
+	require.Len(t, Profiles(), len(want))
+	for _, profile := range Profiles() {
+		t.Run(profile.Name, func(t *testing.T) {
+			dir := t.TempDir()
+			files, err := profile.Write(dir, false)
+			require.NoError(t, err)
+			require.Len(t, files, len(want[profile.Name]))
+			for i, source := range want[profile.Name] {
+				assert.Equal(t, path.Base(source), files[i], "same names in the same order")
+				original, err := configurations.Services.ReadFile(source)
+				require.NoError(t, err)
+				written, err := os.ReadFile(filepath.Join(dir, files[i]))
+				require.NoError(t, err)
+				assert.Equal(t, string(original), string(written), source)
+			}
+			entries, err := os.ReadDir(dir)
+			require.NoError(t, err)
+			assert.Len(t, entries, len(files), "nothing else is written")
+		})
+	}
+}
+
 func TestProfiles_WriteValidStaticServices(t *testing.T) {
-	require.Len(t, Profiles(), 4)
 	for _, profile := range Profiles() {
 		t.Run(profile.Name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "new", "services")
@@ -59,33 +112,44 @@ func TestProfiles_WriteValidStaticServices(t *testing.T) {
 	}
 }
 
-// Writing every profile to one directory must not produce port collisions.
+// Writing every profile to one directory must not produce port collisions, with
+// and without a persona.
 func TestProfiles_CanBeCombined(t *testing.T) {
-	dir := t.TempDir()
-	total := 0
-	for _, profile := range Profiles() {
-		files, err := profile.Write(dir, false)
-		require.NoError(t, err)
-		total += len(files)
+	for _, name := range append([]string{""}, persona.Names()...) {
+		t.Run("persona "+name, func(t *testing.T) {
+			var identity *persona.Persona
+			if name != "" {
+				var err error
+				identity, err = persona.Load(name, "", nil)
+				require.NoError(t, err)
+			}
+			dir := t.TempDir()
+			total := 0
+			for _, profile := range Profiles() {
+				files, err := profile.WriteFor(identity, dir, false)
+				require.NoError(t, err)
+				total += len(files)
+			}
+			services, result := loadAndValidate(t, dir)
+			assert.Len(t, services, total)
+			assert.Zero(t, result.TotalErrors, "%+v", result.Results)
+		})
 	}
-	services, result := loadAndValidate(t, dir)
-	assert.Len(t, services, total)
-	assert.Zero(t, result.TotalErrors, "%+v", result.Results)
 }
 
 // Every content pack file must be clean and reachable through a profile.
 func TestContentPack_HasNoWarningsAndIsUsed(t *testing.T) {
 	used := map[string]bool{}
 	for _, profile := range Profiles() {
-		for _, source := range profile.sources {
-			used[source] = true
+		for _, file := range profile.Files() {
+			used[file] = true
 		}
 	}
 	sources, err := fs.Glob(configurations.Services, "services/decoys/*.yaml")
 	require.NoError(t, err)
 	require.NotEmpty(t, sources)
 	for _, source := range sources {
-		assert.True(t, used[source], "%s is in no profile", source)
+		assert.True(t, used[path.Base(source)], "%s is in no profile", source)
 	}
 
 	_, result := loadAndValidate(t, "../../configurations/services/decoys")
@@ -161,18 +225,7 @@ func TestWrite_InvalidTargets(t *testing.T) {
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "tcp-3306.yaml"), 0o755))
 	_, err = profile.Write(dir, true)
 	require.ErrorContains(t, err, "not a regular file")
-}
 
-func TestWrite_MissingSourceAndTraversalName(t *testing.T) {
-	_, err := Profile{sources: []string{"services/missing.yaml"}}.Write(t.TempDir(), false)
-	require.ErrorContains(t, err, "reading embedded")
-
-	// Even a hostile profile definition cannot leave the directory.
-	root, err := os.OpenRoot(t.TempDir())
-	require.NoError(t, err)
-	defer root.Close()
-	require.Error(t, writeNew(root, "../escape.yaml", []byte("x"), false))
-	require.Error(t, writeNew(root, "../escape.yaml", []byte("x"), true))
-	_, err = existingFiles(root, []string{"../escape.yaml"})
-	require.Error(t, err)
+	_, err = Profile{modules: []string{"missing"}}.Write(t.TempDir(), false)
+	require.ErrorContains(t, err, "unknown module")
 }

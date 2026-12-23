@@ -1,0 +1,35 @@
+# A maker of machine parts: old software, sensors and remote access.
+apiVersion: "v1"
+persona:
+  name: "manufacturing"
+# Without this, every module uses its usual port. Ports below 1024 need extra
+# privileges.
+ports:
+  services:
+    line-controller: 2323
+modules:
+  - module: telnet-iot
+    name: line-controller
+    count: 3
+  - module: mqtt
+  - module: router-admin
+  - module: vnc
+    name: operator-panel
+    count: 2
+  - module: smb
+  - module: mssql
+  - module: ftp-fileserver
+    name: plant-files
+bait:
+  - template: backup-manifest
+    service: plant-files
+    path: /backups/manifest.json
+  - template: passwords
+    service: plant-files
+    path: /maintenance/passwords.txt
+# References only. Create the canary itself separately.
+canaries:
+  - id: remote-maintenance
+    type: credential
+    service: plant-files
+    path: /maintenance/remote-access.txt

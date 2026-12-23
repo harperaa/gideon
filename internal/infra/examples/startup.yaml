@@ -1,0 +1,30 @@
+# A small software company: a few engineers, containers and forgotten files.
+apiVersion: "v1"
+persona:
+  name: "startup"
+# Without this, every module uses its usual port. Ports below 1024 need extra
+# privileges.
+ports:
+  services:
+    ssh-jumphost: 2222
+modules:
+  - module: ssh-jumphost
+  - module: docker-api
+  - module: grafana
+  - module: redis
+  - module: postgres
+  - module: exposed-files
+    # These files win over the ones that the module has itself.
+    bait:
+      - template: env
+        path: /.env
+      - template: git-config
+        path: /.git/config
+      - template: docker-config
+        path: /.docker/config.json
+# References only. Create the canary itself separately.
+canaries:
+  - id: staging-api
+    type: api_key
+    service: exposed-files
+    path: /.env.staging

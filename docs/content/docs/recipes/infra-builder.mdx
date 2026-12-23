@@ -1,0 +1,187 @@
+---
+title: Infrastructure Builder
+description: Compose decoys, a persona, bait files, and canary references into one believable environment.
+---
+
+`gideon infra build` turns a short spec into a complete set of configuration files: one file per decoy, the bait templates they use, and a core configuration that connects them. [Decoy profiles](../decoy-profiles) are fixed sets. A spec lets you choose the services, their number, ports, versions, and files.
+
+The command only writes files into the directory you name. It opens no network connection and starts nothing.
+
+```bash
+gideon infra example --persona healthcare > env.yaml
+gideon infra build --spec env.yaml --out ./my-environment --dry-run
+gideon infra build --spec env.yaml --out ./my-environment
+gideon validate --conf-core ./my-environment/gideon.yaml --conf-services ./my-environment/services
+gideon run --conf-core ./my-environment/gideon.yaml --conf-services ./my-environment/services
+```
+
+## Example
+
+```yaml
+apiVersion: "v1"
+persona:
+  name: "healthcare"
+ports:
+  services:
+    patient-portal: 8080
+modules:
+  - module: wordpress
+    name: patient-portal
+  - module: rdp
+    count: 2
+  - module: ftp-fileserver
+    name: lab-transfer
+    bait:
+      - template: passwords
+        path: /it/passwords.txt
+bait:
+  - template: database-dump
+    service: lab-transfer
+    path: /backups/records.sql
+canaries:
+  - id: imaging-archive
+    type: credential
+    service: lab-transfer
+    path: /it/imaging-archive.txt
+```
+
+This gives:
+
+```text
+my-environment/
+  gideon.yaml                    persona and bait settings
+  bait/canaries-1.tmpl           template that refers to the canary
+  services/lab-transfer.yaml     FTP on 2121
+  services/patient-portal.yaml   WordPress on 8080
+  services/rdp-1.yaml            RDP on 3389
+  services/rdp-2.yaml            RDP on 3390
+```
+
+## Spec Reference
+
+`apiVersion` and `modules` are required. Unknown fields are an error. The [JSON Schema](/schemas/infra-spec.schema.json) describes the same format.
+
+| Field | Meaning |
+| --- | --- |
+| `apiVersion` | Always `v1` |
+| `persona.name` | [Company persona](../company-persona): a built-in one, or the name of a file in `persona.directory` |
+| `persona.directory` | Directory with your own persona files, relative to the directory you run Gideon in |
+| `persona.overrides` | Replaces single values of the persona |
+| `ports.basePort` | First of the consecutive ports for services without a port of their own |
+| `ports.services` | Maps names of module entries to ports |
+| `ports.reserved` | Further ports that no decoy may use, for example those of your own operator endpoints |
+| `modules[].module` | Name of a [module](#modules) |
+| `modules[].name` | Unique name of the entry, which is also the file name. Default: the name of the module |
+| `modules[].count` | Number of services, 1 to 20. They are called `<name>-1`, `<name>-2`, and so on |
+| `modules[].port` | Port of the first service of the entry |
+| `modules[].banner` | Software version that clients see |
+| `modules[].bait[]` | Bait files of this entry: `template` and optionally `path` |
+| `bait[]` | The same, listed apart from the modules: `template`, `service`, and optionally `path` |
+| `canaries[]` | References to canaries: `id` or `label`, and `type`, `service`, and `path` |
+
+`service` is always the name of a module entry. If the entry has a `count`, all of its services get the file.
+
+### Ports
+
+The port of a service comes from the first of these that is set:
+
+1. `port` of the module entry, or its line in `ports.services`. Setting both is an error.
+2. `ports.basePort`, counted up in the order of `modules`.
+3. The usual port of the module.
+
+Services with a `count` get consecutive ports. Each FTP service also gets 20 passive data ports, starting with 50000-50019.
+
+The build fails and lists all problems if two services share a port, whatever their protocols are, or if one takes a reserved port. Ports 2112 to 2117 are always reserved: they are the defaults of the metrics and the operator endpoints. If you moved an endpoint to another port, add it to `ports.reserved`.
+
+### Banners
+
+A banner has up to 128 characters: letters, digits, spaces, and `( ) . _ / + ~ -`. It replaces the software version of the module everywhere in its file. The table below shows which modules have one; binary protocols do not. Telnet, and web modules without a `Server` header, show a banner only if the spec has a persona, so the builder refuses it otherwise.
+
+## Modules
+
+`gideon infra modules --list` prints this table. Each module is one of the example or [content pack](../decoy-profiles#the-content-pack) files, embedded in the binary. All answers are static: no module needs an LLM provider.
+
+| Module | Protocol | Port | Bait | Banner | Decoy |
+| --- | --- | --- | --- | --- | --- |
+| `wordpress` | HTTP | 80 | yes | yes | WordPress site with login and REST API |
+| `web-admin` | HTTP | 8083 | yes | yes | Web administration login |
+| `phpmyadmin` | HTTP | 8082 | yes | yes | phpMyAdmin login |
+| `router-admin` | HTTP | 8084 | yes | yes | Wireless router administration |
+| `tomcat-manager` | HTTP | 8180 | yes | yes | Apache Tomcat manager |
+| `actuator` | HTTP | 8089 | yes | yes | Java service with exposed actuator endpoints |
+| `exposed-files` | HTTP | 8090 | yes | yes | Web server with exposed configuration files |
+| `web-maze` | HTTP | 8888 | yes | yes | Endless directory listing |
+| `jenkins` | HTTP | 8080 | yes | yes | Jenkins login |
+| `grafana` | HTTP | 3000 | yes | yes | Grafana login |
+| `docker-api` | HTTP | 2375 | yes | yes | Docker Engine API |
+| `kubernetes-api` | HTTP | 8001 | yes | yes | Kubernetes API |
+| `ollama` | HTTP | 11434 | yes | yes | Ollama model server API |
+| `mcp` | MCP | 8000 | no | no | MCP server with bait tools |
+| `ssh-jumphost` | SSH | 22 | no | yes | SSH server with a static shell |
+| `telnet-iot` | Telnet | 23 | no | yes | Telnet login with a static shell |
+| `ftp-fileserver` | FTP | 2121 | yes | yes | FTP server with a fake file tree |
+| `smb` | TCP | 445 | no | no | Windows file server |
+| `ldap` | TCP | 389 | no | no | Active Directory LDAP |
+| `rdp` | TCP | 3389 | no | no | Windows Remote Desktop |
+| `vnc` | TCP | 5900 | no | no | VNC server with password capture |
+| `mysql` | TCP | 3306 | no | yes | MySQL |
+| `postgres` | TCP | 5432 | no | no | PostgreSQL |
+| `redis` | TCP | 6379 | no | no | Redis |
+| `mssql` | TCP | 1433 | no | no | Microsoft SQL Server |
+| `memcached` | TCP | 11211 | no | no | Memcached |
+| `mqtt` | TCP | 1883 | no | no | MQTT broker |
+
+Ports below 1024 need extra privileges. Give those modules another port, or map the port in your container configuration.
+
+## Examples For Each Persona
+
+`gideon infra example --persona <name>` prints a commented spec that you can build right away:
+
+| Persona | Environment |
+| --- | --- |
+| `startup` | SSH, Docker API, Grafana, Redis, PostgreSQL, a web server with forgotten files |
+| `crypto-exchange` | SSH, withdrawal administration, Kubernetes API, two Redis caches, PostgreSQL, MCP, exposed keys |
+| `healthcare` | Patient portal, SSH, lab file transfer, LDAP, SMB, two RDP hosts, SQL Server |
+| `fintech` | SSH, Jenkins, Tomcat, Java API, MySQL, PostgreSQL, settlement file drop |
+| `ecommerce` | WordPress storefront, phpMyAdmin, SSH, MySQL, Memcached, supplier exports |
+| `manufacturing` | Three Telnet controllers, MQTT, router, two VNC panels, SMB, SQL Server, plant files |
+
+## How It Composes
+
+### Persona
+
+The host name and software versions of the persona are written into the service files, as `gideon scaffold --persona` does. The generated core configuration selects the same persona, which fills in what the files leave open.
+
+### Bait
+
+`template` is the name of a built-in [bait template](../bait-templates); `gideon bait --list` shows them. Without a `path`, the file gets the usual name of the template, such as `/.env`. The content is not in the generated files. Gideon renders it at the start, so set `GIDEON_BAIT_SEED` to keep it the same across restarts.
+
+- **HTTP:** the file is served for `GET` and `HEAD`, with the severity `high`. It wins over a rule of the module for the same path.
+- **FTP:** the file is added to the tree of the module. A path that the tree already has is an error.
+
+To use a template of your own, write it to the `bait` directory after the build, and name it in a service file. If the build created no `bait` directory, also set `core.bait.templatesDirectory`.
+
+### Canaries
+
+A canary in the spec is only a reference. The builder puts `{{canary "<id>"}}` into a bait template, never a value, and there is no field for one. All canaries with the same `service` and `path` share a file. If the file name starts or ends with `.env`, the file has lines such as `VPN_LOGIN_USER=…`; otherwise it is a plain text note.
+
+| `type` | The file shows |
+| --- | --- |
+| `credential` | A user and a password |
+| `api_key` | A key |
+| `url` | The address of the web server and a path |
+
+A `label` stands for the ID that follows from it: `App database` is `app-database`. An `id` has lowercase letters and digits, with single hyphens between them.
+
+Canaries themselves are created separately. The builder does not create them or check that they exist. It lists all IDs that the files use, including those in the built-in templates, so that you know which ones to create. [Enable canaries](../../operations/canaries) in the generated `gideon.yaml`, then use `gideon canary mint` or the operator API with the same type, and with the ID or label from the spec. Until a canary exists, its place in the file has a [fake value](../bait-templates#canaries) that triggers nothing.
+
+## What The Builder Guarantees
+
+- **Nothing invalid is written.** Every generated service passes the checks of `gideon validate` before the first file is created.
+- **All files or none.** The files are written to a temporary directory inside the output directory and then moved. If a step fails, the previous files are put back.
+- **Nothing is overwritten by accident.** If one of the files exists, the build stops, unless you pass `--force`. Files that are not part of the spec stay, and the command names those that Gideon would load as well.
+- **Nothing leaves the output directory.** Names and paths are checked, and symbolic links are replaced instead of followed.
+- **The same spec gives the same files.** Only `templatesDirectory` in `gideon.yaml` depends on `--out`. If you move the directory, change it or set `GIDEON_BAIT_TEMPLATES_DIRECTORY`.
+- **Safe defaults stay.** The core configuration sets only the persona and bait. Metrics, operator endpoints, and everything that connects to other systems remain off.
+
+Read [Production Safety](../../operations/production-safety) before you expose an environment.

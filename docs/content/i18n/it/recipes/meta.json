@@ -1,4 +1,4 @@
 {
   "title": "Ricette",
-  "pages": ["http-decoy", "decoy-profiles", "company-persona", "bait-templates","llm-ssh", "mcp-tripwire", "tcp-service", "vnc-credential-capture", "observability", "external-plugin"]
+  "pages": ["http-decoy", "decoy-profiles", "company-persona", "bait-templates", "infra-builder", "llm-ssh", "mcp-tripwire", "tcp-service", "vnc-credential-capture", "observability", "external-plugin"]
 }
