@@ -1,0 +1,37 @@
+# A regional group of clinics: a patient portal, Windows services and an old
+# file server.
+apiVersion: "v1"
+persona:
+  name: "healthcare"
+# Without this, every module uses its usual port. Ports below 1024 need extra
+# privileges.
+ports:
+  services:
+    patient-portal: 8080
+    ssh-jumphost: 2222
+modules:
+  - module: wordpress
+    name: patient-portal
+  - module: ssh-jumphost
+  - module: ftp-fileserver
+    name: lab-transfer
+    bait:
+      - template: employee-directory
+        path: /it/employees.txt
+      - template: passwords
+        path: /it/passwords.txt
+  - module: ldap
+  - module: smb
+  - module: rdp
+    count: 2
+  - module: mssql
+bait:
+  - template: database-dump
+    service: lab-transfer
+    path: /backups/records.sql
+# References only. Create the canary itself separately.
+canaries:
+  - id: imaging-archive
+    type: credential
+    service: lab-transfer
+    path: /it/imaging-archive.txt

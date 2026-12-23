@@ -50,6 +50,7 @@ func init() {
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(pluginCmd)
 	rootCmd.AddCommand(newScaffoldCmd())
+	rootCmd.AddCommand(newInfraCmd())
 	rootCmd.AddCommand(newBaitCmd())
 	rootCmd.AddCommand(newCanaryCmd())
 	rootCmd.AddCommand(newAnalyzeCmd())

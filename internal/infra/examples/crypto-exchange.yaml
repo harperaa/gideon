@@ -1,0 +1,38 @@
+# An exchange for digital assets: an API side with orchestration and caches.
+apiVersion: "v1"
+persona:
+  name: "crypto-exchange"
+# Without this, every module uses its usual port. Ports below 1024 need extra
+# privileges.
+ports:
+  services:
+    ssh-jumphost: 2222
+modules:
+  - module: ssh-jumphost
+  - module: web-admin
+    name: withdrawals-admin
+    bait:
+      - template: access-log
+        path: /logs/access.log
+  - module: kubernetes-api
+  - module: redis
+    name: order-cache
+    count: 2
+  - module: postgres
+  - module: mcp
+  - module: exposed-files
+    bait:
+      - template: kubeconfig
+        path: /.kube/config
+      - template: ssh-private-key
+        path: /.ssh/id_rsa
+# References only. Create the canaries themselves separately.
+canaries:
+  - label: Hot wallet signer
+    type: credential
+    service: exposed-files
+    path: /ops/wallet-access.txt
+  - label: Trading API
+    type: api_key
+    service: exposed-files
+    path: /ops/wallet-access.txt

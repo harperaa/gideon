@@ -1,0 +1,35 @@
+# A payment processor: enterprise Linux, a build server and databases.
+apiVersion: "v1"
+persona:
+  name: "fintech"
+# Without this, every module uses its usual port. Ports below 1024 need extra
+# privileges.
+ports:
+  services:
+    ssh-jumphost: 2222
+modules:
+  - module: ssh-jumphost
+  - module: jenkins
+  - module: tomcat-manager
+  - module: actuator
+    name: merchant-api
+    bait:
+      - template: env
+        path: /config/.env
+  - module: mysql
+  - module: postgres
+  - module: ftp-fileserver
+    name: settlement-drop
+bait:
+  - template: finance-report
+    service: settlement-drop
+    path: /reports/quarterly-report.txt
+  - template: customers-csv
+    service: settlement-drop
+    path: /exports/merchants.csv
+# References only. Create the canary itself separately.
+canaries:
+  - id: settlement-batch
+    type: credential
+    service: settlement-drop
+    path: /config/batch-access.txt

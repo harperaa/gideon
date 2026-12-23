@@ -1,0 +1,35 @@
+# An online shop: a storefront, a database tool and exports for suppliers.
+apiVersion: "v1"
+persona:
+  name: "ecommerce"
+# Without this, every module uses its usual port. Ports below 1024 need extra
+# privileges.
+ports:
+  services:
+    storefront: 8080
+    ssh-jumphost: 2222
+modules:
+  - module: wordpress
+    name: storefront
+    bait:
+      - template: wp-config
+        path: /wp-config.php.bak
+  - module: phpmyadmin
+  - module: ssh-jumphost
+  - module: mysql
+  - module: memcached
+  - module: ftp-fileserver
+    name: supplier-exports
+bait:
+  - template: customers-csv
+    service: supplier-exports
+    path: /exports/customers.csv
+  - template: deploy-script
+    service: supplier-exports
+    path: /www/deploy.sh
+# References only. Create the canary itself separately.
+canaries:
+  - id: supplier-portal
+    type: url
+    service: supplier-exports
+    path: /exports/portal-link.txt

@@ -99,6 +99,9 @@ type Options struct {
 	Persona *persona.Persona
 	// TemplatesDirectory holds the templates of the operator.
 	TemplatesDirectory string
+	// Templates maps names to the text of further templates of the operator,
+	// for content that is not in a directory yet.
+	Templates map[string]string
 	// Canaries provides the values of canaries. Nil means placeholders only.
 	Canaries CanaryResolver
 }
@@ -153,6 +156,11 @@ func New(options Options) (*Engine, error) {
 	custom, err := readDirectory(options.TemplatesDirectory)
 	if err != nil {
 		return nil, fmt.Errorf("templates directory: %w", err)
+	}
+	for _, name := range slices.Sorted(maps.Keys(options.Templates)) {
+		custom = append(custom, Template{
+			Name: name, Category: CategoryOperator, File: name, Description: "Template of the operator", source: options.Templates[name],
+		})
 	}
 	for _, t := range custom {
 		if _, exists := e.templates[t.Name]; exists {

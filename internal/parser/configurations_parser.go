@@ -551,7 +551,10 @@ func (bp configurationsParser) parseConfigurationsServices(strict bool) ([]Gideo
 	if envConfig := os.Getenv("GIDEON_SERVICES_CONFIG"); envConfig != "" {
 		return parseServicesFromEnv(envConfig, strict)
 	}
+	return bp.parseServiceFiles(strict)
+}
 
+func (bp configurationsParser) parseServiceFiles(strict bool) ([]GideonServiceConfiguration, []ValidationIssue, error) {
 	services, err := bp.gelAllFilesNameByDirNameDependency(bp.configurationsServicesDirectory)
 	if err != nil {
 		if isNotFound(err) {
