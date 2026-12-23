@@ -4,21 +4,12 @@ import (
 	"fmt"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
+	"github.com/harperaa/gideon/v3/internal/canary"
 )
-
-// Types of canaries.
-const (
-	canaryCredential = "credential"
-	canaryAPIKey     = "api_key"
-	canaryURL        = "url"
-)
-
-var canaryIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // Canary is a canary that a generated environment refers to. It has to be
 // created separately: without it, the files show a placeholder.
@@ -29,23 +20,21 @@ type Canary struct {
 	Type string
 }
 
-// id returns the ID that the placement refers to.
+// id returns the ID that the placement refers to. The registry derives every ID
+// from a label, so an ID that no label gives could never be created.
 func (c CanaryPlacement) id() (string, error) {
 	if c.ID != "" && c.Label != "" {
 		return "", fmt.Errorf("canary %q: set either id or label", c.ID)
 	}
-	id := c.ID
-	if id == "" {
-		id = labelID(c.Label)
-	}
-	if !canaryIDPattern.MatchString(id) {
-		return "", fmt.Errorf("canary %q does not give a valid ID: use letters, digits and hyphens", c.ID+c.Label)
+	id := labelID(c.ID + c.Label)
+	if id == "" || c.ID != "" && c.ID != id {
+		return "", fmt.Errorf("canary %q does not give a valid ID: use letters and digits, with single hyphens between them", c.ID+c.Label)
 	}
 	return id, nil
 }
 
-// labelID derives the ID from a label: lowercase letters and digits, with one
-// hyphen in place of everything else.
+// labelID derives the ID from a label as the canary registry does: lowercase
+// letters and digits, with one hyphen in place of everything else.
 func labelID(label string) string {
 	id := strings.Join(strings.FieldsFunc(strings.ToLower(label), func(c rune) bool {
 		return (c < 'a' || c > 'z') && (c < '0' || c > '9')
@@ -103,11 +92,11 @@ func (f *canaryFile) add(id, canaryType string) error {
 	type line struct{ key, value string }
 	var lines []line
 	switch canaryType {
-	case canaryCredential:
+	case canary.TypeCredential:
 		lines = []line{{"user", `{{canary "` + id + `" "user"}}`}, {"password", `{{canary "` + id + `" "password"}}`}}
-	case canaryAPIKey:
+	case canary.TypeAPIKey:
 		lines = []line{{"key", `{{canary "` + id + `"}}`}}
-	case canaryURL:
+	case canary.TypeURL:
 		// The value is a path. The host is on its own line, so that the file
 		// stays plausible while the canary has only a placeholder.
 		lines = []line{{"host", "https://www.{{.Persona.Domain}}"}, {"path", `{{canary "` + id + `"}}`}}
@@ -137,9 +126,9 @@ type canaryRecorder map[string]string
 
 func (r canaryRecorder) ResolveCanary(id string, field bait.CanaryField) (string, bool, error) {
 	if field != bait.CanaryToken {
-		r[id] = canaryCredential
+		r[id] = canary.TypeCredential
 	} else if _, known := r[id]; !known {
-		r[id] = canaryAPIKey + " or " + canaryURL
+		r[id] = canary.TypeAPIKey + " or " + canary.TypeURL
 	}
 	return "", false, nil
 }

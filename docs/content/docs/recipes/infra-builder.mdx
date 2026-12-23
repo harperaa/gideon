@@ -171,9 +171,9 @@ A canary in the spec is only a reference. The builder puts `{{canary "<id>"}}` i
 | `api_key` | A key |
 | `url` | The address of the web server and a path |
 
-A `label` stands for the ID that follows from it: `App database` is `app-database`.
+A `label` stands for the ID that follows from it: `App database` is `app-database`. An `id` has lowercase letters and digits, with single hyphens between them.
 
-Canaries themselves are created separately. The builder does not create them or check that they exist. It lists all IDs that the files use, including those in the built-in templates, so that you know which ones to create. Until a canary exists, its place in the file has a [fake value](../bait-templates#canaries) that triggers nothing.
+Canaries themselves are created separately. The builder does not create them or check that they exist. It lists all IDs that the files use, including those in the built-in templates, so that you know which ones to create. [Enable canaries](../../operations/canaries) in the generated `gideon.yaml`, then use `gideon canary mint` or the operator API with the same type, and with the ID or label from the spec. Until a canary exists, its place in the file has a [fake value](../bait-templates#canaries) that triggers nothing.
 
 ## What The Builder Guarantees
 

@@ -9,6 +9,8 @@ import (
 
 	"github.com/harperaa/gideon/v3/configurations"
 	"github.com/harperaa/gideon/v3/internal/bait"
+	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/stretchr/testify/assert"
@@ -270,7 +272,9 @@ func TestRender_PlacementProblems(t *testing.T) {
 		{"modules: [{module: jenkins}]\ncanaries: [{label: \"!!\", type: url, service: jenkins, path: /a}]", "does not give a valid ID"},
 		{"modules: [{module: jenkins}]\ncanaries: [{id: a, type: url, service: jenkins, path: /a, value: secret}]", "value"},
 		{"modules: [{module: jenkins}]\ncanaries: [{id: '{{x}}', type: url, service: jenkins, path: /a}]", "/canaries/0/id"},
-		{"modules: [{module: jenkins}]\ncanaries: [&c {id: a, type: url, service: jenkins, path: /a}, *c]", "placed twice"},
+		{"modules: [{module: jenkins}]\ncanaries: [{id: a--b, type: url, service: jenkins, path: /a}]", "/canaries/0/id"},
+		{"modules: [{module: jenkins}]\ncanaries: [{id: a-, type: url, service: jenkins, path: /a}]", "/canaries/0/id"},
+		{"modules: [{module: jenkins}]\ncanaries: [&c{id: a, type: url, service: jenkins, path: /a}, *c]", "placed twice"},
 		{"modules: [{module: jenkins}, {module: jenkins, port: 81}]", "two modules are called"},
 		{"modules: [{module: redis, count: 2}, {module: mysql, name: redis-1}]", "two services are called"},
 		{"modules: [{module: nope}]", "unknown module"},
@@ -346,6 +350,65 @@ SHARED_REPORT_PATH={{canary "shared-report"}}
 	assert.Contains(t, rendered.Content, "Pennarrow Payments")
 	for _, svc := range env.Services {
 		assert.NotContains(t, string(svc.Data), "canary \"", "references are only in bait templates")
+	}
+}
+
+// Canaries that are minted with the listed types and IDs fill every reference.
+func TestRender_CanariesMatchTheRegistry(t *testing.T) {
+	env := mustBuild(t, `
+modules:
+  - {module: ftp-fileserver, name: files, bait: [{template: env}]}
+canaries:
+  - {id: vpn-login, type: credential, service: files, path: /it/access.txt}
+  - {label: "Backup  API (v2)", type: api_key, service: files, path: /it/access.txt}
+  - {id: shared-report, type: url, service: files, path: /it/access.txt}
+`)
+	lab := canarytest.New(t)
+	engine, err := bait.New(bait.Options{Seed: "test", Templates: env.Templates, Canaries: lab.Registry})
+	require.NoError(t, err)
+
+	values := map[string][]string{}
+	for _, c := range env.Canaries {
+		canaryType, label := c.Type, c.ID
+		switch c.ID {
+		case "internal-api": // a token of the built-in template
+			canaryType = canary.TypeAPIKey
+		case "backup-api-v2":
+			label = "Backup  API (v2)"
+		}
+		minted := lab.Mint(canaryType, label)
+		assert.Equal(t, c.ID, minted.ID)
+		if canaryType == canary.TypeCredential {
+			values[c.ID] = []string{minted.Username, minted.Password}
+		} else {
+			values[c.ID] = []string{minted.Value}
+		}
+	}
+	require.NoError(t, engine.RefreshCanaries())
+
+	for template, ids := range map[string][]string{
+		"canaries-1": {"vpn-login", "backup-api-v2", "shared-report"},
+		"env":        {"app-database", "internal-api"},
+	} {
+		file, err := engine.Render(template)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, ids, file.CanaryIDs, template)
+		for _, id := range ids {
+			require.NotEmpty(t, values[id], id)
+			for _, value := range values[id] {
+				assert.Contains(t, file.Content, value, id)
+			}
+		}
+	}
+}
+
+// The registry derives the same ID from a label.
+func TestLabelID_MatchesTheRegistry(t *testing.T) {
+	lab := canarytest.New(t)
+	for _, label := range []string{
+		"App database", "  AWS -- backup!", "Ünïcode 2", "a_b.c/d", strings.Repeat("a", 62) + " bcd", strings.Repeat("b1 ", 30) + "end",
+	} {
+		assert.Equal(t, lab.Mint(canary.TypeURL, label).ID, labelID(label), label)
 	}
 }
 
