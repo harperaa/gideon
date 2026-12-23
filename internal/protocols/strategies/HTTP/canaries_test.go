@@ -35,12 +35,13 @@ func TestWatchCanaries(t *testing.T) {
 		handler(recorder, request)
 		return recorder.Body.String()
 	}
-	assert.Equal(t, "plain", send(http.MethodGet, "/plain?key="+key.Value, "", nil))
+	send(http.MethodGet, "/plain?key="+key.Value, "", nil)
 	send(http.MethodGet, url.Value, "", nil)
 	send(http.MethodPost, "/plain", "user=a&password="+credential.Password, nil)
 	send(http.MethodPost, "/plain", strings.Repeat(" ", maxWatchedBody)+key.Value, nil)
 	send(http.MethodGet, "/plain", "", func(r *http.Request) { r.SetBasicAuth("root", credential.Password) })
-	send(http.MethodGet, "/plain", "", func(r *http.Request) { r.Header.Set("X-API-Key", key.Value) })
+	reply := send(http.MethodGet, "/plain", "", func(r *http.Request) { r.Header.Set("X-API-Key", key.Value) })
+	assert.Equal(t, "plain", reply, "the reply is the same as without canaries")
 
 	var places []string
 	hits := lab.Hits()
