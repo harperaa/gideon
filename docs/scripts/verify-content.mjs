@@ -93,9 +93,12 @@ try {
     if (validationResult.status !== 0) failures.push(`documentation examples failed full validation:\n${validationResult.stdout}${validationResult.stderr}`);
 
     const helpChecks = [
-      { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'bait', 'canary', 'detonate', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
+      { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'bait', 'canary', 'detonate', 'infra', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
       { args: ['scaffold', '--help'], expected: ['--list', '--profile', '--out', '--force', '--persona', '--persona-dir'] },
       { args: ['scaffold', '--list'], expected: ['web-stack', 'database', 'devops', 'enterprise'] },
+      { args: ['infra', 'build', '--help'], expected: ['--spec', '--out', '--force', '--dry-run'] },
+      { args: ['infra', 'modules', '--list'], expected: ['wordpress', 'ssh-jumphost', 'ftp-fileserver', 'mqtt'] },
+      { args: ['infra', 'example', '--persona', 'healthcare'], expected: ['apiVersion', 'modules', 'canaries'] },
       { args: ['bait', '--help'], expected: ['--list', '--render', '--seed', '--persona', '--persona-dir', '--templates-dir'] },
       { args: ['bait', '--list'], expected: ['env', 'database-dump', 'passwords', 'ci-pipeline', 'auth-log'] },
       { args: ['canary', 'mint', '--help'], expected: ['--type', '--label', '--username', '--service', '--location'] },

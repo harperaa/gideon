@@ -16,6 +16,9 @@ Global flags are inherited by every subcommand and may appear before or after th
 | `gideon run` | `-m, --mem-limit-mib` (default `100`; `-1` disables) | Validate, build, and start every configured service; stop gracefully on SIGINT/SIGTERM |
 | `gideon validate` | no local flags | Parse schemas and procedural rules without opening listeners; warnings do not change the exit status |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | List the [decoy profiles](../../recipes/decoy-profiles), or write one to a directory; existing files are kept unless `--force` is set. `--persona` applies a [company persona](../../recipes/company-persona) to the files |
+| `gideon infra build` | `--spec`, `--out`, `--force`, `--dry-run` | Validate a spec and write its [synthetic environment](../../recipes/infra-builder) to a directory: all files or none; existing files are kept unless `--force` is set. `--dry-run` only shows the result |
+| `gideon infra modules` | `--list` | List the modules that a spec can use |
+| `gideon infra example` | `--persona` (default `startup`) | Print a starter spec for a built-in persona |
 | `gideon bait` | `--list`, `--render`, `--seed`, `--persona`, `--persona-dir`, `--templates-dir` | List the [bait templates](../../recipes/bait-templates), or print the file that one gives; writes no files |
 | `gideon canary mint` | `--type`, `--label`, `--username`, `--service`, `--location` | Create a [canary](../../operations/canaries) in the registry of the core configuration and print its value, once; needs `GIDEON_CANARY_KEY`, and does not work while Gideon runs |
 | `gideon analyze` | `--quarantine`, `--reports`, `--rules`, `--once`, `--interval`, `--timeout`, `--max-bytes` | Write a [static analysis](../../operations/static-analysis) report for each quarantined artifact, without network access; keeps running unless `--once` is set |

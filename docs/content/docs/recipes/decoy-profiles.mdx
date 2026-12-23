@@ -23,6 +23,8 @@ The command creates the directory when it is missing. It refuses to replace exis
 | `devops` | Docker API (2375), Grafana (3000), Kubernetes API (8001), Jenkins (8080), Ollama (11434) |
 | `enterprise` | SSH (22), Telnet (23), LDAP (389), SMB (445), FTP (2121, passive data ports 50000-50019), RDP (3389), VNC (5900) |
 
+To choose the services, ports, and files yourself, use the [infrastructure builder](../../recipes/infra-builder). A profile is a predefined spec of it.
+
 Ports do not overlap between profiles, so you can write several to one directory. All responses are static: no profile needs an LLM provider.
 
 ## The Content Pack
