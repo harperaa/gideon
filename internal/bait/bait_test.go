@@ -467,7 +467,7 @@ func TestUseCanaries_RendersAgain(t *testing.T) {
 	assert.Nil(t, none.Current())
 
 	e := newEngine(t, Options{Seed: "test"})
-	placeholder, notes := render(t, e, "env"), render(t, e, "notes")
+	placeholder, plain := render(t, e, "env"), render(t, e, "git-config")
 	assert.Same(t, placeholder, placeholder.Current())
 	assert.Empty(t, placeholder.CanaryIDs)
 
@@ -478,7 +478,7 @@ func TestUseCanaries_RendersAgain(t *testing.T) {
 	assert.Contains(t, active.CanaryIDs, "app-database")
 	assert.Same(t, active, render(t, e, "env"))
 	assert.Same(t, active, active.Current())
-	assert.Same(t, notes, notes.Current(), "a file without canaries stays as it is")
+	assert.Same(t, plain, plain.Current(), "a file without canaries stays as it is")
 
 	// A failure keeps the last good content.
 	resolver.err = errors.New("resolver failed")
