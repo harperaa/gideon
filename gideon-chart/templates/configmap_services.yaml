@@ -1,3 +1,9 @@
+{{- /* A former version had another key for the services. Ignoring it would deploy the default service. */}}
+{{- range $key, $value := .Values }}
+{{- if hasSuffix "ServiceConfigs" $key }}
+{{- fail (printf "values: the key %s is now serviceConfigs: rename it" $key) }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,4 +12,4 @@ metadata:
     {{- include "gideon-chart.labels" . | nindent 4 }}
 data:
   service.yaml:
-    {{- toYaml .Values.beelsebubServiceConfigs | nindent 12 }}
+    {{- toYaml .Values.serviceConfigs | nindent 12 }}

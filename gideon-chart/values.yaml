@@ -23,7 +23,7 @@ gideonCoreConfigs: |
         path: "/metrics"
         port: ":2112"
 
-beelsebubServiceConfigs: | 
+serviceConfigs: |
   apiVersion: "v1"
   protocol: "ssh"
   address: ":2222"
@@ -55,7 +55,7 @@ beelsebubServiceConfigs: |
   passwordRegex: '^(?:(?i:admin|administrator|root|toor|user|test|guest|support|oracle|mysql|postgres|password|passw0rd|p@ssw0rd|pass|qwerty|welcome|letmein|changeme|default|master|login|server)(?:1|12|123|1234|12345|123456|!|@123|2023|2024|2025)?|1234(?:5(?:6(?:7(?:8(?:90?)?)?)?)?)?|0{4,8}|1{4,8}|abc123|1q2w3e4r|1qaz2wsx)$'
   deadlineTimeoutSeconds: 60
 
-# Port and address(beelsebubServiceConfigs) must equals.
+# The port must be the one of the address in serviceConfigs.
 service:
   type: ClusterIP
   port: 2222
