@@ -81,10 +81,11 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `detonation.api.listenAddress` | chaîne | `127.0.0.1:2115` | Adresse d'écoute de l'API ; ne doit pas recouvrir celle d'un service ni d'un autre listener de l'opérateur |
 | `detonation.api.bearerToken` | chaîne | `${GIDEON_DETONATION_TOKEN}` | Jeton que chaque requête doit envoyer ; aucune autre variable n'est développée ici |
 | `detonation.api.requestsPerMinute` | entier | `30` | Requêtes d'API acceptées par minute |
+| `identity.directory` | chaîne | `./state/identity` | Répertoire privé pour la graine, les noms et les clés de l'[installation](../../recipes/install-identity) |
 | `persona.name` | chaîne | vide | Organisation à laquelle tous les leurres semblent appartenir : un [persona d'entreprise](../../recipes/company-persona) intégré ou le vôtre ; vide signifie aucun |
 | `persona.directory` | chaîne | vide | Répertoire de vos propres fichiers de persona, `<name>.yaml` |
 | `persona.overrides` | objet | vide | Remplace certaines valeurs du persona ; même format qu'un fichier de persona |
-| `bait.seed` | chaîne | `${GIDEON_BAIT_SEED}` | Détermine le contenu des [modèles d'appâts](../../recipes/bait-templates) ; vide signifie un contenu différent à chaque démarrage ; aucune autre variable n'est développée ici |
+| `bait.seed` | chaîne | `${GIDEON_BAIT_SEED}` | Détermine le contenu des [modèles d'appâts](../../recipes/bait-templates) ; vide signifie une valeur dérivée de la graine d'installation ; aucune autre variable n'est développée ici |
 | `bait.templatesDirectory` | chaîne | vide | Répertoire de vos propres modèles d'appâts, `<name>.tmpl` |
 | `canaries.enabled` | booléen | `false` | Reconnaît les [canaris](../../operations/canaries) que des clients envoient à un leurre ; requiert `GIDEON_CANARY_KEY` dans l'environnement |
 | `canaries.registry` | chaîne | `./canaries/registry.json` | Fichier qui décrit les canaris, sans leurs valeurs ; son répertoire doit être privé et hors de la quarantaine et des répertoires de rapports |

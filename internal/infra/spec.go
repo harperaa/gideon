@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"gopkg.in/yaml.v3"
@@ -113,9 +114,9 @@ func ParseSpec(data []byte) (*Spec, error) {
 	return &spec, nil
 }
 
-// LoadPersona resolves the persona of the spec. It returns nil when the spec
-// selects none.
-func (s *Spec) LoadPersona() (*persona.Persona, error) {
+// LoadPersona resolves the persona of the spec with the names of the
+// installation. It returns nil when the spec selects none.
+func (s *Spec) LoadPersona(install *identity.Install) (*persona.Persona, error) {
 	if s.Persona.Name == "" {
 		return nil, nil
 	}
@@ -126,7 +127,7 @@ func (s *Spec) LoadPersona() (*persona.Persona, error) {
 			return nil, err
 		}
 	}
-	return persona.Load(s.Persona.Name, s.Persona.Directory, overrides)
+	return parser.LoadPersona(s.Persona.Name, s.Persona.Directory, overrides, install)
 }
 
 //go:embed examples/*.yaml

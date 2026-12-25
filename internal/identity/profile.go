@@ -1,0 +1,263 @@
+package identity
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"strings"
+	"sync"
+
+	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/safefile"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	log "github.com/sirupsen/logrus"
+)
+
+// Model answers one request to the language model of the operator.
+type Model func(ctx context.Context, system, user string) (string, error)
+
+const (
+	// modelAttempts is the first request and one retry.
+	modelAttempts = 2
+	// MaxModelTokens limits one answer.
+	MaxModelTokens = 1500
+
+	maxReplyBytes = 16 << 10
+
+	profileFormat = "gideon-identity-v1"
+
+	sourceModel = "model"
+	sourceSeed  = "seed"
+)
+
+// storedProfile is the content of the profile file.
+type storedProfile struct {
+	Format string `json:"format"`
+	// Install is the ID of the seed that the profile belongs to.
+	Install string          `json:"install"`
+	Source  string          `json:"source"`
+	Profile persona.Profile `json:"profile"`
+}
+
+//go:embed profile.schema.json
+var profileSchemaSource []byte
+
+var profileSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
+	document, err := jsonschema.UnmarshalJSON(bytes.NewReader(profileSchemaSource))
+	if err != nil {
+		return nil, err
+	}
+	const url = "https://harperaa.github.io/gideon/internal/identity-profile.schema.json"
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(url, document); err != nil {
+		return nil, err
+	}
+	return compiler.Compile(url)
+})
+
+// readProfile returns nil when there is no profile for the current seed.
+func (i *Install) readProfile() (*storedProfile, error) {
+	data, err := i.readPrivate(profileFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	damaged := func(err error) error {
+		return fmt.Errorf("%s is damaged: %w: correct it, or remove it to create a new one", profileFile, err)
+	}
+	var stored storedProfile
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&stored); err != nil {
+		return nil, damaged(errors.New("it is not valid JSON of this version"))
+	}
+	if stored.Format != profileFormat || (stored.Source != sourceModel && stored.Source != sourceSeed) {
+		return nil, damaged(errors.New("the format is unknown"))
+	}
+	if stored.Install != i.id() {
+		return nil, nil
+	}
+	if err := checkProfile(&stored.Profile); err != nil {
+		return nil, damaged(err)
+	}
+	return &stored, nil
+}
+
+func (i *Install) writeProfile(profile *persona.Profile, source string) error {
+	data, err := json.MarshalIndent(storedProfile{
+		Format: profileFormat, Install: i.id(), Source: source, Profile: *profile,
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+	return safefile.WriteAtomic(i.root, profileFile, append(data, '\n'), fileMode)
+}
+
+// createProfile stores the derived names, and then replaces them with those of
+// the language model when there is one. In this order the model is asked only
+// when its answer can be stored, and never a second time.
+func (i *Install) createProfile(ctx context.Context, options Options) error {
+	if err := i.writeProfile(i.profile, sourceSeed); err != nil {
+		return err
+	}
+	i.source = sourceSeed
+	if options.Model == nil {
+		log.Info("Created the install identity from the seed. `gideon identity show` prints it")
+		return nil
+	}
+	template, err := persona.TemplateFor(options.Persona)
+	if err != nil {
+		return err
+	}
+	profile, err := askModel(ctx, options.Model, template)
+	if err != nil {
+		log.Warnf("The language model gave no usable names, so they are derived from the install seed: %s", err)
+		return nil
+	}
+	if err := i.writeProfile(profile, sourceModel); err != nil {
+		return err
+	}
+	i.source = sourceModel
+	i.use(profile)
+	log.Info("Created the install identity with the language model. `gideon identity show` prints it")
+	return nil
+}
+
+const systemPrompt = `You invent the names of one fictional organization. Reply with a single JSON object and nothing else.
+
+{"company": "", "domainLabel": "", "hostnamePattern": "", "hosts": [], "departments": [], "employees": [{"name": "", "username": "", "department": ""}]}
+
+- company: an unusual, believable name that no real organization has. ASCII letters, digits, spaces and & ' . , - only, up to 60 characters. Avoid the first names that come to mind.
+- domainLabel: the first part of its domain, without a dot or ending. Lowercase letters, digits and single hyphens, 3 to 40 characters.
+- hostnamePattern: how its servers are named. It contains {role} exactly once, otherwise lowercase letters, digits and hyphens, up to 30 characters, such as an abbreviation, {role} and a number.
+- hosts: up to 8 further server roles that fit the industry, each up to 16 lowercase letters and digits.
+- departments: 3 to 8 short names. The first one administers the systems.
+- employees: 4 to 12 invented people from varied backgrounds with first and last name in ASCII letters. The first one works in the first department. username is unique, starts with a letter, uses a-z 0-9 . _ - only and follows one scheme for everybody. department is one of departments.
+
+Never use the name of a real person, company or brand. No value may contain the words honeypot, canary, decoy, example, test, placeholder, sample, demo, dummy or fake, not even inside another word.`
+
+// userPrompt has only fields of the industry template, which are public. It
+// never has the seed, a token or a setting of the operator.
+func userPrompt(template persona.Template) string {
+	return fmt.Sprintf("Industry: %s\nDescription: %s\nOperating system: %s\nTypical departments: %s\nServer roles it already has: %s\n",
+		template.Industry, template.Description, template.OS,
+		strings.Join(template.Departments, ", "), strings.Join(template.Roles, ", "))
+}
+
+// askModel returns validated names. The error never repeats the answer.
+func askModel(ctx context.Context, model Model, template persona.Template) (*persona.Profile, error) {
+	var failure error
+	for range modelAttempts {
+		reply, err := model(ctx, systemPrompt, userPrompt(template))
+		if err != nil {
+			failure = err
+			continue
+		}
+		profile, err := parseReply(reply, template)
+		if err == nil {
+			return profile, nil
+		}
+		failure = err
+	}
+	return nil, failure
+}
+
+func parseReply(reply string, template persona.Template) (*persona.Profile, error) {
+	if len(reply) > maxReplyBytes {
+		return nil, errors.New("the answer is too large")
+	}
+	document, err := jsonschema.UnmarshalJSON(strings.NewReader(reply))
+	if err != nil {
+		return nil, errors.New("the answer is not a JSON document")
+	}
+	if err := checkSchema(document); err != nil {
+		return nil, err
+	}
+	profile := &persona.Profile{}
+	if err := json.Unmarshal([]byte(reply), profile); err != nil {
+		return nil, errors.New("the answer is not a JSON document")
+	}
+	profile.Template = template.Name
+	if err := checkProfile(profile); err != nil {
+		return nil, err
+	}
+	return profile, nil
+}
+
+// checkSchema does not pass on the error of the schema, which has the values.
+func checkSchema(document any) error {
+	schema, err := profileSchema()
+	if err != nil {
+		return err
+	}
+	if schema.Validate(document) != nil {
+		return errors.New("the names do not match the schema")
+	}
+	return nil
+}
+
+// checkProfile refuses names that could not be used or that give a decoy away.
+// It applies to every source, also to a file that somebody edited.
+func checkProfile(profile *persona.Profile) error {
+	document := map[string]any{
+		"company":         profile.Company,
+		"domainLabel":     profile.DomainLabel,
+		"hostnamePattern": profile.HostnamePattern,
+		"hosts":           anySlice(profile.HostRoles, func(s string) any { return s }),
+		"departments":     anySlice(profile.Departments, func(s string) any { return s }),
+		"employees": anySlice(profile.Employees, func(e persona.ProfileEmployee) any {
+			return map[string]any{"name": e.Name, "username": e.Username, "department": e.Department}
+		}),
+	}
+	if err := checkSchema(document); err != nil {
+		return err
+	}
+	if strings.Count(profile.HostnamePattern, "{role}") != 1 {
+		return errors.New("hostnamePattern must contain {role} once")
+	}
+
+	departments := make(map[string]bool)
+	for _, department := range profile.Departments {
+		departments[department] = true
+	}
+	names, usernames := make(map[string]bool), make(map[string]bool)
+	texts := append([]string{profile.Company, profile.DomainLabel, profile.HostnamePattern}, profile.HostRoles...)
+	texts = append(texts, profile.Departments...)
+	for _, employee := range profile.Employees {
+		name := strings.ToLower(employee.Name)
+		switch {
+		case names[name]:
+			return errors.New("two employees have the same name")
+		case usernames[employee.Username]:
+			return errors.New("two employees have the same username")
+		case !departments[employee.Department]:
+			return errors.New("an employee has an unknown department")
+		}
+		names[name], usernames[employee.Username] = true, true
+		texts = append(texts, employee.Name, employee.Username)
+	}
+	for _, text := range texts {
+		if persona.Suspicious(text) {
+			return errors.New("a name contains a word that gives a decoy away")
+		}
+	}
+	// The persona has its own rules, such as the length of a host name.
+	if _, err := persona.LoadFor(profile.Template, "", nil, profile); err != nil {
+		return errors.New("the names do not give a valid persona")
+	}
+	return nil
+}
+
+func anySlice[T any](items []T, convert func(T) any) []any {
+	result := make([]any, len(items))
+	for i, item := range items {
+		result[i] = convert(item)
+	}
+	return result
+}

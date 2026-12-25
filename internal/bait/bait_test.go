@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"math/rand/v2"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -170,6 +171,21 @@ func TestSeed(t *testing.T) {
 	assert.Same(t, render(t, e, "env"), render(t, e, "env"), "rendered once")
 }
 
+// Without a persona, the names are those of the installation, or come from the
+// seed. No fixed name is left.
+func TestFallbackPersona(t *testing.T) {
+	one, two := newEngine(t, Options{Seed: "one"}).persona, newEngine(t, Options{Seed: "two"}).persona
+	assert.NotEqual(t, one.Company, two.Company)
+	assert.NotEqual(t, one.Domain, two.Domain)
+	assert.False(t, one.Placeholder)
+	assert.Equal(t, one, newEngine(t, Options{Seed: "one"}).persona)
+
+	template, err := persona.TemplateFor(persona.DefaultTemplate)
+	require.NoError(t, err)
+	profile := persona.Invent(rand.New(rand.NewPCG(1, 2)).IntN, template)
+	assert.Equal(t, profile.Company, newEngine(t, Options{Seed: "one", Profile: profile}).persona.Company)
+}
+
 func TestMarkers(t *testing.T) {
 	e := newEngine(t, Options{Seed: "test"})
 	for i := range 200 {
@@ -275,6 +291,7 @@ func TestLimits(t *testing.T) {
 }
 
 func TestFunctions(t *testing.T) {
+	p := newEngine(t, Options{Seed: "test"}).persona
 	for source, want := range map[string]string{
 		`{{csv "a,b"}} {{csv "plain"}} {{csv "say \"hi\""}}`:              `"a,b" plain "say ""hi"""`,
 		`{{sqlString "O'Neil \\"}}`:                                       `'O''Neil \\'`,
@@ -283,9 +300,10 @@ func TestFunctions(t *testing.T) {
 		`{{range $i := seq 3}}{{add $i 1}}{{end}}`:                        `123`,
 		`{{base64 "a"}}{{println "b"}}`:                                   "YQ==b\n",
 		`{{range words "a b"}}[{{.}}]{{end}}`:                             `[a][b]`,
-		`{{slug}} {{host "db"}} {{host "unlisted"}} {{len departments}}`:  `example db-prod-01 unlisted-prod-01 4`,
-		`{{admin.Email}} {{len (people 30)}} {{len (contacts 100)}}`:      `robin@example.com 30 100`,
-		`{{len (hex "a" 7)}} {{.Persona.Company}} {{.Persona.Hosts.web}}`: `7 Example Company web-prod-01`,
+		`{{slug}}.example {{host "db"}} {{len departments}}`:              p.Domain + " " + p.Hosts["db"] + " 4",
+		`{{host "unlisted"}}`:                                             strings.ReplaceAll(p.HostnamePattern, "{role}", "unlisted"),
+		`{{admin.Email}} {{len (people 30)}} {{len (contacts 100)}}`:      p.Employees[0].Email + " 30 100",
+		`{{len (hex "a" 7)}} {{.Persona.Company}} {{.Persona.Hosts.web}}`: "7 " + p.Company + " " + p.Hosts["web"],
 	} {
 		content, err := renderSource(t, source)
 		require.NoError(t, err, source)
@@ -344,9 +362,9 @@ func TestTemplatesDirectory(t *testing.T) {
 		"README.md":          "{{ignored",
 	})})
 	file := render(t, e, "vpn-users.csv")
-	assert.Equal(t, "name\nRobin Example\nSam Placeholder\n", file.Content)
+	assert.Equal(t, "name\n"+e.persona.Employees[0].Name+"\n"+e.persona.Employees[1].Name+"\n", file.Content)
 	assert.Equal(t, "text/csv; charset=utf-8", file.ContentType)
-	assert.Equal(t, "Example Company", render(t, e, "notes").Content)
+	assert.Equal(t, e.persona.Company, render(t, e, "notes").Content)
 	templates := e.Templates()
 	assert.Equal(t, []string{"notes", "vpn-users.csv"}, []string{templates[len(builtin)].Name, templates[len(builtin)+1].Name})
 	assert.Equal(t, CategoryOperator, templates[len(builtin)].Category)

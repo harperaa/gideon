@@ -1,17 +1,10 @@
-# Synthetic organization. All names are invented and the domain is reserved.
-company: "Brackenfold Industries"
-domain: "brackenfold.example"
+# Industry template. It has no names on purpose: every installation makes its own.
+industry: "maker of machine parts"
 description: "A maker of machine parts with two plants. Its servers collect production data, drive label printing and exchange files with suppliers, and many of them run software that is years old."
 os: "CentOS Linux 7 (Core)"
-hostnamePattern: "plant1-{role}"
 hostRole: "mes"
 hosts: ["erp", "scada", "historian", "files", "db", "backup"]
-departments: ["Production", "Quality", "Maintenance", "Procurement", "IT"]
-employees:
-  - { name: "Terry Example", username: "texample", department: "IT" }
-  - { name: "Jo Placeholder", username: "jplaceholder", department: "Maintenance" }
-  - { name: "Frankie Sample", username: "fsample", department: "Production" }
-  - { name: "Ellis Testcase", username: "etestcase", department: "Quality" }
+departments: ["IT", "Maintenance", "Production", "Quality", "Procurement"]
 versions:
   ssh: "OpenSSH_7.4"
   http: "Apache/2.4.6 (CentOS)"
@@ -21,3 +14,6 @@ versions:
   postgresql: "9.2.24"
   redis: "3.2.12"
   mssql: "14.0.3465.1"
+versionSets:
+  - versions: { mysql: "5.7.42", mssql: "14.0.3456.2" }
+  - versions: { mysql: "5.7.40", mssql: "14.0.3460.9" }

@@ -25,11 +25,11 @@ func build(t *testing.T, body string) (*Environment, error) {
 	if err != nil {
 		return nil, err
 	}
-	identity, err := spec.LoadPersona()
+	selected, err := spec.LoadPersona(testInstall(t))
 	if err != nil {
 		return nil, err
 	}
-	return Render(spec, identity)
+	return Render(spec, selected)
 }
 
 func mustBuild(t *testing.T, body string) *Environment {
@@ -351,7 +351,7 @@ SHARED_REPORT_PATH={{canary "shared-report"}}
 	require.NoError(t, err)
 	rendered, err := engine.Render("canaries-1")
 	require.NoError(t, err)
-	assert.Contains(t, rendered.Content, "Pennarrow Payments")
+	assert.Contains(t, rendered.Content, loadPersona(t, "fintech").Company)
 	for _, svc := range env.Services {
 		assert.NotContains(t, string(svc.Data), "canary \"", "references are only in bait templates")
 	}
@@ -461,9 +461,11 @@ func TestExamples_BuildForEveryPersona(t *testing.T) {
 			spec, err := ParseSpec(data)
 			require.NoError(t, err)
 			assert.Equal(t, name, spec.Persona.Name)
-			identity, err := spec.LoadPersona()
+			_, err = spec.LoadPersona(nil)
+			require.ErrorContains(t, err, "run `gideon init` first")
+			selected, err := spec.LoadPersona(testInstall(t))
 			require.NoError(t, err)
-			env, err := Render(spec, identity)
+			env, err := Render(spec, selected)
 			require.NoError(t, err)
 			assert.NotEmpty(t, env.Templates)
 		})
@@ -478,9 +480,9 @@ func TestRender_IsDeterministic(t *testing.T) {
 	render := func() []File {
 		spec, err := ParseSpec(data)
 		require.NoError(t, err)
-		identity, err := spec.LoadPersona()
+		selected, err := spec.LoadPersona(testInstall(t))
 		require.NoError(t, err)
-		env, err := Render(spec, identity)
+		env, err := Render(spec, selected)
 		require.NoError(t, err)
 		files, err := env.Files("out")
 		require.NoError(t, err)

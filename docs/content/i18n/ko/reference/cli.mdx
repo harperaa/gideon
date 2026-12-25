@@ -14,6 +14,9 @@ description: Gideon을 실행, 검증, 점검, 확장하기 위한 명령과 플
 | 명령 | 인수와 플래그 | 동작 |
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (기본값 `100`, `-1`은 비활성화) | 설정된 모든 서비스를 검증, 빌드, 시작하고 SIGINT/SIGTERM을 받으면 정상적으로 종료합니다 |
+| `gideon init` | 로컬 플래그 없음 | 이 [설치](../../recipes/install-identity)의 시드, 이름, SSH 호스트 키를 만듭니다. 기존 파일은 바꾸지 않습니다 |
+| `gideon identity show` | 로컬 플래그 없음 | 이 설치의 이름을 출력합니다. 시드나 키는 출력하지 않습니다 |
+| `gideon identity reseed` | `--confirm` | 이 설치의 시드, 이름, 키를 영구적으로 교체합니다. Gideon이 실행 중이면 거부합니다 |
 | `gideon validate` | 로컬 플래그 없음 | 리스너를 열지 않고 스키마와 절차적 규칙을 파싱합니다. 경고는 종료 상태를 바꾸지 않습니다 |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | [디코이 프로필](../../recipes/decoy-profiles)을 나열하거나 하나를 디렉터리에 씁니다. `--force`를 지정하지 않으면 기존 파일은 유지됩니다. `--persona`는 [회사 페르소나](../../recipes/company-persona)를 파일에 적용합니다 |
 | `gideon infra build` | `--spec`, `--out`, `--force`, `--dry-run` | 스펙을 검증하고 [합성 환경](../../recipes/infra-builder)을 디렉터리에 씁니다. 모든 파일을 쓰거나 아무것도 쓰지 않습니다. `--force`를 지정하지 않으면 기존 파일은 유지됩니다. `--dry-run`은 결과만 보여 줍니다 |

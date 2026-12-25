@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -60,7 +61,12 @@ func TestScaffold_Persona(t *testing.T) {
 	assert.Contains(t, out, "core:\n  persona:\n    name: \"fintech\"\n")
 	data, err := os.ReadFile(filepath.Join(dir, "ssh-22.yaml"))
 	require.NoError(t, err)
-	assert.Contains(t, string(data), "pnr-edge-p01")
+	install, err := readInstall()
+	require.NoError(t, err)
+	defer install.Close()
+	fintech, err := parser.LoadPersona("fintech", "", nil, install)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), fintech.Hostname)
 
 	own := t.TempDir()
 	source, err := os.ReadFile("../internal/persona/builtin/startup.yaml")

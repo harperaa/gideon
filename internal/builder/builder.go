@@ -219,6 +219,9 @@ func (b *Builder) Close() error {
 }
 
 func (b *Builder) Run() error {
+	if p := b.gideonCoreConfigurations.Core.Persona.Resolved; p != nil && p.Placeholder {
+		return fmt.Errorf("persona %q has placeholders instead of names, because there is no install identity", p.Name)
+	}
 	deployConf := b.gideonCoreConfigurations.Core.MCPDeploy
 	if deployConf.Enabled && deployConf.AuthToken == "" {
 		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
@@ -252,6 +255,7 @@ func (b *Builder) Run() error {
 
 	// Init Protocol strategies via ServiceGroup
 	b.serviceGroup = protocols.NewServiceGroup(b.traceStrategy)
+	b.useInstall()
 
 	// The gideon:deploy MCP tool is an operator feature: wire it only
 	// when explicitly enabled, and always behind the auth token.

@@ -18,6 +18,8 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `GIDEON_PROMETHEUS_PORT` | cadena | Dirección de escucha de las métricas, como `:2112` |
 | `GIDEON_PERSONA_NAME` | cadena | Selecciona una [persona de empresa](../../recipes/company-persona); sobrescribe `core.persona.name` |
 | `GIDEON_PERSONA_DIRECTORY` | cadena | Sobrescribe `core.persona.directory` |
+| `GIDEON_IDENTITY_DIRECTORY` | cadena | Directorio de la [identidad de instalación](../../recipes/install-identity) (valor predeterminado `./state/identity`); sobrescribe `core.identity.directory` |
+| `GIDEON_INSTALL_SEED` | cadena secreta | Sustituye la semilla de instalación guardada: 32 bytes aleatorios en hexadecimal o base64; debe ser distinta de `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | cadena | Semilla de las [plantillas de cebo](../../recipes/bait-templates); sobrescribe `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | cadena | Sobrescribe `core.bait.templatesDirectory` |
 | `GIDEON_ARTIFACTS_ENABLED` | booleano | Habilita la [captura de artefactos](../../operations/artifact-capture); sobrescribe `core.artifacts.enabled` |

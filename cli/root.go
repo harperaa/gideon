@@ -46,6 +46,8 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&rootLogLevel, "log-level", "l", "info", "Set log level (debug, info, warn, error, fatal, panic)")
 
 	rootCmd.AddCommand(runCmd)
+	rootCmd.AddCommand(newInitCmd())
+	rootCmd.AddCommand(newIdentityCmd())
 	rootCmd.AddCommand(validateCmd)
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(pluginCmd)

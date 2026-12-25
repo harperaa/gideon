@@ -584,8 +584,9 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 			Canaries    parser.Canaries    `yaml:"canaries"`
 
-			Persona parser.PersonaConfig `yaml:"persona"`
-			Bait    parser.BaitConfig    `yaml:"bait"`
+			Identity parser.IdentityConfig `yaml:"identity"`
+			Persona  parser.PersonaConfig  `yaml:"persona"`
+			Bait     parser.BaitConfig     `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -807,8 +808,9 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 			Canaries    parser.Canaries    `yaml:"canaries"`
 
-			Persona parser.PersonaConfig `yaml:"persona"`
-			Bait    parser.BaitConfig    `yaml:"bait"`
+			Identity parser.IdentityConfig `yaml:"identity"`
+			Persona  parser.PersonaConfig  `yaml:"persona"`
+			Bait     parser.BaitConfig     `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -1208,8 +1210,9 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 			Canaries    parser.Canaries    `yaml:"canaries"`
 
-			Persona parser.PersonaConfig `yaml:"persona"`
-			Bait    parser.BaitConfig    `yaml:"bait"`
+			Identity parser.IdentityConfig `yaml:"identity"`
+			Persona  parser.PersonaConfig  `yaml:"persona"`
+			Bait     parser.BaitConfig     `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
 		},

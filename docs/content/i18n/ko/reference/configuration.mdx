@@ -81,10 +81,11 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `detonation.api.listenAddress` | string | `127.0.0.1:2115` | API 수신 주소. 서비스나 다른 운영자 리스너와 겹치면 안 됩니다 |
 | `detonation.api.bearerToken` | string | `${GIDEON_DETONATION_TOKEN}` | 모든 요청이 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
 | `detonation.api.requestsPerMinute` | integer | `30` | 분당 받는 API 요청 수 |
+| `identity.directory` | string | `./state/identity` | [설치](../../recipes/install-identity)의 시드, 이름, 키를 저장하는 비공개 디렉터리 |
 | `persona.name` | string | 비어 있음 | 모든 디코이가 속한 것처럼 보이는 조직. 기본 제공 또는 직접 만든 [회사 페르소나](../../recipes/company-persona)를 지정합니다. 비어 있으면 사용하지 않습니다 |
 | `persona.directory` | string | 비어 있음 | 직접 만든 페르소나 파일 `<name>.yaml`이 있는 디렉터리 |
 | `persona.overrides` | object | 비어 있음 | 페르소나의 개별 값을 바꿉니다. 형식은 페르소나 파일과 같습니다 |
-| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | [미끼 템플릿](../../recipes/bait-templates)의 내용을 결정합니다. 비어 있으면 시작할 때마다 내용이 달라집니다. 여기서는 다른 변수가 확장되지 않습니다 |
+| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | [미끼 템플릿](../../recipes/bait-templates)의 내용을 결정합니다. 비어 있으면 설치 시드에서 파생한 값을 사용합니다. 여기서는 다른 변수가 확장되지 않습니다 |
 | `bait.templatesDirectory` | string | 비어 있음 | 직접 만든 미끼 템플릿 `<name>.tmpl`이 있는 디렉터리 |
 | `canaries.enabled` | boolean | `false` | 클라이언트가 디코이로 보낸 [카나리아](../../operations/canaries)를 감지합니다. 환경 변수 `GIDEON_CANARY_KEY`가 필요합니다 |
 | `canaries.registry` | string | `./canaries/registry.json` | 카나리아를 값 없이 기록하는 파일. 디렉터리는 비공개여야 하며 격리 디렉터리와 보고서 디렉터리 밖에 있어야 합니다 |

@@ -18,6 +18,8 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 | `GIDEON_PROMETHEUS_PORT` | stringa | Indirizzo di ascolto delle metriche, ad esempio `:2112` |
 | `GIDEON_PERSONA_NAME` | stringa | Seleziona una [persona aziendale](../../recipes/company-persona); sovrascrive `core.persona.name` |
 | `GIDEON_PERSONA_DIRECTORY` | stringa | Sovrascrive `core.persona.directory` |
+| `GIDEON_IDENTITY_DIRECTORY` | stringa | Directory dell'[identità di installazione](../../recipes/install-identity) (predefinita `./state/identity`); sovrascrive `core.identity.directory` |
+| `GIDEON_INSTALL_SEED` | stringa segreta | Sostituisce il seme di installazione salvato: 32 byte casuali in esadecimale o base64; deve essere diverso da `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | stringa | Seme dei [template esca](../../recipes/bait-templates); sovrascrive `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | stringa | Sovrascrive `core.bait.templatesDirectory` |
 | `GIDEON_ARTIFACTS_ENABLED` | booleano | Abilita la [cattura degli artefatti](../../operations/artifact-capture); sovrascrive `core.artifacts.enabled` |

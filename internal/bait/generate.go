@@ -226,23 +226,9 @@ func (e *Engine) departments() []string {
 	return []string{"Operations", "Finance", "Sales", "Engineering"}
 }
 
-var (
-	firstNames = []string{"Avery", "Blake", "Casey", "Devon", "Ellis", "Frankie", "Indigo", "Jules", "Kai", "Logan", "Marlow", "Noel", "Oakley", "Parker", "Quinn", "Reese", "Sage", "Tatum", "Umber", "Wren"}
-	// lastNames show that nobody real is meant.
-	lastNames = []string{"Demo", "Example", "Fictional", "Placeholder", "Sample", "Specimen", "Testcase"}
-)
-
-// syntheticNames calls use with invented names in a random order until it
-// returns false.
-func (e *Engine) syntheticNames(kind string, use func(first, last string) bool) {
-	for _, i := range e.rand("names", kind).Perm(len(firstNames) * len(lastNames)) {
-		if !use(firstNames[i/len(lastNames)], lastNames[i%len(lastNames)]) {
-			return
-		}
-	}
-}
-
-// people returns n employees: those of the persona, then invented ones.
+// people returns n employees: those of the persona, then invented ones. The
+// invented names come from the seed: a list of them in the repository would tell
+// every visitor which names are not real.
 func (e *Engine) people(n int) []persona.Employee {
 	people := make([]persona.Employee, 0, n)
 	taken := make(map[string]bool)
@@ -253,21 +239,21 @@ func (e *Engine) people(n int) []persona.Employee {
 		}
 	}
 	departments := e.departments()
-	e.syntheticNames("people", func(first, last string) bool {
-		if len(people) == n {
-			return false
+	random := e.rand("names", "people")
+	for len(people) < n {
+		name := persona.InventPerson(random.IntN)
+		username := persona.UsernameLike(name, e.persona.Employees)
+		if taken[username] {
+			continue
 		}
-		username := strings.ToLower(first + "." + last)
-		if !taken[username] {
-			people = append(people, persona.Employee{
-				Name:       first + " " + last,
-				Username:   username,
-				Department: choose(e.rand("department", username), departments),
-				Email:      username + "@" + e.persona.Domain,
-			})
-		}
-		return true
-	})
+		taken[username] = true
+		people = append(people, persona.Employee{
+			Name:       name,
+			Username:   username,
+			Department: choose(e.rand("department", username), departments),
+			Email:      username + "@" + e.persona.Domain,
+		})
+	}
 	return people
 }
 
@@ -283,18 +269,20 @@ type Contact struct {
 
 func (e *Engine) contacts(n int) []Contact {
 	contacts := make([]Contact, 0, n)
-	e.syntheticNames("contacts", func(first, last string) bool {
-		if len(contacts) == n {
-			return false
-		}
-		id := strings.ToLower(first + "." + last)
+	names, cities := e.rand("names", "contacts"), e.rand("names", "cities")
+	places := make([]string, 6)
+	for i := range places {
+		places[i] = persona.InventWord(cities.IntN)
+	}
+	for len(contacts) < n {
+		name := persona.InventPerson(names.IntN)
+		id := persona.UsernameLike(name, nil)
 		contacts = append(contacts, Contact{
-			Name:  first + " " + last,
+			Name:  name,
 			Email: id + "@" + choose(e.rand("contact-domain", id), []string{"example.com", "example.net", "example.org"}),
 			Phone: e.phone("contact/" + id),
-			City:  choose(e.rand("contact-city", id), []string{"Eastbrook", "Fairhollow", "Millhaven", "Northmere", "Stonebridge", "Westerfield"}),
+			City:  choose(e.rand("contact-city", id), places),
 		})
-		return true
-	})
+	}
 	return contacts
 }

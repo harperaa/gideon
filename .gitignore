@@ -21,6 +21,12 @@ package-lock.json
 .tmp/
 /state/
 
+# Seed, names and keys of an installation: publishing them gives its decoys away
+install.seed
+identity.json
+install.lock
+*.identity.pem
+
 # Captured artifacts: never commit them
 /quarantine/
 /reports/

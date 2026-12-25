@@ -18,6 +18,8 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_PROMETHEUS_PORT` | 文字列 | メトリクスの待ち受けアドレス。例: `:2112` |
 | `GIDEON_PERSONA_NAME` | 文字列 | [企業ペルソナ](../../recipes/company-persona)を選択する。`core.persona.name` を上書きする |
 | `GIDEON_PERSONA_DIRECTORY` | 文字列 | `core.persona.directory` を上書きする |
+| `GIDEON_IDENTITY_DIRECTORY` | 文字列 | [インストール ID](../../recipes/install-identity) のディレクトリ (デフォルトは `./state/identity`)。`core.identity.directory` を上書きする |
+| `GIDEON_INSTALL_SEED` | シークレット文字列 | 保存済みのインストールシードの代わりに使う、16 進数または base64 の 32 バイトの乱数。`GIDEON_CANARY_KEY` とは異なる値にする |
 | `GIDEON_BAIT_SEED` | 文字列 | [ベイトテンプレート](../../recipes/bait-templates)のシード。`core.bait.seed` を上書きする |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | 文字列 | `core.bait.templatesDirectory` を上書きする |
 | `GIDEON_ARTIFACTS_ENABLED` | 真偽値 | [アーティファクトの取得](../../operations/artifact-capture)を有効にする。`core.artifacts.enabled` を上書きする |

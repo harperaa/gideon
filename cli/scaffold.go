@@ -6,6 +6,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/scaffold"
 	"github.com/spf13/cobra"
@@ -25,7 +26,9 @@ func newScaffoldCmd() *cobra.Command {
 		Use:   "scaffold",
 		Short: "Write a ready-made set of decoy service configurations",
 		Long: "Write a named profile of decoy service configurations into a directory.\n" +
-			"The files come from the binary: nothing is downloaded, started or executed.",
+			"The files come from the binary: nothing is downloaded, started or executed.\n\n" +
+			"With --persona, they get the names of this installation: run `gideon init` first, and do not\n" +
+			"publish them.",
 		Example: "  gideon scaffold --list\n" +
 			"  gideon scaffold --profile web-stack --out ./my-decoys\n" +
 			"  gideon scaffold --profile enterprise --persona healthcare --out ./my-decoys\n" +
@@ -46,11 +49,16 @@ func newScaffoldCmd() *cobra.Command {
 				}
 				return writeProfile(cmd.OutOrStdout(), profile, nil, out, force)
 			}
-			identity, err := persona.Load(personaName, personaDir, nil)
+			install, err := readInstall()
 			if err != nil {
 				return err
 			}
-			if err := writeProfile(cmd.OutOrStdout(), profile, identity, out, force); err != nil {
+			defer install.Close()
+			selected, err := parser.LoadPersona(personaName, personaDir, nil, install)
+			if err != nil {
+				return err
+			}
+			if err := writeProfile(cmd.OutOrStdout(), profile, selected, out, force); err != nil {
 				return err
 			}
 			printPersonaSnippet(cmd.OutOrStdout(), personaName, personaDir)

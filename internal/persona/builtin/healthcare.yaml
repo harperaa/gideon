@@ -1,17 +1,10 @@
-# Synthetic organization. All names are invented and the domain is reserved.
-company: "Elmsworth Regional Health"
-domain: "elmsworth-health.example"
+# Industry template. It has no names on purpose: every installation makes its own.
+industry: "regional group of clinics"
 description: "A regional group of clinics with a small IT department. Its servers run appointment booking, lab result transfers and a patient portal, and upgrades wait for long maintenance windows."
 os: "Ubuntu 20.04.6 LTS"
-hostnamePattern: "erh-{role}-01"
 hostRole: "portal"
 hosts: ["records", "lab", "imaging", "db", "files", "backup"]
-departments: ["Radiology", "Laboratory", "Patient Services", "Billing", "IT Services"]
-employees:
-  - { name: "Morgan Example", username: "m.example", department: "IT Services" }
-  - { name: "Lee Placeholder", username: "l.placeholder", department: "Laboratory" }
-  - { name: "Taylor Sample", username: "t.sample", department: "Radiology" }
-  - { name: "Jamie Testcase", username: "j.testcase", department: "Billing" }
+departments: ["IT Services", "Laboratory", "Radiology", "Billing", "Patient Services"]
 versions:
   ssh: "OpenSSH_8.2p1 Ubuntu-4ubuntu0.11"
   http: "Apache/2.4.41 (Ubuntu)"
@@ -21,3 +14,6 @@ versions:
   postgresql: "12.20 (Ubuntu 12.20-0ubuntu0.20.04.1)"
   redis: "5.0.7"
   mssql: "15.0.4385.2"
+versionSets:
+  - versions: { ssh: "OpenSSH_8.2p1 Ubuntu-4ubuntu0.12", mysql: "8.0.41-0ubuntu0.20.04.1", postgresql: "12.22 (Ubuntu 12.22-0ubuntu0.20.04.1)", mssql: "15.0.4415.2" }
+  - versions: { ssh: "OpenSSH_8.2p1 Ubuntu-4ubuntu0.13", mysql: "8.0.42-0ubuntu0.20.04.1", postgresql: "12.22 (Ubuntu 12.22-0ubuntu0.20.04.4)", mssql: "15.0.4430.1" }

@@ -14,6 +14,9 @@ As flags globais são herdadas por todos os subcomandos e podem aparecer antes o
 | Comando | Argumentos e flags | Comportamento |
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (padrão `100`; `-1` desabilita) | Valida, constrói e inicia todos os serviços configurados; encerra de forma graciosa ao receber SIGINT/SIGTERM |
+| `gideon init` | sem flags locais | Cria a semente, os nomes e a chave de host SSH desta [instalação](../../recipes/install-identity); arquivos existentes nunca são substituídos |
+| `gideon identity show` | sem flags locais | Exibe os nomes desta instalação, mas nunca a semente ou uma chave |
+| `gideon identity reseed` | `--confirm` | Substitui definitivamente a semente, os nomes e as chaves desta instalação; recusa enquanto o Gideon estiver em execução |
 | `gideon validate` | sem flags locais | Processa os schemas e as regras procedurais sem abrir listeners; os avisos não alteram o status de saída |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | Lista os [perfis de decoys](../../recipes/decoy-profiles) ou grava um deles em um diretório; arquivos existentes são mantidos, a menos que `--force` seja usado. `--persona` aplica uma [persona de empresa](../../recipes/company-persona) aos arquivos |
 | `gideon infra build` | `--spec`, `--out`, `--force`, `--dry-run` | Valida uma especificação e grava seu [ambiente sintético](../../recipes/infra-builder) em um diretório: todos os arquivos ou nenhum; arquivos existentes são mantidos, a menos que `--force` seja usado. `--dry-run` apenas mostra o resultado |

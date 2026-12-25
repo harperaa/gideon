@@ -18,6 +18,8 @@ Os valores não vazios do ambiente do runtime sobrescrevem o YAML core. Os valor
 | `GIDEON_PROMETHEUS_PORT` | string | Endereço de escuta das métricas, como `:2112` |
 | `GIDEON_PERSONA_NAME` | string | Seleciona uma [persona de empresa](../../recipes/company-persona); sobrescreve `core.persona.name` |
 | `GIDEON_PERSONA_DIRECTORY` | string | Sobrescreve `core.persona.directory` |
+| `GIDEON_IDENTITY_DIRECTORY` | string | Diretório da [identidade da instalação](../../recipes/install-identity) (padrão `./state/identity`); sobrescreve `core.identity.directory` |
+| `GIDEON_INSTALL_SEED` | string secreta | Substitui a semente de instalação armazenada: 32 bytes aleatórios em hexadecimal ou base64; deve ser diferente de `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | string | Semente dos [modelos de isca](../../recipes/bait-templates); sobrescreve `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | string | Sobrescreve `core.bait.templatesDirectory` |
 | `GIDEON_ARTIFACTS_ENABLED` | boolean | Habilita a [captura de artefatos](../../operations/artifact-capture); sobrescreve `core.artifacts.enabled` |

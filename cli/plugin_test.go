@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/pluginmgr"
 	"github.com/spf13/cobra"
 )
@@ -414,5 +415,23 @@ func TestShortCommit(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	colorOn = false
-	os.Exit(m.Run())
+	os.Exit(runWithIdentity(m))
+}
+
+// runWithIdentity gives all tests one installation outside the repository.
+func runWithIdentity(m *testing.M) int {
+	dir, err := os.MkdirTemp("", "gideon-identity")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(dir)
+	os.Setenv("GIDEON_IDENTITY_DIRECTORY", dir)
+	install, err := identity.Open(context.Background(), identity.Options{Directory: dir, Create: true, Strict: true})
+	if err != nil {
+		panic(err)
+	}
+	if err := install.Close(); err != nil {
+		panic(err)
+	}
+	return m.Run()
 }

@@ -60,9 +60,9 @@ gideon bait --list
 gideon bait --render database-dump --persona healthcare --seed preview
 ```
 
-The command only prints. It takes its settings from the flags, not from the core configuration.
+The command only prints. It takes its settings from the flags. From the core configuration it only reads where the identity of the installation is. `--persona` needs that identity, so run `gideon init` first.
 
-Names, hosts, and domains come from the [company persona](../../recipes/company-persona). Without one, the files belong to "Example Company" with the domain `example.com`.
+Names, hosts, and domains come from the [company persona](../../recipes/company-persona). Without one, they come from the [identity of your installation](../../recipes/install-identity).
 
 ## Seed
 
@@ -74,7 +74,7 @@ core:
 
 The same seed, persona, and templates always give the same files. A value that appears in several files, such as the database password, is the same in all of them.
 
-Without a seed, Gideon picks a random one at each start and logs a warning, because an attacker who returns would notice that the files changed. Use a random value of your own and keep it private: with the seed, anyone can calculate your bait files.
+You do not have to set one. Without it, Gideon derives the seed from the [install seed](../../recipes/install-identity), so the files are different on every installation and stay the same across restarts. If you set your own, use a random value and keep it private: with the seed, anyone can calculate your bait files.
 
 Dates in the files do not depend on the current time, for the same reason.
 

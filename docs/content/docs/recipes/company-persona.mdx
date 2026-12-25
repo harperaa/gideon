@@ -17,18 +17,20 @@ You can also set `GIDEON_PERSONA_NAME`. Check the result with `gideon validate`.
 
 ## Built-in Personas
 
-All companies and people are invented, and the domains are reserved names that cannot be registered.
+A built-in persona is a template for an industry. It has the kind of systems, departments, and server roles, but no names:
 
-| Name | Company and domain | Host | System | HTTP server |
-| --- | --- | --- | --- | --- |
-| `startup` | Quillbyte Labs, `quillbyte.example` | `app-prod-01` | Ubuntu 24.04 | nginx |
-| `crypto-exchange` | Varnholt Digital Exchange, `varnholt.example` | `vdx-gateway-01` | Debian 12 | nginx |
-| `healthcare` | Elmsworth Regional Health, `elmsworth-health.example` | `erh-portal-01` | Ubuntu 20.04 | Apache |
-| `fintech` | Pennarrow Payments, `pennarrow.example` | `pnr-edge-p01` | Red Hat Enterprise Linux 9 | Apache |
-| `ecommerce` | Thistlecart, `thistlecart.example` | `shop-web-1` | Debian 11 | Apache |
-| `manufacturing` | Brackenfold Industries, `brackenfold.example` | `plant1-mes` | CentOS 7 | Apache |
+| Name | Industry | System | HTTP server |
+| --- | --- | --- | --- |
+| `startup` | Small software company | Ubuntu 24.04 | nginx |
+| `crypto-exchange` | Exchange for digital assets | Debian 12 | nginx |
+| `healthcare` | Regional group of clinics | Ubuntu 20.04 | Apache |
+| `fintech` | Payment processor | Red Hat Enterprise Linux 9 | Apache |
+| `ecommerce` | Online shop | Debian 11 | Apache |
+| `manufacturing` | Maker of machine parts | CentOS 7 | Apache |
 
-A `.example` domain is easy to recognize. For a more convincing decoy, override it with a domain that you own.
+The company, its domain, the host names, and the people come from the [identity of your installation](../../recipes/install-identity). They are different on every installation, so nobody can recognize a decoy by a name from this page or from the source code. The identity also selects one of several sets of software versions that fit the system. `gideon identity show` prints the names.
+
+The domain ends in `.example`, which is reserved and easy to recognize. For a more convincing decoy, override it with a domain that you own.
 
 ## Change Or Write A Persona
 
@@ -66,7 +68,15 @@ versions:
   mysql: "8.0.39-0ubuntu0.22.04.1"
 ```
 
-`hosts`, `departments`, `employees`, and the database versions `mysql`, `postgresql`, `redis`, and `mssql` are optional. Use invented people only.
+`hosts`, `departments`, and the database versions `mysql`, `postgresql`, `redis`, and `mssql` are optional. When `company`, `domain`, `hostnamePattern`, or `employees` is missing, the identity of the installation supplies it. Use invented people only.
+
+`versionSets` is an optional list of alternatives. The identity selects either one of them or the values above, and each entry replaces only what it contains:
+
+```yaml
+versionSets:
+  - os: "Ubuntu 22.04.5 LTS"
+    versions: { telnet: "Ubuntu 22.04.5 LTS" }
+```
 
 ## Variables
 
@@ -89,6 +99,7 @@ plugin:
 | `{{.Persona.OS}}` | Operating system of the decoy |
 | `{{.Persona.Hostname}}`, `{{.Persona.FQDN}}` | Name of the decoy host, without and with the domain |
 | `{{.Persona.Hosts.db}}` | Name of another host; use any role of the persona |
+| `{{.Persona.Network}}` | Internal network of the installation, such as `10.0.0.0/24` |
 | `{{.Persona.Departments}}` | Comma-separated departments |
 | `{{.Persona.Employees}}`, `{{.Persona.Users}}` | Comma-separated full names and user names |
 | `{{.Persona.Admin.Name}}`, `.Username`, `.Email`, `.Department` | The first employee |
@@ -103,8 +114,8 @@ Binary TCP handlers with length fields do not adapt to the length of a value.
 ## Which Value Wins
 
 1. A value in the service file always wins.
-2. Otherwise, `overrides` and then the persona supply it.
-3. Without either, the protocol uses its usual default.
+2. Otherwise, the persona supplies it: first `overrides`, then your own persona file, then the identity of the installation, and then the built-in template.
+3. Without a persona, the protocol uses its usual default.
 
 | Protocol | Filled when empty |
 | --- | --- |
@@ -123,7 +134,10 @@ Binary TCP handlers with length fields do not adapt to the length of a value.
 ## Scaffold For A Persona
 
 ```bash
+gideon init
 gideon scaffold --profile enterprise --persona healthcare --out ./my-decoys
 ```
 
-This writes the [profile](../../recipes/decoy-profiles) with the host name and the software versions of the persona already in the files, and prints the `core.persona` settings to add. Values that belong to the product a decoy imitates, such as the Jenkins or Docker version, stay as they are. So do Apache-only pages when the persona uses another web server. Use `--persona-dir` for your own personas.
+`gideon init` creates the identity that the names come from, if there is none yet. The generated files contain these names, so do not publish them.
+
+The second command writes the [profile](../../recipes/decoy-profiles) with the host name and the software versions of the persona already in the files, and prints the `core.persona` settings to add. Values that belong to the product a decoy imitates, such as the Jenkins or Docker version, stay as they are. So do Apache-only pages when the persona uses another web server. Use `--persona-dir` for your own personas.

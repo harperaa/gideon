@@ -27,10 +27,14 @@ type PersonaConfig struct {
 	Resolved *persona.Persona `yaml:"-"`
 }
 
-// resolve applies the environment and loads the selected persona.
-func (c *PersonaConfig) resolve() error {
+func (c *PersonaConfig) applyEnv() {
 	resolveEnvSetting(&c.Name, "GIDEON_PERSONA_NAME")
 	resolveEnvSetting(&c.Directory, "GIDEON_PERSONA_DIRECTORY")
+}
+
+// resolve loads the selected persona. profile has the names of the
+// installation, and is nil while there are none.
+func (c *PersonaConfig) resolve(profile *persona.Profile) error {
 	c.Resolved = nil
 
 	overrides, err := c.overridesDocument()
@@ -43,7 +47,7 @@ func (c *PersonaConfig) resolve() error {
 		}
 		return nil
 	}
-	resolved, err := persona.Load(c.Name, c.Directory, overrides)
+	resolved, err := persona.LoadFor(c.Name, c.Directory, overrides, profile)
 	if err != nil {
 		return fmt.Errorf("core.persona: %w", err)
 	}

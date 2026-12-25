@@ -23,5 +23,5 @@ func TestLoginGreeting(t *testing.T) {
 		return loginGreeting(svc)
 	}
 	assert.Equal(t, "\r\nUbuntu 24.04.1 LTS\r\nlogin: ", greeting(""))
-	assert.Equal(t, "\r\nCore switch\r\nQuillbyte Labs\r\nlogin: ", greeting("Core switch\n{{.Persona.Company}}\n"))
+	assert.Equal(t, "\r\nCore switch\r\n"+p.Company+"\r\nlogin: ", greeting("Core switch\n{{.Persona.Company}}\n"))
 }

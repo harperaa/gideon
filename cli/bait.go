@@ -9,7 +9,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
-	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +28,8 @@ func newBaitCmd() *cobra.Command {
 		Short: "List the bait templates, or show the file that one gives",
 		Long: "List the templates that FTP files and HTTP commands can use as \"bait\", or print a rendered one.\n" +
 			"The output goes to stdout: no file is written. The settings come from the flags, not from the\n" +
-			"core configuration. Without --seed, GIDEON_BAIT_SEED is used, and otherwise a random seed.",
+			"core configuration, which only says where the identity of this installation is. Without --seed,\n" +
+			"GIDEON_BAIT_SEED is used, then the install seed, and before `gideon init` a random seed.",
 		Example: "  gideon bait --list\n" +
 			"  gideon bait --render env\n" +
 			"  gideon bait --render database-dump --persona healthcare --seed preview",
@@ -37,16 +38,20 @@ func newBaitCmd() *cobra.Command {
 			if list == (render != "") {
 				return errors.New("use either --list or --render <template>")
 			}
+			install, err := readInstall()
+			if err != nil {
+				return err
+			}
+			defer install.Close()
 			options := bait.Options{
-				Seed:               cmp.Or(seed, os.Getenv("GIDEON_BAIT_SEED")),
+				Seed:               cmp.Or(seed, os.Getenv("GIDEON_BAIT_SEED"), install.BaitSeed()),
+				Profile:            install.Profile(),
 				TemplatesDirectory: templatesDir,
 			}
 			if personaName != "" {
-				identity, err := persona.Load(personaName, personaDir, nil)
-				if err != nil {
+				if options.Persona, err = parser.LoadPersona(personaName, personaDir, nil, install); err != nil {
 					return err
 				}
-				options.Persona = identity
 			} else if personaDir != "" {
 				return errors.New("--persona-dir needs --persona")
 			}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/harperaa/gideon/v3/internal/builder"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/spf13/cobra"
 )
@@ -22,8 +24,9 @@ var (
 var runCmd = &cobra.Command{
 	Use:   "run",
 	Short: "Start the honeypot services",
-	Long:  "Start all honeypot services defined in the configuration directory.",
-	RunE:  runGideon,
+	Long: "Start all honeypot services defined in the configuration directory.\n\n" +
+		"The first start creates the identity of this installation, like `gideon init`.",
+	RunE: runGideon,
 }
 
 func init() {
@@ -36,11 +39,16 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 	}
 
 	p := parser.Init(rootConfCore, rootConfServices)
+	p.UseInstall(func(core *parser.GideonCoreConfigurations) (*identity.Install, error) {
+		return identity.Open(context.Background(), createOptions(core))
+	})
 
 	coreConfigurations, err := p.ReadConfigurationsCore()
 	if err != nil {
 		return fmt.Errorf("reading core config: %w", err)
 	}
+	// Until then, nobody can replace the identity.
+	defer coreConfigurations.Core.Identity.Install.Close()
 
 	p.UsePersona(coreConfigurations.Core.Persona.Resolved)
 	p.UseBait(coreConfigurations.Core.Bait.Engine)

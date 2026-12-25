@@ -23,7 +23,7 @@ func TestParseServices(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, services, 2)
 	assert.Equal(t, "a.yaml", services[0].Filename)
-	assert.Equal(t, "for Example Company", services[1].Commands[0].BaitFile.Content)
+	assert.Regexp(t, `^for [A-Z][a-z]+ [A-Z][a-z]+$`, services[1].Commands[0].BaitFile.Content)
 
 	var failed []string
 	for _, issue := range issues {

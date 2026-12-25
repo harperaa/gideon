@@ -18,6 +18,8 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_PROMETHEUS_PORT` | 字符串 | 指标监听地址，例如 `:2112` |
 | `GIDEON_PERSONA_NAME` | 字符串 | 选择[公司角色](../../recipes/company-persona)；覆盖 `core.persona.name` |
 | `GIDEON_PERSONA_DIRECTORY` | 字符串 | 覆盖 `core.persona.directory` |
+| `GIDEON_IDENTITY_DIRECTORY` | 字符串 | [安装身份](../../recipes/install-identity)的目录（默认 `./state/identity`）；覆盖 `core.identity.directory` |
+| `GIDEON_INSTALL_SEED` | 密钥字符串 | 替代已保存的安装种子：32 个随机字节，十六进制或 base64 格式；必须与 `GIDEON_CANARY_KEY` 不同 |
 | `GIDEON_BAIT_SEED` | 字符串 | [诱饵文件模板](../../recipes/bait-templates)的种子；覆盖 `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | 字符串 | 覆盖 `core.bait.templatesDirectory` |
 | `GIDEON_ARTIFACTS_ENABLED` | 布尔值 | 启用[工件捕获](../../operations/artifact-capture)；覆盖 `core.artifacts.enabled` |

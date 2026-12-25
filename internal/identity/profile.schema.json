@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harperaa.github.io/gideon/internal/identity-profile.schema.json",
+  "title": "Names of one installation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["company", "domainLabel", "hostnamePattern", "hosts", "departments", "employees"],
+  "properties": {
+    "company": { "type": "string", "maxLength": 60, "pattern": "^[A-Z0-9][A-Za-z0-9 &'.,-]{1,58}[A-Za-z0-9.]$" },
+    "domainLabel": { "type": "string", "maxLength": 40, "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$", "minLength": 3 },
+    "hostnamePattern": { "type": "string", "maxLength": 30, "pattern": "^([a-z][a-z0-9-]*)?\\{role\\}[a-z0-9-]*$" },
+    "hosts": {
+      "type": "array",
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,15}$" }
+    },
+    "departments": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 40, "pattern": "^[A-Z][A-Za-z0-9 &-]{0,38}[A-Za-z0-9]$" }
+    },
+    "employees": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "username", "department"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 50, "pattern": "^[A-Z][A-Za-z'-]*( [A-Z][A-Za-z'-]*){1,3}$" },
+          "username": { "type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9._-]*$" },
+          "department": { "type": "string", "maxLength": 40 }
+        }
+      }
+    }
+  }
+}

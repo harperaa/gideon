@@ -8,6 +8,7 @@ description: Compose decoys, a persona, bait files, and canary references into o
 The command only writes files into the directory you name. It opens no network connection and starts nothing.
 
 ```bash
+gideon init
 gideon infra example --persona healthcare > env.yaml
 gideon infra build --spec env.yaml --out ./my-environment --dry-run
 gideon infra build --spec env.yaml --out ./my-environment
@@ -152,9 +153,11 @@ Ports below 1024 need extra privileges. Give those modules another port, or map 
 
 The host name and software versions of the persona are written into the service files, as `gideon scaffold --persona` does. The generated core configuration selects the same persona, which fills in what the files leave open.
 
+The names come from the [identity of your installation](../install-identity). `gideon init` creates it, and the build stops when a persona needs it and it is missing. Do not publish the generated files, and build them again after `gideon identity reseed`.
+
 ### Bait
 
-`template` is the name of a built-in [bait template](../bait-templates); `gideon bait --list` shows them. Without a `path`, the file gets the usual name of the template, such as `/.env`. The content is not in the generated files. Gideon renders it at the start, so set `GIDEON_BAIT_SEED` to keep it the same across restarts.
+`template` is the name of a built-in [bait template](../bait-templates); `gideon bait --list` shows them. Without a `path`, the file gets the usual name of the template, such as `/.env`. The content is not in the generated files. Gideon renders it at the start. It stays the same across restarts, because its seed comes from the identity of the installation unless you set `GIDEON_BAIT_SEED`.
 
 - **HTTP:** the file is served for `GET` and `HEAD`, with the severity `high`. It wins over a rule of the module for the same path.
 - **FTP:** the file is added to the tree of the module. A path that the tree already has is an error.
@@ -181,7 +184,7 @@ Canaries themselves are created separately. The builder does not create them or 
 - **All files or none.** The files are written to a temporary directory inside the output directory and then moved. If a step fails, the previous files are put back.
 - **Nothing is overwritten by accident.** If one of the files exists, the build stops, unless you pass `--force`. Files that are not part of the spec stay, and the command names those that Gideon would load as well.
 - **Nothing leaves the output directory.** Names and paths are checked, and symbolic links are replaced instead of followed.
-- **The same spec gives the same files.** Only `templatesDirectory` in `gideon.yaml` depends on `--out`. If you move the directory, change it or set `GIDEON_BAIT_TEMPLATES_DIRECTORY`.
+- **The same spec gives the same files** on one installation. Another one has other names. Only `templatesDirectory` in `gideon.yaml` depends on `--out`. If you move the directory, change it or set `GIDEON_BAIT_TEMPLATES_DIRECTORY`.
 - **Safe defaults stay.** The core configuration sets only the persona and bait. Metrics, operator endpoints, and everything that connects to other systems remain off.
 
 Read [Production Safety](../../operations/production-safety) before you expose an environment.

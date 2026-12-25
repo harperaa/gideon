@@ -112,6 +112,7 @@ func (p *Persona) TemplateData() map[string]any {
 		"Hostname":    p.Hostname,
 		"FQDN":        p.FQDN,
 		"Hosts":       hosts,
+		"Network":     p.Network,
 		"Departments": slices.Clone(p.Departments),
 		"Employees":   slices.Clone(p.Employees),
 		"Users":       users,

@@ -199,10 +199,10 @@ plugin:
 func TestApplyPersona_Variables(t *testing.T) {
 	p := startupPersona(t)
 	svc := readService(t, p, templatedSSH)
-	assert.Equal(t, "Quillbyte Labs shell", svc.Description)
-	assert.Equal(t, "app-prod-01.quillbyte.example", svc.Commands[0].Handler)
+	assert.Equal(t, p.Company+" shell", svc.Description)
+	assert.Equal(t, p.FQDN, svc.Commands[0].Handler)
 	assert.Equal(t, "$1: {{ not ours }}", svc.Commands[1].Handler)
-	assert.Equal(t, "You are app-prod-01, run by Robin Example.", svc.Plugin.Prompt)
+	assert.Equal(t, "You are "+p.Hostname+", run by "+p.Employees[0].Name+".", svc.Plugin.Prompt)
 	assert.True(t, svc.Commands[0].Regex.MatchString("hostname"))
 
 	// The schema requires serverVersion, which the persona supplies.
@@ -237,7 +237,7 @@ func TestApplyPersona_AllFields(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, string(fromDocument), string(fromStruct))
 	assert.NotContains(t, string(fromStruct), "Persona")
-	assert.Equal(t, "X-Owner: Quillbyte Labs", svc.Commands[0].Headers[0])
+	assert.Equal(t, "X-Owner: "+p.Company, svc.Commands[0].Headers[0])
 }
 
 func TestApplyPersona_Errors(t *testing.T) {
@@ -272,5 +272,5 @@ func TestApplyPersona_Lenient(t *testing.T) {
 	assert.Equal(t, LevelError, issues[0].Level)
 	assert.Contains(t, issues[0].Filename, "[0]")
 	require.Len(t, services, 1)
-	assert.Equal(t, "quillbyte.example", services[0].Description)
+	assert.Equal(t, startupPersona(t).Domain, services[0].Description)
 }
