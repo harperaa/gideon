@@ -274,6 +274,31 @@ func TestValidateFallbackCommandSeverity(t *testing.T) {
 	}
 }
 
+func TestIsValidStage(t *testing.T) {
+	for _, stage := range []string{"", "connect", "scan", "enumeration", "credential", "command", "download", "upload", "canary"} {
+		assert.True(t, IsValidStage(stage), "%q should be accepted", stage)
+	}
+	for _, stage := range []string{"recon", "Scan", "SCAN", " scan", "scan "} {
+		assert.False(t, IsValidStage(stage), "%q should be rejected", stage)
+	}
+}
+
+func TestValidateStage(t *testing.T) {
+	const valid = "connect, scan, enumeration, credential, command, download, upload, canary"
+	for stage, wantError := range map[string]bool{"": false, StageDownload: false, "recon": true, "Scan": true} {
+		t.Run("stage "+stage, func(t *testing.T) {
+			svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "^/$", Handler: "ok", Stage: stage}})
+			svc.FallbackCommand = Command{Handler: "not found", Stage: stage}
+			issues := findIssues(Validate([]GideonServiceConfiguration{svc}, nil), "test.yaml")
+
+			for _, field := range []string{"command[0]", "fallbackCommand"} {
+				want := fmt.Sprintf("%s has invalid stage %q, must be one of: %s", field, stage, valid)
+				assert.Equal(t, wantError, hasIssue(issues, LevelError, want), "issues: %v", issues)
+			}
+		})
+	}
+}
+
 func TestValidateFallbackCommand(t *testing.T) {
 	RegisterServiceValidator(&SchemaValidator{})
 	defer ResetServiceValidators()

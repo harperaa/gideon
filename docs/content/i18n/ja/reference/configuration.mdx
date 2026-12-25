@@ -144,6 +144,7 @@ tools:
 | `passwordRegex` | 文字列 | SSH/Telnet/FTP | 認証情報の受け入れに使用する Go の正規表現。匿名アクセスを許可した FTP では省略可能 |
 | `ftp` | オブジェクト | FTP のみ | 匿名アクセス、パッシブポート、各種制限、偽のファイルツリー。[FTP の設定](../../protocols/ftp)を参照 |
 | `trustedProxies` | 文字列の配列 | いいえ | 転送されたアドレスの提供を許可する HTTP プロキシの IP または CIDR |
+| `sessionCookie` | 文字列 | HTTP のみ | セッション Cookie の名前、または `none`。省略すると、名乗っているサーバーに合う名前が選ばれる |
 | `tlsCertPath` | 文字列 | ペアで指定 | 証明書のパス。`tlsKeyPath` が必要 |
 | `tlsKeyPath` | 文字列 | ペアで指定 | 秘密鍵のパス。`tlsCertPath` が必要 |
 | `plugin` | オブジェクト | プラグインによる | LLM、検証、レート制限の共通設定 |
@@ -160,6 +161,7 @@ tools:
 | `plugin` | 文字列 | 組み込みまたはコンパイル済みのプラグイン名 |
 | `name` | 文字列 | オプションの表示名 |
 | `severity` | 文字列 | オプション。`low`、`medium`、`high` のいずれかを小文字で指定する。コマンドがマッチした各イベントに記録される |
+| `stage` | 文字列 | オプション。`connect`、`scan`、`enumeration`、`credential`、`command`、`download`、`upload`、`canary` のいずれかを小文字で指定する。コマンドがマッチした各イベントに記録される |
 | `methods` | 文字列の配列 | HTTP メソッド。重複や空の値は拒否される |
 | `headers` | 文字列の配列 | HTTP の `Name: value` 形式のレスポンスヘッダー |
 | `statusCode` | 整数 | 100 から 599 までの HTTP ステータス |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage` は、ルールが攻撃のどの段階を捕捉するかを示します。この値は `severity` と同じ場合にイベントの `Stage` フィールドにコピーされます。それ以外の値は検証に失敗します。クライアントに送信されることはありません。
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## バイナリ TCP のフィールド [#binary-tcp-fields]

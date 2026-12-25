@@ -46,7 +46,9 @@ type EventDTO struct {
 	SourceIp        string
 	SourcePort      string
 	TLSServerName   string
+	SessionID       string            `json:",omitempty"`
 	Severity        string            `json:",omitempty"`
+	Stage           string            `json:",omitempty"`
 	Metadata        map[string]string `json:",omitempty"`
 }
 
@@ -340,7 +342,9 @@ func (gideonCloud *GideonCloud) mapToEventDTO(event tracer.Event) (EventDTO, err
 		SourceIp:        event.SourceIp,
 		SourcePort:      event.SourcePort,
 		TLSServerName:   event.TLSServerName,
+		SessionID:       event.SessionID,
 		Severity:        event.Severity,
+		Stage:           event.Stage,
 		Metadata:        event.Metadata,
 	}
 

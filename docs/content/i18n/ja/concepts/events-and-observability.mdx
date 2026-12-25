@@ -7,6 +7,10 @@ description: ログ、Prometheus、RabbitMQ、オプションの Cloud レポー
 
 マッチしたコマンドが [`severity`](../../reference/configuration#commands-and-fallbacks) を設定している場合、イベントはその値を `Severity`（`low`、`medium`、`high`）に保持します。コマンドが設定していない場合や、どのコマンドにもマッチしなかった場合、このフィールドはログ、RabbitMQ、Cloud の JSON から省略されるため、既存の利用側には変更のないイベントが届きます。
 
+コマンドには、攻撃の段階を表す `stage` も設定できます。イベントはその値を `Stage` に保持し、`Severity` と同じ場合に省略されます。
+
+同じクライアントセッションのイベントは `SessionID` を共有します。SSH、Telnet、TCP、FTP では `ID` と同じ値です。HTTP ではセッション Cookie、MCP では `Mcp-Session-Id` ヘッダーの値に基づき、どちらもなければ接続ごとの値になります。HTTP と MCP の `ID` は、これまでどおりリクエストごとに一意です。
+
 [アーティファクトの取得](../../operations/artifact-capture)を有効にすると、アップロードされたファイルとペイロードごとに `Artifact` オブジェクトを持つイベントが追加され、コマンド内で見つかったダウンロード URL は `ArtifactURLs` に記録されます。それ以外の場合、どちらのフィールドも省略されます。
 
 [オペレーターアナリスト](../../operations/analyst)と [IP エンリッチメント](../../operations/ip-enrichment)はどちらも既定では無効で、有効にすると `Analysis` または `Enrichment` オブジェクトを持つ別のイベントを追加します。他のイベントは変わりません。

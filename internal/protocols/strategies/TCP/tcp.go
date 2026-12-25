@@ -902,6 +902,7 @@ func (s *tcpSession) handleMatch(command parser.Command, rawBuffer []byte, comma
 		Description:   s.servConf.Description,
 		Handler:       handlerName,
 		Severity:      command.Severity,
+		Stage:         command.Stage,
 	}
 
 	// Wire-plugin dispatch: protocol-specific post-processing runs here through

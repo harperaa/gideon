@@ -74,10 +74,14 @@ type Origin struct {
 	Protocol       string
 	Service        string
 	ServiceAddress string
-	SessionID      string
-	RemoteAddr     string
-	SourceIP       string
-	SourcePort     string
+	// SessionID becomes the ID of the events about the artifact.
+	SessionID string
+	// ClientSession becomes their SessionID. It is only set for protocols whose
+	// event ID is not that of a session, such as HTTP.
+	ClientSession string
+	RemoteAddr    string
+	SourceIP      string
+	SourcePort    string
 }
 
 // Sample is one captured payload. Name and ContentType are claims made by the
@@ -349,6 +353,7 @@ func (c *Capturer) record(sample Sample) (Result, error) {
 		Protocol:    sample.Protocol,
 		Status:      tracer.Stateless.String(),
 		ID:          sample.SessionID,
+		SessionID:   sample.ClientSession,
 		RemoteAddr:  sample.RemoteAddr,
 		SourceIp:    sample.SourceIP,
 		SourcePort:  sample.SourcePort,

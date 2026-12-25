@@ -144,6 +144,7 @@ Ein Aufruf ohne das richtige `auth_token` erhält wie jedes Decoy-Tool den `hand
 | `passwordRegex` | String | SSH/Telnet/FTP | Regulärer Go-Ausdruck, mit dem Zugangsdaten akzeptiert werden; bei FTP mit anonymem Zugriff optional |
 | `ftp` | Objekt | nur FTP | Anonymer Zugriff, passive Ports, Limits und der vorgetäuschte Dateibaum; siehe [FTP-Einstellungen](../../protocols/ftp) |
 | `trustedProxies` | String-Array | nein | IPs oder CIDRs von HTTP-Proxys, die weitergeleitete Adressen liefern dürfen |
+| `sessionCookie` | String | nur HTTP | Name des Session-Cookies oder `none`; ohne Angabe wird ein Name gewählt, der zum angegebenen Server passt |
 | `tlsCertPath` | String | als Paar | Zertifikatspfad; erfordert `tlsKeyPath` |
 | `tlsKeyPath` | String | als Paar | Pfad zum privaten Schlüssel; erfordert `tlsCertPath` |
 | `plugin` | Objekt | plugin-abhängig | Gemeinsame Einstellungen für LLM, Validierung und Rate-Limit |
@@ -160,6 +161,7 @@ Commands verwenden `regex`, um Eingaben zu matchen, und können einen statischen
 | `plugin` | String | Name eines integrierten oder einkompilierten Plugins |
 | `name` | String | Optionaler Anzeigename |
 | `severity` | String | Optional: `low`, `medium` oder `high`, kleingeschrieben; wird in jedes Event übernommen, das dieses Command erkennt |
+| `stage` | String | Optional: `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload` oder `canary`, kleingeschrieben; wird in jedes Event übernommen, das dieses Command erkennt |
 | `methods` | String-Array | HTTP-Methoden; Duplikate und leere Werte werden abgelehnt |
 | `headers` | String-Array | HTTP-Antwort-Header im Format `Name: value` |
 | `statusCode` | Integer | HTTP-Status von 100 bis 599 |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage` gibt an, welchen Schritt eines Angriffs eine Regel erfasst. Der Wert wird in denselben Fällen wie `severity` in das Feld `Stage` des Events übernommen, jeder andere Wert lässt die Validierung fehlschlagen, und er wird nie an Clients gesendet.
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## Binary-TCP-Felder [#binary-tcp-fields]

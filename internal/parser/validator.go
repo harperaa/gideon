@@ -198,6 +198,13 @@ func validateCommands(svc GideonServiceConfiguration) []ValidationIssue {
 			})
 		}
 
+		if !IsValidStage(cmd.Stage) {
+			issues = append(issues, ValidationIssue{
+				Level:   LevelError,
+				Message: fmt.Sprintf("command[%d] has invalid stage %q, must be one of: %s", j, cmd.Stage, strings.Join(Stages, ", ")),
+			})
+		}
+
 		// An FTP rule may only classify what it matches: the reply is built in.
 		if cmd.Handler == "" && cmd.Plugin == "" && cmd.Bait == "" && svc.Protocol != "ftp" && !isIntentionalHTTPEmptyResponse(svc, cmd) {
 			issues = append(issues, ValidationIssue{
@@ -238,6 +245,13 @@ func validateFallbackCommand(svc GideonServiceConfiguration) []ValidationIssue {
 		issues = append(issues, ValidationIssue{
 			Level:   LevelError,
 			Message: fmt.Sprintf("fallbackCommand has invalid severity %q, must be one of: %s", fb.Severity, strings.Join(Severities, ", ")),
+		})
+	}
+
+	if !IsValidStage(fb.Stage) {
+		issues = append(issues, ValidationIssue{
+			Level:   LevelError,
+			Message: fmt.Sprintf("fallbackCommand has invalid stage %q, must be one of: %s", fb.Stage, strings.Join(Stages, ", ")),
 		})
 	}
 	return issues

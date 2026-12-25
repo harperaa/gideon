@@ -9,4 +9,18 @@ HTTP 명령의 정규식은 요청 URI와 매칭됩니다. `methods`는 선택 �
 
 플러그인이 실패하면 클라이언트는 `Server` 헤더가 나타내는 서버(Apache 또는 nginx) 스타일의 `500` 오류 페이지를 받으며, 그 밖의 경우에는 단순한 페이지를 받습니다.
 
+## 세션 [#sessions]
+
+각 요청은 고유한 `ID`를 가진 이벤트입니다. 어떤 요청이 같은 클라이언트에서 왔는지 알 수 있도록 이벤트에는 `SessionID`도 포함됩니다. 이 값은 Gideon이 일반적인 웹 애플리케이션처럼 보내는 세션 쿠키에서 가져옵니다.
+
+```http
+Set-Cookie: PHPSESSID=5b0c9e2f7a41d8366e1f0b7d94c2a853; Path=/; HttpOnly
+```
+
+TLS에서는 쿠키에 `Secure`도 표시됩니다. 이름은 `Server`와 `X-Powered-By` 헤더의 소프트웨어에 맞춰 Java 서버는 `JSESSIONID`, PHP는 `PHPSESSID`, 그 밖에는 `sid`가 됩니다. 다른 이름을 쓰려면 서비스에 `sessionCookie`를 설정하고, Docker API처럼 쿠키를 쓰지 않는 소프트웨어에는 `none`을 설정하세요. `MazeHoneypot`을 사용하는 서비스는 기본적으로 쿠키를 보내지 않습니다. 명령이 `headers`에서 같은 이름의 쿠키를 설정하면 그 값이 유지되며, 이 경우 요청이 서로 연결되지 않습니다.
+
+- 쿠키가 없는 요청은 해당 연결의 세션을 받습니다. `trustedProxies`에 있는 프록시는 여러 클라이언트가 연결을 공유하므로, 그 뒤에서 온 요청은 각각 새 세션을 받습니다.
+- 같은 서비스가 발급한 쿠키만 허용됩니다. 다른 값은 새 세션을 받으며 `SessionID`에 절대 나타나지 않습니다.
+- 서버는 세션을 저장하지 않습니다. 쿠키의 키는 Gideon을 다시 시작하면 바뀌므로, 그때 클라이언트는 새 세션을 받습니다.
+
 [첫 번째 서비스](../../getting-started/first-service)와 [HTTP 레시피](../../recipes/http-decoy)를 사용해 보세요.

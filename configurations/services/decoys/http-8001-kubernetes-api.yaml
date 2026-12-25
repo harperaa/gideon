@@ -5,6 +5,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8001"
 description: "Kubernetes API v1.28.4"
+sessionCookie: "none" # the real API sets no cookies
 commands:
   - regex: '^/version/?(?:\?.*)?$'
     name: "k8s-version"

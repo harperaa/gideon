@@ -18,6 +18,7 @@
         "framing": false,
         "wirePlugins": false,
         "ftp": false,
+        "sessionCookie": false,
         "passwordRegex": {
           "minLength": 1
         },

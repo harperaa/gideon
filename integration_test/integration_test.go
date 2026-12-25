@@ -197,6 +197,8 @@ func (suite *IntegrationTestSuite) TestInvokeHTTPHoneypot() {
 
 	suite.Require().NoError(err)
 	suite.Equal(http.StatusOK, response.StatusCode())
+	suite.Regexp(`^PHPSESSID=[0-9a-f]{32}; Path=/; HttpOnly$`, response.Header().Get("Set-Cookie"))
+	response.Header().Del("Set-Cookie")
 	suite.Equal(http.Header{"Content-Length": []string{"15"}, "Content-Type": []string{"text/html"}, "Server": []string{"Apache/2.4.53 (Debian)"}, "X-Powered-By": []string{"PHP/7.4.29"}}, response.Header())
 	suite.Equal("mocked response", string(response.Body()))
 

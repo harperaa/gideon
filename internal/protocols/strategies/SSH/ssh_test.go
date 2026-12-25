@@ -301,7 +301,7 @@ func TestHandleSession_RawCommand(t *testing.T) {
 	servConf := parser.GideonServiceConfiguration{
 		Description: "test",
 		Commands: []parser.Command{
-			{Regex: rex, Handler: "bin  boot  dev", Name: "ls-cmd", Severity: parser.SeverityHigh},
+			{Regex: rex, Handler: "bin  boot  dev", Name: "ls-cmd", Severity: parser.SeverityHigh, Stage: parser.StageEnumeration},
 		},
 	}
 	sess := &mockSession{rawCmd: "ls", user: "root"}
@@ -313,6 +313,8 @@ func TestHandleSession_RawCommand(t *testing.T) {
 	assert.Equal(t, "SSH Raw Command", mt.events[0].Msg)
 	assert.Equal(t, "ls-cmd", mt.events[0].Handler)
 	assert.Equal(t, parser.SeverityHigh, mt.events[0].Severity)
+	assert.Equal(t, parser.StageEnumeration, mt.events[0].Stage)
+	assert.NotContains(t, string(sess.writeBuf), parser.StageEnumeration)
 }
 
 func TestHandleSession_RawCommand_NotFound(t *testing.T) {
@@ -571,7 +573,7 @@ func TestHandleSession_TerminalWithPlugin(t *testing.T) {
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
-			{Regex: rex, Plugin: "ssh-test-term", Name: "ping-cmd", Severity: parser.SeverityMedium},
+			{Regex: rex, Plugin: "ssh-test-term", Name: "ping-cmd", Severity: parser.SeverityMedium, Stage: parser.StageCommand},
 		},
 	}
 	sess := &mockSession{
@@ -594,6 +596,7 @@ func TestHandleSession_TerminalWithPlugin(t *testing.T) {
 			assert.Equal(t, "terminal-plugin-output", e.CommandOutput)
 			assert.Equal(t, "ping-cmd", e.Handler)
 			assert.Equal(t, parser.SeverityMedium, e.Severity)
+			assert.Equal(t, parser.StageCommand, e.Stage)
 			break
 		}
 	}

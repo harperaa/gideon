@@ -144,6 +144,7 @@ A call without the right `auth_token` gets the tool's `handler` like any decoy t
 | `passwordRegex` | string | SSH/Telnet/FTP | Go regular expression used to accept credentials; optional for FTP with anonymous access |
 | `ftp` | object | FTP only | Anonymous access, passive ports, limits, and the fake file tree; see [FTP settings](../../protocols/ftp) |
 | `trustedProxies` | string array | no | HTTP proxy IPs or CIDRs allowed to supply forwarded addresses |
+| `sessionCookie` | string | HTTP only | Name of the [session cookie](../../protocols/http#sessions), or `none`; empty selects a name that fits the advertised server |
 | `tlsCertPath` | string | paired | Certificate path; requires `tlsKeyPath` |
 | `tlsKeyPath` | string | paired | Private-key path; requires `tlsCertPath` |
 | `plugin` | object | plugin-dependent | Shared LLM, validation, and rate-limit settings |
@@ -160,6 +161,7 @@ Commands use `regex` to match input and may return a static `handler` or invoke 
 | `plugin` | string | Built-in or compiled plugin name |
 | `name` | string | Optional display name |
 | `severity` | string | Optional: `low`, `medium`, or `high`, lowercase; recorded on each event the command matches |
+| `stage` | string | Optional: `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload`, or `canary`, lowercase; recorded on each event the command matches |
 | `methods` | string array | HTTP methods; duplicates and empty values are rejected |
 | `headers` | string array | HTTP `Name: value` response headers |
 | `statusCode` | integer | HTTP status from 100 through 599 |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage` tells which step of an attack a rule catches. It is copied to the event's `Stage` field in the same cases as `severity`, any other value fails validation, and it is never sent to clients.
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## Binary TCP Fields

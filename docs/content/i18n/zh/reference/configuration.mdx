@@ -144,6 +144,7 @@ tools:
 | `passwordRegex` | 字符串 | SSH/Telnet/FTP | 用于接受凭据的 Go 正则表达式；对启用匿名访问的 FTP 为可选 |
 | `ftp` | 对象 | 仅 FTP | 匿名访问、被动端口、各项限制和虚假文件树；参见 [FTP 设置](../../protocols/ftp) |
 | `trustedProxies` | 字符串数组 | 否 | 允许提供转发地址的 HTTP 代理 IP 或 CIDR |
+| `sessionCookie` | 字符串 | 仅 HTTP | 会话 Cookie 的名称，或 `none`；省略时会选择与所声明服务器相符的名称 |
 | `tlsCertPath` | 字符串 | 成对出现 | 证书路径；需要同时设置 `tlsKeyPath` |
 | `tlsKeyPath` | 字符串 | 成对出现 | 私钥路径；需要同时设置 `tlsCertPath` |
 | `plugin` | 对象 | 取决于插件 | 共享的 LLM、校验和速率限制设置 |
@@ -160,6 +161,7 @@ tools:
 | `plugin` | 字符串 | 内置插件或已编译插件的名称 |
 | `name` | 字符串 | 可选的显示名称 |
 | `severity` | 字符串 | 可选：`low`、`medium` 或 `high`，须为小写；会记录在该命令匹配的每个事件上 |
+| `stage` | 字符串 | 可选：`connect`、`scan`、`enumeration`、`credential`、`command`、`download`、`upload` 或 `canary`，须为小写；会记录在该命令匹配的每个事件上 |
 | `methods` | 字符串数组 | HTTP 方法；重复值和空值会被拒绝 |
 | `headers` | 字符串数组 | `Name: value` 形式的 HTTP 响应头 |
 | `statusCode` | 整数 | 100 到 599 之间的 HTTP 状态码 |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage` 表示规则捕获的是攻击的哪个阶段。该值会在与 `severity` 相同的情况下复制到事件的 `Stage` 字段；任何其他值都会导致校验失败，并且该值绝不会发送给客户端。
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## 二进制 TCP 字段 [#binary-tcp-fields]

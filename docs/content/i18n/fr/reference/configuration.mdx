@@ -144,6 +144,7 @@ Un appel sans le bon `auth_token` reçoit le `handler` de l'outil comme n'import
 | `passwordRegex` | chaîne | SSH/Telnet/FTP | Expression régulière Go utilisée pour accepter les identifiants ; facultative pour FTP avec accès anonyme |
 | `ftp` | objet | FTP uniquement | Accès anonyme, ports passifs, limites et arborescence de fichiers factice ; voir les [paramètres FTP](../../protocols/ftp) |
 | `trustedProxies` | tableau de chaînes | non | IP ou CIDR de proxys HTTP autorisés à fournir des adresses transférées |
+| `sessionCookie` | chaîne | HTTP uniquement | Nom du cookie de session, ou `none` ; s'il est omis, un nom adapté au serveur annoncé est choisi |
 | `tlsCertPath` | chaîne | par paire | Chemin du certificat ; requiert `tlsKeyPath` |
 | `tlsKeyPath` | chaîne | par paire | Chemin de la clé privée ; requiert `tlsCertPath` |
 | `plugin` | objet | selon le plugin | Paramètres partagés de LLM, de validation et de limitation de débit |
@@ -160,6 +161,7 @@ Les commandes utilisent `regex` pour faire correspondre l'entrée et peuvent ren
 | `plugin` | chaîne | Nom d'un plugin intégré ou compilé |
 | `name` | chaîne | Nom d'affichage facultatif |
 | `severity` | chaîne | Facultatif : `low`, `medium` ou `high`, en minuscules ; enregistré sur chaque événement correspondant à la commande |
+| `stage` | chaîne | Facultatif : `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload` ou `canary`, en minuscules ; enregistré sur chaque événement correspondant à la commande |
 | `methods` | tableau de chaînes | Méthodes HTTP ; les doublons et les valeurs vides sont rejetés |
 | `headers` | tableau de chaînes | En-têtes de réponse HTTP au format `Name: value` |
 | `statusCode` | entier | Statut HTTP de 100 à 599 |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage` indique quelle étape d'une attaque une règle intercepte. La valeur est copiée dans le champ `Stage` de l'événement dans les mêmes cas que `severity`, toute autre valeur fait échouer la validation, et elle n'est jamais envoyée aux clients.
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## Champs TCP binaires [#binary-tcp-fields]

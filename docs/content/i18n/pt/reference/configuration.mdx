@@ -144,6 +144,7 @@ Uma chamada sem o `auth_token` correto recebe o `handler` da ferramenta como qua
 | `passwordRegex` | string | SSH/Telnet/FTP | Expressão regular Go usada para aceitar credenciais; opcional em FTP com acesso anônimo |
 | `ftp` | objeto | somente FTP | Acesso anônimo, portas passivas, limites e a árvore de arquivos fictícia; consulte as [configurações de FTP](../../protocols/ftp) |
 | `trustedProxies` | array de strings | não | IPs ou CIDRs de proxies HTTP autorizados a informar endereços encaminhados |
+| `sessionCookie` | string | somente HTTP | Nome do cookie de sessão, ou `none`; se omitido, é escolhido um nome adequado ao servidor anunciado |
 | `tlsCertPath` | string | em par | Caminho do certificado; exige `tlsKeyPath` |
 | `tlsKeyPath` | string | em par | Caminho da chave privada; exige `tlsCertPath` |
 | `plugin` | objeto | depende do plugin | Configurações compartilhadas de LLM, validação e rate limit |
@@ -160,6 +161,7 @@ Os comandos usam `regex` para fazer a correspondência com a entrada e podem ret
 | `plugin` | string | Nome de um plugin embutido ou compilado |
 | `name` | string | Nome de exibição opcional |
 | `severity` | string | Opcional: `low`, `medium` ou `high`, em minúsculas; registrada em cada evento que corresponde ao comando |
+| `stage` | string | Opcional: `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload` ou `canary`, em minúsculas; registrada em cada evento que corresponde ao comando |
 | `methods` | array de strings | Métodos HTTP; valores duplicados e vazios são rejeitados |
 | `headers` | array de strings | Cabeçalhos de resposta HTTP no formato `Name: value` |
 | `statusCode` | integer | Status HTTP de 100 a 599 |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage` indica qual etapa de um ataque uma regra captura. O valor é copiado para o campo `Stage` do evento nos mesmos casos que `severity`, qualquer outro valor falha na validação, e ele nunca é enviado aos clientes.
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## Campos de TCP binário [#binary-tcp-fields]

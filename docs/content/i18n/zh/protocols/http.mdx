@@ -9,4 +9,18 @@ HTTP 命令的正则表达式匹配的是请求 URI。`methods` 是可选的；�
 
 插件失败时，客户端会收到一个 `500` 错误页面，其样式与 `Server` 响应头所示的服务器（Apache 或 nginx）一致；其他情况下则是一个简单的页面。
 
+## 会话 [#sessions]
+
+每个请求都是一个拥有独立 `ID` 的事件。为了表明哪些请求来自同一客户端，事件还带有 `SessionID`。它来自 Gideon 像普通 Web 应用一样发送的会话 Cookie：
+
+```http
+Set-Cookie: PHPSESSID=5b0c9e2f7a41d8366e1f0b7d94c2a853; Path=/; HttpOnly
+```
+
+通过 TLS 时，Cookie 还会标记为 `Secure`。名称与 `Server` 和 `X-Powered-By` 响应头所示的软件相符：Java 服务器为 `JSESSIONID`，PHP 为 `PHPSESSID`，其他情况为 `sid`。可在服务上设置 `sessionCookie` 来选择其他名称；对于不使用 Cookie 的软件（例如 Docker API），请设置为 `none`。使用 `MazeHoneypot` 的服务默认不发送 Cookie。如果命令在 `headers` 中设置了同名 Cookie，则保留其自身的值，此时请求不会被关联。
+
+- 没有该 Cookie 的请求使用其连接的会话。`trustedProxies` 中的代理会让多个客户端共享连接，因此经由它的此类请求各自获得新的会话。
+- 只接受同一服务签发的 Cookie。任何其他值都会获得新的会话，并且绝不会出现在 `SessionID` 中。
+- 服务器不存储会话。Gideon 重启时 Cookie 的密钥会改变，届时客户端会获得新的会话。
+
 不妨试试[第一个服务](../../getting-started/first-service)和 [HTTP 实践示例](../../recipes/http-decoy)。

@@ -427,6 +427,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 					Description:   servConf.Description,
 					Handler:       handlerName,
 					Severity:      command.Severity,
+					Stage:         command.Stage,
 					ArtifactURLs:  capture.Command(origin, commandInput),
 				})
 				canaries.Command(origin, commandInput)

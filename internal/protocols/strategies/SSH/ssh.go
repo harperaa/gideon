@@ -228,6 +228,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					CommandOutput: commandOutput,
 					Handler:       command.Name,
 					Severity:      command.Severity,
+					Stage:         command.Stage,
 					ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
 				})
 				canaries.Command(origin, sess.RawCommand())
@@ -311,6 +312,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					Description:   servConf.Description,
 					Handler:       command.Name,
 					Severity:      command.Severity,
+					Stage:         command.Stage,
 					ArtifactURLs:  capture.Command(origin, commandInput),
 				})
 				break

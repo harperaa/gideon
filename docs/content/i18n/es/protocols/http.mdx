@@ -9,4 +9,18 @@ Usa `statusCode`, `headers` y `handler` para las respuestas estáticas. `LLMHone
 
 Si un plugin falla, el cliente recibe una página de error `500` con el estilo del servidor que indica la cabecera `Server`: Apache, nginx o, en otro caso, una página sencilla.
 
+## Sesiones [#sessions]
+
+Cada solicitud es un evento con su propio `ID`. Para mostrar qué solicitudes proceden del mismo cliente, los eventos incluyen también un `SessionID`. Procede de una cookie de sesión que Gideon envía como cualquier aplicación web:
+
+```http
+Set-Cookie: PHPSESSID=5b0c9e2f7a41d8366e1f0b7d94c2a853; Path=/; HttpOnly
+```
+
+Sobre TLS, la cookie se marca además como `Secure`. El nombre se ajusta al software de tus cabeceras `Server` y `X-Powered-By`: `JSESSIONID` para servidores Java, `PHPSESSID` para PHP y `sid` en los demás casos. Define `sessionCookie` en el servicio para elegir otro nombre, o `none` para software que no usa cookies, como la API de Docker. Los servicios con `MazeHoneypot` no envían ninguna de forma predeterminada. Un comando que define en `headers` una cookie con el mismo nombre conserva su propio valor, que entonces no vincula solicitudes.
+
+- Las solicitudes sin la cookie reciben la sesión de su conexión. Detrás de un proxy incluido en `trustedProxies`, que comparte conexiones entre clientes, cada una recibe una sesión nueva.
+- Solo se aceptan las cookies emitidas por el mismo servicio. Cualquier otro valor recibe una sesión nueva y nunca aparece en `SessionID`.
+- El servidor no almacena sesiones. La clave de las cookies cambia cuando Gideon se reinicia, así que los clientes reciben entonces una sesión nueva.
+
 Prueba el [primer servicio](../../getting-started/first-service) y la [receta HTTP](../../recipes/http-decoy).

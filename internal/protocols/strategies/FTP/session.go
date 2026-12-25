@@ -656,6 +656,7 @@ func (s *session) traceCommand(verb string, line []byte) {
 				event.Handler = "configured_regex"
 			}
 			event.Severity = rule.Severity
+			event.Stage = rule.Stage
 		}
 	})
 }

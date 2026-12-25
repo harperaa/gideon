@@ -144,6 +144,7 @@ tools:
 | `passwordRegex` | string | SSH/Telnet/FTP | 자격 증명을 수락하는 데 사용되는 Go 정규식. 익명 접근을 허용한 FTP에서는 선택 사항입니다 |
 | `ftp` | object | FTP 전용 | 익명 접근, 패시브 포트, 제한, 가짜 파일 트리. [FTP 설정](../../protocols/ftp)을 참고하세요 |
 | `trustedProxies` | string 배열 | 아니요 | 전달된(forwarded) 주소를 제공하도록 허용된 HTTP 프록시 IP 또는 CIDR |
+| `sessionCookie` | string | HTTP 전용 | 세션 쿠키의 이름 또는 `none`. 생략하면 표시되는 서버에 맞는 이름이 선택됩니다 |
 | `tlsCertPath` | string | 쌍으로 지정 | 인증서 경로. `tlsKeyPath`가 필요합니다 |
 | `tlsKeyPath` | string | 쌍으로 지정 | 개인 키 경로. `tlsCertPath`가 필요합니다 |
 | `plugin` | object | plugin에 따라 다름 | 공유 LLM, 검증, 레이트 리밋 설정 |
@@ -160,6 +161,7 @@ tools:
 | `plugin` | string | 내장 또는 컴파일된 plugin 이름 |
 | `name` | string | 선택적 표시 이름 |
 | `severity` | string | 선택 사항. `low`, `medium`, `high` 중 하나를 소문자로 지정합니다. 명령이 매칭한 모든 이벤트에 기록됩니다 |
+| `stage` | string | 선택 사항. `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload`, `canary` 중 하나를 소문자로 지정합니다. 명령이 매칭한 모든 이벤트에 기록됩니다 |
 | `methods` | string 배열 | HTTP 메서드. 중복 값과 빈 값은 거부됩니다 |
 | `headers` | string 배열 | HTTP `Name: value` 응답 헤더 |
 | `statusCode` | integer | 100부터 599까지의 HTTP 상태 코드 |
@@ -189,6 +191,19 @@ fallbackCommand:
   handler: "Not Found"
   statusCode: 404
   severity: "low"
+```
+
+`stage`는 규칙이 공격의 어느 단계를 포착하는지 나타냅니다. 이 값은 `severity`와 같은 경우에 이벤트의 `Stage` 필드로 복사되고, 그 외의 값은 검증에 실패하며, 클라이언트에는 절대 전송되지 않습니다.
+
+```yaml
+commands:
+  - regex: "^/login$"
+    methods: [POST]
+    handler: "Invalid username or password"
+    statusCode: 401
+    name: "login-attempt"
+    severity: "medium"
+    stage: "credential"
 ```
 
 ## 바이너리 TCP 필드 [#binary-tcp-fields]

@@ -5,6 +5,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8089"
 description: "Java service with exposed actuator endpoints"
+sessionCookie: "JSESSIONID"
 commands:
   - regex: '^/(?:actuator|manage(?:ment)?)/?(?:\?.*)?$'
     name: "actuator-index"

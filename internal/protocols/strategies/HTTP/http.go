@@ -67,11 +67,12 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 	serverMux := http.NewServeMux()
 
 	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
-	serverMux.HandleFunc("/", watchCanaries(handler, servConf, httpStrategy.canaries))
+	serverMux.HandleFunc("/", newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries)))
 
 	srv := &http.Server{
-		Addr:    servConf.Address,
-		Handler: serverMux,
+		Addr:        servConf.Address,
+		Handler:     serverMux,
+		ConnContext: withConnectionID,
 	}
 
 	listener, err := listenTCP("tcp", servConf.Address)
@@ -248,6 +249,7 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 		if servConf.Persona != nil && servConf.ServerVersion != "" && !hasHeader(resp.Headers, "Server") {
 			responseWriter.Header().Set("Server", servConf.ServerVersion)
 		}
+		setSessionCookie(responseWriter, request, resp.Headers)
 		setResponseHeaders(responseWriter, resp.Headers, resp.StatusCode)
 		fmt.Fprint(responseWriter, resp.Body)
 	}
@@ -364,9 +366,11 @@ func traceRequest(request *http.Request, tr tracer.Tracer, command parser.Comman
 		SourceIp:        host,
 		SourcePort:      port,
 		ID:              requestID(request),
+		SessionID:       sessionOf(request).id,
 		Description:     HoneypotDescription,
 		Handler:         command.Name,
 		Severity:        command.Severity,
+		Stage:           command.Stage,
 		Metadata:        command.BaitFile.Metadata(),
 	}
 	if request.TLS != nil {

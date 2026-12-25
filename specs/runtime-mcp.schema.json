@@ -16,6 +16,7 @@
         "framing": false,
         "wirePlugins": false,
         "ftp": false,
+        "sessionCookie": false,
         "tools": {
           "minItems": 1
         },

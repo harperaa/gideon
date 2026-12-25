@@ -1,9 +1,10 @@
 # phpMyAdmin login. Submitted credentials (pma_username, pma_password) are
-# recorded in the event's Body field. The session cookie and token are synthetic.
+# recorded in the event's Body field. The token is synthetic.
 apiVersion: "v1"
 protocol: "http"
 address: ":8082"
 description: "phpMyAdmin 5.2.1"
+sessionCookie: "phpMyAdmin"
 commands:
   - regex: '(?i)^/(?:(?:phpmyadmin|pma|dbadmin|mysql|myadmin)/?)?(?:index\.php)?(?:\?.*)?$'
     name: "phpmyadmin-login-page"
@@ -28,7 +29,6 @@ commands:
       - "Server: Apache/2.4.57 (Debian)"
       - "X-Powered-By: PHP/8.2.12"
       - "X-Frame-Options: DENY"
-      - "Set-Cookie: phpMyAdmin=6578616d706c652d73657373696f6e; path=/; HttpOnly; SameSite=Strict"
     statusCode: 200
   # Any other method on the same paths is a login attempt.
   - regex: '(?i)^/(?:(?:phpmyadmin|pma|dbadmin|mysql|myadmin)/?)?(?:index\.php)?(?:\?.*)?$'

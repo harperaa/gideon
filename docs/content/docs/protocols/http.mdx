@@ -9,4 +9,18 @@ Use `statusCode`, `headers`, and `handler` for static responses. `LLMHoneypot` c
 
 When a plugin fails, the client gets a `500` error page in the style of the server that the `Server` header names: Apache, nginx, or a plain page for any other. Give your `fallbackCommand` a 404 page that matches the same server.
 
+## Sessions
+
+Each request is an event with its own `ID`. To show which requests came from the same client, events also carry a `SessionID`. It comes from a session cookie that Gideon sends like any web application would:
+
+```http
+Set-Cookie: PHPSESSID=5b0c9e2f7a41d8366e1f0b7d94c2a853; Path=/; HttpOnly
+```
+
+Over TLS, the cookie is also marked `Secure`. The name fits the software in your `Server` and `X-Powered-By` headers: `JSESSIONID` for Java servers, `PHPSESSID` for PHP, and `sid` otherwise. Set `sessionCookie` on the service to choose another name, or `none` for software that sets no cookies, such as the Docker API. Services with `MazeHoneypot` send none by default. A command that sets a cookie with the same name in `headers` keeps its own value, which then links no requests.
+
+- Requests without the cookie get the session of their connection. Behind a proxy listed in `trustedProxies`, which shares connections between clients, each of them gets a new session.
+- Only cookies that the same service issued are accepted. Any other value gets a new session and never appears in `SessionID`.
+- The server stores no sessions. The key of the cookies changes when Gideon restarts, so clients get a new session then.
+
 Try the [first service](../../getting-started/first-service) and the [HTTP recipe](../../recipes/http-decoy).

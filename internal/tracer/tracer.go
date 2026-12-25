@@ -45,10 +45,19 @@ type Event struct {
 	SourcePort      string
 	TLSServerName   string
 	Handler         string
+	// SessionID is shared by the events of one client session. For SSH, TELNET,
+	// TCP and FTP it equals ID, and TraceEvent fills it in. HTTP and MCP have a
+	// new ID for each request, so there it comes from the session cookie or
+	// header, or else from the connection.
+	SessionID string `json:",omitempty"`
 	// Severity is the severity of the command that matched the interaction
 	// (low, medium or high). Empty, and omitted from JSON, when nothing matched
 	// or the matching command has none, leaving existing events unchanged.
 	Severity string `json:",omitempty"`
+	// Stage is the attack stage of the command that matched the interaction, one
+	// of parser.Stages. It is empty, and omitted from JSON, in the same cases as
+	// Severity.
+	Stage string `json:",omitempty"`
 	// Metadata carries protocol-specific values contributed by plugins without
 	// coupling the tracer to any wire protocol implementation.
 	Metadata map[string]string `json:",omitempty"`
@@ -389,10 +398,23 @@ func (tracer *tracer) GetStrategy() Strategy {
 
 func (tracer *tracer) TraceEvent(event Event) {
 	event.DateTime = time.Now().UTC().Format(time.RFC3339)
+	event.SessionID = sessionID(event)
 
 	tracer.eventsChan <- event
 
 	tracer.updatePrometheusCounters(event.Protocol)
+}
+
+// sessionID returns the session of an event. The ID of protocols that keep a
+// connection open is that of the session already.
+func sessionID(event Event) string {
+	if event.SessionID == "" {
+		switch event.Protocol {
+		case SSH.String(), TELNET.String(), TCP.String(), FTP.String():
+			return event.ID
+		}
+	}
+	return event.SessionID
 }
 
 func (tracer *tracer) updatePrometheusCounters(protocol string) {

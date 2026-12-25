@@ -703,6 +703,25 @@ func TestEventDTOSeverityJSON(t *testing.T) {
 	assert.Contains(t, string(body), `"Severity":"high"`)
 }
 
+func TestEventDTOSessionIDAndStageJSON(t *testing.T) {
+	gideonCloud := InitGideonCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
+	encode := func(event tracer.Event) string {
+		dto, err := gideonCloud.mapToEventDTO(event)
+		require.NoError(t, err)
+		body, err := json.Marshal(dto)
+		require.NoError(t, err)
+		return string(body)
+	}
+
+	unset := encode(tracer.Event{Protocol: "HTTP"})
+	assert.NotContains(t, unset, `"SessionID"`)
+	assert.NotContains(t, unset, `"Stage"`)
+
+	set := encode(tracer.Event{Protocol: "HTTP", SessionID: "0f1e2d3c4b5a6978", Stage: parser.StageScan})
+	assert.Contains(t, set, `"SessionID":"0f1e2d3c4b5a6978"`)
+	assert.Contains(t, set, `"Stage":"scan"`)
+}
+
 func TestInitGideonCloud_WithCustomClientAndInterval(t *testing.T) {
 	client := resty.New()
 	pollingInterval := 5 * time.Second
