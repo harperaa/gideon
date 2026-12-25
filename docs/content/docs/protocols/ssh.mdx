@@ -14,6 +14,6 @@ In a static `handler`, `$1`, `$2`, and so on stand for what the groups of the `r
 
 When a plugin fails, the client gets the same `command not found` message. The shipped `passwordRegex` accepts common weak passwords. Change it, so that your decoy does not accept the same list as others.
 
-Gideon generates a new RSA-2048 host key each time an SSH service starts, including when a hot reload restarts it after a configuration change, so clients that saved the previous key will see a host key change.
+The host key, the host name, and the output of `uname` belong to the [identity of your installation](../../recipes/install-identity). The key stays the same across restarts, as long as Gideon can store it. Handlers can contain [variables](../../recipes/company-persona#variables).
 
 The [LLM SSH recipe](../../recipes/llm-ssh) demonstrates OpenAI configuration without putting a secret in YAML.

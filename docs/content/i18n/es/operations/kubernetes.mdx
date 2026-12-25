@@ -10,3 +10,5 @@ helm uninstall gideon --namespace deception
 ```
 
 Antes de la instalación, sobrescribe la etiqueta de la imagen, el puerto del servicio, el YAML principal, el YAML del servicio, los recursos, el contexto de seguridad y los valores de ingress. El chart monta en el pod un ConfigMap principal y un ConfigMap de servicio. Añade sondas, políticas de red, referencias a secretos y destinos de eventos duraderos conforme a los estándares de tu clúster.
+
+Desde la versión 0.2.0 del chart, el YAML del servicio está en el valor `serviceConfigs`. Las versiones anteriores usaban una clave más larga que terminaba en `ServiceConfigs`. Cámbiale el nombre en tu archivo de values antes de actualizar: el chart se detiene con un error mientras encuentre la clave anterior, para no desplegar nunca el servicio predeterminado en lugar del tuyo. Por el mismo motivo, actualiza con tu archivo de values y no con `--reuse-values`.

@@ -104,12 +104,51 @@ plugin:
 | `{{.Persona.Employees}}`, `{{.Persona.Users}}` | Comma-separated full names and user names |
 | `{{.Persona.Admin.Name}}`, `.Username`, `.Email`, `.Department` | The first employee |
 | `{{.Persona.Versions.SSH}}`, `.HTTP`, `.FTP`, `.Telnet`, `.MySQL`, `.PostgreSQL`, `.Redis`, `.MSSQL` | Software versions |
+| `{{.Persona.Software.Apache}}`, `.Nginx`, `.PHP`, `.PHPConfig`, `.MySQL`, `.Redis`, `.Jenkins`, `.Jetty`, `.Ollama` | Versions that fit the operating system. Each always has a value; one that the persona names itself wins |
+| `{{.Persona.Kernel.Uname}}`, `.Release`, `.Version` | Output of `uname -a`, `uname -r`, and `uname -v` for the operating system |
+| `{{.Persona.Slug}}` | First part of the domain |
+| `{{.Persona.HTML.Company}}`, `{{.Persona.JSON.Company}}`, and `.Description` | The same texts, escaped for a page or a JSON string |
 
-Variables work in `description`, `banner`, `serverVersion`, `serverName`, `handler`, `headers`, the three prompts of `plugin`, the descriptions of MCP tools and their parameters, and the `path` and `content` of FTP files.
+Variables work in `description`, `banner`, `serverVersion`, `serverName`, `handler`, `headers`, the three prompts of `plugin`, the descriptions of MCP tools and their parameters, and the `path`, `content`, and `modified` of FTP files.
 
-They are replaced once, when the configuration is loaded. Input from clients is never searched for variables. Functions, pipes, and conditions are not supported, and other text in double braces is left as it is. A variable that is misspelled, has no value, is used in another field, or is used without a persona stops the start and is reported by `gideon validate`.
+They are replaced once, when the configuration is loaded. Input from clients is never searched for variables. Functions, pipes, and conditions are not supported, and other text in double braces is left as it is. A variable that is misspelled, has no value, or is used in another field stops the start and is reported by `gideon validate`.
+
+You do not need to select a persona to use variables. Without one, they come from the [identity of your installation](../../recipes/install-identity) and the `startup` template, and nothing else changes.
 
 Binary TCP handlers with length fields do not adapt to the length of a value.
+
+### Values Of The Installation
+
+These depend only on the install seed and on the label at the end, which you choose. The same label gives the same value in every file, and another value on every installation.
+
+| Variable | Value |
+| --- | --- |
+| `{{.Install.UUID.label}}` | UUID |
+| `{{.Install.Hex12.label}}`, `Hex32`, `Hex40`, `Hex64` | Hexadecimal digits, for example for container IDs |
+| `{{.Install.PID.label}}`, `{{.Install.Digits4.label}}` | A process ID, and a number that always has four digits |
+| `{{.Install.PodSuffix.label}}` | What Kubernetes adds to the name of a deployment |
+| `{{.Install.IP.self}}`, `.admin`, `.db`, `.backup`, `.app`, `.node`, `.pod`, `.gateway`, `.broadcast` | Addresses in the internal network of the installation |
+| `{{.Install.Host.db}}`, `{{.Install.NetBIOS.db}}` | Name of a host with any role, also one the persona does not have, and the same in the form that Windows shows |
+| `{{.Install.Password.label}}` | A fake password with the marker `-example` |
+| `{{.Install.Pick.red_green_blue}}` | One of the words in the label |
+
+### Clock, Request, And Reply
+
+These are filled for every reply. They work only in `handler` and `headers` of rules, and the clock also in FTP files.
+
+| Variable | Value |
+| --- | --- |
+| `{{.Clock.Uptime}}`, `.UptimeLong`, `.UptimeRounded`, `.UptimeSeconds` | Uptime of the decoy host as `uptime`, Apache, and Docker write it, and in seconds |
+| `{{.Clock.BootUnix}}`, `.BootListed`, `.BootStart` | When it started, also as `ls -l` and `ps` write it |
+| `{{.Clock.ServiceSeconds}}`, `.ServiceDays` | How long a service has run |
+| `{{.Clock.SetupUnix}}`, `.SetupListed`, `.SetupTime` | When the host was installed |
+| `{{.Clock.Time}}`, `.Login`, `.Unix`, `.Millis` | Now, and a login three minutes ago |
+| `{{.Clock.File.label}}` | When a file changed last |
+| `{{.Clock.Nightly.Date}}`, `.Start`, `.End` | The latest nightly job. `Nightly1` and `Nightly2` are the nights before, and `Weekly` is a weekly job |
+| `{{.Request.Host}}`, `{{.Request.Port}}` | HTTP only: host and port that the client asked for, see [HTTP](../../protocols/http) |
+| `{{.Reply.BulkLength}}` | TCP only: number of bytes after the first line, as Redis sends it |
+
+The clock follows from the install seed and the current time alone. Uptimes grow and survive a restart of Gideon, so they never show when Gideon itself started. The host seems to restart every two to three months.
 
 ## Which Value Wins
 

@@ -10,3 +10,5 @@ helm uninstall gideon --namespace deception
 ```
 
 Before installation, override the image tag, service port, core YAML, service YAML, resources, security context, and ingress values. The chart mounts a core ConfigMap and a service ConfigMap into the pod. Add probes, network policies, secret references, and durable event destinations according to your cluster standards.
+
+Since chart version 0.2.0, the service YAML is in the value `serviceConfigs`. Earlier versions used a longer key that ended in `ServiceConfigs`. Rename it in your values file before you upgrade: the chart stops with an error while it finds the former key, so that it never deploys the default service instead of yours. For the same reason, upgrade with your values file and not with `--reuse-values`.

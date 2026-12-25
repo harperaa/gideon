@@ -5,8 +5,9 @@ Gideon is derived from an upstream open-source project (credited in
 while keeping Gideon's name and module path.
 
 The `Verify / Project Name Check` CI job fails if the upstream project name
-appears in any tracked file other than `LICENSE` and `NOTICE`, or in any
-tracked file name. A sync PR must pass it like any other PR.
+appears in any tracked file other than `LICENSE`, or in any tracked file name.
+It also finds the misspelling that the Helm chart once used. A sync PR must pass
+it like any other PR. Run it yourself with `./scripts/check-project-name.sh`.
 
 The commands below use bash and GNU sed (on macOS, use `gsed` or run them in
 a Linux container).

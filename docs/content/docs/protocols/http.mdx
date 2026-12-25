@@ -7,7 +7,15 @@ HTTP command regexes match the request URI. `methods` is optional; when present,
 
 Use `statusCode`, `headers`, and `handler` for static responses. `LLMHoneypot` can be used as a fallback for unmatched requests, while `MazeHoneypot` generates an expanding Apache-style directory maze. Configure TLS certificate/key pairs together. Configure `trustedProxies` only for networks you control.
 
-When a plugin fails, the client gets a `500` error page in the style of the server that the `Server` header names: Apache, nginx, or a plain page for any other. Give your `fallbackCommand` a 404 page that matches the same server.
+When a plugin fails, the client gets a `500` error page in the style of the server that the `Server` header names: Apache, nginx, or a plain page for any other. Give your `fallbackCommand` a 404 page that matches the same server. Apache names the requested host and port at the end of such a page. The [variables](../../recipes/company-persona#variables) `{{.Request.Host}}` and `{{.Request.Port}}` repeat them:
+
+```yaml
+fallbackCommand:
+  statusCode: 404
+  handler: "<h1>Not Found</h1><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address>"
+```
+
+The value is safe to use in every reply: it is either a host name of letters, digits, hyphens, and dots with at most 253 characters, or an IP address. If the `Host` header has anything else in it, such as markup or an invalid port, the reply shows the name of the decoy host. Nothing else of a request can be repeated.
 
 ## Sessions
 

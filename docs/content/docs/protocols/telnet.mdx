@@ -4,3 +4,7 @@ description: Emulate terminal-based devices and legacy systems with authenticati
 ---
 
 Use `serverName` and `passwordRegex` for the login flow, then define ordered command handlers. TELNET also supports LLM-powered sessions and the common timeout, plugin, tracing, and safety controls.
+
+As with [SSH](../../protocols/ssh), `$1` in a static `handler` stands for what the first group of the `regex` matched. When a plugin fails, the client gets the answer of bash to an unknown program, such as `bash: wget: command not found`.
+
+The shipped service takes its host name, kernel, and addresses from the [identity of your installation](../../recipes/install-identity), and its uptime grows. Use the same [variables](../../recipes/company-persona#variables) in your own handlers.

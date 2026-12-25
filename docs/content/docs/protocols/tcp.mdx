@@ -19,6 +19,7 @@ Without framing, the reader accumulates bytes until a command matches. This is c
 - `commands` are evaluated from top to bottom; place specific signatures before catch-all expressions.
 - Static handlers use the service wire encoding. With `latin1`, YAML `\xHH` values map back to their original bytes.
 - `fallbackCommand` handles unmatched text-oriented input. For framed binary state machines, explicit handlers make state and evidence clearer.
+- Handlers can contain [variables](../../recipes/company-persona#variables), such as `{{.Clock.ServiceSeconds}}` for an uptime that grows. `{{.Reply.BulkLength}}` is the length that Redis sends before a text.
 - `closeAfter` writes the response and then ends the connection.
 - Invalid UTF-8 request data is preserved in the tracer event’s `CommandRaw` field as reversible `\xNN` escapes.
 - `maxHistory` bounds stored conversational context per service and source; `0` uses the runtime default of 20 entries.
