@@ -49,11 +49,11 @@ func newStopTestStrategy(t *testing.T) (*MCPStrategy, *blockingDeploy) {
 	return s, d
 }
 
-func stopTestConfig(addr, description string) parser.GideonServiceConfiguration {
+func stopTestConfig(addr, serverName string) parser.GideonServiceConfiguration {
 	return parser.GideonServiceConfiguration{
-		Address:     addr,
-		Protocol:    "mcp",
-		Description: description,
+		Address:    addr,
+		Protocol:   "mcp",
+		ServerName: serverName,
 		Tools: []parser.Tool{{
 			Name:    deployDeployToolName,
 			Handler: "decoy",

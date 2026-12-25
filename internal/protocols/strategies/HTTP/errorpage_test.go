@@ -45,9 +45,16 @@ func TestErrorResponse_KeepsOnlyMatchingHeaders(t *testing.T) {
 	assert.Equal(t, "content-type: application/json", headers[0], "the configuration is not modified")
 }
 
+// failingPagePlugin has its own name, because a name can be registered once.
+type failingPagePlugin struct{ testCommandPluginError }
+
+func (*failingPagePlugin) Metadata() plugin.Metadata {
+	return plugin.Metadata{Name: "http-test-page-err"}
+}
+
 // A client sees the page of the advertised server when a plugin fails.
 func TestHTTPHandler_PluginFailurePage(t *testing.T) {
-	plugin.Register(&testCommandPluginError{})
+	plugin.Register(&failingPagePlugin{})
 	get := func(svc parser.GideonServiceConfiguration) *httptest.ResponseRecorder {
 		recorder := httptest.NewRecorder()
 		newHTTPHandler(svc, &mockTracer{})(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -56,7 +63,7 @@ func TestHTTPHandler_PluginFailurePage(t *testing.T) {
 	}
 
 	recorder := get(parser.GideonServiceConfiguration{FallbackCommand: parser.Command{
-		Plugin: "http-test-cmd-err", StatusCode: 200, Headers: []string{"Server: Apache/2.4.52 (Ubuntu)", "Content-Type: application/json"},
+		Plugin: "http-test-page-err", StatusCode: 200, Headers: []string{"Server: Apache/2.4.52 (Ubuntu)", "Content-Type: application/json"},
 	}})
 	assert.Equal(t, []string{"text/html; charset=iso-8859-1"}, recorder.Header()["Content-Type"])
 	assert.Contains(t, recorder.Body.String(), "<h1>Internal Server Error</h1>")
@@ -64,7 +71,7 @@ func TestHTTPHandler_PluginFailurePage(t *testing.T) {
 	p, err := persona.Load("startup", "", nil)
 	require.NoError(t, err)
 	recorder = get(parser.GideonServiceConfiguration{
-		Persona: p, ServerVersion: "nginx/1.24.0", FallbackCommand: parser.Command{Plugin: "http-test-cmd-err"},
+		Persona: p, ServerVersion: "nginx/1.24.0", FallbackCommand: parser.Command{Plugin: "http-test-page-err"},
 	})
 	assert.Equal(t, "nginx/1.24.0", recorder.Header().Get("Server"))
 	assert.Contains(t, recorder.Body.String(), "<center>nginx/1.24.0</center>")
