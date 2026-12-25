@@ -1,5 +1,6 @@
 # Industry template. It has no names on purpose: every installation makes its own.
 industry: "maker of machine parts"
+companyWords: ["Industries", "Precision", "Machining", "Components", "Works", "Engineering", "Tooling", "Manufacturing"]
 description: "A maker of machine parts with two plants. Its servers collect production data, drive label printing and exchange files with suppliers, and many of them run software that is years old."
 os: "CentOS Linux 7 (Core)"
 hostRole: "mes"

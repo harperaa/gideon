@@ -1,5 +1,6 @@
 # Industry template. It has no names on purpose: every installation makes its own.
 industry: "regional group of clinics"
+companyWords: ["Health", "Clinics", "Medical", "Care", "Healthcare", "Medical Group", "Health Network", "Wellness"]
 description: "A regional group of clinics with a small IT department. Its servers run appointment booking, lab result transfers and a patient portal, and upgrades wait for long maintenance windows."
 os: "Ubuntu 20.04.6 LTS"
 hostRole: "portal"

@@ -78,7 +78,17 @@ Each entry of `files` has these fields:
 | `content` | Text of the file |
 | `bait` | Name of a [bait template](../../recipes/bait-templates) that gives the content, instead of `content` and `size` |
 | `size` | Size in bytes. Bytes beyond `content` are generated: the text repeats, and a file without `content` holds random-looking bytes that start like its file type |
-| `modified` | RFC 3339 time or `YYYY-MM-DD`. Without it, the file is 45 days old |
+| `sizeMax` | Makes the size a value from `size` to `sizeMax` that is different on every installation. Files whose names differ only in digits get almost the same size |
+| `modified` | RFC 3339 time or `YYYY-MM-DD`. Without it, each file gets a date of its own that belongs to the installation and stays plausible as time passes |
+
+`path`, `content`, and `modified` can contain [variables](../../recipes/company-persona#variables). The shipped service uses them, so that its names, sizes, and dates are different on every installation and its backups follow the calendar:
+
+```yaml
+- path: "/backups/db_{{.Install.Pick.shop_orders_crm}}_{{.Clock.Nightly.Date}}.sql.gz"
+  size: 9200000
+  sizeMax: 96000000
+  modified: "{{.Clock.Nightly.End}}"
+```
 
 Use synthetic data only. Everything in the tree is given to attackers.
 

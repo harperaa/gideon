@@ -5,13 +5,16 @@ import (
 	"context"
 	"net"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -81,6 +84,38 @@ func TestHandleTelnetConnection_ReadErrorEndsCommandLoop(t *testing.T) {
 	assert.True(t, strings.HasSuffix(conn.output(), "user@srv:~$ "), "the loop must stop after the prompt when the read fails")
 	require.NotEmpty(t, mt.events)
 	assert.Equal(t, "End TELNET Session", mt.events[len(mt.events)-1].Msg)
+}
+
+// failingLLMPlugin has its own name, because a name can be registered once.
+type failingLLMPlugin struct{ telnetErrorCommandPlugin }
+
+func (*failingLLMPlugin) Metadata() plugin.Metadata {
+	return plugin.Metadata{Name: "telnet-test-llm-down"}
+}
+
+// A program that is not there gets the answer of bash, also when a language
+// model that should have answered fails.
+func TestHandleTelnetConnection_CommandNotFound(t *testing.T) {
+	plugin.Register(&failingLLMPlugin{})
+	p, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
+	conn := newScriptedConn("user\npass\nfrob --all\nls -x\nuptime\n")
+	handleTelnetConnection(conn, parser.GideonServiceConfiguration{
+		PasswordRegex: ".*",
+		ServerName:    "srv",
+		Live:          p.Live(),
+		Commands: []parser.Command{
+			{Regex: regexp.MustCompile("^ls"), Plugin: "telnet-test-llm-down", Handler: "fallback"},
+			{Regex: regexp.MustCompile("^uptime$"), Handler: "up {{.Clock.UptimeSeconds}} s"},
+		},
+	}, &mockTracer{}, newTelnetStrategy())
+
+	output := conn.output()
+	assert.Contains(t, output, "bash: frob: command not found\r\n")
+	assert.Contains(t, output, "bash: ls: command not found")
+	assert.Equal(t, 2, strings.Count(output, "command not found"))
+	assert.NotContains(t, output, "fallback")
+	assert.Regexp(t, `up [1-9][0-9]+ s`, output)
 }
 
 func TestTelnetStrategy_Init_RecoversTracerPanic(t *testing.T) {

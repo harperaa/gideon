@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"gopkg.in/yaml.v3"
@@ -48,6 +49,13 @@ func vncStartService(t *testing.T, yamlPath string) (string, *vncTracer) {
 	var cfg parser.GideonServiceConfiguration
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		t.Fatalf("unmarshal %s: %v", yamlPath, err)
+	}
+	filler, err := persona.ImplicitFor(nil)
+	if err != nil {
+		t.Fatalf("persona: %v", err)
+	}
+	if err := cfg.ApplyPersona(filler); err != nil {
+		t.Fatalf("fill the variables of %s: %v", yamlPath, err)
 	}
 	if err := cfg.CompileCommandRegex(); err != nil {
 		t.Fatalf("compile regexes: %v", err)

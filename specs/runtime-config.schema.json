@@ -531,6 +531,11 @@
           "minimum": 0,
           "description": "Size in bytes. Bytes beyond content are generated."
         },
+        "sizeMax": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Makes the size a value from size to sizeMax that is different on every installation."
+        },
         "modified": {
           "type": "string",
           "description": "RFC 3339 time or YYYY-MM-DD date."

@@ -1,5 +1,6 @@
 # Industry template. It has no names on purpose: every installation makes its own.
 industry: "payment processor"
+companyWords: ["Payments", "Pay", "Financial", "Clearing", "Merchant Services", "Processing", "Transactions", "Settlement"]
 description: "A payment processor for small merchants. Its servers run settlement batches, a merchant API and reconciliation reports on enterprise Linux, with change tickets for every release."
 os: "Red Hat Enterprise Linux 9.4 (Plow)"
 hostRole: "edge"

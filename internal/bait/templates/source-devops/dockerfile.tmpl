@@ -1,5 +1,5 @@
 # {{slug}}-web production image, maintained by {{admin.Email}}
-FROM registry.{{.Persona.Domain}}/base/node:20-alpine AS build
+FROM registry.{{.Persona.Domain}}/base/node:{{pick "node" "16" "18" "20" "22"}}-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 # Private packages. Remove the token before we open the repository!
@@ -8,7 +8,7 @@ RUN echo "//npm.{{.Persona.Domain}}/:_authToken=$NPM_TOKEN" > .npmrc && npm ci &
 COPY . .
 RUN npm run build
 
-FROM registry.{{.Persona.Domain}}/base/node:20-alpine
+FROM registry.{{.Persona.Domain}}/base/node:{{pick "node" "16" "18" "20" "22"}}-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
     DATABASE_URL=mysql://{{slug}}:{{fakePassword "container-db"}}@{{host "db"}}.{{.Persona.Domain}}:3306/{{slug}}_prod

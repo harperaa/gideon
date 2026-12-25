@@ -9,6 +9,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,7 +27,10 @@ func loadServices(t *testing.T, dir string) map[string]parser.GideonServiceConfi
 	t.Setenv(parser.LLMModelEnvVar, "stub")
 	engine, err := bait.New(bait.Options{Seed: "test"})
 	require.NoError(t, err)
+	filler, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
 	reader := parser.Init("", dir)
+	reader.UsePersona(filler)
 	reader.UseBait(engine)
 	services, err := reader.ReadConfigurationsServices()
 	require.NoError(t, err)

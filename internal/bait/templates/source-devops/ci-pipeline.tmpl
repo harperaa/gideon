@@ -14,7 +14,7 @@ variables:
 
 test:
   stage: test
-  image: node:20-alpine
+  image: node:{{pick "node" "16" "18" "20" "22"}}-alpine
   script:
     - npm ci
     - npm test

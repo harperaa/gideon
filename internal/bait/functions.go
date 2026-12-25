@@ -66,6 +66,7 @@ func (r *rendering) functions() template.FuncMap {
 		"departments": e.departments,
 		"host":        e.host,
 		"slug":        e.slug,
+		"region":      labeled(e.region),
 
 		// Values that are no secrets.
 		"hex":    e.hex,

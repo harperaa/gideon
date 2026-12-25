@@ -79,7 +79,6 @@ type server struct {
 	sessionTime  time.Duration
 	idleTimeout  time.Duration
 	dataTimeout  time.Duration
-	files        *filesystem
 	tracer       tracer.Tracer
 	capture      uploadCapturer
 	canaries     *canary.Detector
@@ -93,6 +92,9 @@ type server struct {
 	mu     sync.Mutex
 	active int
 	perIP  map[netip.Addr]int
+	// files is the tree for filesDay, see tree.
+	files    *filesystem
+	filesDay string
 }
 
 // SetArtifactCapture makes services started from now on capture uploads.
@@ -144,10 +146,30 @@ func newServer(conf parser.GideonServiceConfiguration, tr tracer.Tracer) (*serve
 			return nil, fmt.Errorf("invalid passwordRegex: %w", err)
 		}
 	}
-	if srv.files, err = newFilesystem(limits.Files, time.Now()); err != nil {
+	now := time.Now()
+	if srv.files, err = newFilesystem(limits.Files, conf.Live, now); err != nil {
 		return nil, err
 	}
+	srv.filesDay = conf.Live.Day(now)
 	return srv, nil
+}
+
+// tree returns the files that a new session sees. It is built again when the
+// nightly jobs of the decoy host have run, because names and dates of files may
+// follow them. Sessions that are open keep the tree they started with.
+func (srv *server) tree(now time.Time) *filesystem {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if day := srv.conf.Live.Day(now); day != srv.filesDay {
+		srv.filesDay = day
+		files, err := newFilesystem(srv.limits.Files, srv.conf.Live, now)
+		if err != nil {
+			log.Errorf("error updating the FTP files, keeping the old ones: %s", err.Error())
+		} else {
+			srv.files = files
+		}
+	}
+	return srv.files
 }
 
 func (ftpStrategy *FTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {

@@ -24,7 +24,8 @@ commands:
   - regex: '^/(?:actuator|manage(?:ment)?)/info/?(?:\?.*)?$'
     name: "actuator-info"
     severity: "low"
-    handler: '{"app":{"name":"orders-service","version":"2.8.3"}}'
+    stage: "enumeration"
+    handler: '{"app":{"name":"{{.Install.Pick.orders_billing_shop_payments_portal_reports}}-service","version":"2.8.3"}}'
     headers:
       - "Content-Type: application/vnd.spring-boot.actuator.v3+json"
     statusCode: 200
@@ -39,13 +40,14 @@ commands:
   - regex: '^/(?:(?:actuator|manage(?:ment)?)/|jolokia|heapdump|trace|dump)'
     name: "actuator-sensitive-probe"
     severity: "high"
-    handler: '{"timestamp":"2026-01-15T09:30:00.000+00:00","status":403,"error":"Forbidden"}'
+    stage: "enumeration"
+    handler: '{"timestamp":"{{.Clock.Millis}}","status":403,"error":"Forbidden"}'
     headers:
       - "Content-Type: application/json"
     statusCode: 403
 fallbackCommand:
   name: "not-found"
-  handler: '{"timestamp":"2026-01-15T09:30:00.000+00:00","status":404,"error":"Not Found"}'
+  handler: '{"timestamp":"{{.Clock.Millis}}","status":404,"error":"Not Found"}'
   headers:
     - "Content-Type: application/json"
   statusCode: 404

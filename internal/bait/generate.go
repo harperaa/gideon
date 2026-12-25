@@ -93,16 +93,30 @@ func (e *Engine) fakePasswordHash(label string) string {
 	return "$2y$10$" + e.text("password-hash", label, bcrypt, 46) + Marker
 }
 
-var passwordWords = []string{"Autumn", "Bramble", "Copper", "Dragon", "Ember", "Falcon", "Granite", "Harbor", "Indigo", "Juniper", "Kestrel", "Lantern", "Monsoon", "Nimbus", "Orchid", "Pepper"}
-
+// The words of fakePassword and fakeUser are invented like the names, because a
+// short list in the repository would tell which secrets are not real.
 func (e *Engine) fakePassword(label string) string {
-	return choose(e.rand("password-word", label), passwordWords) + "-" + e.text("password", label, base62, 5) + MarkerPassword
+	return persona.InventUnsuspicious(e.rand("password-word", label).IntN) + "-" + e.text("password", label, base62, 5) + MarkerPassword
 }
 
-var userWords = []string{"backup", "deploy", "monitor", "report", "sync"}
-
 func (e *Engine) fakeUser(label string) string {
-	return "svc-" + choose(e.rand("user", label), userWords) + MarkerPassword
+	return "svc-" + strings.ToLower(persona.InventUnsuspicious(e.rand("user", label).IntN)) + MarkerPassword
+}
+
+// regions are the regions of a cloud provider that templates can name.
+var regions = []string{
+	"us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "sa-east-1", "eu-west-1", "eu-west-2", "eu-west-3",
+	"eu-central-1", "eu-north-1", "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2",
+}
+
+// region returns the region of the organization. With a label, it is another
+// one, for something that is kept elsewhere.
+func (e *Engine) region(label string) string {
+	main := e.rand("region", "").IntN(len(regions))
+	if label == "" {
+		return regions[main]
+	}
+	return regions[(main+1+e.rand("region", label).IntN(len(regions)-1))%len(regions)]
 }
 
 func (e *Engine) fakeJWT(label string) string {

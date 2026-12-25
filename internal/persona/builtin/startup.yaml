@@ -1,5 +1,6 @@
 # Industry template. It has no names on purpose: every installation makes its own.
 industry: "small software company"
+companyWords: ["Labs", "Software", "Systems", "Apps", "Cloud", "Digital", "Technologies", "Works"]
 description: "A small software company that builds a scheduling app. A few engineers run everything on a handful of cloud servers, deploy several times a day and leave trial data and shortcuts behind."
 os: "Ubuntu 24.04.1 LTS"
 hostRole: "app"

@@ -25,6 +25,12 @@ func TestRun_RefusesPlaceholders(t *testing.T) {
 	b.gideonCoreConfigurations.Core.Persona.Resolved = p
 	assert.ErrorContains(t, b.Run(), "placeholders instead of names")
 	assert.Nil(t, b.serviceGroup, "nothing was started")
+
+	// The same applies when no persona is selected and a service has variables.
+	b.gideonCoreConfigurations.Core.Persona.Resolved = nil
+	b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{{Address: "127.0.0.1:0", Placeholders: true}}
+	assert.ErrorContains(t, b.Run(), "placeholders instead of names")
+	assert.Nil(t, b.serviceGroup, "nothing was started")
 }
 
 // The strategies that have keys or generated pages can take the identity.

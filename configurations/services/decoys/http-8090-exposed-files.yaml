@@ -11,106 +11,115 @@ commands:
   - regex: '^/(?:index\.(?:html|php))?(?:\?.*)?$'
     name: "index"
     severity: "low"
-    handler: "<!DOCTYPE html><html><head><title>Apache2 Ubuntu Default Page: It works</title></head><body><h1>It works!</h1></body></html>"
+    handler: "<!DOCTYPE html><html><head><title>{{.Persona.HTML.Company}}</title></head><body><h1>{{.Persona.HTML.Company}}</h1><p>We will be back shortly.</p></body></html>"
     headers:
       - "Content-Type: text/html; charset=UTF-8"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 200
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.env(?:\.[A-Za-z0-9_-]+)*(?:\?.*)?$'
     name: "env-file"
     severity: "high"
+    stage: "download"
     bait: "env"
     headers:
       - "Content-Type: text/plain"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Accept-Ranges: bytes"
     statusCode: 200
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/config(?:\?.*)?$'
     name: "git-config"
     severity: "high"
+    stage: "download"
     bait: "git-config"
     headers:
       - "Content-Type: text/plain"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 200
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/HEAD(?:\?.*)?$'
     name: "git-head"
     severity: "high"
+    stage: "download"
     handler: "ref: refs/heads/main\n"
     headers:
       - "Content-Type: text/plain"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 200
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.aws/(?:credentials|config)(?:\?.*)?$'
     name: "aws-credentials"
     severity: "high"
+    stage: "download"
     bait: "aws-credentials"
     headers:
       - "Content-Type: text/plain"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 200
   - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:backup|dump|db|database|mysql|site|www)\.sql(?:\?.*)?$'
     name: "sql-backup"
     severity: "high"
+    stage: "download"
     bait: "database-dump"
     headers:
       - "Content-Type: application/sql"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 200
   - regex: '^/server-(?:status|info)/?(?:\?.*)?$'
     name: "server-status"
     severity: "medium"
+    stage: "enumeration"
     handler: |
       <!DOCTYPE HTML><html><head><title>Apache Status</title></head><body>
-      <h1>Apache Server Status for www.example.com (via 192.0.2.10)</h1>
-      <dl><dt>Server Version: Apache/2.4.52 (Ubuntu)</dt><dt>Server uptime: 12 days 4 hours 31 minutes</dt>
-      <dt>Total accesses: 48213 - Total Traffic: 1.2 GB</dt><dt>3 requests currently being processed, 7 idle workers</dt></dl>
+      <h1>Apache Server Status for www.{{.Persona.Domain}} (via {{.Install.IP.self}})</h1>
+      <dl><dt>Server Version: {{.Persona.Software.Apache}}</dt><dt>Server uptime: {{.Clock.UptimeLong}}</dt>
+      <dt>Total accesses: 4{{.Install.Digits4.accesses}} - Total Traffic: 1.2 GB</dt><dt>3 requests currently being processed, 7 idle workers</dt></dl>
       <table border="0"><tr><th>Srv</th><th>Client</th><th>VHost</th><th>Request</th></tr>
-      <tr><td>0-0</td><td>198.51.100.23</td><td>www.example.com:80</td><td>GET /admin/orders HTTP/1.1</td></tr>
-      <tr><td>1-0</td><td>198.51.100.41</td><td>www.example.com:80</td><td>GET /backup.sql HTTP/1.1</td></tr></table>
+      <tr><td>0-0</td><td>{{.Install.IP.admin}}</td><td>www.{{.Persona.Domain}}:80</td><td>GET /admin/orders HTTP/1.1</td></tr>
+      <tr><td>1-0</td><td>{{.Install.IP.backup}}</td><td>www.{{.Persona.Domain}}:80</td><td>GET /backup.sql HTTP/1.1</td></tr></table>
       </body></html>
     headers:
       - "Content-Type: text/html; charset=ISO-8859-1"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 200
   - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:phpinfo|info|test|php_info|i|pinfo)\.php(?:\?.*)?$'
     name: "phpinfo"
     severity: "medium"
+    stage: "enumeration"
     handler: |
-      <!DOCTYPE html><html><head><title>PHP 8.1.2 - phpinfo()</title></head><body>
-      <h1>PHP Version 8.1.2-1ubuntu2.14</h1>
+      <!DOCTYPE html><html><head><title>PHP {{.Persona.Software.PHP}} - phpinfo()</title></head><body>
+      <h1>PHP Version {{.Persona.Software.PHP}}</h1>
       <table>
-      <tr><td>System</td><td>Linux web01.example.com 5.15.0-91-generic x86_64</td></tr>
+      <tr><td>System</td><td>{{.Persona.Kernel.Uname}}</td></tr>
       <tr><td>Server API</td><td>Apache 2.0 Handler</td></tr>
-      <tr><td>Loaded Configuration File</td><td>/etc/php/8.1/apache2/php.ini</td></tr>
+      <tr><td>Loaded Configuration File</td><td>{{.Persona.Software.PHPConfig}}</td></tr>
       <tr><td>DOCUMENT_ROOT</td><td>/var/www/html</td></tr>
       <tr><td>allow_url_include</td><td>Off</td></tr>
       </table></body></html>
     headers:
       - "Content-Type: text/html; charset=UTF-8"
-      - "Server: Apache/2.4.52 (Ubuntu)"
-      - "X-Powered-By: PHP/8.1.2-1ubuntu2.14"
+      - "Server: {{.Persona.Software.Apache}}"
+      - "X-Powered-By: PHP/{{.Persona.Software.PHP}}"
     statusCode: 200
   - regex: '^/cgi-bin/?(?:\?.*)?$'
     name: "cgi-bin-index"
     severity: "medium"
-    handler: "<!DOCTYPE HTML><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><p>You don't have permission to access this resource.</p></body></html>"
+    stage: "scan"
+    handler: "<!DOCTYPE HTML><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><p>You don't have permission to access this resource.</p><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address></body></html>"
     headers:
       - "Content-Type: text/html; charset=iso-8859-1"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 403
   - regex: '^/cgi-bin/.'
     name: "cgi-bin-script-probe"
     severity: "high"
-    handler: "<!DOCTYPE HTML><html><head><title>500 Internal Server Error</title></head><body><h1>Internal Server Error</h1><p>The server encountered an internal error or misconfiguration and was unable to complete your request.</p></body></html>"
+    stage: "scan"
+    handler: "<!DOCTYPE HTML><html><head><title>500 Internal Server Error</title></head><body><h1>Internal Server Error</h1><p>The server encountered an internal error or misconfiguration and was unable to complete your request.</p><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address></body></html>"
     headers:
       - "Content-Type: text/html; charset=iso-8859-1"
-      - "Server: Apache/2.4.52 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
     statusCode: 500
 fallbackCommand:
   name: "not-found"
-  handler: "<!DOCTYPE HTML><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL was not found on this server.</p><hr><address>Apache/2.4.52 (Ubuntu) Server</address></body></html>"
+  handler: "<!DOCTYPE HTML><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested URL was not found on this server.</p><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address></body></html>"
   headers:
     - "Content-Type: text/html; charset=iso-8859-1"
-    - "Server: Apache/2.4.52 (Ubuntu)"
+    - "Server: {{.Persona.Software.Apache}}"
   statusCode: 404

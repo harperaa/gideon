@@ -90,7 +90,7 @@ func newSession(srv *server, conn net.Conn) *session {
 		id:         uuid.New().String(),
 		remoteAddr: conn.RemoteAddr().String(),
 		cwd:        "/",
-		files:      newView(srv.files),
+		files:      newView(srv.tree(time.Now())),
 		generated:  make(map[string]bool),
 	}
 	s.sourceIP, s.sourcePort, _ = net.SplitHostPort(s.remoteAddr)

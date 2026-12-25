@@ -11,6 +11,7 @@ commands:
   - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
     name: "admin-login-page"
     severity: "low"
+    stage: "scan"
     methods: [GET, HEAD]
     handler: |
       <!doctype html>
@@ -21,15 +22,15 @@ commands:
       <form method="post" action="/admin/login">
       <label>Username <input type="text" name="username" autocomplete="username"></label>
       <label>Password <input type="password" name="password" autocomplete="current-password"></label>
-      <input type="hidden" name="csrf_token" value="example-csrf-token">
+      <input type="hidden" name="csrf_token" value="{{.Install.Hex40.csrf}}">
       <button type="submit">Sign in</button>
       </form>
-      <footer>Authorized users only. Version 4.2.1</footer>
+      <footer>{{.Persona.HTML.Company}}. Authorized users only. Version 4.2.1</footer>
       </body>
       </html>
     headers:
       - "Content-Type: text/html; charset=utf-8"
-      - "Server: nginx/1.24.0"
+      - "Server: {{.Persona.Software.Nginx}}"
       - "Cache-Control: no-store"
       - "X-Frame-Options: SAMEORIGIN"
     statusCode: 200
@@ -37,6 +38,7 @@ commands:
   - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
     name: "admin-login-attempt"
     severity: "medium"
+    stage: "credential"
     handler: |
       <!doctype html>
       <html lang="en">
@@ -49,13 +51,13 @@ commands:
       </html>
     headers:
       - "Content-Type: text/html; charset=utf-8"
-      - "Server: nginx/1.24.0"
+      - "Server: {{.Persona.Software.Nginx}}"
       - "Cache-Control: no-store"
     statusCode: 401
 fallbackCommand:
   name: "not-found"
-  handler: "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+  handler: "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>{{.Persona.Software.Nginx}}</center></body></html>"
   headers:
     - "Content-Type: text/html"
-    - "Server: nginx/1.24.0"
+    - "Server: {{.Persona.Software.Nginx}}"
   statusCode: 404

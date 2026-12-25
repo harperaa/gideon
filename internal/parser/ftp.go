@@ -44,6 +44,9 @@ type FTPFile struct {
 	// Size is the size in bytes. When it is larger than Content, the rest is
 	// generated. Zero means the length of Content.
 	Size int64 `yaml:"size,omitempty" json:"size,omitempty"`
+	// SizeMax makes the size a value from Size to SizeMax that belongs to the
+	// installation. Zero means exactly Size.
+	SizeMax int64 `yaml:"sizeMax,omitempty" json:"sizeMax,omitempty"`
 	// Modified is an RFC 3339 time or a date such as "2026-03-14".
 	Modified string `yaml:"modified,omitempty" json:"modified,omitempty"`
 	Content  string `yaml:"content,omitempty" json:"content,omitempty"`

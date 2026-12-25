@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
@@ -640,7 +642,11 @@ func TestShippedConfiguration(t *testing.T) {
 	t.Setenv("GIDEON_SERVICES_CONFIG", "")
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "ftp.yaml"), data, 0o600))
-	services, issues, err := parser.Init("", dir).ReadConfigurationsServicesForValidation()
+	filler, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
+	reader := parser.Init("", dir)
+	reader.UsePersona(filler)
+	services, issues, err := reader.ReadConfigurationsServicesForValidation()
 	require.NoError(t, err)
 	assert.Empty(t, issues)
 	require.Len(t, services, 1)
@@ -654,7 +660,27 @@ func TestShippedConfiguration(t *testing.T) {
 	c := connect(t, address)
 	c.cmd(331, "USER anonymous")
 	c.cmd(230, "PASS x")
-	assert.Contains(t, c.download(226, "LIST /backups"), "db_shop_2026-03-14.sql.gz")
-	assert.Contains(t, c.download(226, "RETR /config/backup.conf"), "synthetic")
+	// The directory names belong to the installation.
+	var dumps, settings string
+	for _, file := range conf.FTP.Files {
+		if strings.Contains(file.Path, ".sql.gz") {
+			dumps = path.Dir(file.Path)
+		}
+		if path.Base(file.Path) == "backup.conf" {
+			settings = file.Path
+		}
+	}
+	assert.Regexp(t, `db_[a-z]+_[0-9]{4}-[0-9]{2}-[0-9]{2}\.sql\.gz`, c.download(226, "LIST "+dumps))
+	assert.Contains(t, c.download(226, "RETR "+settings), persona.MarkerPassword)
 	assert.Equal(t, "high", tr.command(t, "RETR").Severity)
+
+	// A new session sees the backups of the last night.
+	srv, err := newServer(conf, tr)
+	require.NoError(t, err)
+	now := time.Now()
+	files := srv.tree(now)
+	assert.Same(t, files, srv.tree(now))
+	later := srv.tree(now.Add(72 * time.Hour))
+	assert.NotSame(t, files, later)
+	assert.Len(t, later.nodes, len(files.nodes))
 }

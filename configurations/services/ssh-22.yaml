@@ -8,22 +8,26 @@ commands:
   - regex: "^pwd$"
     handler: "/root"
   - regex: "^hostname$"
-    handler: "ubuntu"
+    stage: "enumeration"
+    handler: "{{.Persona.Hostname}}"
   - regex: "^uname -m$"
     handler: "x86_64"
   - regex: "^uname -a$"
-    handler: "Linux ubuntu 5.15.0-91-generic #101-Ubuntu SMP Tue Nov 14 13:30:08 UTC 2023 x86_64 x86_64 x86_64 GNU/Linux"
+    stage: "enumeration"
+    handler: "{{.Persona.Kernel.Uname}}"
   - regex: "^docker .*$"
     handler: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"
   - regex: "^uname$"
     handler: "Linux"
   - regex: "^ps$"
-    handler: "    PID TTY          TIME CMD\n   1187 pts/0    00:00:00 bash\n   1204 pts/0    00:00:00 ps"
+    stage: "enumeration"
+    handler: "    PID TTY          TIME CMD\n   {{.Install.Digits4.shell}} pts/0    00:00:00 bash\n  1{{.Install.Digits4.ps}} pts/0    00:00:00 ps"
   # $1 is what the first group of the regex matched: the name of the program.
   - regex: '^\s*(\S+).*$'
+    stage: "command"
     handler: "bash: $1: command not found"
-serverVersion: "OpenSSH"
-serverName: "ubuntu"
+serverVersion: "{{.Persona.Versions.SSH}}"
+serverName: "{{.Persona.Hostname}}"
 # Common weak passwords. Change the list to make your decoy different.
 passwordRegex: '^(?:(?i:admin|administrator|root|toor|user|test|guest|support|oracle|mysql|postgres|password|passw0rd|p@ssw0rd|pass|qwerty|welcome|letmein|changeme|default|master|login|server)(?:1|12|123|1234|12345|123456|!|@123|2023|2024|2025)?|1234(?:5(?:6(?:7(?:8(?:90?)?)?)?)?)?|0{4,8}|1{4,8}|abc123|1q2w3e4r|1qaz2wsx)$'
 deadlineTimeoutSeconds: 60

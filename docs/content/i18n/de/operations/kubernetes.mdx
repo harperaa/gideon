@@ -10,3 +10,5 @@ helm uninstall gideon --namespace deception
 ```
 
 Überschreiben Sie vor der Installation Image-Tag, Service-Port, Core-YAML, Dienst-YAML, Ressourcen, Security Context und Ingress-Values. Das Chart bindet eine Core-ConfigMap und eine Dienst-ConfigMap in den Pod ein. Ergänzen Sie Probes, Network Policies, Secret-Referenzen und dauerhafte Event-Ziele gemäß den Standards Ihres Clusters.
+
+Seit Chart-Version 0.2.0 steht das Dienst-YAML im Wert `serviceConfigs`. Frühere Versionen verwendeten einen längeren Schlüssel, der auf `ServiceConfigs` endete. Benennen Sie ihn vor dem Upgrade in Ihrer Values-Datei um: Solange das Chart den früheren Schlüssel findet, bricht es mit einem Fehler ab, damit nie der Standarddienst anstelle Ihres eigenen bereitgestellt wird. Führen Sie das Upgrade aus demselben Grund mit Ihrer Values-Datei und nicht mit `--reuse-values` aus.

@@ -10,3 +10,5 @@ helm uninstall gideon --namespace deception
 ```
 
 安装之前，请覆盖镜像标签、服务端口、核心 YAML、服务 YAML、资源、安全上下文和 ingress 的 values。该 chart 会将一个核心 ConfigMap 和一个服务 ConfigMap 挂载到 pod 中。请按照你所在集群的规范，添加探针、网络策略、密钥引用以及持久化的事件目的地。
+
+自 chart 版本 0.2.0 起，服务 YAML 位于 `serviceConfigs` 值中。早期版本使用一个以 `ServiceConfigs` 结尾的较长的键。升级之前，请在你的 values 文件中重命名该键：只要 chart 发现旧键，就会报错并停止，以免部署默认服务而不是你自己的服务。出于同样的原因，请使用你的 values 文件升级，而不要使用 `--reuse-values`。

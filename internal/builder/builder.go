@@ -218,9 +218,23 @@ func (b *Builder) Close() error {
 	return nil
 }
 
+// refusePlaceholders makes sure that no client sees the names that stand in
+// while a configuration is only validated.
+func refusePlaceholders(services []parser.GideonServiceConfiguration) error {
+	for _, svc := range services {
+		if svc.Placeholders {
+			return fmt.Errorf("service %s has placeholders instead of names, because there is no install identity", svc.Address)
+		}
+	}
+	return nil
+}
+
 func (b *Builder) Run() error {
 	if p := b.gideonCoreConfigurations.Core.Persona.Resolved; p != nil && p.Placeholder {
 		return fmt.Errorf("persona %q has placeholders instead of names, because there is no install identity", p.Name)
+	}
+	if err := refusePlaceholders(b.gideonServicesConfiguration); err != nil {
+		return err
 	}
 	deployConf := b.gideonCoreConfigurations.Core.MCPDeploy
 	if deployConf.Enabled && deployConf.AuthToken == "" {
@@ -282,7 +296,7 @@ func (b *Builder) Run() error {
 
 		cloud = plugins.InitGideonCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
 
-		cloud.UsePersona(b.gideonCoreConfigurations.Core.Persona.Resolved)
+		cloud.UsePersona(b.gideonCoreConfigurations.Core.Persona.ForServices())
 		cloud.UseBait(b.gideonCoreConfigurations.Core.Bait.Engine)
 		b.gideonCloud = cloud
 
@@ -291,6 +305,9 @@ func (b *Builder) Run() error {
 		} else {
 			b.gideonServicesConfiguration = b.withoutOperatorConflicts(honeypotsConfiguration)
 			cloudHash = hash
+			if err := refusePlaceholders(b.gideonServicesConfiguration); err != nil {
+				return err
+			}
 		}
 	}
 

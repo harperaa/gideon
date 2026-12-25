@@ -19,6 +19,8 @@ import (
 	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -56,7 +58,7 @@ func seedText(t *testing.T, directory string) string {
 }
 
 func TestIdentity_Commands(t *testing.T) {
-	for _, path := range [][]string{{"init"}, {"identity", "show"}, {"identity", "reseed"}} {
+	for _, path := range [][]string{{"init"}, {"identity", "show"}, {"identity", "regenerate"}, {"identity", "reseed"}} {
 		cmd, _, err := rootCmd.Find(path)
 		require.NoError(t, err)
 		assert.Equal(t, path[len(path)-1], cmd.Name())
@@ -133,9 +135,10 @@ func TestIdentity_InvalidSettings(t *testing.T) {
 	assert.ErrorContains(t, err, identity.SeedEnv)
 }
 
-// The names come from the language model of the operator, with one request.
-func TestInit_AsksTheOperatorModel(t *testing.T) {
-	directory := emptyInstallation(t)
+// useModel enables a language model that always invents the same names, and
+// returns the requests it got.
+func useModel(t *testing.T) *[]string {
+	t.Helper()
 	names, err := json.Marshal(`{"company":"Aaaa Bbbb","domainLabel":"aaaa-bbbb","hostnamePattern":"ab-{role}-01","hosts":[],` +
 		`"departments":["Dept One","Dept Two","Dept Three"],"employees":[` +
 		`{"name":"Aa Aaa","username":"a.aaa","department":"Dept One"},{"name":"Bb Bbb","username":"b.bbb","department":"Dept Two"},` +
@@ -148,11 +151,17 @@ func TestInit_AsksTheOperatorModel(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"message":{"role":"assistant","content":` + string(names) + `}}`))
 	}))
-	defer server.Close()
+	t.Cleanup(server.Close)
 	t.Setenv("GIDEON_ANALYST_ENABLED", "true")
 	t.Setenv("GIDEON_ANALYST_PROVIDER", "local")
 	t.Setenv("GIDEON_ANALYST_HOST", server.URL)
+	return &bodies
+}
 
+// The names come from the language model of the operator, with one request.
+func TestInit_AsksTheOperatorModel(t *testing.T) {
+	directory := emptyInstallation(t)
+	requests := useModel(t)
 	out, err := execIdentity(newInitCmd())
 	require.NoError(t, err)
 	assert.Contains(t, out, "Names: language model")
@@ -162,8 +171,127 @@ func TestInit_AsksTheOperatorModel(t *testing.T) {
 	assert.Contains(t, shown, "Aaaa Bbbb")
 	_, err = execIdentity(newInitCmd())
 	require.NoError(t, err)
-	require.Len(t, bodies, 1)
-	assert.NotContains(t, bodies[0], strings.TrimPrefix(seedText(t, directory), "v1:"))
+	require.Len(t, *requests, 1)
+	assert.NotContains(t, (*requests)[0], strings.TrimPrefix(seedText(t, directory), "v1:"))
+}
+
+func TestIdentity_Regenerate(t *testing.T) {
+	directory := emptyInstallation(t)
+	_, err := execIdentity(newInitCmd())
+	require.NoError(t, err)
+	seed := seedText(t, directory)
+	names := func() string {
+		data, err := os.ReadFile(filepath.Join(directory, "identity.json"))
+		require.NoError(t, err)
+		return string(data)
+	}
+	before := names()
+
+	_, err = execIdentity(newIdentityCmd(), "regenerate")
+	require.ErrorContains(t, err, "--llm")
+	_, err = execIdentity(newIdentityCmd(), "regenerate", "--llm")
+	require.ErrorIs(t, err, identity.ErrNoModel)
+
+	requests := useModel(t)
+	running, err := identity.Open(context.Background(), identity.Options{Directory: directory, Create: true})
+	require.NoError(t, err)
+	_, err = execIdentity(newIdentityCmd(), "regenerate", "--llm")
+	require.ErrorIs(t, err, identity.ErrRunning)
+	require.NoError(t, running.Close())
+	assert.Empty(t, *requests)
+	assert.Equal(t, before, names())
+
+	out, err := execIdentity(newIdentityCmd(), "regenerate", "--llm")
+	require.NoError(t, err)
+	assert.Contains(t, out, "Aaaa Bbbb")
+	assert.Contains(t, out, "(llm)")
+	assert.Contains(t, out, "canaries that are already placed")
+	assert.Len(t, *requests, 1)
+	assert.Equal(t, seed, seedText(t, directory))
+	shown, err := execIdentity(newIdentityCmd(), "show")
+	require.NoError(t, err)
+	assert.Contains(t, shown, "(llm)")
+	assert.Contains(t, shown, "Aaaa Bbbb")
+}
+
+// ownPersona writes a persona that has all names itself, and selects it.
+func ownPersona(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "own.yaml"), []byte(`company: Eeee Ffff
+domain: eeee.test
+description: A small company.
+os: "Ubuntu 24.04.1 LTS"
+hostnamePattern: "ef-{role}-01"
+hostRole: app
+employees:
+  - {name: Ee Eee, username: e.eee}
+versions:
+  ssh: "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"
+  http: "nginx/1.24.0 (Ubuntu)"
+  ftp: "(vsFTPd 3.0.5)"
+  telnet: "Ubuntu 24.04.1 LTS"
+  mysql: "8.0.39-0ubuntu0.24.04.2"
+`), 0o600))
+	t.Setenv("GIDEON_PERSONA_DIRECTORY", dir)
+	t.Setenv("GIDEON_PERSONA_NAME", "own")
+}
+
+func TestIdentity_OwnNames(t *testing.T) {
+	emptyInstallation(t)
+	ownPersona(t)
+	requests := useModel(t)
+	_, err := execIdentity(newInitCmd())
+	require.NoError(t, err)
+	assert.Empty(t, *requests, "nobody needs invented names")
+	shown, err := execIdentity(newIdentityCmd(), "show")
+	require.NoError(t, err)
+	assert.Contains(t, shown, "your persona (overrides)")
+	_, err = execIdentity(newIdentityCmd(), "regenerate", "--llm")
+	require.ErrorContains(t, err, "would not be used")
+	assert.Empty(t, *requests)
+}
+
+// The start says that the names are weak, but the log never has them.
+func TestRun_WarnsAboutNames(t *testing.T) {
+	for name, test := range map[string]struct {
+		prepare          func(t *testing.T)
+		fallback, domain bool
+	}{
+		"derived names":  {func(*testing.T) {}, true, true},
+		"language model": {func(t *testing.T) { useModel(t) }, false, true},
+		"own names":      {ownPersona, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			emptyInstallation(t)
+			t.Setenv("GIDEON_SERVICES_CONFIG", "")
+			require.NoError(t, os.MkdirAll(rootConfServices, 0o700))
+			require.NoError(t, os.WriteFile(filepath.Join(rootConfServices, "http.yaml"),
+				[]byte("apiVersion: v1\nprotocol: http\naddress: 127.0.0.1:0\ncommands: [{regex: '.*', handler: ok}]\n"), 0o600))
+			test.prepare(t)
+			hook := logtest.NewGlobal()
+			t.Cleanup(func() { log.StandardLogger().ReplaceHooks(make(log.LevelHooks)) })
+			signals := make(chan os.Signal, 1)
+			signals <- syscall.SIGTERM
+			testShutdownCh = signals
+			defer func() { testShutdownCh = nil }()
+			require.NoError(t, runGideon(runCmd, nil))
+
+			var text strings.Builder
+			for _, entry := range hook.AllEntries() {
+				text.WriteString(entry.Message + "\n")
+			}
+			assert.Equal(t, test.fallback, strings.Contains(text.String(), "The decoys use fallback names"))
+			assert.Equal(t, test.domain, strings.Contains(text.String(), "reserved ending"))
+			install, err := readInstall()
+			require.NoError(t, err)
+			defer install.Close()
+			profile := install.Profile()
+			for _, secret := range []string{profile.Company, profile.DomainLabel, profile.Employees[0].Name, "Eeee"} {
+				assert.NotContains(t, text.String(), secret)
+			}
+		})
+	}
 }
 
 func TestIdentityModel_IncompleteSettings(t *testing.T) {

@@ -58,4 +58,4 @@ commands:
       fixedSize: 16
 
 deadlineTimeoutSeconds: 30
-serverName: "VNC-SERVER-01"
+serverName: "{{.Install.NetBIOS.desktop}}"

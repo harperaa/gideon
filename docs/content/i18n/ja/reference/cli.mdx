@@ -15,7 +15,8 @@ description: Gideon の実行、検証、確認、拡張のためのコマンド
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (デフォルトは `100`、`-1` で無効化) | 設定されたすべてのサービスを検証、構築、起動し、SIGINT/SIGTERM を受け取るとグレースフルに停止する |
 | `gideon init` | ローカルフラグなし | この[インストール](../../recipes/install-identity)のシード、名前、SSH ホスト鍵を作成する。既存のファイルは置き換えない |
-| `gideon identity show` | ローカルフラグなし | このインストールの名前を出力する。シードと鍵は出力しない |
+| `gideon identity show` | ローカルフラグなし | このインストールの名前とその由来を出力する。シードと鍵は出力しない |
+| `gideon identity regenerate` | `--llm` | 名前だけを、アナリストの言語モデルが作る新しい名前に置き換える。シードと鍵は変わらない。Gideon の実行中は拒否し、モデルが失敗した場合は何も変更しない |
 | `gideon identity reseed` | `--confirm` | このインストールのシード、名前、鍵を完全に置き換える。Gideon の実行中は拒否する |
 | `gideon validate` | ローカルフラグなし | リスナーを開かずに、スキーマと手続き的なルールを解析する。警告があっても終了ステータスは変わらない |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | [デコイプロファイル](../../recipes/decoy-profiles)を一覧表示するか、1 つをディレクトリに書き出す。`--force` を指定しない限り既存ファイルは保持される。`--persona` は[企業ペルソナ](../../recipes/company-persona)をファイルに適用する |

@@ -24,7 +24,7 @@ The directory is `./state/identity`. Change it with `core.identity.directory` or
 | File | Content |
 | --- | --- |
 | `install.seed` | 32 random bytes |
-| `identity.json` | Company, domain, host names, departments, and employees |
+| `identity.json` | Company, domain, host names, departments, and employees, and where they come from |
 | `host-key-*.identity.pem` | SSH host key |
 | `tls-*.identity.pem` | Self-signed certificates of TCP services with TLS, created when a service needs one |
 | `install.lock` | Empty; shows that Gideon runs |
@@ -36,6 +36,7 @@ These values are calculated from the seed:
 - the seed of [bait templates](../../recipes/bait-templates), unless you set `GIDEON_BAIT_SEED`
 - the pages and links of the HTTP maze
 - the internal network, and which set of software versions a persona uses
+- the IDs, addresses, file names, sizes, and dates in the [shipped services](../../recipes/decoy-profiles), and the uptime of the decoy host
 - how far certificates are dated back
 - the names, if no language model supplies them
 
@@ -51,20 +52,35 @@ GIDEON_ANALYST_ENABLED=true gideon init
 
 The model is asked only when an identity is created, never at a later start or for a session. It gets the public description of the industry, and no seed, token, or setting. Gideon checks the answer strictly and asks at most once more. One identity needs about 1,200 tokens, and at most about 4,500.
 
-Without a model, or when it does not give a usable answer, Gideon builds pronounceable names from the seed. There are more than 2^40 possible company names. A person may notice that these names are artificial, so prefer a model, or write your own names with `overrides`.
+Without a model, or when it does not give a usable answer, Gideon builds fallback names from the seed. Their syllables, lengths, and endings are like those of common names, and the company gets a word of its industry, such as "Labs". There are more than 2^40 possible company names for each industry, and no list of names in the source code. A person may still notice that these names are artificial, so prefer a model, or write your own names with `overrides`.
 
-If the model is not available at the first start, Gideon starts with the names from the seed and keeps them. To try the model again, use `gideon identity reseed --confirm`.
+If the model is not available at the first start, Gideon starts with the fallback names and keeps them. To try the model again, use `gideon identity regenerate --llm`.
+
+`gideon identity show` prints the origin of the names:
+
+| Origin | Meaning |
+| --- | --- |
+| `llm` | The language model invented them |
+| `fallback` | They are derived from the seed, with the version of the rules |
+| `overrides` | Your persona had the company, domain, host names, and employees itself when the identity was created |
+
+When fallback names or a domain with the reserved ending `.example` are in use, `gideon run` logs a warning. It does not contain the names.
 
 ## Show Or Replace It
 
 ```bash
 gideon identity show
+gideon identity regenerate --llm
 gideon identity reseed --confirm
 ```
 
 `show` prints the names, but never the seed or a key. Do not publish its output: it tells everyone which systems are decoys.
 
-`reseed` replaces the seed, the names, and all keys for good. It refuses while Gideon runs. [Canaries](../../operations/canaries) keep working, but those you already placed refer to the old names. Files from `gideon scaffold` and `gideon infra build` also keep the old names until you create them again.
+`regenerate --llm` replaces only the names with new ones from the language model. The seed, the SSH host key, and the certificates stay. It needs the analyst, which you can enable for this one command with `GIDEON_ANALYST_ENABLED=true`. It refuses while Gideon runs, and it changes nothing if the model gives no usable names. A persona that has all names itself does not need it.
+
+`reseed` replaces the seed, the names, and all keys for good. It refuses while Gideon runs.
+
+After both commands, [canaries](../../operations/canaries) keep working, but those you already placed refer to the old names. Files from `gideon scaffold` and `gideon infra build` also keep the old names until you create them again.
 
 Include the directory in your backups, and treat the backup as a secret. Never commit the directory or copy it into a container image. If you copy an installation to a second machine, remove the directory there, or both look the same.
 
@@ -120,3 +136,16 @@ core:
 ```
 
 Names that you write yourself always win. However, the names of earlier versions are in the public history of the source code, so new ones are the better choice.
+
+### From A Version That Already Has An Identity
+
+The content of the shipped services now also differs between installations. Attackers who return can notice these changes, which happen once:
+
+- The shipped services show the host names, software versions, IDs, and addresses of your installation, and an uptime that grows. The file tree of the FTP service has other names, sizes, and dates. This also applies when no persona is selected.
+- Bait files name other cloud regions and accounts.
+
+Services that you wrote yourself, or copied earlier, stay as they are. Ports do not change.
+
+Stored names never change. Only an installation that cannot store them, with a read-only directory and `GIDEON_INSTALL_SEED`, gets new fallback names once, because they are calculated with the new rules at every start. Write the current ones into `overrides` before the upgrade to keep them.
+
+An older version cannot read an identity that this version created or changed. Keep a backup of the directory if you may want to go back.

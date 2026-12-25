@@ -12,6 +12,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/builder"
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
@@ -50,7 +51,7 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 	// Until then, nobody can replace the identity.
 	defer coreConfigurations.Core.Identity.Install.Close()
 
-	p.UsePersona(coreConfigurations.Core.Persona.Resolved)
+	p.UsePersona(coreConfigurations.Core.Persona.ForServices())
 	p.UseBait(coreConfigurations.Core.Bait.Engine)
 	gideonServicesConfiguration, err := p.ReadConfigurationsServices()
 	if err != nil {
@@ -80,6 +81,9 @@ Deception runtime framework, happy hacking!`)
 	gideonBuilder, err = director.BuildGideon(coreConfigurations, gideonServicesConfiguration)
 	if err != nil {
 		return fmt.Errorf("building gideon: %w", err)
+	}
+	for _, warning := range coreConfigurations.NameWarnings() {
+		log.Warn(warning)
 	}
 
 	if err = gideonBuilder.Run(); err != nil {

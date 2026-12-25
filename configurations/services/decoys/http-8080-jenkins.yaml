@@ -4,12 +4,13 @@
 apiVersion: "v1"
 protocol: "http"
 address: ":8080"
-description: "Jenkins 2.426.3"
+description: "Jenkins {{.Persona.Software.Jenkins}}"
 sessionCookie: "JSESSIONID"
 commands:
   - regex: '^/login(?:\?.*)?$'
     name: "jenkins-login-page"
     severity: "low"
+    stage: "scan"
     methods: [GET, HEAD]
     handler: |
       <!DOCTYPE html>
@@ -26,8 +27,8 @@ commands:
       </html>
     headers:
       - "Content-Type: text/html;charset=utf-8"
-      - "Server: Jetty(10.0.18)"
-      - "X-Jenkins: 2.426.3"
+      - "Server: Jetty({{.Persona.Software.Jetty}})"
+      - "X-Jenkins: {{.Persona.Software.Jenkins}}"
       - "X-Hudson: 1.395"
       - "X-Content-Type-Options: nosniff"
       - "X-Frame-Options: sameorigin"
@@ -35,10 +36,11 @@ commands:
   - regex: '^/(?:j_spring_security_check|j_acegi_security_check|login)(?:\?.*)?$'
     name: "jenkins-login-attempt"
     severity: "medium"
+    stage: "credential"
     handler: ""
     headers:
       - "Location: /loginError"
-      - "Server: Jetty(10.0.18)"
+      - "Server: Jetty({{.Persona.Software.Jetty}})"
       - "X-Content-Type-Options: nosniff"
     statusCode: 302
   - regex: '^/loginError(?:\?.*)?$'
@@ -46,18 +48,19 @@ commands:
     handler: '<!DOCTYPE html><html lang="en"><head><title>Sign in [Jenkins]</title></head><body><h1>Sign in to Jenkins</h1><div class="app-sign-in-register__error">Invalid username or password</div><p><a href="/login">Try again</a></p></body></html>'
     headers:
       - "Content-Type: text/html;charset=utf-8"
-      - "Server: Jetty(10.0.18)"
-      - "X-Jenkins: 2.426.3"
+      - "Server: Jetty({{.Persona.Software.Jetty}})"
+      - "X-Jenkins: {{.Persona.Software.Jenkins}}"
     statusCode: 401
   # Script console, build creation, CLI and agent endpoints.
   - regex: '^/(?:script|scriptText|cli|createItem|descriptorByName|securityRealm|asynchPeople|computer|credentials|manage)(?:[/?].*)?$'
     name: "jenkins-admin-probe"
     severity: "high"
+    stage: "enumeration"
     handler: "<html><head><meta http-equiv='refresh' content='1;url=/login?from=%2F'/></head><body>Authentication required</body></html>"
     headers:
       - "Content-Type: text/html;charset=utf-8"
-      - "Server: Jetty(10.0.18)"
-      - "X-Jenkins: 2.426.3"
+      - "Server: Jetty({{.Persona.Software.Jetty}})"
+      - "X-Jenkins: {{.Persona.Software.Jenkins}}"
       - "X-Hudson: 1.395"
     statusCode: 403
 # Jenkins answers every other anonymous request with 403 and a redirect page.
@@ -67,7 +70,7 @@ fallbackCommand:
   handler: "<html><head><meta http-equiv='refresh' content='1;url=/login?from=%2F'/><script>window.location.replace('/login?from=%2F');</script></head><body style='background-color:white; color:white;'>Authentication required</body></html>"
   headers:
     - "Content-Type: text/html;charset=utf-8"
-    - "Server: Jetty(10.0.18)"
-    - "X-Jenkins: 2.426.3"
+    - "Server: Jetty({{.Persona.Software.Jetty}})"
+    - "X-Jenkins: {{.Persona.Software.Jenkins}}"
     - "X-Hudson: 1.395"
   statusCode: 403

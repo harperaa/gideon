@@ -15,7 +15,8 @@ I flag globali sono ereditati da ogni sottocomando e possono comparire prima o d
 | --- | --- | --- |
 | `gideon run` | `-m, --mem-limit-mib` (predefinito `100`; `-1` lo disabilita) | Valida, costruisce e avvia ogni servizio configurato; si arresta in modo ordinato su SIGINT/SIGTERM |
 | `gideon init` | nessun flag locale | Crea il seme, i nomi e la chiave host SSH di questa [installazione](../../recipes/install-identity); i file esistenti non vengono mai sostituiti |
-| `gideon identity show` | nessun flag locale | Stampa i nomi di questa installazione, ma mai il seme o una chiave |
+| `gideon identity show` | nessun flag locale | Stampa i nomi di questa installazione e la loro origine, ma mai il seme o una chiave |
+| `gideon identity regenerate` | `--llm` | Sostituisce solo i nomi con nuovi nomi del modello linguistico dell'analista; il seme e le chiavi restano. Si rifiuta mentre Gideon è in esecuzione e non cambia nulla se il modello fallisce |
 | `gideon identity reseed` | `--confirm` | Sostituisce definitivamente il seme, i nomi e le chiavi di questa installazione; si rifiuta mentre Gideon è in esecuzione |
 | `gideon validate` | nessun flag locale | Verifica schemi e regole procedurali senza aprire listener; gli avvisi non modificano il codice di uscita |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | Elenca i [profili di decoy](../../recipes/decoy-profiles) o ne scrive uno in una directory; i file esistenti vengono mantenuti a meno che non si usi `--force`. `--persona` applica una [persona aziendale](../../recipes/company-persona) ai file |

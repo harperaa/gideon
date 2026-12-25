@@ -215,6 +215,12 @@ type GideonServiceConfiguration struct {
 	// Persona is set by ApplyPersona. Nil means that no persona is configured,
 	// and then nothing about the service differs from its own configuration.
 	Persona *persona.Persona `yaml:"-" json:"-"`
+	// Live fills the variables that change while the service runs. It is set by
+	// ApplyPersona, also for an implicit persona.
+	Live *persona.Live `yaml:"-" json:"-"`
+	// Placeholders is set when variables were filled with placeholders, because
+	// the installation has no names yet. Such a service must not run.
+	Placeholders bool `yaml:"-" json:"-"`
 	// MazeSalt is set by the HTTP strategy from the install seed.
 	MazeSalt string `yaml:"-" json:"-"`
 }

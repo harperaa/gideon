@@ -39,7 +39,7 @@ func runValidate(corePath, servicesPath string) error {
 	// provides the bait templates.
 	coreConf, coreErr := p.ReadConfigurationsCore()
 	if coreErr == nil {
-		p.UsePersona(coreConf.Core.Persona.Resolved)
+		p.UsePersona(coreConf.Core.Persona.ForServices())
 		p.UseBait(coreConf.Core.Bait.Engine)
 	}
 

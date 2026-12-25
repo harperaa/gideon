@@ -120,6 +120,7 @@ The format is that of the Go package [text/template](https://pkg.go.dev/text/tem
 | `number "label" 1 100`, `money "label" 1000 90000` | A number in a range; `money` adds thousands separators |
 | `hex "label" 40`, `docIP "label"`, `phone "label"` | Hexadecimal digits, a documentation IP address, a fictional phone number |
 | `pick "label" "a" "b"` | One of the items |
+| `region`, `region "backup"` | The cloud region of the organization, and another one for a label |
 | `date "2006-01-02" -30`, `date "15:04" -30 90` | A date in Go format, moved by days and optionally minutes |
 | `seq 10`, `add 1 2` | The numbers from 0 to 9, and a sum |
 | `base64`, `csv`, `sqlString`, `html`, `words` | Encoded, quoted, or split text |

@@ -30,17 +30,35 @@ const (
 
 	profileFormat = "gideon-identity-v1"
 
-	sourceModel = "model"
-	sourceSeed  = "seed"
+	// firstGenerator made the derived names of files without a version.
+	firstGenerator = 1
 )
+
+// Origin says who made the names of an installation.
+type Origin string
+
+const (
+	// OriginModel is the language model of the operator.
+	OriginModel Origin = "llm"
+	// OriginFallback are names that were derived without a model.
+	OriginFallback Origin = "fallback"
+	// OriginOverrides means that the persona of the operator had all names when
+	// the identity was made. Derived names are stored too, but not used.
+	OriginOverrides Origin = "overrides"
+)
+
+// legacyOrigins are what the first version wrote.
+var legacyOrigins = map[Origin]Origin{"model": OriginModel, "seed": OriginFallback}
 
 // storedProfile is the content of the profile file.
 type storedProfile struct {
 	Format string `json:"format"`
 	// Install is the ID of the seed that the profile belongs to.
-	Install string          `json:"install"`
-	Source  string          `json:"source"`
-	Profile persona.Profile `json:"profile"`
+	Install string `json:"install"`
+	Source  Origin `json:"source"`
+	// Generator is the version of the rules that derived the names.
+	Generator int             `json:"generator,omitempty"`
+	Profile   persona.Profile `json:"profile"`
 }
 
 //go:embed profile.schema.json
@@ -77,7 +95,17 @@ func (i *Install) readProfile() (*storedProfile, error) {
 	if err := decoder.Decode(&stored); err != nil {
 		return nil, damaged(errors.New("it is not valid JSON of this version"))
 	}
-	if stored.Format != profileFormat || (stored.Source != sourceModel && stored.Source != sourceSeed) {
+	if origin, isLegacy := legacyOrigins[stored.Source]; isLegacy {
+		stored.Source = origin
+	}
+	switch stored.Source {
+	case OriginModel:
+	case OriginFallback, OriginOverrides:
+		stored.Generator = max(stored.Generator, firstGenerator)
+	default:
+		return nil, damaged(errors.New("the format is unknown"))
+	}
+	if stored.Format != profileFormat {
 		return nil, damaged(errors.New("the format is unknown"))
 	}
 	if stored.Install != i.id() {
@@ -89,24 +117,38 @@ func (i *Install) readProfile() (*storedProfile, error) {
 	return &stored, nil
 }
 
-func (i *Install) writeProfile(profile *persona.Profile, source string) error {
-	data, err := json.MarshalIndent(storedProfile{
-		Format: profileFormat, Install: i.id(), Source: source, Profile: *profile,
-	}, "", "  ")
+// storeProfile writes new names, and uses them once they are stored.
+func (i *Install) storeProfile(profile *persona.Profile, source Origin) error {
+	stored := storedProfile{Format: profileFormat, Install: i.id(), Source: source, Profile: *profile}
+	if source != OriginModel {
+		stored.Generator = persona.Generator
+	}
+	data, err := json.MarshalIndent(stored, "", "  ")
 	if err != nil {
 		return err
 	}
-	return safefile.WriteAtomic(i.root, profileFile, append(data, '\n'), fileMode)
+	if err := safefile.WriteAtomic(i.root, profileFile, append(data, '\n'), fileMode); err != nil {
+		return err
+	}
+	i.source, i.generator = source, stored.Generator
+	i.use(profile)
+	return nil
 }
 
 // createProfile stores the derived names, and then replaces them with those of
 // the language model when there is one. In this order the model is asked only
 // when its answer can be stored, and never a second time.
 func (i *Install) createProfile(ctx context.Context, options Options) error {
-	if err := i.writeProfile(i.profile, sourceSeed); err != nil {
+	if options.OwnNames {
+		if err := i.storeProfile(i.profile, OriginOverrides); err != nil {
+			return err
+		}
+		log.Info("Created the install identity. The names come from the persona in the configuration")
+		return nil
+	}
+	if err := i.storeProfile(i.profile, OriginFallback); err != nil {
 		return err
 	}
-	i.source = sourceSeed
 	if options.Model == nil {
 		log.Info("Created the install identity from the seed. `gideon identity show` prints it")
 		return nil
@@ -120,11 +162,9 @@ func (i *Install) createProfile(ctx context.Context, options Options) error {
 		log.Warnf("The language model gave no usable names, so they are derived from the install seed: %s", err)
 		return nil
 	}
-	if err := i.writeProfile(profile, sourceModel); err != nil {
+	if err := i.storeProfile(profile, OriginModel); err != nil {
 		return err
 	}
-	i.source = sourceModel
-	i.use(profile)
 	log.Info("Created the install identity with the language model. `gideon identity show` prints it")
 	return nil
 }

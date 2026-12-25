@@ -1,6 +1,7 @@
 apiVersion: "v1"
 protocol: "tcp"
 address: ":3306"
-description: "Mysql 8.0.29"
-banner: "8.0.29"
+description: "MySQL {{.Persona.Software.MySQL}}"
+banner: "{{.Persona.Software.MySQL}}"
+serverName: "{{.Install.Host.db}}"
 deadlineTimeoutSeconds: 10

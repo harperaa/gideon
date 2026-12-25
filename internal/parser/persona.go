@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
@@ -25,6 +26,17 @@ type PersonaConfig struct {
 
 	// Resolved is set by ReadConfigurationsCore. Nil means no persona.
 	Resolved *persona.Persona `yaml:"-"`
+	// implicit fills the variables of services while no persona is selected.
+	implicit *persona.Persona
+}
+
+// ForServices returns what the service readers need: the selected persona, or
+// an implicit one that only fills the variables in the service files.
+func (c *PersonaConfig) ForServices() *persona.Persona {
+	if c.Resolved != nil {
+		return c.Resolved
+	}
+	return c.implicit
 }
 
 func (c *PersonaConfig) applyEnv() {
@@ -35,7 +47,7 @@ func (c *PersonaConfig) applyEnv() {
 // resolve loads the selected persona. profile has the names of the
 // installation, and is nil while there are none.
 func (c *PersonaConfig) resolve(profile *persona.Profile) error {
-	c.Resolved = nil
+	c.Resolved, c.implicit = nil, nil
 
 	overrides, err := c.overridesDocument()
 	if err != nil {
@@ -45,7 +57,8 @@ func (c *PersonaConfig) resolve(profile *persona.Profile) error {
 		if len(overrides) > 0 {
 			return errors.New("core.persona.overrides needs core.persona.name")
 		}
-		return nil
+		c.implicit, err = persona.ImplicitFor(profile)
+		return err
 	}
 	resolved, err := persona.LoadFor(c.Name, c.Directory, overrides, profile)
 	if err != nil {
@@ -88,9 +101,35 @@ var personaFields = map[string]bool{
 	"outputValidationPrompt": true,
 	"path":                   true,
 	"content":                true,
+	"modified":               true,
 }
 
-var errNoPersona = errors.New("persona variables are used, but core.persona.name is not set")
+// clockFields are the ones that are filled again for every reply, by protocol.
+var clockFields = map[string][]string{
+	"ssh":    {"handler"},
+	"telnet": {"handler"},
+	"http":   {"handler", "headers"},
+	"tcp":    {"handler"},
+	"ftp":    {"handler", "path", "content", "modified"},
+}
+
+// checkLive refuses live variables where nothing would fill them.
+func checkLive(protocol, key, text string) error {
+	use := persona.UsesLive(text)
+	switch {
+	case !use.Any():
+		return nil
+	case !slices.Contains(clockFields[protocol], key):
+		return fmt.Errorf("%s: {{.Clock}}, {{.Request}} and {{.Reply}} are not supported in this field", key)
+	case use.Request && protocol != "http":
+		return fmt.Errorf("%s: {{.Request}} is supported only in HTTP services", key)
+	case use.Reply && protocol != "tcp":
+		return fmt.Errorf("%s: {{.Reply}} is supported only in TCP services", key)
+	}
+	return nil
+}
+
+var errNoPersona = errors.New("persona variables are used, but the core configuration that provides them was not loaded")
 
 // applyDeception applies the persona and the bait templates to services that
 // were read successfully. In lenient mode a service that fails is reported as an
@@ -119,17 +158,25 @@ func applyDeception(services []GideonServiceConfiguration, issues []ValidationIs
 // that is being loaded: nothing calls it while a client is served.
 //
 // Without a persona it changes nothing, and reports variables as an error so
-// that they are never shown to a client.
+// that they are never shown to a client. An implicit persona only replaces the
+// variables.
 func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 	raw, err := c.rawDocument()
 	if err != nil {
 		return err
 	}
-	rendered, err := renderPersona(raw, "", p)
+	protocol := strings.ToLower(strings.TrimSpace(c.Protocol))
+	usesVariables := c.UsesPersona()
+	rendered, err := renderPersona(raw, "", protocol, p)
 	if err != nil {
 		return err
 	}
 	if p == nil {
+		return nil
+	}
+	c.Live = p.Live()
+	c.Placeholders = p.Placeholder && usesVariables
+	if p.Implicit && !usesVariables {
 		return nil
 	}
 
@@ -155,13 +202,19 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 	}
 	if c.FTP != nil {
 		for i := range c.FTP.Files {
-			texts = append(texts, &c.FTP.Files[i].Path, &c.FTP.Files[i].Content)
+			texts = append(texts, &c.FTP.Files[i].Path, &c.FTP.Files[i].Content, &c.FTP.Files[i].Modified)
 		}
 	}
 	for _, text := range texts {
 		if *text, err = p.Render(*text); err != nil {
 			return err
 		}
+	}
+	if p.Implicit {
+		if c.RawConfig != nil {
+			c.RawConfig = rendered
+		}
+		return nil
 	}
 
 	// The schema validates the raw document, so it gets the defaults as well.
@@ -175,7 +228,7 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 			document[key] = value
 		}
 	}
-	switch strings.ToLower(strings.TrimSpace(c.Protocol)) {
+	switch protocol {
 	case "ssh":
 		fill(&c.ServerVersion, "serverVersion", p.Versions.SSH)
 		fill(&c.ServerName, "serverName", p.Hostname)
@@ -217,7 +270,7 @@ func (c GideonServiceConfiguration) UsesPersona() bool {
 	if err != nil {
 		return false
 	}
-	_, err = renderPersona(raw, "", nil)
+	_, err = renderPersona(raw, "", "", nil)
 	return err != nil
 }
 
@@ -238,12 +291,12 @@ func (c GideonServiceConfiguration) rawDocument() (any, error) {
 
 // renderPersona returns a copy of a parsed document with its variables
 // replaced. key is the name of the field that contains value.
-func renderPersona(value any, key string, p *persona.Persona) (any, error) {
+func renderPersona(value any, key, protocol string, p *persona.Persona) (any, error) {
 	switch value := value.(type) {
 	case map[string]any:
 		object := make(map[string]any, len(value))
 		for name, item := range value {
-			rendered, err := renderPersona(item, name, p)
+			rendered, err := renderPersona(item, name, protocol, p)
 			if err != nil {
 				return nil, err
 			}
@@ -253,7 +306,7 @@ func renderPersona(value any, key string, p *persona.Persona) (any, error) {
 	case []any:
 		items := make([]any, len(value))
 		for i, item := range value {
-			rendered, err := renderPersona(item, key, p)
+			rendered, err := renderPersona(item, key, protocol, p)
 			if err != nil {
 				return nil, err
 			}
@@ -273,6 +326,9 @@ func renderPersona(value any, key string, p *persona.Persona) (any, error) {
 		rendered, err := p.Render(value)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", key, err)
+		}
+		if err := checkLive(protocol, key, rendered); err != nil {
+			return nil, err
 		}
 		return rendered, nil
 	}

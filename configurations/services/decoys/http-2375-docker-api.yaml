@@ -21,7 +21,8 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/version$'
     name: "docker-version"
     severity: "low"
-    handler: '{"Platform":{"Name":"Docker Engine - Community"},"Version":"24.0.7","ApiVersion":"1.43","MinAPIVersion":"1.12","GitCommit":"311b9ff","GoVersion":"go1.20.10","Os":"linux","Arch":"amd64","KernelVersion":"5.15.0-91-generic","BuildTime":"2023-10-26T09:08:02.000000000+00:00"}'
+    stage: "enumeration"
+    handler: '{"Platform":{"Name":"Docker Engine - Community"},"Version":"24.0.7","ApiVersion":"1.43","MinAPIVersion":"1.12","GitCommit":"311b9ff","GoVersion":"go1.20.10","Os":"linux","Arch":"amd64","KernelVersion":"{{.Persona.Kernel.Release}}","BuildTime":"2023-10-26T09:08:02.000000000+00:00"}'
     headers:
       - "Content-Type: application/json"
       - "Api-Version: 1.43"
@@ -30,7 +31,8 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/info$'
     name: "docker-info"
     severity: "medium"
-    handler: '{"ID":"00000000-0000-4000-8000-000000000001","Containers":1,"ContainersRunning":1,"ContainersPaused":0,"ContainersStopped":0,"Images":2,"Driver":"overlay2","KernelVersion":"5.15.0-91-generic","OperatingSystem":"Ubuntu 22.04.3 LTS","OSType":"linux","Architecture":"x86_64","NCPU":4,"MemTotal":8327462912,"Name":"build01","ServerVersion":"24.0.7"}'
+    stage: "enumeration"
+    handler: '{"ID":"{{.Install.UUID.docker}}","Containers":1,"ContainersRunning":1,"ContainersPaused":0,"ContainersStopped":0,"Images":2,"Driver":"overlay2","KernelVersion":"{{.Persona.Kernel.Release}}","OperatingSystem":"{{.Persona.OS}}","OSType":"linux","Architecture":"x86_64","NCPU":4,"MemTotal":8{{.Install.Digits4.memory}}62912,"Name":"{{.Persona.Hostname}}","ServerVersion":"24.0.7"}'
     headers:
       - "Content-Type: application/json"
       - "Api-Version: 1.43"
@@ -39,7 +41,8 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/containers/json(?:\?.*)?$'
     name: "docker-list-containers"
     severity: "medium"
-    handler: '[{"Id":"e0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f","Names":["/registry"],"Image":"registry:2","Command":"/entrypoint.sh /etc/docker/registry/config.yml","Created":1767225600,"Ports":[{"PrivatePort":5000,"Type":"tcp"}],"State":"running","Status":"Up 12 days"}]'
+    stage: "enumeration"
+    handler: '[{"Id":"{{.Install.Hex64.registry}}","Names":["/registry"],"Image":"registry:2","Command":"/entrypoint.sh /etc/docker/registry/config.yml","Created":{{.Clock.SetupUnix}},"Ports":[{"PrivatePort":5000,"Type":"tcp"}],"State":"running","Status":"Up {{.Clock.UptimeRounded}}"}]'
     headers:
       - "Content-Type: application/json"
       - "Api-Version: 1.43"
@@ -48,7 +51,8 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/images/json(?:\?.*)?$'
     name: "docker-list-images"
     severity: "low"
-    handler: '[{"Id":"sha256:0000000000000000000000000000000000000000000000000000000000000001","RepoTags":["registry:2"],"Created":1767139200,"Size":25364992},{"Id":"sha256:0000000000000000000000000000000000000000000000000000000000000002","RepoTags":["alpine:latest"],"Created":1767139200,"Size":7377612}]'
+    stage: "enumeration"
+    handler: '[{"Id":"sha256:{{.Install.Hex64.image_registry}}","RepoTags":["registry:2"],"Created":1696282267,"Size":2{{.Install.Digits4.registry}}992},{"Id":"sha256:{{.Install.Hex64.image_alpine}}","RepoTags":["alpine:latest"],"Created":1706308000,"Size":7{{.Install.Digits4.alpine}}12}]'
     headers:
       - "Content-Type: application/json"
       - "Api-Version: 1.43"
@@ -66,7 +70,8 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/containers/create(?:\?.*)?$'
     name: "docker-create-container"
     severity: "high"
-    handler: '{"Id":"a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90","Warnings":[]}'
+    stage: "command"
+    handler: '{"Id":"{{.Install.Hex64.created}}","Warnings":[]}'
     headers:
       - "Content-Type: application/json"
       - "Api-Version: 1.43"
@@ -75,7 +80,8 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/containers/[A-Za-z0-9_.-]+/exec$'
     name: "docker-create-exec"
     severity: "high"
-    handler: '{"Id":"b1c2d3e4f5061728394a5b6c7d8e9f00b1c2d3e4f5061728394a5b6c7d8e9f00"}'
+    stage: "command"
+    handler: '{"Id":"{{.Install.Hex64.exec}}"}'
     headers:
       - "Content-Type: application/json"
       - "Api-Version: 1.43"

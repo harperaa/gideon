@@ -42,7 +42,45 @@ func readInstall(core *GideonCoreConfigurations) (*identity.Install, error) {
 
 // IdentityOptions returns the options for package identity.
 func (c *GideonCoreConfigurations) IdentityOptions() identity.Options {
-	return identity.Options{Directory: c.Core.Identity.Directory, Persona: strings.TrimSpace(c.Core.Persona.Name)}
+	return identity.Options{
+		Directory: c.Core.Identity.Directory,
+		Persona:   strings.TrimSpace(c.Core.Persona.Name),
+		OwnNames:  c.Core.Persona.hasOwnNames(),
+	}
+}
+
+// hasOwnNames reports whether the operator wrote every name that a decoy shows,
+// in a persona file or in the overrides. A persona that cannot be loaded has
+// none here, and is reported when it is resolved.
+func (c *PersonaConfig) hasOwnNames() bool {
+	if c.Name == "" {
+		return false
+	}
+	overrides, err := c.overridesDocument()
+	if err != nil {
+		return false
+	}
+	p, err := persona.LoadFor(c.Name, c.Directory, overrides, nil)
+	return err == nil && !p.Placeholder
+}
+
+// NameWarnings says what is wrong with the names that the decoys use. It never
+// contains the names.
+func (c *GideonCoreConfigurations) NameWarnings() []string {
+	p := c.Core.Persona.ForServices()
+	if p == nil {
+		return nil
+	}
+	var warnings []string
+	if !c.Core.Persona.hasOwnNames() && c.Core.Identity.Install.Origin() != identity.OriginModel {
+		warnings = append(warnings, "The decoys use fallback names, which look less real than those of a language model. "+
+			"Use `gideon identity regenerate --llm`, or set your own names in core.persona")
+	}
+	if persona.GeneratedDomain(p.Domain) {
+		warnings = append(warnings, "The domain of the decoys has a reserved ending that no real organization uses. "+
+			"Set a domain that you own in core.persona.overrides")
+	}
+	return warnings
 }
 
 // ReadInstall reads the identity that the core configuration points to, and
