@@ -111,6 +111,7 @@ var clockFields = map[string][]string{
 	"http":   {"handler", "headers"},
 	"tcp":    {"handler"},
 	"ftp":    {"handler", "path", "content", "modified"},
+	"mcp":    {"handler"},
 }
 
 // checkLive refuses live variables where nothing would fill them.

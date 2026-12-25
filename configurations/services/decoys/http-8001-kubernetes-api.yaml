@@ -4,13 +4,13 @@
 apiVersion: "v1"
 protocol: "http"
 address: ":8001"
-description: "Kubernetes API v1.28.4"
+description: "Kubernetes API v{{.Persona.Software.Kubernetes}}"
 sessionCookie: "none" # the real API sets no cookies
 commands:
   - regex: '^/version/?(?:\?.*)?$'
     name: "k8s-version"
     severity: "low"
-    handler: '{"major":"1","minor":"28","gitVersion":"v1.28.4","gitTreeState":"clean","buildDate":"2023-11-15T16:48:54Z","goVersion":"go1.20.11","compiler":"gc","platform":"linux/amd64"}'
+    handler: '{"major":"1","minor":"{{.Persona.Software.KubernetesMinor}}","gitVersion":"v{{.Persona.Software.Kubernetes}}","gitTreeState":"clean","buildDate":"{{.Persona.Software.KubernetesBuilt}}","goVersion":"{{.Persona.Software.KubernetesGo}}","compiler":"gc","platform":"linux/amd64"}'
     headers:
       - "Content-Type: application/json"
       - "Cache-Control: no-cache, private"

@@ -4,7 +4,7 @@
 apiVersion: "v1"
 protocol: "http"
 address: ":8180"
-description: "Apache Tomcat 9.0.71 Manager"
+description: "Apache Tomcat {{.Persona.Software.Tomcat}} Manager"
 sessionCookie: "JSESSIONID"
 commands:
   - regex: '^/(?:index\.jsp)?(?:\?.*)?$'
@@ -13,9 +13,9 @@ commands:
     handler: |
       <!DOCTYPE html>
       <html lang="en">
-      <head><meta charset="UTF-8"><title>Apache Tomcat/9.0.71</title></head>
+      <head><meta charset="UTF-8"><title>Apache Tomcat/{{.Persona.Software.Tomcat}}</title></head>
       <body>
-      <h1>Apache Tomcat/9.0.71</h1>
+      <h1>Apache Tomcat/{{.Persona.Software.Tomcat}}</h1>
       <h2>If you're seeing this, you've successfully installed Tomcat. Congratulations!</h2>
       <p><a href="/manager/status">Server Status</a> <a href="/manager/html">Manager App</a> <a href="/host-manager/html">Host Manager</a></p>
       </body>
@@ -42,7 +42,7 @@ commands:
     statusCode: 401
 fallbackCommand:
   name: "not-found"
-  handler: '<!doctype html><html lang="en"><head><title>HTTP Status 404 – Not Found</title></head><body><h1>HTTP Status 404 – Not Found</h1><hr class="line" /><p><b>Type</b> Status Report</p><h3>Apache Tomcat/9.0.71</h3></body></html>'
+  handler: '<!doctype html><html lang="en"><head><title>HTTP Status 404 – Not Found</title></head><body><h1>HTTP Status 404 – Not Found</h1><hr class="line" /><p><b>Type</b> Status Report</p><h3>Apache Tomcat/{{.Persona.Software.Tomcat}}</h3></body></html>'
   headers:
     - "Content-Type: text/html;charset=utf-8"
     - "Content-Language: en"

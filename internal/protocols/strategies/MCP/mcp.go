@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -167,6 +168,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 				return mcpStrategy.handleDeploy(ctx, request, servConf, tr, host, port)
 			}
 
+			output := servConf.Live.Render(toolConfig.Handler, time.Now(), nil)
 			tr.TraceEvent(tracer.Event{
 				Msg:           "New MCP tool invocation",
 				Protocol:      tracer.MCP.String(),
@@ -178,9 +180,9 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 				SessionID:     eventSessionID(ctx),
 				Description:   servConf.Description,
 				Command:       fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments)),
-				CommandOutput: toolConfig.Handler,
+				CommandOutput: output,
 			})
-			return mcp.NewToolResultText(toolConfig.Handler), nil
+			return mcp.NewToolResultText(output), nil
 		})
 	}
 

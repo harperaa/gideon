@@ -125,7 +125,7 @@ func TestDecoys_AnswerCommonProbes(t *testing.T) {
 		{docker, "POST", "/containers/abc123/exec", 201, "docker-create-exec", `"Id"`},
 		{docker, "GET", "/nope", 404, "not-found", "page not found"},
 
-		{kubernetes, "GET", "/version", 200, "k8s-version", "v1.28.4"},
+		{kubernetes, "GET", "/version", 200, "k8s-version", `"gitVersion":"v1.`},
 		{kubernetes, "GET", "/api/v1/pods?limit=500", 200, "k8s-list-pods", "PodList"},
 		{kubernetes, "POST", "/api/v1/namespaces/default/pods", 403, "k8s-api-request", "forbidden"},
 		{kubernetes, "GET", "/api/v1/namespaces/kube-system/secrets", 403, "k8s-sensitive-probe", "forbidden"},
