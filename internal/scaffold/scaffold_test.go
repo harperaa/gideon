@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/harperaa/gideon/v3/configurations"
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/stretchr/testify/assert"
@@ -17,7 +18,11 @@ import (
 func loadAndValidate(t *testing.T, dir string) ([]parser.GideonServiceConfiguration, parser.ValidateResult) {
 	t.Helper()
 	t.Setenv("GIDEON_SERVICES_CONFIG", "")
-	services, err := parser.Init("", dir).ReadConfigurationsServices()
+	engine, err := bait.New(bait.Options{Seed: "test"})
+	require.NoError(t, err)
+	reader := parser.Init("", dir)
+	reader.UseBait(engine)
+	services, err := reader.ReadConfigurationsServices()
 	require.NoError(t, err)
 	return services, parser.Validate(services, nil)
 }

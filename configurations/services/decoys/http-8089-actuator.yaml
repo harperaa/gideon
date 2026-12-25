@@ -1,5 +1,6 @@
 # Java service with exposed management ("actuator") endpoints. Every credential
-# is synthetic: replace the EXAMPLE values with your own canary tokens.
+# is synthetic and comes from a bait template. Mint canaries with the IDs that
+# the template names to learn when stolen values are used.
 apiVersion: "v1"
 protocol: "http"
 address: ":8089"
@@ -29,7 +30,7 @@ commands:
   - regex: '^/(?:(?:actuator|manage(?:ment)?)/)?env/?(?:\?.*)?$'
     name: "actuator-env"
     severity: "high"
-    handler: '{"activeProfiles":["production"],"propertySources":[{"name":"systemEnvironment","properties":{"DB_URL":{"value":"jdbc:postgresql://db.example.com:5432/orders"},"DB_USERNAME":{"value":"orders_example"},"DB_PASSWORD":{"value":"EXAMPLE-canary-db-password"}}},{"name":"applicationConfig","properties":{"server.port":{"value":"8089"},"api.key":{"value":"EXAMPLE-canary-api-key"}}}]}'
+    bait: "actuator-env"
     headers:
       - "Content-Type: application/vnd.spring-boot.actuator.v3+json"
     statusCode: 200

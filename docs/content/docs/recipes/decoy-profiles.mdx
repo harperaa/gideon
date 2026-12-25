@@ -57,7 +57,8 @@ Each rule sets a `name` and most set a `severity`, so you can filter on the even
 
 ## Before You Deploy
 
-- Every secret in the pack is synthetic and contains `EXAMPLE`. Replace these values with your own canary tokens to learn when stolen values are used, and never with real credentials.
+- Every secret in the pack is synthetic. Those of the exposed files and of `/actuator/env` come from [bait templates](../../recipes/bait-templates), so they differ between installations. Set `GIDEON_BAIT_SEED` to a private random value to keep them the same after a restart.
+- Mint [canaries](../../operations/canaries) with the IDs `app-database` and `internal-api` to learn when stolen values are used. Never put real credentials in a decoy.
 - Change product versions, host names, and session cookies. Unmodified defaults make a decoy easy to recognize. A [company persona](../../recipes/company-persona) does part of this for you: add `--persona` to the command.
 - The HTTP server normalizes paths that contain `..` or `//` with a redirect before any rule runs, so those requests are not recorded.
 - Ports below 1024 need extra privileges. Change `address` or map the port in your container configuration.

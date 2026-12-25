@@ -5,7 +5,7 @@ description: Fill decoy files and HTTP responses with realistic, always fake con
 
 A bait template gives the content of a file that attackers look for, such as a `.env` file, a database dump, or a password list. Set `bait` on an FTP file or an HTTP command instead of writing the content yourself.
 
-Nothing changes until a service uses `bait`. An unknown template stops the start and is reported by `gideon validate`.
+Only services that set `bait` use templates. Of the shipped files, these are the exposed-files and actuator decoys of the [content pack](../../recipes/decoy-profiles#the-content-pack). An unknown template stops the start and is reported by `gideon validate`.
 
 ## Use A Template
 
@@ -47,7 +47,7 @@ ftp:
 
 | Category | Templates |
 | --- | --- |
-| `credentials-config` | `env`, `wp-config`, `aws-credentials`, `kubeconfig`, `ssh-private-key`, `docker-config` |
+| `credentials-config` | `env`, `wp-config`, `aws-credentials`, `kubeconfig`, `ssh-private-key`, `docker-config`, `actuator-env` |
 | `databases` | `database-dump`, `customers-csv` |
 | `documents` | `passwords`, `salaries-csv`, `finance-report`, `employee-directory` |
 | `source-devops` | `git-config`, `ci-pipeline`, `dockerfile`, `deploy-script` |

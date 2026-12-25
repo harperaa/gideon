@@ -7,4 +7,6 @@ Die Regexe von HTTP-Commands werden gegen die Request-URI geprüft. `methods` is
 
 Verwenden Sie `statusCode`, `headers` und `handler` für statische Antworten. `LLMHoneypot` kann als Fallback für nicht gematchte Requests dienen, während `MazeHoneypot` ein immer weiter wachsendes Verzeichnislabyrinth im Apache-Stil erzeugt. Konfigurieren Sie TLS-Zertifikat und -Schlüssel stets als Paar. Konfigurieren Sie `trustedProxies` nur für Netzwerke, die Sie kontrollieren.
 
+Wenn ein Plugin fehlschlägt, erhält der Client eine `500`-Fehlerseite im Stil des Servers, den der `Server`-Header nennt: Apache, nginx oder sonst eine schlichte Seite.
+
 Probieren Sie den [ersten Dienst](../../getting-started/first-service) und das [HTTP-Rezept](../../recipes/http-decoy) aus.

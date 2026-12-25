@@ -726,9 +726,8 @@ func TestBuildHTTPResponse_LLMPlugin(t *testing.T) {
 
 	// Either error or resp
 	if err != nil {
-		if resp.Body != "404 Not Found!" {
-			t.Errorf("expected 404 body on error, got %s", resp.Body)
-		}
+		assert.Contains(t, resp.Body, "<title>404 Not Found</title>")
+		assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	} else {
 		// Just ensure it didn't panic
 		_ = resp
@@ -1213,7 +1212,7 @@ func TestHTTPHandler_MethodRouting(t *testing.T) {
 			path:       "/error",
 			commands:   []parser.Command{{Regex: regexp.MustCompile(`^/error$`), Plugin: plugins.LLMPluginName}},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   "500 Internal Server Error",
+			wantBody:   "<!DOCTYPE html>\n<html><head><title>500 Internal Server Error</title></head><body><h1>500 Internal Server Error</h1></body></html>\n",
 		},
 		{
 			name:       "fallback plugin error returns internal server error",
@@ -1221,7 +1220,7 @@ func TestHTTPHandler_MethodRouting(t *testing.T) {
 			path:       "/missing",
 			fallback:   parser.Command{Plugin: plugins.LLMPluginName},
 			wantStatus: http.StatusInternalServerError,
-			wantBody:   "500 Internal Server Error",
+			wantBody:   "<!DOCTYPE html>\n<html><head><title>500 Internal Server Error</title></head><body><h1>500 Internal Server Error</h1></body></html>\n",
 		},
 	}
 

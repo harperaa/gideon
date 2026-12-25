@@ -132,7 +132,7 @@ Uma chamada sem o `auth_token` correto recebe o `handler` da ferramenta como qua
 | `commands` | array de comandos | conforme o protocolo | Regras de correspondência ordenadas; máximo de 1.000 |
 | `fallbackCommand` | comando | não | Resposta para entradas sem correspondência |
 | `tools` | array de ferramentas | somente MCP | Definições de ferramentas MCP; máximo de 1.000 |
-| `serverName` | string | não | Hostname ou nome de produto exposto aos clientes |
+| `serverName` | string | não | Hostname ou nome de produto exposto aos clientes; em MCP, o nome do servidor, `internal-tools` se vazio |
 | `serverVersion` | string | não | String de banner/versão do protocolo |
 | `banner` | string | não | Dados TCP iniciais ou conteúdo de saudação HTTP |
 | `deadlineTimeoutSeconds` | integer | não | Deadline de conexão para SSH, TCP, Telnet e FTP; a semântica do zero varia conforme o protocolo |
@@ -154,7 +154,7 @@ Os comandos usam `regex` para fazer a correspondência com a entrada e podem ret
 | Campo | Tipo | Finalidade |
 | --- | --- | --- |
 | `regex` | string | Expressão regular Go; obrigatória nas entradas de `commands` |
-| `handler` | string | Corpo da resposta estática |
+| `handler` | string | Corpo da resposta estática; em SSH, `$1` é o texto capturado pelo primeiro grupo de `regex` |
 | `bait` | string | HTTP: nome de um [modelo de isca](../../recipes/bait-templates) que fornece o corpo da resposta, no lugar de `handler` e `plugin` |
 | `plugin` | string | Nome de um plugin embutido ou compilado |
 | `name` | string | Nome de exibição opcional |

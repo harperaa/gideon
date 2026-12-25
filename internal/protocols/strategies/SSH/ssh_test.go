@@ -422,7 +422,7 @@ func TestHandleSession_PluginCommandError(t *testing.T) {
 
 	handleSession(sess, servConf, mt, sessions, nil, nil)
 
-	assert.Contains(t, string(sess.writeBuf), "command not found")
+	assert.Contains(t, string(sess.writeBuf), "bash: fail: command not found")
 }
 
 func TestHandleSession_TerminalCommand(t *testing.T) {
@@ -619,7 +619,7 @@ func TestHandleSession_TerminalWithPluginError(t *testing.T) {
 
 	handleSession(sess, servConf, mt, sessions, nil, nil)
 
-	assert.Contains(t, string(sess.writeBuf), "command not found")
+	assert.Contains(t, string(sess.writeBuf), "bash: fail: command not found")
 }
 
 func TestHandleSession_TerminalWithUnknownPlugin(t *testing.T) {

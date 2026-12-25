@@ -132,7 +132,7 @@ Una chiamata senza l'`auth_token` corretto riceve l'`handler` del tool come qual
 | `commands` | array di comandi | secondo il protocollo | Regole di matching ordinate; massimo 1.000 |
 | `fallbackCommand` | comando | no | Risposta per l'input senza corrispondenza |
 | `tools` | array di tool | solo MCP | Definizioni dei tool MCP; massimo 1.000 |
-| `serverName` | stringa | no | Hostname o nome del prodotto esposto ai client |
+| `serverName` | stringa | no | Hostname o nome del prodotto esposto ai client; per MCP il nome del server, `internal-tools` se vuoto |
 | `serverVersion` | stringa | no | Stringa di banner/versione del protocollo |
 | `banner` | stringa | no | Dati TCP iniziali o contenuto di benvenuto HTTP |
 | `deadlineTimeoutSeconds` | intero | no | Deadline della connessione per SSH, TCP, Telnet e FTP; la semantica dello zero varia in base al protocollo |
@@ -154,7 +154,7 @@ I comandi usano `regex` per il matching dell'input e possono restituire un `hand
 | Campo | Tipo | Scopo |
 | --- | --- | --- |
 | `regex` | stringa | Espressione regolare Go; obbligatoria per le voci di `commands` |
-| `handler` | stringa | Corpo della risposta statica |
+| `handler` | stringa | Corpo della risposta statica; per SSH, `$1` è il testo catturato dal primo gruppo di `regex` |
 | `bait` | stringa | HTTP: nome di un [template esca](../../recipes/bait-templates) che fornisce il corpo della risposta, al posto di `handler` e `plugin` |
 | `plugin` | stringa | Nome di un plugin integrato o compilato |
 | `name` | stringa | Nome visualizzato opzionale |

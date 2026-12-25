@@ -718,7 +718,7 @@ func genCredentialsTxt(r *rand.Rand, fullPath string) string {
 }
 
 func genDeployScript(r *rand.Rand, fullPath string) string {
-	env := pickOne(r, []string{"production", "staging", "canary"})
+	env := pickOne(r, []string{"production", "staging", "preprod"})
 	return fmt.Sprintf(`#!/bin/bash
 set -euo pipefail
 

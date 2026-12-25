@@ -5,6 +5,15 @@ description: Emulate interactive SSH sessions with static commands or stateful L
 
 Set `serverVersion`, `serverName`, and `passwordRegex` to shape the handshake and authentication surface. Command handlers receive the raw input; LLM sessions also receive per-session history. Set a finite `deadlineTimeoutSeconds` and use synthetic credentials.
 
+In a static `handler`, `$1`, `$2`, and so on stand for what the groups of the `regex` matched. The shipped shell uses this to answer unknown programs like bash does:
+
+```yaml
+- regex: '^\s*(\S+).*$'
+  handler: "bash: $1: command not found"
+```
+
+When a plugin fails, the client gets the same `command not found` message. The shipped `passwordRegex` accepts common weak passwords. Change it, so that your decoy does not accept the same list as others.
+
 Gideon generates a new RSA-2048 host key each time an SSH service starts, including when a hot reload restarts it after a configuration change, so clients that saved the previous key will see a host key change.
 
 The [LLM SSH recipe](../../recipes/llm-ssh) demonstrates OpenAI configuration without putting a secret in YAML.

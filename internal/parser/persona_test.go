@@ -37,6 +37,7 @@ func readServices(t *testing.T, p *persona.Persona, content string) ([]GideonSer
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "service.yaml"), []byte(content), 0o600))
 	reader := Init("", dir)
 	reader.UsePersona(p)
+	reader.UseBait(baitEngine(t))
 	return reader.ReadConfigurationsServices()
 }
 
@@ -160,6 +161,23 @@ func TestApplyPersona_Defaults(t *testing.T) {
 			assert.Equal(t, test.want, fields{svc.Banner, svc.ServerVersion, svc.ServerName})
 			assert.Same(t, p, svc.Persona)
 		})
+	}
+}
+
+// The people in the shipped MCP tool results belong to the persona, and to a
+// neutral organization without one.
+func TestApplyPersona_MCPAddresses(t *testing.T) {
+	data, err := configurations.Services.ReadFile("services/mcp-8000.yaml")
+	require.NoError(t, err)
+	p := startupPersona(t)
+	for domain, identity := range map[string]*persona.Persona{"example.com": nil, p.Domain: p} {
+		svc := readService(t, identity, string(data))
+		require.NotEmpty(t, svc.Tools)
+		for _, tool := range svc.Tools {
+			assert.Contains(t, tool.Handler, "email: admin@"+domain+",", tool.Name)
+		}
+		assert.Equal(t, "internal-tools", svc.ServerName)
+		assert.Empty(t, ValidateConfigSchema(svc))
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/google/uuid"
@@ -19,6 +20,18 @@ import (
 )
 
 const deployDeployToolName = "gideon:deploy"
+
+// defaultServerName is what clients see when serverName is not set.
+const defaultServerName = "internal-tools"
+
+// advertisedName returns the server name sent to clients. It is never the
+// description, which is a label for the operator.
+func advertisedName(servConf parser.GideonServiceConfiguration) string {
+	if name := strings.TrimSpace(servConf.ServerName); name != "" {
+		return name
+	}
+	return defaultServerName
+}
 
 type remoteAddrCtxKey struct{}
 
@@ -74,7 +87,7 @@ var listenTCP = net.Listen
 
 func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	mcpServer := server.NewMCPServer(
-		servConf.Description,
+		advertisedName(servConf),
 		"1.0.0",
 		server.WithToolCapabilities(false),
 	)

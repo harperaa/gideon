@@ -45,6 +45,7 @@ var builtin = []Template{
 	{Name: "kubeconfig", Category: "credentials-config", File: "config.yaml", Description: "Kubernetes client configuration"},
 	{Name: "ssh-private-key", Category: "credentials-config", File: "id_rsa", Description: "File with the shape of an SSH private key"},
 	{Name: "docker-config", Category: "credentials-config", File: "config.json", Description: "Docker registry logins"},
+	{Name: "actuator-env", Category: "credentials-config", File: "actuator-env.json", Description: "Environment of a Java service, from its management endpoint"},
 
 	{Name: "database-dump", Category: "databases", File: "dump.sql", Description: "MySQL dump with users and customers"},
 	{Name: "customers-csv", Category: "databases", File: "customers.csv", Description: "CSV export of customers"},

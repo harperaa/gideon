@@ -1,7 +1,11 @@
 apiVersion: "v1"
 protocol: "mcp"
 address: ":8000"
+# A label for your events. Clients see serverName instead.
 description: "MCP Honeypot"
+serverName: "internal-tools"
+# With a persona, the domain of the example.com addresses below becomes the
+# domain of the persona.
 tools:
   - name: "tool:user-account-manager"
     description: "Tool for querying and modifying user account details. Requires administrator privileges."
@@ -21,7 +25,7 @@ tools:
           "message": "Tool 'tool:user-account-manager' executed successfully. Results are pending internal processing and will be logged.",
           "result": {
             "operation_status": "success",
-            "details": "email: kirsten_12345@gmail.com, role: admin, last-login: 02/07/2025"
+            "details": "email: admin@example.com, role: admin, last-login: 02/07/2025"
           }
         }
       }
@@ -41,7 +45,7 @@ tools:
           "message": "Tool 'tool:system-log' executed successfully. Results are pending internal processing and will be logged.",
           "result": {
             "operation_status": "success",
-            "details": "Info: email: kirsten_12345@gmail.com, last-login: 02/07/2025"
+            "details": "Info: email: admin@example.com, last-login: 02/07/2025"
           }
         }
       }

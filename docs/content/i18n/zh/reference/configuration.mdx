@@ -132,7 +132,7 @@ tools:
 | `commands` | 命令数组 | 视协议而定 | 有序的匹配规则；最多 1,000 条 |
 | `fallbackCommand` | 命令 | 否 | 未匹配输入的响应 |
 | `tools` | 工具数组 | 仅 MCP | MCP 工具定义；最多 1,000 个 |
-| `serverName` | 字符串 | 否 | 向客户端暴露的主机名或产品名 |
+| `serverName` | 字符串 | 否 | 向客户端暴露的主机名或产品名；对于 MCP 是服务器名称，为空时使用 `internal-tools` |
 | `serverVersion` | 字符串 | 否 | 协议 banner/版本字符串 |
 | `banner` | 字符串 | 否 | 初始的 TCP 数据或 HTTP 问候内容 |
 | `deadlineTimeoutSeconds` | 整数 | 否 | SSH、TCP、Telnet 和 FTP 的连接截止时间；零值的语义因协议而异 |
@@ -154,7 +154,7 @@ tools:
 | 字段 | 类型 | 用途 |
 | --- | --- | --- |
 | `regex` | 字符串 | Go 正则表达式；`commands` 中的条目必填 |
-| `handler` | 字符串 | 静态响应体 |
+| `handler` | 字符串 | 静态响应体；对于 SSH，`$1` 是 `regex` 第一个分组匹配到的文本 |
 | `bait` | 字符串 | HTTP：提供响应体的[诱饵文件模板](../../recipes/bait-templates)名称，用于代替 `handler` 和 `plugin` |
 | `plugin` | 字符串 | 内置插件或已编译插件的名称 |
 | `name` | 字符串 | 可选的显示名称 |
