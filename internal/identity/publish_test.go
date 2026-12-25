@@ -56,12 +56,13 @@ func TestCheckScript_FindsCommittedIdentities(t *testing.T) {
 	}
 	seed := strings.TrimSpace(strings.TrimPrefix(read(seedFile), seedPrefix))
 
+	// The check also reads this file, so no text here may match it.
 	files := map[string]string{
 		"renamed/notes.txt": read(seedFile),
 		"renamed/data.json": read(profileFile),
 		"compose.yaml":      "environment:\n  " + SeedEnv + ": \"" + seed + "\"\n",
 		"deploy.env":        SeedEnv + "=" + seed + "\n",
-		"docs/output.md":    "Names from:            derived from the install seed\n",
+		"docs/output.md":    "Names from:" + "            derived from the install seed\n",
 		"state/other":       "x\n",
 	}
 	entries, err := os.ReadDir(dir)
