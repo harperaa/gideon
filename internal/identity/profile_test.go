@@ -65,7 +65,8 @@ func TestModel_NamesAreStoredOnce(t *testing.T) {
 	assert.Equal(t, "aaaa-bbbb.example", install.Profile().Domain())
 	assert.Equal(t, "healthcare", install.Profile().Template)
 	assert.NotEmpty(t, install.Profile().Network, "the network comes from the seed")
-	assert.Equal(t, "language model", install.Summary().NamesFrom)
+	assert.Equal(t, OriginModel, install.Origin())
+	assert.Equal(t, "language model (llm)", install.Summary().NamesFrom)
 	assert.NotContains(t, output.String(), "Aaaa")
 	require.NoError(t, install.Close())
 
@@ -83,6 +84,129 @@ func TestModel_NamesAreStoredOnce(t *testing.T) {
 	defer reseeded.Close()
 	assert.Equal(t, "Cccc Dddd", reseeded.Profile().Company)
 	assert.Len(t, model.prompts, 2)
+}
+
+// snapshot returns the content of every file in dir.
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	files := map[string]string{}
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		require.NoError(t, err)
+		files[entry.Name()] = string(data)
+	}
+	return files
+}
+
+func TestRegenerate(t *testing.T) {
+	dir := newDirectory(t)
+	model := &fakeModel{replies: []string{syntheticReply(nil)}}
+	options := Options{Directory: dir, Persona: "healthcare", Model: model.complete}
+	_, err := Regenerate(context.Background(), options)
+	require.ErrorIs(t, err, ErrNotInitialized)
+	_, err = Regenerate(context.Background(), Options{Directory: dir})
+	require.ErrorIs(t, err, ErrNoModel)
+
+	running := create(t, dir)
+	assert.Equal(t, OriginFallback, running.Origin())
+	_, err = running.Certificate("host", "")
+	require.NoError(t, err)
+	key, baitSeed, network := hostKey(t, running), running.BaitSeed(), running.Profile().Network
+	before := snapshot(t, dir)
+	_, err = Regenerate(context.Background(), options)
+	require.ErrorIs(t, err, ErrRunning)
+	assert.Empty(t, model.prompts, "the model is asked only when the names can be replaced")
+	require.NoError(t, running.Close())
+
+	// Nothing changes when the model fails or gives names that cannot be used.
+	for _, replies := range [][]string{nil, {"text", syntheticReply(func(d map[string]any) { d["company"] = "Honeypot Ltd" })}} {
+		broken := &fakeModel{replies: replies}
+		failing := options
+		failing.Model = broken.complete
+		_, err = Regenerate(context.Background(), failing)
+		require.ErrorContains(t, err, "nothing was changed")
+		assert.Len(t, broken.prompts, modelAttempts)
+		assert.Equal(t, before, snapshot(t, dir))
+	}
+
+	output := captureLog(t)
+	replaced, err := Regenerate(context.Background(), options)
+	require.NoError(t, err)
+	assert.Equal(t, "Aaaa Bbbb", replaced.Profile().Company)
+	assert.Equal(t, network, replaced.Profile().Network)
+	assert.Equal(t, OriginModel, replaced.Origin())
+	assert.Equal(t, baitSeed, replaced.BaitSeed())
+	assert.Equal(t, key, hostKey(t, replaced))
+	assert.NotContains(t, output.String(), "Aaaa")
+	require.NoError(t, replaced.Close())
+	after := snapshot(t, dir)
+	require.Len(t, after, len(before))
+	for name, content := range before {
+		assert.Equal(t, name != profileFile, after[name] == content, "only the names are replaced: %s", name)
+	}
+
+	again := create(t, dir)
+	assert.Equal(t, "Aaaa Bbbb", again.Profile().Company)
+	assert.Equal(t, OriginModel, again.Origin())
+}
+
+func TestRegenerate_SeedFromEnvironment(t *testing.T) {
+	dir := newDirectory(t)
+	t.Setenv(SeedEnv, syntheticSeed)
+	first := create(t, dir)
+	baitSeed := first.BaitSeed()
+	require.NoError(t, first.Close())
+	model := &fakeModel{replies: []string{syntheticReply(nil)}}
+	replaced, err := Regenerate(context.Background(), Options{Directory: dir, Model: model.complete})
+	require.NoError(t, err)
+	defer replaced.Close()
+	assert.Equal(t, baitSeed, replaced.BaitSeed())
+	assert.Equal(t, "Aaaa Bbbb", replaced.Profile().Company)
+}
+
+// Nobody is asked for names that the operator wrote.
+func TestOrigin_Overrides(t *testing.T) {
+	dir := newDirectory(t)
+	model := &fakeModel{replies: []string{syntheticReply(nil)}}
+	install, err := Open(context.Background(), Options{Directory: dir, Create: true, OwnNames: true, Model: model.complete})
+	require.NoError(t, err)
+	assert.Empty(t, model.prompts)
+	assert.Equal(t, OriginOverrides, install.Origin())
+	require.NoError(t, install.Close())
+	again := create(t, dir)
+	assert.Equal(t, OriginOverrides, again.Origin())
+	assert.Equal(t, "your persona (overrides)", again.Summary().NamesFrom)
+	assert.Equal(t, OriginFallback, (*Install)(nil).Origin())
+}
+
+// Files of the first version keep their names, although the current rules would
+// give others for the same seed.
+func TestStoredNames_OfTheFirstVersion(t *testing.T) {
+	for source, want := range map[string]struct{ origin, from string }{
+		"seed":  {"fallback", "derived from the install seed, rules v1 (fallback)"},
+		"model": {"llm", "language model (llm)"},
+	} {
+		dir := newDirectory(t)
+		install := create(t, dir)
+		id := install.id()
+		assert.Equal(t, "derived from the install seed, rules v2 (fallback)", install.Summary().NamesFrom)
+		require.NoError(t, install.Close())
+		var names map[string]any
+		require.NoError(t, json.Unmarshal([]byte(syntheticReply(nil)), &names))
+		names["template"] = "startup"
+		data, err := json.Marshal(map[string]any{"format": profileFormat, "install": id, "source": source, "profile": names})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, profileFile), data, 0o600))
+
+		again := create(t, dir)
+		assert.Equal(t, "Aaaa Bbbb", again.Profile().Company)
+		assert.Equal(t, Origin(want.origin), again.Origin())
+		assert.Equal(t, want.from, again.Summary().NamesFrom)
+		assert.Equal(t, string(data), snapshot(t, dir)[profileFile], "the file is not written again")
+		require.NoError(t, again.Close())
+	}
 }
 
 // The prompt has only what the public industry template says.

@@ -24,7 +24,7 @@ files=$(git grep --cached -l -a -E \
   -e 'v1:[0-9a-f]{64}' \
   -e '"format":[[:space:]]*"gideon-identity' \
   -e 'GIDEON_INSTALL_SEED["'\'']?[[:space:]]*[:=][[:space:]]*["'\'']?[A-Za-z0-9+/_-]{43}' \
-  -e 'Names from:[[:space:]]+(language model|derived from)')
+  -e 'Names from:[[:space:]]+(language model|derived from|your persona)')
 code=$?
 if [ "$code" -gt 1 ]; then
   echo "::error::git grep failed with exit code $code."

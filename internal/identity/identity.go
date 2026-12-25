@@ -55,6 +55,8 @@ var (
 	ErrRunning = errors.New("gideon is running with this identity: stop it first")
 	// ErrNotInitialized is returned by Reseed when there is nothing to replace.
 	ErrNotInitialized = errors.New("this installation has no seed yet: run `gideon init`")
+	// ErrNoModel is returned by Regenerate without a language model.
+	ErrNoModel = errors.New("no language model is configured: enable core.analyst, or set GIDEON_ANALYST_ENABLED=true for this command")
 
 	// maxWait bounds how long Open waits for another process that creates the
 	// files. Tests change it.
@@ -71,6 +73,9 @@ type Options struct {
 	Strict bool
 	// Persona is the selected persona. A built-in one gives the industry.
 	Persona string
+	// OwnNames means that the persona of the operator has all names itself, so
+	// nobody needs to invent any.
+	OwnNames bool
 	// Model invents the names. Nil derives them from the seed.
 	Model Model
 }
@@ -87,8 +92,10 @@ func (o Options) directory() string {
 type Install struct {
 	derive  derive
 	profile *persona.Profile
-	source  string
-	fromEnv bool
+	// source is empty while the names are not stored.
+	source    Origin
+	generator int
+	fromEnv   bool
 	// temporary means that nothing can be stored.
 	temporary bool
 
@@ -300,7 +307,7 @@ func (i *Install) adopt(options Options, seed []byte) error {
 			return err
 		}
 		if stored != nil {
-			i.source = stored.Source
+			i.source, i.generator = stored.Source, stored.Generator
 			i.use(&stored.Profile)
 			return nil
 		}
@@ -309,6 +316,7 @@ func (i *Install) adopt(options Options, seed []byte) error {
 	if err != nil {
 		return err
 	}
+	i.generator = persona.Generator
 	i.use(persona.Invent(i.random("profile").IntN, template))
 	return nil
 }
@@ -395,17 +403,34 @@ func (i *Install) Age() time.Duration {
 // Summary describes the identity to the operator. It has no secret.
 type Summary struct {
 	Profile *persona.Profile
+	// Origin is who made the names.
+	Origin Origin
 	// NamesFrom and SeedFrom say where the names and the seed come from.
 	NamesFrom, SeedFrom string
 	Age                 time.Duration
 }
 
+// Origin says who made the names. Names that are not stored are derived.
+func (i *Install) Origin() Origin {
+	if i == nil || i.source == "" {
+		return OriginFallback
+	}
+	return i.source
+}
+
 // Summary returns what an operator may see.
 func (i *Install) Summary() Summary {
-	s := Summary{Profile: i.profile, NamesFrom: "derived from the install seed", SeedFrom: "seed file", Age: i.Age()}
-	if i.source == sourceModel {
+	s := Summary{Profile: i.profile, Origin: i.Origin(), SeedFrom: "seed file", Age: i.Age()}
+	// scripts/check-generated-identity.sh knows how these texts begin.
+	switch s.Origin {
+	case OriginModel:
 		s.NamesFrom = "language model"
+	case OriginOverrides:
+		s.NamesFrom = "your persona"
+	default:
+		s.NamesFrom = fmt.Sprintf("derived from the install seed, rules v%d", i.generator)
 	}
+	s.NamesFrom += fmt.Sprintf(" (%s)", s.Origin)
 	if i.fromEnv {
 		s.SeedFrom = SeedEnv
 	}
@@ -441,13 +466,8 @@ func Reseed(ctx context.Context, options Options) (*Install, error) {
 	return i, nil
 }
 
-func (i *Install) reseed(ctx context.Context, options Options) error {
-	if _, err := i.root.Lstat(seedFile); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return ErrNotInitialized
-		}
-		return err
-	}
+// lockAlone takes the lock, and fails at once when another process has it.
+func (i *Install) lockAlone() error {
 	var err error
 	if i.lock, err = i.root.OpenFile(lockFile, os.O_RDWR|os.O_CREATE, fileMode); err != nil {
 		return err
@@ -456,6 +476,78 @@ func (i *Install) reseed(ctx context.Context, options Options) error {
 		if errors.Is(err, errBusy) {
 			return ErrRunning
 		}
+		return err
+	}
+	return nil
+}
+
+// Regenerate replaces the names with new ones from the language model. The seed
+// and the keys stay. It refuses while another process uses the identity, and
+// changes nothing unless the model gives valid names.
+func Regenerate(ctx context.Context, options Options) (*Install, error) {
+	if options.Model == nil {
+		return nil, ErrNoModel
+	}
+	if !locksSupported {
+		return nil, errors.New("replacing the names is not supported on this system")
+	}
+	seed, err := seedFromEnv()
+	if err != nil {
+		return nil, err
+	}
+	dir := options.directory()
+	fail := func(err error) (*Install, error) {
+		return nil, fmt.Errorf("install identity in %s: %w", dir, err)
+	}
+	i := &Install{fromEnv: seed != nil, certificates: make(map[string]*tls.Certificate)}
+	if i.root, err = openPrivate(dir); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, ErrNotInitialized
+		}
+		return fail(err)
+	}
+	if err := i.regenerate(ctx, options, seed); err != nil {
+		return fail(errors.Join(err, i.Close()))
+	}
+	return i, nil
+}
+
+func (i *Install) regenerate(ctx context.Context, options Options, seed []byte) error {
+	if seed == nil {
+		stored, err := i.readSeed()
+		if errors.Is(err, fs.ErrNotExist) {
+			return ErrNotInitialized
+		}
+		if err != nil {
+			return err
+		}
+		seed = stored
+	}
+	if err := i.lockAlone(); err != nil {
+		return err
+	}
+	if err := i.adopt(options, seed); err != nil {
+		return err
+	}
+	template, err := persona.TemplateFor(options.Persona)
+	if err != nil {
+		return err
+	}
+	profile, err := askModel(ctx, options.Model, template)
+	if err != nil {
+		return fmt.Errorf("the language model gave no usable names, so nothing was changed: %w", err)
+	}
+	return i.storeProfile(profile, OriginModel)
+}
+
+func (i *Install) reseed(ctx context.Context, options Options) error {
+	if _, err := i.root.Lstat(seedFile); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return ErrNotInitialized
+		}
+		return err
+	}
+	if err := i.lockAlone(); err != nil {
 		return err
 	}
 	// The old names and keys go first: an interruption then leaves an

@@ -63,6 +63,7 @@ func TestCheckScript_FindsCommittedIdentities(t *testing.T) {
 		"compose.yaml":      "environment:\n  " + SeedEnv + ": \"" + seed + "\"\n",
 		"deploy.env":        SeedEnv + "=" + seed + "\n",
 		"docs/output.md":    "Names from:" + "            derived from the install seed\n",
+		"docs/own.md":       "Names from:" + "            your persona (overrides)\n",
 		"state/other":       "x\n",
 	}
 	entries, err := os.ReadDir(dir)
@@ -70,7 +71,7 @@ func TestCheckScript_FindsCommittedIdentities(t *testing.T) {
 	for _, entry := range entries {
 		files["some/where/"+entry.Name()] = "x\n"
 	}
-	require.Len(t, files, 11)
+	require.Len(t, files, 12)
 	for name, content := range files {
 		t.Run(name, func(t *testing.T) {
 			repo := t.TempDir()

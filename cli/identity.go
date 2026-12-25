@@ -107,7 +107,7 @@ func newIdentityCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newIdentityShowCmd(), newIdentityReseedCmd())
+	cmd.AddCommand(newIdentityShowCmd(), newIdentityRegenerateCmd(), newIdentityReseedCmd())
 	return cmd
 }
 
@@ -131,6 +131,47 @@ func newIdentityShowCmd() *cobra.Command {
 			return printIdentity(cmd.OutOrStdout(), install.Summary(), core.Core.Persona.Resolved)
 		},
 	}
+}
+
+func newIdentityRegenerateCmd() *cobra.Command {
+	var useModel bool
+	cmd := &cobra.Command{
+		Use:   "regenerate",
+		Short: "Replace only the names of this installation",
+		Long: "Replace the names with new ones from the language model of core.analyst. The seed and the keys stay.\n" +
+			"It refuses while gideon runs, and changes nothing when the model gives no usable names.\n\n" +
+			"Canaries and generated files that are already placed keep the old names.",
+		Example: "  GIDEON_ANALYST_ENABLED=true gideon identity regenerate --llm",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !useModel {
+				return errors.New("this replaces the names of all decoys with those of the language model: repeat it with --llm")
+			}
+			core, err := parser.Init(rootConfCore, rootConfServices).ReadSettings()
+			if err != nil {
+				return fmt.Errorf("reading core config: %w", err)
+			}
+			options := createOptions(core)
+			if options.OwnNames {
+				return errors.New("the persona in your configuration has all names itself, so generated ones would not be used")
+			}
+			install, err := identity.Regenerate(context.Background(), options)
+			if err != nil {
+				return err
+			}
+			defer install.Close()
+			out := cmd.OutOrStdout()
+			fmt.Fprint(out, "Replaced the names of this installation. The seed and the keys are the same.\n\n")
+			if err := printIdentity(out, install.Summary(), nil); err != nil {
+				return err
+			}
+			fmt.Fprintln(out, "\nWarning: canaries that are already placed, and files from `gideon scaffold` and `gideon infra build`,\n"+
+				"carry the old names. Create them again where that matters.")
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&useModel, "llm", false, "Take the names from the language model of core.analyst")
+	return cmd
 }
 
 func newIdentityReseedCmd() *cobra.Command {

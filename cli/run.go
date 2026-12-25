@@ -12,6 +12,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/builder"
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
 
@@ -80,6 +81,9 @@ Deception runtime framework, happy hacking!`)
 	gideonBuilder, err = director.BuildGideon(coreConfigurations, gideonServicesConfiguration)
 	if err != nil {
 		return fmt.Errorf("building gideon: %w", err)
+	}
+	for _, warning := range coreConfigurations.NameWarnings() {
+		log.Warn(warning)
 	}
 
 	if err = gideonBuilder.Run(); err != nil {
