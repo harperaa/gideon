@@ -253,6 +253,7 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		Msg:         hit.Msg,
 		Status:      hit.Status,
 		ID:          hit.ID,
+		SessionID:   o.origin.ClientSession,
 		Protocol:    hit.Protocol,
 		SourceIp:    hit.SourceIp,
 		SourcePort:  hit.SourcePort,

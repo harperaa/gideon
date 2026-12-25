@@ -45,6 +45,7 @@ func requestOrigin(request *http.Request, servConf parser.GideonServiceConfigura
 		Service:        servConf.Description,
 		ServiceAddress: servConf.Address,
 		SessionID:      requestID(request),
+		ClientSession:  sessionOf(request).id,
 		RemoteAddr:     remoteAddr,
 		SourceIP:       host,
 		SourcePort:     port,

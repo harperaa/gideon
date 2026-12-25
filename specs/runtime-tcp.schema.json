@@ -13,6 +13,7 @@
         },
         "tools": false,
         "ftp": false,
+        "sessionCookie": false,
         "maxHistory": {
           "type": "integer",
           "minimum": 0,

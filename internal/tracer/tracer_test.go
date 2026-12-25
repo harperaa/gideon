@@ -8,6 +8,26 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+// Protocols whose ID is that of the session get it as SessionID too.
+func TestTraceEvent_SessionID(t *testing.T) {
+	tr, _ := newTracerWithMockCounters(nil)
+	trace := func(event Event) Event {
+		tr.TraceEvent(event)
+		return <-tr.eventsChan
+	}
+	for _, protocol := range []Protocol{SSH, TELNET, TCP, FTP} {
+		event := trace(Event{ID: "session", Protocol: protocol.String()})
+		assert.Equal(t, "session", event.SessionID, protocol.String())
+		assert.Equal(t, "session", event.ID, protocol.String())
+	}
+	for _, protocol := range []string{HTTP.String(), MCP.String(), ""} {
+		assert.Empty(t, trace(Event{ID: "request", Protocol: protocol}).SessionID, protocol)
+	}
+	event := trace(Event{ID: "request", SessionID: "session", Protocol: HTTP.String()})
+	assert.Equal(t, "request", event.ID)
+	assert.Equal(t, "session", event.SessionID)
+}
+
 func TestInit(t *testing.T) {
 	mockStrategy := func(event Event) {}
 

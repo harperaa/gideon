@@ -7,6 +7,18 @@ Every interaction becomes a tracer event with protocol, source address, command/
 
 When the matching command sets a [`severity`](../../reference/configuration#commands-and-fallbacks), the event carries it in `Severity` (`low`, `medium`, or `high`). The field is omitted from log, RabbitMQ, and Cloud JSON when the command sets none or no command matched, so existing consumers see unchanged events.
 
+A command can also set a [`stage`](../../reference/configuration#commands-and-fallbacks), the step of an attack that it matches. The event carries it in `Stage`, which is omitted in the same cases as `Severity`.
+
+Events of one client session share a `SessionID`:
+
+| Protocol | `SessionID` | Example |
+| --- | --- | --- |
+| SSH, Telnet, TCP, FTP | Same UUID as `ID`. Login attempts over SSH and Telnet have an `ID` of their own, and so a `SessionID` of their own | `4f104892-738f-47ac-950f-6afce1b742c7` |
+| HTTP | 16 hexadecimal digits, from the [session cookie](../../protocols/http#sessions) that the client sends back, or else of the connection. `ID` stays unique for each request | `0f1e2d3c4b5a6978` |
+| MCP | The `Mcp-Session-Id` that the client sends, if it has 16 to 128 letters, digits, `-`, or `_`; otherwise a UUID of the connection. `ID` stays unique for each call | `mcp-session-1b4e28ba-2fa1-41d2-883f-0016d3cca427` |
+
+A client can always drop its cookie or header to start a new session, so also compare `SourceIp`. Events that belong to no client, such as `IP enrichment`, have no `SessionID`, and neither has the `Session analysis` of HTTP requests.
+
 With [artifact capture](../../operations/artifact-capture) enabled, uploaded files and payloads add events with an `Artifact` object, and download URLs found in commands appear in `ArtifactURLs`. Both fields are omitted otherwise.
 
 The [operator analyst](../../operations/analyst) and [IP enrichment](../../operations/ip-enrichment), both off by default, add separate events with an `Analysis` or `Enrichment` object. All other events stay unchanged.

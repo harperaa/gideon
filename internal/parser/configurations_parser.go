@@ -201,6 +201,10 @@ type GideonServiceConfiguration struct {
 	// headers are ignored and the immediate TCP peer is used as source IP.
 	TrustedProxies     []string     `yaml:"trustedProxies,omitempty" json:"trustedProxies,omitempty"`
 	TrustedProxiesNets []*net.IPNet `yaml:"-" json:"-"`
+	// SessionCookie is the name of the HTTP session cookie that tells which
+	// requests belong together. Empty selects a name that fits the advertised
+	// server; SessionCookieNone sends no cookie.
+	SessionCookie string `yaml:"sessionCookie,omitempty" json:"sessionCookie,omitempty"`
 	// FTP holds the FTP-only settings and the fake file tree.
 	FTP *FTP `yaml:"ftp,omitempty" json:"ftp,omitempty"`
 	// RawConfig is the original parsed document (from YAML or the
@@ -214,6 +218,9 @@ type GideonServiceConfiguration struct {
 	// MazeSalt is set by the HTTP strategy from the install seed.
 	MazeSalt string `yaml:"-" json:"-"`
 }
+
+// SessionCookieNone is the SessionCookie value that turns the cookie off.
+const SessionCookieNone = "none"
 
 // redactedForLog returns a copy that is safe to log at any level: an inline
 // plugin key and the LLM host (the gateway URL) are replaced. An env reference
@@ -293,6 +300,9 @@ type Command struct {
 	// Severity classifies the interactions this command matches: one of the
 	// Severity* constants. It is optional; empty leaves the events unclassified.
 	Severity string `yaml:"severity" json:"severity,omitempty"`
+	// Stage tells which step of an attack this command matches: one of the
+	// Stage* constants. It is optional and only recorded on events.
+	Stage string `yaml:"stage" json:"stage,omitempty"`
 	// Bait is the name of the bait template that gives the response body. Only
 	// HTTP supports it, and it replaces Handler and Plugin.
 	Bait string `yaml:"bait,omitempty" json:"bait,omitempty"`
@@ -314,6 +324,30 @@ var Severities = []string{SeverityLow, SeverityMedium, SeverityHigh}
 // Severities. Values are case-sensitive.
 func IsValidSeverity(severity string) bool {
 	return severity == "" || slices.Contains(Severities, severity)
+}
+
+// Attack stages a Command can assign to the interactions it matches.
+const (
+	StageConnect     = "connect"
+	StageScan        = "scan"
+	StageEnumeration = "enumeration"
+	StageCredential  = "credential"
+	StageCommand     = "command"
+	StageDownload    = "download"
+	StageUpload      = "upload"
+	StageCanary      = "canary"
+)
+
+// Stages lists the accepted Command stage values.
+var Stages = []string{
+	StageConnect, StageScan, StageEnumeration, StageCredential,
+	StageCommand, StageDownload, StageUpload, StageCanary,
+}
+
+// IsValidStage reports whether stage is empty (unset) or one of Stages. Values
+// are case-sensitive.
+func IsValidStage(stage string) bool {
+	return stage == "" || slices.Contains(Stages, stage)
 }
 
 // Tool is the struct that contains the configurations of the MCP Honeypot

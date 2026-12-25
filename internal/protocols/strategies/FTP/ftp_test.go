@@ -493,7 +493,7 @@ func TestBinaryCommandKeepsRawBytes(t *testing.T) {
 func TestRulesClassifyEvents(t *testing.T) {
 	conf := testConfig()
 	compileRules(&conf,
-		parser.Command{RegexStr: "^RETR /readme", Handler: "from the rule", Severity: "high"},
+		parser.Command{RegexStr: "^RETR /readme", Handler: "from the rule", Severity: "high", Stage: parser.StageDownload},
 		parser.Command{RegexStr: "^LIST /www$", Handler: "-rw-r--r-- 1 0 0 5 Jan 02 2021 extra.txt", Name: "www"},
 		parser.Command{RegexStr: "^LIST /empty$", Plugin: "no-such-plugin"},
 	)
@@ -503,6 +503,7 @@ func TestRulesClassifyEvents(t *testing.T) {
 	event := tr.command(t, "RETR")
 	assert.Equal(t, "configured_regex", event.Handler)
 	assert.Equal(t, "high", event.Severity)
+	assert.Equal(t, parser.StageDownload, event.Stage)
 	assert.Contains(t, event.CommandOutput, "from the rule")
 
 	listing := c.download(226, "LIST www")

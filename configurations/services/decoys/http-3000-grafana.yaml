@@ -4,6 +4,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":3000"
 description: "Grafana 10.2.3"
+sessionCookie: "grafana_session"
 commands:
   - regex: '^/login(?:\?.*)?$'
     name: "grafana-login-page"

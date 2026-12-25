@@ -5,6 +5,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8080"
 description: "Jenkins 2.426.3"
+sessionCookie: "JSESSIONID"
 commands:
   - regex: '^/login(?:\?.*)?$'
     name: "jenkins-login-page"
@@ -30,7 +31,6 @@ commands:
       - "X-Hudson: 1.395"
       - "X-Content-Type-Options: nosniff"
       - "X-Frame-Options: sameorigin"
-      - "Set-Cookie: JSESSIONID.example=node0example.node0; Path=/; HttpOnly"
     statusCode: 200
   - regex: '^/(?:j_spring_security_check|j_acegi_security_check|login)(?:\?.*)?$'
     name: "jenkins-login-attempt"

@@ -7,6 +7,10 @@ description: 로그, Prometheus, RabbitMQ, 선택적 Cloud 리포팅을 통해 �
 
 매칭된 명령이 [`severity`](../../reference/configuration#commands-and-fallbacks)를 설정하면 이벤트는 그 값을 `Severity`(`low`, `medium`, `high`)에 담습니다. 명령이 값을 설정하지 않았거나 매칭된 명령이 없으면 이 필드는 로그, RabbitMQ, Cloud JSON에서 생략되므로 기존 소비자는 변경되지 않은 이벤트를 받습니다.
 
+명령은 공격의 단계를 나타내는 `stage`도 설정할 수 있습니다. 이벤트는 그 값을 `Stage`에 담으며, 이 필드는 `Severity`와 같은 경우에 생략됩니다.
+
+같은 클라이언트 세션의 이벤트는 `SessionID`를 공유합니다. SSH, Telnet, TCP, FTP에서는 `ID`와 같습니다. HTTP에서는 세션 쿠키, MCP에서는 `Mcp-Session-Id` 헤더에서 가져오며, 없으면 연결별 값을 사용합니다. HTTP와 MCP의 `ID`는 여전히 요청마다 고유합니다.
+
 [아티팩트 캡처](../../operations/artifact-capture)를 활성화하면 업로드된 파일과 페이로드마다 `Artifact` 객체가 포함된 이벤트가 추가되고, 명령에서 발견된 다운로드 URL은 `ArtifactURLs`에 기록됩니다. 그 외에는 두 필드 모두 생략됩니다.
 
 [운영자 분석가](../../operations/analyst)와 [IP 보강](../../operations/ip-enrichment)은 모두 기본적으로 비활성화되어 있으며, 활성화하면 `Analysis` 또는 `Enrichment` 객체가 포함된 별도의 이벤트를 추가합니다. 다른 이벤트는 바뀌지 않습니다.

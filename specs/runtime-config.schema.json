@@ -91,6 +91,11 @@
       },
       "description": "CIDRs or IPs of trusted reverse proxies. Affects X-Forwarded-For / X-Real-IP parsing."
     },
+    "sessionCookie": {
+      "type": "string",
+      "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$",
+      "description": "Name of the HTTP session cookie that groups the requests of one client. Omit it for a name that fits the advertised server; none sends no cookie."
+    },
     "tlsCertPath": {
       "type": "string",
       "description": "Path to TLS certificate file. Must be paired with tlsKeyPath. File existence checked by Go at runtime."
@@ -405,6 +410,20 @@
             "high"
           ],
           "description": "Severity recorded on every event this command matches. Omit it to leave those events unclassified."
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "connect",
+            "scan",
+            "enumeration",
+            "credential",
+            "command",
+            "download",
+            "upload",
+            "canary"
+          ],
+          "description": "Attack stage recorded on every event this command matches. It is never sent to clients."
         },
         "bait": {
           "type": "string",

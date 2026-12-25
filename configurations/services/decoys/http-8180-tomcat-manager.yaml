@@ -5,6 +5,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8180"
 description: "Apache Tomcat 9.0.71 Manager"
+sessionCookie: "JSESSIONID"
 commands:
   - regex: '^/(?:index\.jsp)?(?:\?.*)?$'
     name: "tomcat-index"

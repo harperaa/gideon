@@ -74,7 +74,7 @@ data: {"DateTime":"2026-01-15T09:30:00Z","RemoteAddr":"192.0.2.10:51544","Protoc
 
 ### Event Fields
 
-The payload is the same JSON that RabbitMQ receives. Every field is a string unless noted. Fields that do not apply to an event are present and empty, except for the three marked as optional, which are left out.
+The payload is the same JSON that RabbitMQ receives. Every field is a string unless noted. Fields that do not apply to an event are present and empty, except for those marked as optional, which are left out.
 
 | Field | Content |
 | --- | --- |
@@ -83,9 +83,11 @@ The payload is the same JSON that RabbitMQ receives. Every field is a string unl
 | `Status` | `Start`, `Interaction`, or `End` for sessions; `Stateless` for single requests and login attempts |
 | `Msg` | Human-readable event type, such as `HTTP New request` or `New SSH Login Attempt`; do not parse it |
 | `ID` | UUID of the session, shared by its `Start`, `Interaction`, and `End` events, or of the single request. It is not unique per event |
+| `SessionID` | Optional: ID shared by all events of one client session, also over HTTP and MCP, where each request has its own `ID`; see [the values for each protocol](../../concepts/events-and-observability) |
 | `Description` | The `description` of the service that recorded the event |
 | `Handler` | Name of the matching rule; empty or `not_found` when none matched |
 | `Severity` | Optional: `low`, `medium`, or `high`, when the matching rule sets it |
+| `Stage` | Optional: `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload`, or `canary`, when the matching rule sets it |
 | `SourceIp`, `SourcePort`, `RemoteAddr` | Client address. `End` events may leave these empty: use the `ID` to find the session |
 | `User`, `Password` | Credentials of SSH, Telnet, and FTP login attempts |
 | `Client` | SSH client version |

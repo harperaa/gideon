@@ -5,6 +5,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8083"
 description: "Web administration console"
+sessionCookie: "session_id"
 commands:
   # Up to three common segments, e.g. /, /admin, /login.php or /admin/login.
   - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
@@ -31,7 +32,6 @@ commands:
       - "Server: nginx/1.24.0"
       - "Cache-Control: no-store"
       - "X-Frame-Options: SAMEORIGIN"
-      - "Set-Cookie: session_id=example-session; Path=/; HttpOnly; SameSite=Lax"
     statusCode: 200
   # Any other method on the same paths is a login attempt.
   - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'

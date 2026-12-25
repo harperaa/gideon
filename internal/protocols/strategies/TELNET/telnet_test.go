@@ -611,7 +611,7 @@ func TestHandleTelnetConnection_Severity(t *testing.T) {
 		PasswordRegex:          ".*",
 		ServerName:             "test",
 		Commands: []parser.Command{
-			{Regex: regexp.MustCompile("^wget .*$"), Handler: "ok", Name: "download", Severity: parser.SeverityHigh},
+			{Regex: regexp.MustCompile("^wget .*$"), Handler: "ok", Name: "download", Severity: parser.SeverityHigh, Stage: parser.StageDownload},
 		},
 	}
 	strategy := newTelnetStrategy()
@@ -639,12 +639,14 @@ func TestHandleTelnetConnection_Severity(t *testing.T) {
 		t.Fatal("timeout waiting for handler")
 	}
 
-	severities := map[string]string{}
+	severities, stages := map[string]string{}, map[string]string{}
 	for _, e := range mt.events {
 		if e.Msg == "TELNET Terminal Session Interaction" {
 			severities[e.Handler] = e.Severity
+			stages[e.Handler] = e.Stage
 		}
 	}
+	assert.Equal(t, map[string]string{"download": parser.StageDownload, "not_found": ""}, stages)
 	require.Contains(t, severities, "download")
 	require.Contains(t, severities, "not_found")
 	assert.Equal(t, parser.SeverityHigh, severities["download"])

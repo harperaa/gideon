@@ -7,6 +7,10 @@ Cada interação se torna um evento de tracer com protocolo, endereço de origem
 
 Quando o comando correspondente define uma [`severity`](../../reference/configuration#commands-and-fallbacks), o evento a carrega em `Severity` (`low`, `medium` ou `high`). O campo é omitido do JSON de logs, do RabbitMQ e do Cloud quando o comando não define nenhuma ou nenhum comando corresponde, de modo que os consumidores existentes recebem eventos inalterados.
 
+Um comando também pode definir uma `stage`, a etapa de um ataque. O evento a carrega em `Stage`, omitido nos mesmos casos que `Severity`.
+
+Eventos da mesma sessão de cliente compartilham um `SessionID`. Em SSH, Telnet, TCP e FTP, ele é igual a `ID`. Em HTTP, vem do cookie de sessão e, em MCP, do cabeçalho `Mcp-Session-Id` ou, na falta deles, da conexão; nesses protocolos, `ID` continua único para cada requisição.
+
 Com a [captura de artefatos](../../operations/artifact-capture) habilitada, arquivos enviados e payloads adicionam eventos com um objeto `Artifact`, e as URLs de download encontradas nos comandos aparecem em `ArtifactURLs`. Nos demais casos, os dois campos são omitidos.
 
 O [analista do operador](../../operations/analyst) e o [enriquecimento de IP](../../operations/ip-enrichment), ambos desabilitados por padrão, adicionam eventos separados com um objeto `Analysis` ou `Enrichment`. Todos os outros eventos permanecem iguais.

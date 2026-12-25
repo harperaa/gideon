@@ -7,6 +7,8 @@ MCP service files require `tools` and do not use `commands`. Each tool has a nam
 
 Clients see `serverName` as the name of the server, or `internal-tools` when it is not set. The `description` of the service is a label for your events and is never sent to clients. With a [company persona](../../recipes/company-persona), `@example.com` addresses in tool handlers get the domain of the persona.
 
+Each tool call is an event with its own `ID`. Calls of one MCP session share a `SessionID`, taken from the `Mcp-Session-Id` header. Calls without a valid one get an ID of their connection.
+
 Never expose administrative or service-management tools on a public MCP endpoint. A client allowed to invoke such a tool may alter runtime listeners or configuration. Keep these capabilities out of decoy tool definitions, restrict the endpoint to an isolated trusted agent, and treat `destructiveHint` as descriptive metadata rather than an access-control mechanism.
 
 Keep the decoy tool outside any real tool execution boundary. Record invocations as security events, alert on unexpected use, and test with an isolated agent. See the [MCP tripwire recipe](../../recipes/mcp-tripwire).

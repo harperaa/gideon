@@ -2,6 +2,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8080"
 description: "Apache 401"
+sessionCookie: "none" # Apache asks for the password itself, without a session
 commands:
   - regex: ".*"
     handler: "Unauthorized"

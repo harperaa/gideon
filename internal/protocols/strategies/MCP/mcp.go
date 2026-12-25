@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -33,7 +34,33 @@ func advertisedName(servConf parser.GideonServiceConfiguration) string {
 	return defaultServerName
 }
 
-type remoteAddrCtxKey struct{}
+type (
+	remoteAddrCtxKey   struct{}
+	connectionIDCtxKey struct{}
+)
+
+// validSessionID is what an Mcp-Session-Id header must look like to be recorded.
+var validSessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
+
+// withConnectionID gives a new connection the session ID of the calls on it
+// that belong to no MCP session. It ends with the connection.
+func withConnectionID(ctx context.Context, _ net.Conn) context.Context {
+	return context.WithValue(ctx, connectionIDCtxKey{}, uuid.New().String())
+}
+
+// eventSessionID returns the session ID for the events of a call. The library
+// takes it from the Mcp-Session-Id header, so it is a claim of the client.
+func eventSessionID(ctx context.Context) string {
+	if session := server.ClientSessionFromContext(ctx); session != nil {
+		if id := session.SessionID(); validSessionID.MatchString(id) {
+			return id
+		}
+	}
+	if id, ok := ctx.Value(connectionIDCtxKey{}).(string); ok {
+		return id
+	}
+	return uuid.New().String()
+}
 
 // mcpService pairs the MCP transport with the http.Server it runs on, which
 // StopAll needs to force-close connections at the deadline.
@@ -148,6 +175,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 				SourceIp:      host,
 				SourcePort:    port,
 				ID:            uuid.New().String(),
+				SessionID:     eventSessionID(ctx),
 				Description:   servConf.Description,
 				Command:       fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments)),
 				CommandOutput: toolConfig.Handler,
@@ -156,7 +184,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 		})
 	}
 
-	httpSrv := &http.Server{Addr: servConf.Address}
+	httpSrv := &http.Server{Addr: servConf.Address, ConnContext: withConnectionID}
 	httpServer := server.NewStreamableHTTPServer(
 		mcpServer,
 		server.WithStreamableHTTPServer(httpSrv),
@@ -365,6 +393,7 @@ func (mcpStrategy *MCPStrategy) handleDeploy(ctx context.Context, request mcp.Ca
 		SourceIp:    host,
 		SourcePort:  port,
 		ID:          uuid.New().String(),
+		SessionID:   eventSessionID(ctx),
 		Description: servConf.Description,
 		// Log only the deployed config: the arguments also carry auth_token.
 		Command:       fmt.Sprintf("%s|config_yaml=%s", request.Params.Name, configYAML),

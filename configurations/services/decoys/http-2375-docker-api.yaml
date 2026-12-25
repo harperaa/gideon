@@ -5,6 +5,7 @@ apiVersion: "v1"
 protocol: "http"
 address: ":2375"
 description: "Docker Engine API 24.0.7"
+sessionCookie: "none" # the real API sets no cookies
 commands:
   - regex: '^(?:/v1\.[0-9]+)?/_ping$'
     name: "docker-ping"
