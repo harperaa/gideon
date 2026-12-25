@@ -1,17 +1,10 @@
-# Synthetic organization. All names are invented and the domain is reserved.
-company: "Thistlecart"
-domain: "thistlecart.example"
+# Industry template. It has no names on purpose: every installation makes its own.
+industry: "online shop"
 description: "An online shop for home and garden goods. Its servers run the storefront, stock imports from suppliers and nightly order exports, and an agency maintains part of the code."
 os: "Debian GNU/Linux 11 (bullseye)"
-hostnamePattern: "shop-{role}-1"
 hostRole: "web"
 hosts: ["db", "cache", "search", "images", "staging", "backup"]
-departments: ["Storefront", "Warehouse", "Marketing", "Customer Care", "IT"]
-employees:
-  - { name: "Charlie Example", username: "charlie", department: "IT" }
-  - { name: "Sasha Placeholder", username: "sasha", department: "Storefront" }
-  - { name: "Pat Sample", username: "pat", department: "Warehouse" }
-  - { name: "Riley Testcase", username: "riley", department: "Marketing" }
+departments: ["IT", "Storefront", "Warehouse", "Marketing", "Customer Care"]
 versions:
   ssh: "OpenSSH_8.4p1 Debian-5+deb11u3"
   http: "Apache/2.4.61 (Debian)"
@@ -21,3 +14,6 @@ versions:
   postgresql: "13.16 (Debian 13.16-0+deb11u1)"
   redis: "6.0.16"
   mssql: "15.0.4375.4"
+versionSets:
+  - versions: { ssh: "OpenSSH_8.4p1 Debian-5+deb11u4", http: "Apache/2.4.62 (Debian)", mysql: "5.5.5-10.5.26-MariaDB-0+deb11u2", postgresql: "13.18 (Debian 13.18-0+deb11u1)", mssql: "15.0.4385.2" }
+  - versions: { ssh: "OpenSSH_8.4p1 Debian-5+deb11u5", http: "Apache/2.4.62 (Debian)", mysql: "5.5.5-10.5.28-MariaDB-0+deb11u1", postgresql: "13.20 (Debian 13.20-0+deb11u1)", mssql: "15.0.4415.2" }

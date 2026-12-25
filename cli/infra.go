@@ -42,7 +42,9 @@ func newInfraBuildCmd() *cobra.Command {
 		Use:   "build",
 		Short: "Validate a spec and write its environment to a directory",
 		Long: "Generate the service files, bait templates and core configuration of a spec. Everything is\n" +
-			"validated first, and then either all files are written or none.",
+			"validated first, and then either all files are written or none.\n\n" +
+			"The names of a persona come from the identity of this installation: run `gideon init` first, and\n" +
+			"do not publish the generated files.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if specPath == "" || out == "" {
@@ -88,11 +90,16 @@ func renderSpec(specPath string) (*infra.Environment, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", specPath, err)
 	}
-	identity, err := spec.LoadPersona()
+	install, err := readInstall()
 	if err != nil {
 		return nil, err
 	}
-	env, err := infra.Render(spec, identity)
+	defer install.Close()
+	selected, err := spec.LoadPersona(install)
+	if err != nil {
+		return nil, err
+	}
+	env, err := infra.Render(spec, selected)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", specPath, err)
 	}

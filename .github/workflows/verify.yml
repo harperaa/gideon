@@ -59,6 +59,9 @@ jobs:
 
           exit "$status"
 
+      - name: Check For Generated Identities
+        run: ./scripts/check-generated-identity.sh
+
   analyze:
     name: Analyze
     timeout-minutes: 30

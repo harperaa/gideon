@@ -1,0 +1,28 @@
+package builder
+
+import (
+	"testing"
+
+	"github.com/harperaa/gideon/v3/internal/identity"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/stretchr/testify/assert"
+)
+
+// The strategies that have keys or generated pages can take the identity.
+func TestUseInstall(t *testing.T) {
+	for _, strategy := range []any{&SSH.SSHStrategy{}, &TCP.TCPStrategy{}, &HTTP.HTTPStrategy{}} {
+		assert.Implements(t, (*installUser)(nil), strategy)
+	}
+
+	b := NewBuilder()
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.serviceGroup = protocols.NewServiceGroup(func(tracer.Event) {})
+	assert.NotPanics(t, b.useInstall)
+	b.gideonCoreConfigurations.Core.Identity.Install = &identity.Install{}
+	assert.NotPanics(t, b.useInstall)
+}

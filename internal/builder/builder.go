@@ -252,6 +252,7 @@ func (b *Builder) Run() error {
 
 	// Init Protocol strategies via ServiceGroup
 	b.serviceGroup = protocols.NewServiceGroup(b.traceStrategy)
+	b.useInstall()
 
 	// The gideon:deploy MCP tool is an operator feature: wire it only
 	// when explicitly enabled, and always behind the auth token.

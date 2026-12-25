@@ -192,6 +192,12 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 	return a, nil
 }
 
+// NewModel returns a client for the language model of the operator, for other
+// operator features than the analyst.
+func NewModel(config Config) (*plugins.ChatClient, error) {
+	return newModel(&config)
+}
+
 // newModel selects the provider and completes the settings that depend on it.
 // The errors do not repeat the host or the key.
 func newModel(config *Config) (*plugins.ChatClient, error) {

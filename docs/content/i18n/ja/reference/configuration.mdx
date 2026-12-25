@@ -81,10 +81,11 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `detonation.api.listenAddress` | 文字列 | `127.0.0.1:2115` | API の待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
 | `detonation.api.bearerToken` | 文字列 | `${GIDEON_DETONATION_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
 | `detonation.api.requestsPerMinute` | 整数 | `30` | 1 分あたりに受け付ける API リクエストの数 |
+| `identity.directory` | 文字列 | `./state/identity` | [インストール](../../recipes/install-identity)のシード、名前、鍵を保存する非公開ディレクトリ |
 | `persona.name` | 文字列 | 空 | すべてのデコイが属しているように見せる組織。組み込みまたは独自の[企業ペルソナ](../../recipes/company-persona)を指定する。空の場合は使用しない |
 | `persona.directory` | 文字列 | 空 | 独自のペルソナファイル `<name>.yaml` を置くディレクトリ |
 | `persona.overrides` | オブジェクト | 空 | ペルソナの個々の値を置き換える。形式はペルソナファイルと同じ |
-| `bait.seed` | 文字列 | `${GIDEON_BAIT_SEED}` | [ベイトテンプレート](../../recipes/bait-templates)の内容を決める。空の場合は起動ごとに内容が変わる。ここでは他の変数は展開されない |
+| `bait.seed` | 文字列 | `${GIDEON_BAIT_SEED}` | [ベイトテンプレート](../../recipes/bait-templates)の内容を決める。空の場合はインストールシードから導出した値を使う。ここでは他の変数は展開されない |
 | `bait.templatesDirectory` | 文字列 | 空 | 独自のベイトテンプレート `<name>.tmpl` を置くディレクトリ |
 | `canaries.enabled` | 真偽値 | `false` | クライアントがデコイに送信した[カナリア](../../operations/canaries)を検出する。環境変数 `GIDEON_CANARY_KEY` が必要 |
 | `canaries.registry` | 文字列 | `./canaries/registry.json` | カナリアの情報を値なしで記録するファイル。ディレクトリは非公開で、隔離領域とレポートディレクトリの外に置く必要がある |

@@ -13,7 +13,10 @@ Global flags are inherited by every subcommand and may appear before or after th
 
 | Command | Arguments and flags | Behavior |
 | --- | --- | --- |
-| `gideon run` | `-m, --mem-limit-mib` (default `100`; `-1` disables) | Validate, build, and start every configured service; stop gracefully on SIGINT/SIGTERM |
+| `gideon run` | `-m, --mem-limit-mib` (default `100`; `-1` disables) | Validate, build, and start every configured service; stop gracefully on SIGINT/SIGTERM. The first start creates the [install identity](../../recipes/install-identity) |
+| `gideon init` | no local flags | Create the seed, names, and SSH host key of this [installation](../../recipes/install-identity); existing files are never replaced |
+| `gideon identity show` | no local flags | Print the names of this installation, but never the seed or a key |
+| `gideon identity reseed` | `--confirm` | Replace the seed, names, and keys of this installation for good; refuses while Gideon runs |
 | `gideon validate` | no local flags | Parse schemas and procedural rules without opening listeners; warnings do not change the exit status |
 | `gideon scaffold` | `--list`, `--profile`, `--out`, `--force`, `--persona`, `--persona-dir` | List the [decoy profiles](../../recipes/decoy-profiles), or write one to a directory; existing files are kept unless `--force` is set. `--persona` applies a [company persona](../../recipes/company-persona) to the files |
 | `gideon infra build` | `--spec`, `--out`, `--force`, `--dry-run` | Validate a spec and write its [synthetic environment](../../recipes/infra-builder) to a directory: all files or none; existing files are kept unless `--force` is set. `--dry-run` only shows the result |

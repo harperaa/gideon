@@ -88,7 +88,7 @@ func TestDecoys_AnswerCommonProbes(t *testing.T) {
 
 		{files, "GET", "/.env", 200, "env-file", "DB_PASSWORD="},
 		{files, "GET", "/api/.env.production", 200, "env-file", "DB_PASSWORD="},
-		{files, "GET", "/.git/config", 200, "git-config", "EXAMPLE@git.example.com"},
+		{files, "GET", "/.git/config", 200, "git-config", "EXAMPLE@git."},
 		{files, "GET", "/.git/HEAD", 200, "git-head", "refs/heads/main"},
 		{files, "GET", "/.aws/credentials", 200, "aws-credentials", "0EXAMPLE\n"},
 		{files, "GET", "/backup.sql", 200, "sql-backup", "MySQL dump"},

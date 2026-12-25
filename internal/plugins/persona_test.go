@@ -58,7 +58,7 @@ func TestPersona_LLMPrompt(t *testing.T) {
 	const input = "echo {{.Persona.Company}}"
 
 	messages := promptsSent(t, p, "Act as {{.Persona.Hostname}} of {{.Persona.Company}}.", input)
-	assert.Equal(t, "Act as erh-portal-01 of Elmsworth Regional Health.", messages[0].Content)
+	assert.Equal(t, "Act as "+p.Hostname+" of "+p.Company+".", messages[0].Content)
 	assert.Equal(t, input, messages[len(messages)-1].Content, "client input is never rendered")
 
 	// The built-in prompt gets the description of the persona.

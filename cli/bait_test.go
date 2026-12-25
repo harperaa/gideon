@@ -40,7 +40,10 @@ func TestBait_Render(t *testing.T) {
 	t.Setenv("GIDEON_BAIT_SEED", "")
 	first, err := execBait("--render", "env", "--persona", "healthcare", "--seed", "one")
 	require.NoError(t, err)
-	assert.Contains(t, first, "elmsworth-health.example")
+	install, err := readInstall()
+	require.NoError(t, err)
+	assert.Contains(t, first, install.Profile().Domain())
+	require.NoError(t, install.Close())
 
 	again, err := execBait("--render", "env", "--persona", "healthcare", "--seed", "one")
 	require.NoError(t, err)
@@ -53,7 +56,21 @@ func TestBait_Render(t *testing.T) {
 
 	neutral, err := execBait("--render", "env")
 	require.NoError(t, err)
-	assert.Contains(t, neutral, "Example Company")
+	assert.Contains(t, neutral, install.Profile().Company)
+
+	t.Setenv("GIDEON_BAIT_SEED", "")
+	first, err = execBait("--render", "env")
+	require.NoError(t, err)
+	again, err = execBait("--render", "env")
+	require.NoError(t, err)
+	assert.Equal(t, first, again, "the install seed is the default")
+	assert.NotEqual(t, neutral, first)
+
+	t.Setenv("GIDEON_IDENTITY_DIRECTORY", filepath.Join(t.TempDir(), "missing"))
+	_, err = execBait("--render", "env")
+	require.NoError(t, err, "names are invented when there is no identity")
+	_, err = execBait("--render", "env", "--persona", "healthcare")
+	require.ErrorContains(t, err, "run `gideon init` first")
 }
 
 func TestBait_Errors(t *testing.T) {

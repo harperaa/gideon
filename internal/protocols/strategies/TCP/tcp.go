@@ -20,7 +20,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
@@ -177,14 +179,26 @@ type TCPStrategy struct {
 	// StopAll. Each StopAll takes it and the next Init starts a new one, so
 	// a handler StopAll left behind never shares a WaitGroup with new ones.
 	handlers *sync.WaitGroup
+
+	// install has the self-signed certificates. Without it, every start creates
+	// new ones.
+	install *identity.Install
+}
+
+// SetInstall makes services started from now on use the certificates of the
+// installation when they have none of their own.
+func (tcpStrategy *TCPStrategy) SetInstall(install *identity.Install) {
+	tcpStrategy.install = install
 }
 
 type tlsCertificateState struct {
-	mu         sync.Mutex
-	cert       *tls.Certificate
-	commonName string
-	certPath   string
-	keyPath    string
+	mu           sync.Mutex
+	cert         *tls.Certificate
+	commonName   string
+	organization string
+	certPath     string
+	keyPath      string
+	install      *identity.Install
 }
 
 func (state *tlsCertificateState) current() *tls.Certificate {
@@ -211,10 +225,30 @@ func (state *tlsCertificateState) load() (*tls.Certificate, error) {
 	if state.certPath != "" || state.keyPath != "" {
 		return loadTLSKeyPair(state.certPath, state.keyPath)
 	}
+	if state.install != nil {
+		return state.install.Certificate(state.commonName, state.organization)
+	}
 	return generateSelfSignedCert(state.commonName)
 }
 
-func newTLSCertificateState(servConf parser.GideonServiceConfiguration) (*tlsCertificateState, error) {
+// useInstall takes the names that the service does not have from its persona,
+// or from the identity of the installation.
+func (state *tlsCertificateState) useInstall(install *identity.Install, p *persona.Persona) {
+	if install == nil {
+		return
+	}
+	state.install = install
+	host := install.Profile().Domain()
+	state.organization = install.Profile().Company
+	if p != nil {
+		host, state.organization = p.FQDN, p.Company
+	}
+	if state.commonName == "" {
+		state.commonName = host
+	}
+}
+
+func newTLSCertificateState(servConf parser.GideonServiceConfiguration, install *identity.Install) (*tlsCertificateState, error) {
 	if (servConf.TLSCertPath == "") != (servConf.TLSKeyPath == "") {
 		return nil, errors.New("both tlsCertPath and tlsKeyPath must be set for TLS, or neither")
 	}
@@ -224,6 +258,7 @@ func newTLSCertificateState(servConf parser.GideonServiceConfiguration) (*tlsCer
 		certPath:   servConf.TLSCertPath,
 		keyPath:    servConf.TLSKeyPath,
 	}
+	state.useInstall(install, servConf.Persona)
 	cert, err := state.load()
 	if err != nil {
 		return nil, err
@@ -320,7 +355,7 @@ func (tcpStrategy *TCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 	for _, cmd := range servConf.Commands {
 		if cmd.TLSUpgrade {
 			var err error
-			tlsState, err = newTLSCertificateState(servConf)
+			tlsState, err = newTLSCertificateState(servConf, tcpStrategy.install)
 			if err != nil {
 				return fmt.Errorf("initializing TCP TLS certificate: %w", err)
 			}
@@ -545,7 +580,7 @@ func handleTCPConnection(conn net.Conn, servConf parser.GideonServiceConfigurati
 			continue
 		}
 		var err error
-		tlsState, err = newTLSCertificateState(servConf)
+		tlsState, err = newTLSCertificateState(servConf, tcpStrategy.install)
 		if err != nil {
 			log.Errorf("TLS certificate initialization failed: %v", err)
 			conn.Close()

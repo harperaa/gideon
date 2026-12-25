@@ -309,7 +309,7 @@ func TestHandleTCPConnection_TLSUpgradeUsesConfiguredCertificate(t *testing.T) {
 }
 
 func TestNewTLSCertificateStateRejectsPartialConfiguredPair(t *testing.T) {
-	_, err := newTLSCertificateState(parser.GideonServiceConfiguration{TLSCertPath: "cert.pem"})
+	_, err := newTLSCertificateState(parser.GideonServiceConfiguration{TLSCertPath: "cert.pem"}, nil)
 	if err == nil {
 		t.Fatal("expected an error for a certificate without a key")
 	}

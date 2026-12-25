@@ -14,6 +14,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
@@ -35,6 +36,14 @@ type HTTPStrategy struct {
 	capture *artifacts.Capturer
 	// canaries is nil unless canaries are enabled.
 	canaries *canary.Detector
+	// install makes the web maze different for every installation.
+	install *identity.Install
+}
+
+// SetInstall makes services started from now on use the web maze of the
+// installation.
+func (httpStrategy *HTTPStrategy) SetInstall(install *identity.Install) {
+	httpStrategy.install = install
 }
 
 // SetArtifactCapture makes services started from now on capture uploads.
@@ -54,6 +63,7 @@ type httpResponse struct {
 }
 
 func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+	servConf.MazeSalt = httpStrategy.install.MazeSalt()
 	serverMux := http.NewServeMux()
 
 	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
@@ -305,6 +315,7 @@ func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tra
 				maze := &plugins.MazeHoneypot{
 					ServerVersion: servConf.ServerVersion,
 					ServerName:    servConf.ServerName,
+					Salt:          servConf.MazeSalt,
 				}
 				mazeResp := maze.HandleRequest(request)
 				resp.StatusCode = mazeResp.StatusCode

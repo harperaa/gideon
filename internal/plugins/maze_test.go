@@ -16,6 +16,17 @@ func newRequest(path string) *http.Request {
 	}
 }
 
+func TestMazeHoneypot_Salt(t *testing.T) {
+	page := func(salt, path string) string {
+		return (&MazeHoneypot{Salt: salt}).HandleRequest(newRequest(path)).Body
+	}
+	for _, path := range []string{"/", "/backup/", "/data/users.csv", "/.env"} {
+		assert.Equal(t, page("one", path), page("one", path), path)
+		assert.NotEqual(t, page("one", path), page("two", path), path)
+		assert.NotEqual(t, page("", path), page("one", path), path)
+	}
+}
+
 func TestMazeHoneypot_DirectoryListing(t *testing.T) {
 	maze := &MazeHoneypot{
 		ServerVersion: "Apache/2.4.41 (Ubuntu)",

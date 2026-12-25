@@ -94,9 +94,12 @@ type Options struct {
 	// Seed selects the generated values. The same seed, persona and templates
 	// give the same files. Empty means a random seed.
 	Seed string
-	// Persona provides names and domains. Nil means a neutral organization with
-	// the domain example.com.
+	// Persona provides names and domains. Nil means an organization with the
+	// names of Profile.
 	Persona *persona.Persona
+	// Profile has the names of the installation. Nil means that they are
+	// invented from Seed. It is used only without a Persona.
+	Profile *persona.Profile
 	// TemplatesDirectory holds the templates of the operator.
 	TemplatesDirectory string
 	// Templates maps names to the text of further templates of the operator,
@@ -119,13 +122,17 @@ type Engine struct {
 	rendered map[string]*File
 }
 
-// fallbackPersona replaces what identifies a built-in persona, for deployments
-// that select none.
-const fallbackPersona = `
-company: "Example Company"
-domain: "example.com"
-description: "A company."
-`
+// fallbackPersona gives an organization to deployments that select no persona.
+func (e *Engine) fallbackPersona(profile *persona.Profile) (*persona.Persona, error) {
+	if profile == nil {
+		template, err := persona.TemplateFor(persona.DefaultTemplate)
+		if err != nil {
+			return nil, err
+		}
+		profile = persona.Invent(e.rand("names", "company").IntN, template)
+	}
+	return persona.LoadFor(persona.DefaultTemplate, "", nil, profile)
+}
 
 // New returns an engine. It reads and renders the templates of the operator, so
 // that a mistake in one of them is reported while the configuration is loaded.
@@ -142,7 +149,7 @@ func New(options Options) (*Engine, error) {
 	}
 	var err error
 	if e.persona == nil {
-		if e.persona, err = persona.Load("startup", "", []byte(fallbackPersona)); err != nil {
+		if e.persona, err = e.fallbackPersona(options.Profile); err != nil {
 			return nil, err
 		}
 	}
@@ -201,7 +208,7 @@ func (e *Engine) Templates() []Template {
 func (e *Engine) WarnRandomSeed() {
 	if e.random {
 		e.warnOnce.Do(func() {
-			log.Warn("core.bait.seed is not set: the content of bait files changes with every start")
+			log.Warn("there is no install seed yet and core.bait.seed is not set: the content of bait files changes with every start")
 		})
 	}
 }

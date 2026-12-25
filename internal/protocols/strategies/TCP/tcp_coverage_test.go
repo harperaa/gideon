@@ -198,7 +198,7 @@ func TestNewTLSCertificateState_LoadError(t *testing.T) {
 	_, err := newTLSCertificateState(parser.GideonServiceConfiguration{
 		TLSCertPath: "/nonexistent/cert.pem",
 		TLSKeyPath:  "/nonexistent/key.pem",
-	})
+	}, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "loading TLS certificate and key")
 }
@@ -397,7 +397,7 @@ func TestHandleTCPConnection_TLSUpgradeWithoutCertificateCloses(t *testing.T) {
 }
 
 func TestUpgradeTLS_SetDeadlineFailureIsTolerated(t *testing.T) {
-	state, err := newTLSCertificateState(parser.GideonServiceConfiguration{ServerName: "svc.local"})
+	state, err := newTLSCertificateState(parser.GideonServiceConfiguration{ServerName: "svc.local"}, nil)
 	require.NoError(t, err)
 	s := &tcpSession{tlsState: state, cutoff: time.Now().Add(time.Second)}
 	upgraded, ok := s.upgradeTLS(&fakeConn{setDeadlineErr: errors.New("deadline failure")})

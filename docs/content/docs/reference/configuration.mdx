@@ -81,10 +81,11 @@ All core settings are nested below `core`.
 | `detonation.api.listenAddress` | string | `127.0.0.1:2115` | API listen address; must not overlap a service or another operator listener |
 | `detonation.api.bearerToken` | string | `${GIDEON_DETONATION_TOKEN}` | Token every request must send; no other variable is expanded here |
 | `detonation.api.requestsPerMinute` | integer | `30` | API requests accepted per minute |
+| `identity.directory` | string | `./state/identity` | Private directory for the seed, names, and keys of the [installation](../../recipes/install-identity) |
 | `persona.name` | string | empty | Organization that all decoys pretend to belong to: a built-in or your own [company persona](../../recipes/company-persona); empty means none |
 | `persona.directory` | string | empty | Directory with your own persona files, `<name>.yaml` |
 | `persona.overrides` | object | empty | Replaces single values of the persona; same format as a persona file |
-| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Selects the content of [bait templates](../../recipes/bait-templates); empty means different content with every start; no other variable is expanded here |
+| `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Selects the content of [bait templates](../../recipes/bait-templates); empty means a value derived from the install seed; no other variable is expanded here |
 | `bait.templatesDirectory` | string | empty | Directory with your own bait templates, `<name>.tmpl` |
 | `canaries.enabled` | boolean | `false` | Recognize [canaries](../../operations/canaries) that clients send to a decoy; requires `GIDEON_CANARY_KEY` in the environment |
 | `canaries.registry` | string | `./canaries/registry.json` | File that describes the canaries, without their values; its directory must be private and outside the quarantine and the report directories |

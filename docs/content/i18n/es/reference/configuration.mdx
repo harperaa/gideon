@@ -81,10 +81,11 @@ Todos los ajustes principales están anidados bajo `core`.
 | `detonation.api.listenAddress` | cadena | `127.0.0.1:2115` | Dirección de escucha de la API; no debe coincidir con la de un servicio ni con la de otro listener del operador |
 | `detonation.api.bearerToken` | cadena | `${GIDEON_DETONATION_TOKEN}` | Token que debe enviar cada solicitud; aquí no se expande ninguna otra variable |
 | `detonation.api.requestsPerMinute` | entero | `30` | Solicitudes a la API aceptadas por minuto |
+| `identity.directory` | cadena | `./state/identity` | Directorio privado para la semilla, los nombres y las claves de la [instalación](../../recipes/install-identity) |
 | `persona.name` | cadena | vacío | Organización a la que aparentan pertenecer todos los señuelos: una [persona de empresa](../../recipes/company-persona) integrada o propia; vacío significa ninguna |
 | `persona.directory` | cadena | vacío | Directorio con tus propios archivos de persona, `<name>.yaml` |
 | `persona.overrides` | objeto | vacío | Sustituye valores concretos de la persona; mismo formato que un archivo de persona |
-| `bait.seed` | cadena | `${GIDEON_BAIT_SEED}` | Determina el contenido de las [plantillas de cebo](../../recipes/bait-templates); vacío significa contenido distinto en cada inicio; aquí no se expande ninguna otra variable |
+| `bait.seed` | cadena | `${GIDEON_BAIT_SEED}` | Determina el contenido de las [plantillas de cebo](../../recipes/bait-templates); vacío significa un valor derivado de la semilla de instalación; aquí no se expande ninguna otra variable |
 | `bait.templatesDirectory` | cadena | vacío | Directorio con tus propias plantillas de cebo, `<name>.tmpl` |
 | `canaries.enabled` | booleano | `false` | Reconoce los [canarios](../../operations/canaries) que los clientes envían a un señuelo; requiere `GIDEON_CANARY_KEY` en el entorno |
 | `canaries.registry` | cadena | `./canaries/registry.json` | Archivo que describe los canarios, sin sus valores; su directorio debe ser privado y estar fuera de la cuarentena y de los directorios de informes |

@@ -1,0 +1,122 @@
+---
+title: Install Identity
+description: Give every installation its own names, keys, and generated content.
+---
+
+If all installations showed the same company, SSH host key, and bait files, one list would be enough to recognize them. Gideon therefore makes an identity for each installation. It exists only on your machine, never in the source code.
+
+Ports and the types of services do not change.
+
+## Create It
+
+```bash
+gideon init
+```
+
+`gideon run` does the same with its first start, so this step is optional. Run it first when you use `gideon scaffold --persona`, `gideon infra build`, or `gideon bait --persona`, which need the names. Existing files are never replaced.
+
+If you want a [company persona](../../recipes/company-persona), select it before you create the identity: the names are made for its industry. If you change the industry later, the names stay.
+
+## What Is Stored
+
+The directory is `./state/identity`. Change it with `core.identity.directory` or `GIDEON_IDENTITY_DIRECTORY`.
+
+| File | Content |
+| --- | --- |
+| `install.seed` | 32 random bytes |
+| `identity.json` | Company, domain, host names, departments, and employees |
+| `host-key-*.identity.pem` | SSH host key |
+| `tls-*.identity.pem` | Self-signed certificates of TCP services with TLS, created when a service needs one |
+| `install.lock` | Empty; shows that Gideon runs |
+
+The directory has the mode 0700 and the files have 0600. Gideon does not start when others can access them, when one of them is a symbolic link, or when one is damaged.
+
+These values are calculated from the seed:
+
+- the seed of [bait templates](../../recipes/bait-templates), unless you set `GIDEON_BAIT_SEED`
+- the pages and links of the HTTP maze
+- the internal network, and which set of software versions a persona uses
+- how far certificates are dated back
+- the names, if no language model supplies them
+
+The canary key and the tokens of operator endpoints do not depend on the seed. Keep `GIDEON_CANARY_KEY` separate: Gideon refuses to start if it is the same as `GIDEON_INSTALL_SEED`.
+
+## Where The Names Come From
+
+If the [analyst](../../operations/analyst) is enabled, its language model invents the names. You can also enable it for this one command:
+
+```bash
+GIDEON_ANALYST_ENABLED=true gideon init
+```
+
+The model is asked only when an identity is created, never at a later start or for a session. It gets the public description of the industry, and no seed, token, or setting. Gideon checks the answer strictly and asks at most once more. One identity needs about 1,200 tokens, and at most about 4,500.
+
+Without a model, or when it does not give a usable answer, Gideon builds pronounceable names from the seed. There are more than 2^40 possible company names. A person may notice that these names are artificial, so prefer a model, or write your own names with `overrides`.
+
+If the model is not available at the first start, Gideon starts with the names from the seed and keeps them. To try the model again, use `gideon identity reseed --confirm`.
+
+## Show Or Replace It
+
+```bash
+gideon identity show
+gideon identity reseed --confirm
+```
+
+`show` prints the names, but never the seed or a key. Do not publish its output: it tells everyone which systems are decoys.
+
+`reseed` replaces the seed, the names, and all keys for good. It refuses while Gideon runs. [Canaries](../../operations/canaries) keep working, but those you already placed refer to the old names. Files from `gideon scaffold` and `gideon infra build` also keep the old names until you create them again.
+
+Include the directory in your backups, and treat the backup as a secret. Never commit the directory or copy it into a container image. If you copy an installation to a second machine, remove the directory there, or both look the same.
+
+## Containers
+
+Mount a volume that the user of the container can write to. The `docker-compose.yml` of the repository mounts `./state` as `/state`, which includes the default directory.
+
+```bash
+docker compose run --rm --entrypoint /main gideon init
+```
+
+Without a writable volume, supply the seed as a secret in the environment:
+
+```bash
+GIDEON_INSTALL_SEED=$(openssl rand -hex 32)
+```
+
+Create the value once and store it in your secret manager. It has 32 bytes in hexadecimal or base64, and it takes precedence over a stored seed.
+
+| Directory | `GIDEON_INSTALL_SEED` | Result |
+| --- | --- | --- |
+| Writable | Not set | Everything is stored and stays the same |
+| Writable | Set | Names and keys are stored, and the seed is not |
+| Read-only, with an identity | Not set | The stored identity is used |
+| Read-only, empty | Set | Names come from the seed and stay the same; SSH and TLS keys change with every start |
+| Read-only, empty | Not set | Everything changes with every start, and a warning is logged |
+
+`gideon init` fails instead when it cannot store the identity.
+
+## Upgrade An Existing Installation
+
+The first start after the upgrade creates the identity. The log says so, without any names. Attackers who return can notice these changes, which happen once:
+
+- A built-in persona shows a new company, domain, host names, and people, and possibly other software versions.
+- The SSH host key and self-signed certificates change. After that, they stay the same across restarts.
+- Bait files show the new names. Their other generated values change too, unless you already set `GIDEON_BAIT_SEED`.
+- The HTTP maze has new pages.
+
+To choose the moment yourself, stop Gideon, install the new version, and run `gideon init` before you start it.
+
+To keep the names an installation shows now, write them into `overrides` before the upgrade:
+
+```yaml
+core:
+  persona:
+    name: "healthcare"
+    overrides:
+      company: "Your Current Company Name"
+      domain: "your-current-domain.example"
+      hostnamePattern: "current-{role}-01"
+      employees:
+        - { name: "Morgan Example", username: "morgan", department: "IT Services" }
+```
+
+Names that you write yourself always win. However, the names of earlier versions are in the public history of the source code, so new ones are the better choice.

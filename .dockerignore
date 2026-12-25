@@ -5,6 +5,10 @@
 .tmp
 logs
 state
+**/install.seed
+**/identity.json
+**/install.lock
+**/*.identity.pem
 quarantine
 reports
 detonation

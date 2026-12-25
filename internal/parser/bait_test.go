@@ -38,7 +38,7 @@ func TestBaitConfig(t *testing.T) {
 	}
 	seeded := fmt.Sprintf("core: {persona: {name: healthcare}, bait: {seed: one, templatesDirectory: %q}}", templates)
 	first := notes(seeded)
-	assert.Contains(t, first, "Elmsworth Regional Health")
+	assert.Contains(t, first, "Placeholder Company ", "the persona wins over the names from the seed")
 	assert.Equal(t, first, notes(seeded))
 
 	reference := fmt.Sprintf("core: {bait: {seed: \"${GIDEON_BAIT_SEED}\", templatesDirectory: %q}}", templates)
@@ -49,7 +49,8 @@ func TestBaitConfig(t *testing.T) {
 
 	t.Setenv("GIDEON_BAIT_SEED", "")
 	t.Setenv("GIDEON_BAIT_TEMPLATES_DIRECTORY", templates)
-	assert.Contains(t, notes("core: {}"), "Example Company")
+	assert.NotContains(t, notes("core: {}"), "Placeholder")
+	assert.NotEqual(t, notes("core: {}"), notes("core: {}"), "without an identity, everything is random")
 
 	t.Setenv("GIDEON_BAIT_TEMPLATES_DIRECTORY", "")
 	_, err := readCore(t, `core: {bait: {seed: "${OTHER_SECRET}"}}`)

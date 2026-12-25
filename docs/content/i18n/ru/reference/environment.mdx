@@ -18,6 +18,8 @@ description: Переопределяйте настройки ядра и пе�
 | `GIDEON_PROMETHEUS_PORT` | строка | Адрес прослушивания для метрик, например `:2112` |
 | `GIDEON_PERSONA_NAME` | строка | Выбирает [персону компании](../../recipes/company-persona); переопределяет `core.persona.name` |
 | `GIDEON_PERSONA_DIRECTORY` | строка | Переопределяет `core.persona.directory` |
+| `GIDEON_IDENTITY_DIRECTORY` | строка | Каталог [идентичности установки](../../recipes/install-identity) (по умолчанию `./state/identity`); переопределяет `core.identity.directory` |
+| `GIDEON_INSTALL_SEED` | секретная строка | Заменяет сохранённое начальное значение установки: 32 случайных байта в шестнадцатеричном виде или base64; должно отличаться от `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | строка | Начальное значение генератора для [шаблонов-наживок](../../recipes/bait-templates); переопределяет `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | строка | Переопределяет `core.bait.templatesDirectory` |
 | `GIDEON_ARTIFACTS_ENABLED` | логический | Включить [захват артефактов](../../operations/artifact-capture); переопределяет `core.artifacts.enabled` |

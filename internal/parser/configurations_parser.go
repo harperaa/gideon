@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -35,8 +36,9 @@ type GideonCoreConfigurations struct {
 		Detonation  Detonation  `yaml:"detonation"`
 		Canaries    Canaries    `yaml:"canaries"`
 
-		Persona PersonaConfig `yaml:"persona"`
-		Bait    BaitConfig    `yaml:"bait"`
+		Identity IdentityConfig `yaml:"identity"`
+		Persona  PersonaConfig  `yaml:"persona"`
+		Bait     BaitConfig     `yaml:"bait"`
 	}
 }
 
@@ -209,6 +211,8 @@ type GideonServiceConfiguration struct {
 	// Persona is set by ApplyPersona. Nil means that no persona is configured,
 	// and then nothing about the service differs from its own configuration.
 	Persona *persona.Persona `yaml:"-" json:"-"`
+	// MazeSalt is set by the HTTP strategy from the install seed.
+	MazeSalt string `yaml:"-" json:"-"`
 }
 
 // redactedForLog returns a copy that is safe to log at any level: an inline
@@ -345,6 +349,8 @@ type configurationsParser struct {
 	persona *persona.Persona
 	// bait renders the bait templates that services name, see UseBait.
 	bait *bait.Engine
+	// openInstall gets the identity of the installation, see UseInstall.
+	openInstall OpenInstall
 }
 
 type ReadFileBytesByFilePath func(filePath string) ([]byte, error)
@@ -358,13 +364,41 @@ func Init(configurationsCorePath, configurationsServicesDirectory string) *confi
 		configurationsServicesDirectory:    configurationsServicesDirectory,
 		readFileBytesByFilePathDependency:  readFileBytesByFilePath,
 		gelAllFilesNameByDirNameDependency: gelAllFilesNameByDirName,
+		openInstall:                        readInstall,
 	}
 }
 
 // ReadConfigurationsCore is the method that reads the configurations of the core from files.
 // If the file does not exist, a default empty configuration is used.
 // Environment variables always override file values (see applyEnvOverrides).
+// It also loads the identity of the installation, the persona and the bait
+// templates that the settings select.
 func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfigurations, error) {
+	core, err := bp.ReadSettings()
+	if err != nil {
+		return nil, err
+	}
+	open := bp.openInstall
+	if open == nil {
+		open = readInstall
+	}
+	install, err := open(core)
+	if err != nil {
+		return nil, err
+	}
+	core.Core.Identity.Install = install
+	if err := core.Core.Persona.resolve(install.Profile()); err != nil {
+		return nil, errors.Join(err, install.Close())
+	}
+	if err := core.Core.Bait.resolve(core.Core.Persona.Resolved, install); err != nil {
+		return nil, errors.Join(err, install.Close())
+	}
+	return core, nil
+}
+
+// ReadSettings reads the core configuration like ReadConfigurationsCore, but
+// loads nothing that the settings refer to.
+func (bp configurationsParser) ReadSettings() (*GideonCoreConfigurations, error) {
 	buf, err := bp.readFileBytesByFilePathDependency(bp.configurationsCorePath)
 	if err != nil {
 		if !isNotFound(err) {
@@ -382,12 +416,8 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 	if err := applyEnvOverrides(gideonConfiguration); err != nil {
 		return nil, fmt.Errorf("environment configuration: %v", err)
 	}
-	if err := gideonConfiguration.Core.Persona.resolve(); err != nil {
-		return nil, err
-	}
-	if err := gideonConfiguration.Core.Bait.resolve(gideonConfiguration.Core.Persona.Resolved); err != nil {
-		return nil, err
-	}
+	gideonConfiguration.Core.Identity.resolve()
+	gideonConfiguration.Core.Persona.applyEnv()
 	if gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds <= 0 {
 		gideonConfiguration.Core.GideonCloud.PollingIntervalSeconds = 15
 	}
@@ -415,8 +445,8 @@ func (bp configurationsParser) ReadConfigurationsCore() (*GideonCoreConfiguratio
 //	GIDEON_CANARIES_*, GIDEON_CANARY_API_ENABLED, GIDEON_CANARY_LISTEN_ADDRESS
 //	and GIDEON_CANARY_TOKEN (see Canaries.applyEnv)
 //
-// GIDEON_PERSONA_* is applied by PersonaConfig.resolve, and GIDEON_BAIT_* by
-// BaitConfig.resolve.
+// GIDEON_PERSONA_* is applied by PersonaConfig.applyEnv, GIDEON_BAIT_* by
+// BaitConfig.resolve, and GIDEON_IDENTITY_DIRECTORY by IdentityConfig.resolve.
 func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	if err := cfg.Core.Artifacts.applyEnv(); err != nil {
 		return err

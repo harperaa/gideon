@@ -18,6 +18,7 @@ description: "A clinic."
 os: "Example OS 1"
 hostnamePattern: "{role}-01"
 hostRole: "front"
+employees: []
 versions: { ssh: "OpenSSH_9.0", http: "nginx/1.24.0", ftp: "(vsFTPd 3.0.5)", telnet: "Example OS 1" }
 `
 
@@ -50,14 +51,19 @@ func variables(path string, data map[string]any) []string {
 
 func TestBuiltins(t *testing.T) {
 	require.Equal(t, []string{"crypto-exchange", "ecommerce", "fintech", "healthcare", "manufacturing", "startup"}, Names())
-	companies := map[string]bool{}
 	for _, name := range Names() {
 		t.Run(name, func(t *testing.T) {
-			p := mustLoad(t, name, "", "")
+			industry, err := TemplateFor(name)
+			require.NoError(t, err)
+			assert.Equal(t, name, industry.Name)
+			assert.NotEmpty(t, industry.Industry)
+			assert.True(t, mustLoad(t, name, "", "").Placeholder, "the repository has no names")
+
+			p, err := LoadFor(name, "", nil, Invent(picker(1), industry))
+			require.NoError(t, err)
+			assert.False(t, p.Placeholder)
 			assert.Equal(t, name, p.Name)
 			assert.True(t, strings.HasSuffix(p.Domain, ".example"), "the domain must be reserved: %s", p.Domain)
-			assert.False(t, companies[p.Company])
-			companies[p.Company] = true
 			assert.Equal(t, p.Hostname+"."+p.Domain, p.FQDN)
 			assert.Greater(t, len(p.Hosts), 1)
 			assert.NotEmpty(t, p.Departments)
@@ -69,6 +75,7 @@ func TestBuiltins(t *testing.T) {
 			assert.Contains(t, p.PromptContext(), p.Company)
 
 			// Every variable has a value, and text/template agrees with Render.
+			p.Network = "10.1.2.0/24"
 			for _, variable := range variables("", p.TemplateData()) {
 				got, err := p.Render(variable)
 				require.NoError(t, err)
@@ -91,9 +98,9 @@ versions:
   redis: 7.0
 `)
 	assert.Equal(t, "Example Ltd", p.Company)
-	assert.Equal(t, "app-prod-01.ltd.example", p.FQDN)
-	assert.Equal(t, map[string]string{"app": "app-prod-01", "mail": "mail-prod-01"}, p.Hosts)
-	assert.Equal(t, "robin@ltd.example", p.Employees[0].Email)
+	assert.Equal(t, "placeholder-app.ltd.example", p.FQDN)
+	assert.Equal(t, map[string]string{"app": "placeholder-app", "mail": "placeholder-mail"}, p.Hosts)
+	assert.Equal(t, "placeholder.person@ltd.example", p.Employees[0].Email)
 	assert.Equal(t, "7.0", p.Versions.Redis, "a number keeps its notation")
 	assert.Equal(t, original.Versions.SSH, p.Versions.SSH)
 	assert.Equal(t, original.OS, p.OS)
@@ -168,18 +175,26 @@ func TestLoad_Invalid(t *testing.T) {
 }
 
 func TestRender(t *testing.T) {
-	p := mustLoad(t, "startup", "", "")
+	p, err := LoadFor("startup", "", nil, &Profile{
+		Template: "startup", Company: "Placeholder Labs", DomainLabel: "labs", HostnamePattern: "{role}-prod-01",
+		Departments: []string{"Engineering"},
+		Employees: []ProfileEmployee{
+			{Name: "Placeholder One", Username: "one", Department: "Engineering"},
+			{Name: "Placeholder Two", Username: "two", Department: "Engineering"},
+		},
+	})
+	require.NoError(t, err)
 	for name, test := range map[string]struct{ text, want string }{
 		"no variable":      {"plain $1 {role}", "plain $1 {role}"},
-		"value":            {"Welcome to {{.Persona.Company}}!", "Welcome to Quillbyte Labs!"},
+		"value":            {"Welcome to {{.Persona.Company}}!", "Welcome to Placeholder Labs!"},
 		"spaces":           {"{{ .Persona.Hostname }}", "app-prod-01"},
 		"several":          {"{{.Persona.Versions.SSH}} on {{.Persona.OS}}", "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5 on Ubuntu 24.04.1 LTS"},
-		"list":             {"{{.Persona.Users}}", "robin, sam, alex, kim"},
-		"people":           {"{{.Persona.Employees}}", "Robin Example, Sam Placeholder, Alex Sample, Kim Testcase"},
+		"list":             {"{{.Persona.Users}}", "one, two"},
+		"people":           {"{{.Persona.Employees}}", "Placeholder One, Placeholder Two"},
 		"host":             {"{{.Persona.Hosts.db}}", "db-prod-01"},
-		"admin":            {"{{.Persona.Admin.Email}}", "robin@quillbyte.example"},
+		"admin":            {"{{.Persona.Admin.Email}}", "one@labs.example"},
 		"other templates":  {"{{ 7*7 }} {{.Values.x}} {{ user.persona }} {% x %}", "{{ 7*7 }} {{.Values.x}} {{ user.persona }} {% x %}"},
-		"template at edge": {"{{x}}{{.Persona.Domain}}{{y}}", "{{x}}quillbyte.example{{y}}"},
+		"template at edge": {"{{x}}{{.Persona.Domain}}{{y}}", "{{x}}labs.example{{y}}"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := p.Render(test.text)

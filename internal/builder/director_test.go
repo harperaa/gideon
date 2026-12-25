@@ -73,8 +73,9 @@ func TestGideonCloudStrategy_SendEventError(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 			Canaries    parser.Canaries    `yaml:"canaries"`
 
-			Persona parser.PersonaConfig `yaml:"persona"`
-			Bait    parser.BaitConfig    `yaml:"bait"`
+			Identity parser.IdentityConfig `yaml:"identity"`
+			Persona  parser.PersonaConfig  `yaml:"persona"`
+			Bait     parser.BaitConfig     `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -115,8 +116,9 @@ func TestGideonCloudStrategy_SendEventSuccess(t *testing.T) {
 			Detonation  parser.Detonation  `yaml:"detonation"`
 			Canaries    parser.Canaries    `yaml:"canaries"`
 
-			Persona parser.PersonaConfig `yaml:"persona"`
-			Bait    parser.BaitConfig    `yaml:"bait"`
+			Identity parser.IdentityConfig `yaml:"identity"`
+			Persona  parser.PersonaConfig  `yaml:"persona"`
+			Bait     parser.BaitConfig     `yaml:"bait"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,

@@ -81,10 +81,11 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `detonation.api.listenAddress` | 字符串 | `127.0.0.1:2115` | API 的监听地址；不得与服务或其他运维监听器重叠 |
 | `detonation.api.bearerToken` | 字符串 | `${GIDEON_DETONATION_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
 | `detonation.api.requestsPerMinute` | 整数 | `30` | 每分钟接受的 API 请求数 |
+| `identity.directory` | 字符串 | `./state/identity` | 存放本[安装](../../recipes/install-identity)的种子、名称和密钥的私有目录 |
 | `persona.name` | 字符串 | 空 | 所有诱饵看似所属的组织：内置或自定义的[公司角色](../../recipes/company-persona)；为空表示不使用 |
 | `persona.directory` | 字符串 | 空 | 存放自定义角色文件 `<name>.yaml` 的目录 |
 | `persona.overrides` | 对象 | 空 | 替换角色中的单个值；格式与角色文件相同 |
-| `bait.seed` | 字符串 | `${GIDEON_BAIT_SEED}` | 决定[诱饵文件模板](../../recipes/bait-templates)的内容；为空表示每次启动内容都不同；此处不展开其他变量 |
+| `bait.seed` | 字符串 | `${GIDEON_BAIT_SEED}` | 决定[诱饵文件模板](../../recipes/bait-templates)的内容；为空表示使用由安装种子派生的值；此处不展开其他变量 |
 | `bait.templatesDirectory` | 字符串 | 空 | 存放自定义诱饵文件模板 `<name>.tmpl` 的目录 |
 | `canaries.enabled` | 布尔值 | `false` | 识别客户端发送给诱饵的[金丝雀令牌](../../operations/canaries)；需要环境变量 `GIDEON_CANARY_KEY` |
 | `canaries.registry` | 字符串 | `./canaries/registry.json` | 描述金丝雀令牌但不含其值的文件；其目录必须为私有，且位于隔离区和报告目录之外 |

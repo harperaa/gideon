@@ -1,17 +1,10 @@
-# Synthetic organization. All names are invented and the domain is reserved.
-company: "Quillbyte Labs"
-domain: "quillbyte.example"
-description: "A small software company that builds a scheduling app. A few engineers run everything on a handful of cloud servers, deploy several times a day and leave test data and shortcuts behind."
+# Industry template. It has no names on purpose: every installation makes its own.
+industry: "small software company"
+description: "A small software company that builds a scheduling app. A few engineers run everything on a handful of cloud servers, deploy several times a day and leave trial data and shortcuts behind."
 os: "Ubuntu 24.04.1 LTS"
-hostnamePattern: "{role}-prod-01"
 hostRole: "app"
 hosts: ["web", "db", "cache", "ci", "backup"]
 departments: ["Engineering", "Product", "Growth", "Operations"]
-employees:
-  - { name: "Robin Example", username: "robin", department: "Engineering" }
-  - { name: "Sam Placeholder", username: "sam", department: "Engineering" }
-  - { name: "Alex Sample", username: "alex", department: "Product" }
-  - { name: "Kim Testcase", username: "kim", department: "Growth" }
 versions:
   ssh: "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5"
   http: "nginx/1.24.0 (Ubuntu)"
@@ -21,3 +14,8 @@ versions:
   postgresql: "16.4 (Ubuntu 16.4-0ubuntu0.24.04.2)"
   redis: "7.0.15"
   mssql: "16.0.4135.4"
+versionSets:
+  - os: "Ubuntu 24.04.2 LTS"
+    versions: { ssh: "OpenSSH_9.6p1 Ubuntu-3ubuntu13.8", telnet: "Ubuntu 24.04.2 LTS", mysql: "8.0.41-0ubuntu0.24.04.1", postgresql: "16.8 (Ubuntu 16.8-0ubuntu0.24.04.1)", mssql: "16.0.4175.1" }
+  - os: "Ubuntu 24.04.3 LTS"
+    versions: { ssh: "OpenSSH_9.6p1 Ubuntu-3ubuntu13.13", telnet: "Ubuntu 24.04.3 LTS", mysql: "8.0.43-0ubuntu0.24.04.1", postgresql: "16.9 (Ubuntu 16.9-0ubuntu0.24.04.1)", mssql: "16.0.4185.3" }

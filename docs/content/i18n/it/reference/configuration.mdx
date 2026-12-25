@@ -81,10 +81,11 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `detonation.api.listenAddress` | stringa | `127.0.0.1:2115` | Indirizzo di ascolto dell'API; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |
 | `detonation.api.bearerToken` | stringa | `${GIDEON_DETONATION_TOKEN}` | Token che ogni richiesta deve inviare; qui non viene espansa nessun'altra variabile |
 | `detonation.api.requestsPerMinute` | intero | `30` | Richieste API accettate al minuto |
+| `identity.directory` | stringa | `./state/identity` | Directory privata per il seme, i nomi e le chiavi dell'[installazione](../../recipes/install-identity) |
 | `persona.name` | stringa | vuoto | Organizzazione a cui tutti i decoy sembrano appartenere: una [persona aziendale](../../recipes/company-persona) integrata o personalizzata; vuoto significa nessuna |
 | `persona.directory` | stringa | vuoto | Directory con i tuoi file di persona, `<name>.yaml` |
 | `persona.overrides` | oggetto | vuoto | Sostituisce singoli valori della persona; stesso formato di un file di persona |
-| `bait.seed` | stringa | `${GIDEON_BAIT_SEED}` | Determina il contenuto dei [template esca](../../recipes/bait-templates); vuoto significa contenuto diverso a ogni avvio; qui non viene espansa nessun'altra variabile |
+| `bait.seed` | stringa | `${GIDEON_BAIT_SEED}` | Determina il contenuto dei [template esca](../../recipes/bait-templates); vuoto significa un valore derivato dal seme di installazione; qui non viene espansa nessun'altra variabile |
 | `bait.templatesDirectory` | stringa | vuoto | Directory con i tuoi template esca, `<name>.tmpl` |
 | `canaries.enabled` | booleano | `false` | Riconosce i [canary](../../operations/canaries) che i client inviano a un'esca; richiede `GIDEON_CANARY_KEY` nell'ambiente |
 | `canaries.registry` | stringa | `./canaries/registry.json` | File che descrive i canary, senza i loro valori; la sua directory deve essere privata e fuori dalla quarantena e dalle directory dei report |

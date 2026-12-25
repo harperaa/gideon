@@ -81,10 +81,11 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `detonation.api.listenAddress` | String | `127.0.0.1:2115` | Listen-Adresse der API; darf sich nicht mit einem Service oder einem anderen Betreiber-Listener überschneiden |
 | `detonation.api.bearerToken` | String | `${GIDEON_DETONATION_TOKEN}` | Token, das jede Anfrage senden muss; andere Variablen werden hier nicht expandiert |
 | `detonation.api.requestsPerMinute` | Integer | `30` | Pro Minute akzeptierte API-Anfragen |
+| `identity.directory` | String | `./state/identity` | Privates Verzeichnis für Seed, Namen und Schlüssel der [Installation](../../recipes/install-identity) |
 | `persona.name` | String | leer | Organisation, zu der alle Decoys scheinbar gehören: eine integrierte oder eigene [Unternehmens-Persona](../../recipes/company-persona); leer bedeutet keine |
 | `persona.directory` | String | leer | Verzeichnis mit eigenen Persona-Dateien, `<name>.yaml` |
 | `persona.overrides` | Objekt | leer | Ersetzt einzelne Werte der Persona; gleiches Format wie eine Persona-Datei |
-| `bait.seed` | String | `${GIDEON_BAIT_SEED}` | Bestimmt den Inhalt der [Köder-Templates](../../recipes/bait-templates); leer bedeutet bei jedem Start anderen Inhalt; andere Variablen werden hier nicht aufgelöst |
+| `bait.seed` | String | `${GIDEON_BAIT_SEED}` | Bestimmt den Inhalt der [Köder-Templates](../../recipes/bait-templates); leer bedeutet einen aus dem Installations-Seed abgeleiteten Wert; andere Variablen werden hier nicht aufgelöst |
 | `bait.templatesDirectory` | String | leer | Verzeichnis mit eigenen Köder-Templates, `<name>.tmpl` |
 | `canaries.enabled` | Boolean | `false` | Erkennt [Canaries](../../operations/canaries), die Clients an einen Decoy senden; erfordert `GIDEON_CANARY_KEY` in der Umgebung |
 | `canaries.registry` | String | `./canaries/registry.json` | Datei, die die Canaries ohne ihre Werte beschreibt; ihr Verzeichnis muss privat sein und außerhalb der Quarantäne und der Berichtsverzeichnisse liegen |

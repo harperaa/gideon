@@ -93,7 +93,9 @@ try {
     if (validationResult.status !== 0) failures.push(`documentation examples failed full validation:\n${validationResult.stdout}${validationResult.stderr}`);
 
     const helpChecks = [
-      { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'bait', 'canary', 'detonate', 'infra', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
+      { args: ['--help'], expected: ['--conf-core', '--conf-services', '--log-level', 'analyze', 'bait', 'canary', 'detonate', 'identity', 'infra', 'init', 'plugin', 'run', 'scaffold', 'validate', 'version'] },
+      { args: ['identity', '--help'], expected: ['show', 'reseed'] },
+      { args: ['identity', 'reseed', '--help'], expected: ['--confirm'] },
       { args: ['scaffold', '--help'], expected: ['--list', '--profile', '--out', '--force', '--persona', '--persona-dir'] },
       { args: ['scaffold', '--list'], expected: ['web-stack', 'database', 'devops', 'enterprise'] },
       { args: ['infra', 'build', '--help'], expected: ['--spec', '--out', '--force', '--dry-run'] },

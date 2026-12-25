@@ -18,6 +18,8 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_PROMETHEUS_PORT` | String | Listen-Adresse für Metriken, etwa `:2112` |
 | `GIDEON_PERSONA_NAME` | String | Wählt eine [Unternehmens-Persona](../../recipes/company-persona) aus; überschreibt `core.persona.name` |
 | `GIDEON_PERSONA_DIRECTORY` | String | Überschreibt `core.persona.directory` |
+| `GIDEON_IDENTITY_DIRECTORY` | String | Verzeichnis der [Installationsidentität](../../recipes/install-identity) (Standard `./state/identity`); überschreibt `core.identity.directory` |
+| `GIDEON_INSTALL_SEED` | Secret-String | Ersetzt den gespeicherten Installations-Seed: 32 zufällige Bytes, hexadezimal oder als Base64; muss sich von `GIDEON_CANARY_KEY` unterscheiden |
 | `GIDEON_BAIT_SEED` | String | Seed der [Köder-Templates](../../recipes/bait-templates); überschreibt `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | String | Überschreibt `core.bait.templatesDirectory` |
 | `GIDEON_ARTIFACTS_ENABLED` | Boolean | Aktiviert die [Artefakterfassung](../../operations/artifact-capture); überschreibt `core.artifacts.enabled` |

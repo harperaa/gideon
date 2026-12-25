@@ -1,19 +1,21 @@
 package parser
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/persona"
 )
 
 // BaitConfig configures the templates that services can use as file content or
 // as an HTTP response body. Nothing uses them unless a service sets "bait".
 type BaitConfig struct {
-	// Seed selects the generated values. Empty means different ones with every
-	// start.
+	// Seed selects the generated values. Empty means a value derived from the
+	// install seed.
 	Seed string `yaml:"seed"`
 	// TemplatesDirectory holds the templates of the operator, "<name>.tmpl".
 	TemplatesDirectory string `yaml:"templatesDirectory"`
@@ -23,14 +25,19 @@ type BaitConfig struct {
 }
 
 // resolve applies the environment and loads the templates.
-func (c *BaitConfig) resolve(p *persona.Persona) error {
+func (c *BaitConfig) resolve(p *persona.Persona, install *identity.Install) error {
 	resolveEnvSetting(&c.Seed, "GIDEON_BAIT_SEED")
 	resolveEnvSetting(&c.TemplatesDirectory, "GIDEON_BAIT_TEMPLATES_DIRECTORY")
 	if IsEnvRefSyntax(c.Seed) {
 		// As a literal seed it would be the same in every deployment.
 		return errors.New("core.bait.seed is not expanded: only ${GIDEON_BAIT_SEED} is read from the environment")
 	}
-	engine, err := bait.New(bait.Options{Seed: c.Seed, Persona: p, TemplatesDirectory: c.TemplatesDirectory})
+	engine, err := bait.New(bait.Options{
+		Seed:               cmp.Or(c.Seed, install.BaitSeed()),
+		Persona:            p,
+		Profile:            install.Profile(),
+		TemplatesDirectory: c.TemplatesDirectory,
+	})
 	if err != nil {
 		return fmt.Errorf("core.bait: %w", err)
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/historystore"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
@@ -38,6 +39,14 @@ type SSHStrategy struct {
 	capture *artifacts.Capturer
 	// canaries is nil unless canaries are enabled.
 	canaries *canary.Detector
+	// install has the host key. Without it, every start creates another one.
+	install *identity.Install
+}
+
+// SetInstall makes services started from now on use the host key of the
+// installation.
+func (sshStrategy *SSHStrategy) SetInstall(install *identity.Install) {
+	sshStrategy.install = install
 }
 
 // SetCanaries makes services started from now on look for canaries.
@@ -85,6 +94,13 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		PasswordHandler: func(ctx ssh.Context, password string) bool {
 			return handlePassword(ctx, password, servConf, tr, canaries)
 		},
+	}
+	hostKey, err := sshStrategy.install.HostKey()
+	if err != nil {
+		return err
+	}
+	if hostKey != nil {
+		server.AddHostKey(hostKey)
 	}
 
 	ln, err := net.Listen("tcp", servConf.Address)

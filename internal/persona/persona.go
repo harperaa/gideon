@@ -73,6 +73,12 @@ type Persona struct {
 	FQDN     string `yaml:"-"`
 	// Hosts maps every role, including HostRole, to its host name.
 	Hosts map[string]string `yaml:"-"`
+
+	// Network is the internal network of the installation, in CIDR notation.
+	Network string `yaml:"-"`
+	// Placeholder is set when the company, the domain or the host names are
+	// placeholders, because the installation has no names yet.
+	Placeholder bool `yaml:"-"`
 }
 
 // Employee is a synthetic person. Email is derived from Username and the domain.
@@ -143,58 +149,122 @@ func Names() []string {
 	return names
 }
 
-// Load resolves the persona called name: a built-in one, or the file
+// document is a persona file.
+type document struct {
+	Persona `yaml:",inline"`
+	// Industry says in a few words what the organization does.
+	Industry string `yaml:"industry"`
+	// VersionSets are alternatives to os and versions. Each one replaces the
+	// values it has.
+	VersionSets []yaml.Node `yaml:"versionSets"`
+}
+
+// Load is LoadFor without the profile of an installation. Placeholders take the
+// place of the names that nobody wrote.
+func Load(name, directory string, overrides []byte) (*Persona, error) {
+	return LoadFor(name, directory, overrides, nil)
+}
+
+// LoadFor resolves the persona called name: a built-in one, or the file
 // "<name>.yaml" in directory, which may be empty. The YAML document overrides,
 // which may be empty too, has the format of a persona file and replaces single
 // values.
-func Load(name, directory string, overrides []byte) (*Persona, error) {
+//
+// The overrides win over a file of the operator, which wins over profile, which
+// wins over a built-in persona. A nil profile gives placeholders.
+func LoadFor(name, directory string, overrides []byte, profile *Profile) (*Persona, error) {
 	if !namePattern.MatchString(name) {
 		return nil, fmt.Errorf("invalid persona name %q: use lowercase letters, digits and hyphens", name)
 	}
-	source, err := readSource(name, directory)
+	source, isBuiltin, err := readSource(name, directory)
 	if err != nil {
 		return nil, err
 	}
-	p := &Persona{Name: name}
-	if err := decode(source, p); err != nil {
+	var d document
+	if err := decode(source, &d); err != nil {
 		return nil, fmt.Errorf("persona %q: %w", name, err)
+	}
+	p := &d.Persona
+	p.Name = name
+	if err := d.selectVersions(profile); err != nil {
+		return nil, fmt.Errorf("persona %q: versionSets: %w", name, err)
+	}
+
+	written := make(map[string]bool)
+	if !isBuiltin {
+		if err := addKeys(written, source); err != nil {
+			return nil, fmt.Errorf("persona %q: %w", name, err)
+		}
 	}
 	if len(bytes.TrimSpace(overrides)) > 0 {
 		if err := decode(overrides, p); err != nil {
 			return nil, fmt.Errorf("persona %q: overrides: %w", name, err)
 		}
+		if err := addKeys(written, overrides); err != nil {
+			return nil, fmt.Errorf("persona %q: overrides: %w", name, err)
+		}
 	}
+	p.complete(profile, written)
 	if err := p.resolve(); err != nil {
 		return nil, fmt.Errorf("persona %q: %w", name, err)
 	}
 	return p, nil
 }
 
+// selectVersions applies the version set of the profile. The first set is the
+// one in os and versions.
+func (d *document) selectVersions(profile *Profile) error {
+	if profile == nil || profile.VersionSet < 0 {
+		return nil
+	}
+	selected := profile.VersionSet % (len(d.VersionSets) + 1)
+	if selected == 0 {
+		return nil
+	}
+	data, err := yaml.Marshal(&d.VersionSets[selected-1])
+	if err != nil {
+		return err
+	}
+	return decode(data, &d.Persona)
+}
+
+// addKeys adds the top-level keys of a YAML document.
+func addKeys(keys map[string]bool, data []byte) error {
+	var fields map[string]any
+	if err := yaml.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	for key := range fields {
+		keys[key] = true
+	}
+	return nil
+}
+
 // decode sets the fields present in data and keeps the others.
-func decode(data []byte, p *Persona) error {
+func decode(data []byte, target any) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true)
-	err := decoder.Decode(p)
+	err := decoder.Decode(target)
 	if errors.Is(err, io.EOF) {
 		return errors.New("the document is empty")
 	}
 	return err
 }
 
-func readSource(name, directory string) ([]byte, error) {
+func readSource(name, directory string) (data []byte, isBuiltin bool, err error) {
 	builtin, builtinErr := builtinFiles.ReadFile("builtin/" + name + fileSuffix)
 	custom, customErr := readCustom(name, directory)
 	switch {
 	case customErr != nil && !errors.Is(customErr, fs.ErrNotExist):
-		return nil, fmt.Errorf("reading persona %q: %w", name, customErr)
+		return nil, false, fmt.Errorf("reading persona %q: %w", name, customErr)
 	case builtinErr == nil && customErr == nil:
-		return nil, fmt.Errorf("persona %q in %s has the name of a built-in persona: rename the file", name, directory)
+		return nil, false, fmt.Errorf("persona %q in %s has the name of a built-in persona: rename the file", name, directory)
 	case builtinErr == nil:
-		return builtin, nil
+		return builtin, true, nil
 	case customErr == nil:
-		return custom, nil
+		return custom, false, nil
 	}
-	return nil, fmt.Errorf("unknown persona %q, available: %s", name, strings.Join(available(directory), ", "))
+	return nil, false, fmt.Errorf("unknown persona %q, available: %s", name, strings.Join(available(directory), ", "))
 }
 
 func readCustom(name, directory string) ([]byte, error) {

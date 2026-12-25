@@ -69,7 +69,7 @@ func TestPersona_RequestIsNotRendered(t *testing.T) {
 	request.Header.Set("User-Agent", "{{.Persona.Company}}")
 	recorder := httptest.NewRecorder()
 	newHTTPHandler(svc, tr)(recorder, request)
-	assert.Equal(t, "Thistlecart", recorder.Body.String())
+	assert.Equal(t, p.Company, recorder.Body.String())
 	require.Len(t, tr.events, 1)
 	assert.Equal(t, "{{.Persona.Company}}", tr.events[0].UserAgent)
 }

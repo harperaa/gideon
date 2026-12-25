@@ -10,6 +10,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/harperaa/gideon/v3/internal/persona"
 )
 
 const MazePluginName = "MazeHoneypot"
@@ -20,6 +22,9 @@ const MazePluginName = "MazeHoneypot"
 type MazeHoneypot struct {
 	ServerVersion string // e.g. "Apache/2.4.41 (Ubuntu)"
 	ServerName    string // hostname shown in footer
+	// Salt makes the graph different for every installation. Without it, the
+	// same URL gives the same page everywhere.
+	Salt string
 }
 
 // MazeResponse holds the generated HTTP response for a maze request.
@@ -178,8 +183,12 @@ var allFileTemplates = func() []fileTemplate {
 	return result
 }()
 
-// seedFromPath returns a deterministic int64 seed derived from the given path.
-func seedFromPath(p string) int64 {
+// seedFromPath returns a deterministic int64 seed derived from the salt and the
+// given path.
+func (m *MazeHoneypot) seedFromPath(p string) int64 {
+	if m.Salt != "" {
+		p = m.Salt + "\x00" + p
+	}
 	h := sha256.Sum256([]byte(p))
 	return int64(binary.BigEndian.Uint64(h[:8]))
 }
@@ -225,7 +234,7 @@ func isFilePath(base string) bool {
 }
 
 func (m *MazeHoneypot) generateDirectoryListing(reqPath string) MazeResponse {
-	r := rand.New(rand.NewSource(seedFromPath(reqPath)))
+	r := rand.New(rand.NewSource(m.seedFromPath(reqPath)))
 
 	// Generate subdirectories (3-7)
 	numDirs := 3 + r.Intn(5)
@@ -268,7 +277,7 @@ func (m *MazeHoneypot) generateDirectoryListing(reqPath string) MazeResponse {
 		fname := tmpl.name + tmpl.ext
 		// Compute real content size so the listing matches the actual Content-Length
 		filePath := path.Join(reqPath, fname)
-		fileR := rand.New(rand.NewSource(seedFromPath(filePath)))
+		fileR := rand.New(rand.NewSource(m.seedFromPath(filePath)))
 		body := tmpl.genFunc(fileR, filePath)
 		size := formatSize(len(body))
 		files = append(files, fileEntry{name: fname, size: size})
@@ -346,7 +355,7 @@ func (m *MazeHoneypot) generateDirectoryListing(reqPath string) MazeResponse {
 }
 
 func (m *MazeHoneypot) generateFileResponse(reqPath string) MazeResponse {
-	r := rand.New(rand.NewSource(seedFromPath(reqPath)))
+	r := rand.New(rand.NewSource(m.seedFromPath(reqPath)))
 	base := path.Base(reqPath)
 
 	// Find matching template by extension or name
@@ -1040,15 +1049,12 @@ func genSSHPubKey(r *rand.Rand, fullPath string) string {
 func genUsersCSV(r *rand.Rand, fullPath string) string {
 	var sb strings.Builder
 	sb.WriteString("id,email,name,role,department,last_login\n")
-	firstNames := []string{"James", "Sarah", "Michael", "Emily", "David", "Jessica", "Robert", "Amanda", "Daniel", "Maria"}
-	lastNames := []string{"Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Garcia", "Wilson", "Taylor"}
 	roles := []string{"admin", "user", "manager", "developer", "analyst", "devops"}
 	depts := []string{"Engineering", "Operations", "Finance", "Security", "HR", "Product"}
 	domain := pickOne(r, []string{"company.com", "corp.io", "acme.org"})
 
 	for i := 0; i < 10+r.Intn(15); i++ {
-		first := firstNames[r.Intn(len(firstNames))]
-		last := lastNames[r.Intn(len(lastNames))]
+		first, last, _ := strings.Cut(persona.InventPerson(r.Intn), " ")
 		email := fmt.Sprintf("%s.%s@%s", strings.ToLower(first), strings.ToLower(last), domain)
 		sb.WriteString(fmt.Sprintf("%d,%s,%s %s,%s,%s,2024-%02d-%02d\n",
 			1000+i, email, first, last, roles[r.Intn(len(roles))],
