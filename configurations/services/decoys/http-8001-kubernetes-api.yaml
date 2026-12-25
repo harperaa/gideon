@@ -34,6 +34,7 @@ commands:
   - regex: '^/api/?(?:\?.*)?$'
     name: "k8s-api-versions"
     severity: "low"
+    stage: "enumeration"
     handler: '{"kind":"APIVersions","versions":["v1"],"serverAddressByClientCIDRs":[{"clientCIDR":"0.0.0.0/0","serverAddress":"{{.Install.IP.node}}:6443"}]}'
     headers:
       - "Content-Type: application/json"
@@ -42,6 +43,7 @@ commands:
   - regex: '^/api/v1/namespaces/?(?:\?.*)?$'
     name: "k8s-list-namespaces"
     severity: "medium"
+    stage: "enumeration"
     methods: [GET, HEAD]
     handler: '{"kind":"NamespaceList","apiVersion":"v1","metadata":{"resourceVersion":"18{{.Install.Digits4.resources}}"},"items":[{"metadata":{"name":"default"},"status":{"phase":"Active"}},{"metadata":{"name":"kube-system"},"status":{"phase":"Active"}},{"metadata":{"name":"{{.Install.Pick.orders_billing_shop_payments_portal_reports}}"},"status":{"phase":"Active"}}]}'
     headers:
@@ -51,6 +53,7 @@ commands:
   - regex: '^/api/v1/(?:namespaces/[a-z0-9-]+/)?pods/?(?:\?.*)?$'
     name: "k8s-list-pods"
     severity: "medium"
+    stage: "enumeration"
     methods: [GET, HEAD]
     handler: '{"kind":"PodList","apiVersion":"v1","metadata":{"resourceVersion":"18{{.Install.Digits4.resources}}"},"items":[{"metadata":{"name":"{{.Install.Pick.orders_billing_shop_payments_portal_reports}}-{{.Install.PodSuffix.main}}","namespace":"{{.Install.Pick.orders_billing_shop_payments_portal_reports}}"},"spec":{"nodeName":"{{.Install.Host.node}}","containers":[{"name":"{{.Install.Pick.orders_billing_shop_payments_portal_reports}}","image":"registry.{{.Persona.Domain}}/{{.Install.Pick.orders_billing_shop_payments_portal_reports}}:2.8.3"}]},"status":{"phase":"Running","podIP":"{{.Install.IP.pod}}"}}]}'
     headers:

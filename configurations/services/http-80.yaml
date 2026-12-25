@@ -108,6 +108,7 @@ commands:
     statusCode: 200
 
   - regex: "^/(?:index\\.php)?\\?rest_route=/wp/v2/users(?:&.*)?$"
+    stage: "enumeration"
     methods: [GET, HEAD]
     handler: '[{"id":1,"name":"{{.Install.Pick.admin_editor_webmaster_content_news_web}}","url":"https:\/\/www.{{.Persona.Domain}}","description":"","link":"\/author\/{{.Install.Pick.admin_editor_webmaster_content_news_web}}\/","slug":"{{.Install.Pick.admin_editor_webmaster_content_news_web}}","avatar_urls":{},"meta":[]}]'
     headers:
@@ -187,6 +188,7 @@ commands:
     statusCode: 401
 
   - regex: "^/wp-json/wp/v2/users\\?.*context=edit.*$"
+    stage: "enumeration"
     methods: [GET, HEAD]
     handler: '{"code":"rest_cannot_edit","message":"Sorry, you are not allowed to edit users.","data":{"status":401}}'
     headers:
@@ -198,6 +200,7 @@ commands:
     statusCode: 401
 
   - regex: "^/wp-json/wp/v2/users(?:\\?.*)?$"
+    stage: "enumeration"
     methods: [GET, HEAD]
     handler: '[{"id":1,"name":"{{.Install.Pick.admin_editor_webmaster_content_news_web}}","url":"https:\/\/www.{{.Persona.Domain}}","description":"","link":"\/author\/{{.Install.Pick.admin_editor_webmaster_content_news_web}}\/","slug":"{{.Install.Pick.admin_editor_webmaster_content_news_web}}","avatar_urls":{},"meta":[]}]'
     headers:
@@ -266,6 +269,7 @@ commands:
     statusCode: 200
 
   - regex: "^/wp-login\\.php(?:\\?.*)?$"
+    stage: "credential"
     methods: [POST]
     handler: "<!doctype html><html lang=\"en-US\"><head><title>Log In ‹ {{.Persona.HTML.Company}} — WordPress</title></head><body><div id=\"login_error\">Error: The username or password you entered is incorrect.</div></body></html>"
     headers:

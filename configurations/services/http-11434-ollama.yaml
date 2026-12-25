@@ -12,6 +12,7 @@ commands:
       - "Content-Type: text/plain; charset=utf-8"
     statusCode: 200
   - regex: "^/api/version(?:\\?.*)?$"
+    stage: "enumeration"
     methods: [GET]
     handler: '{"version":"{{.Persona.Software.Ollama}}"}'
     headers:

@@ -7,6 +7,7 @@ commands:
   - regex: "^stats"
     handler: "STAT pid {{.Install.PID.memcached}}\r\nSTAT uptime {{.Clock.ServiceSeconds}}\r\nSTAT time {{.Clock.Unix}}\r\nSTAT version 1.6.17\r\nSTAT curr_connections 10\r\nSTAT total_connections {{.Install.Digits4.connections}}\r\nSTAT bytes 10{{.Install.Digits4.bytes}}\r\nSTAT curr_items 42\r\nSTAT total_items {{.Install.Digits4.items}}\r\nEND\r\n"
     name: "stats"
+    stage: "enumeration"
   - regex: "^get (.+)"
     handler: "END\r\n"
     name: "get"

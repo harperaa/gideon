@@ -7,6 +7,10 @@ Chaque interaction devient un événement de tracer comprenant le protocole, l'a
 
 Lorsque la commande correspondante définit une [`severity`](../../reference/configuration#commands-and-fallbacks), l'événement la porte dans `Severity` (`low`, `medium` ou `high`). Le champ est omis du JSON des logs, de RabbitMQ et de Cloud lorsque la commande n'en définit pas ou qu'aucune commande ne correspond ; les consommateurs existants reçoivent donc des événements inchangés.
 
+Une commande peut aussi définir une `stage`, l'étape d'une attaque. L'événement la porte dans `Stage`, omis dans les mêmes cas que `Severity`.
+
+Les événements d'une même session client partagent un `SessionID`. Pour SSH, Telnet, TCP et FTP, il est identique à `ID`. Pour HTTP, il provient du cookie de session et, pour MCP, de l'en-tête `Mcp-Session-Id` ou, à défaut, de la connexion ; dans ces deux cas, `ID` reste unique pour chaque requête.
+
 Lorsque la [capture d'artefacts](../../operations/artifact-capture) est activée, les fichiers envoyés et les payloads ajoutent des événements avec un objet `Artifact`, et les URL de téléchargement trouvées dans les commandes figurent dans `ArtifactURLs`. Sinon, ces deux champs sont omis.
 
 L'[analyste de l'opérateur](../../operations/analyst) et l'[enrichissement IP](../../operations/ip-enrichment), tous deux désactivés par défaut, ajoutent des événements distincts avec un objet `Analysis` ou `Enrichment`. Les autres événements restent inchangés.

@@ -21,6 +21,7 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/version$'
     name: "docker-version"
     severity: "low"
+    stage: "enumeration"
     handler: '{"Platform":{"Name":"Docker Engine - Community"},"Version":"24.0.7","ApiVersion":"1.43","MinAPIVersion":"1.12","GitCommit":"311b9ff","GoVersion":"go1.20.10","Os":"linux","Arch":"amd64","KernelVersion":"{{.Persona.Kernel.Release}}","BuildTime":"2023-10-26T09:08:02.000000000+00:00"}'
     headers:
       - "Content-Type: application/json"
@@ -30,6 +31,7 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/info$'
     name: "docker-info"
     severity: "medium"
+    stage: "enumeration"
     handler: '{"ID":"{{.Install.UUID.docker}}","Containers":1,"ContainersRunning":1,"ContainersPaused":0,"ContainersStopped":0,"Images":2,"Driver":"overlay2","KernelVersion":"{{.Persona.Kernel.Release}}","OperatingSystem":"{{.Persona.OS}}","OSType":"linux","Architecture":"x86_64","NCPU":4,"MemTotal":8{{.Install.Digits4.memory}}62912,"Name":"{{.Persona.Hostname}}","ServerVersion":"24.0.7"}'
     headers:
       - "Content-Type: application/json"
@@ -39,6 +41,7 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/containers/json(?:\?.*)?$'
     name: "docker-list-containers"
     severity: "medium"
+    stage: "enumeration"
     handler: '[{"Id":"{{.Install.Hex64.registry}}","Names":["/registry"],"Image":"registry:2","Command":"/entrypoint.sh /etc/docker/registry/config.yml","Created":{{.Clock.SetupUnix}},"Ports":[{"PrivatePort":5000,"Type":"tcp"}],"State":"running","Status":"Up {{.Clock.UptimeRounded}}"}]'
     headers:
       - "Content-Type: application/json"
@@ -48,6 +51,7 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/images/json(?:\?.*)?$'
     name: "docker-list-images"
     severity: "low"
+    stage: "enumeration"
     handler: '[{"Id":"sha256:{{.Install.Hex64.image_registry}}","RepoTags":["registry:2"],"Created":1696282267,"Size":2{{.Install.Digits4.registry}}992},{"Id":"sha256:{{.Install.Hex64.image_alpine}}","RepoTags":["alpine:latest"],"Created":1706308000,"Size":7{{.Install.Digits4.alpine}}12}]'
     headers:
       - "Content-Type: application/json"
@@ -66,6 +70,7 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/containers/create(?:\?.*)?$'
     name: "docker-create-container"
     severity: "high"
+    stage: "command"
     handler: '{"Id":"{{.Install.Hex64.created}}","Warnings":[]}'
     headers:
       - "Content-Type: application/json"
@@ -75,6 +80,7 @@ commands:
   - regex: '^(?:/v1\.[0-9]+)?/containers/[A-Za-z0-9_.-]+/exec$'
     name: "docker-create-exec"
     severity: "high"
+    stage: "command"
     handler: '{"Id":"{{.Install.Hex64.exec}}"}'
     headers:
       - "Content-Type: application/json"

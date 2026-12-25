@@ -11,6 +11,7 @@ commands:
   - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
     name: "admin-login-page"
     severity: "low"
+    stage: "scan"
     methods: [GET, HEAD]
     handler: |
       <!doctype html>
@@ -37,6 +38,7 @@ commands:
   - regex: '(?i)^/(?:(?:admin|administrator|login|signin|console|manage|dashboard|panel|api|auth|index)(?:\.(?:php|html|aspx?|jsp))?/?){0,3}(?:\?.*)?$'
     name: "admin-login-attempt"
     severity: "medium"
+    stage: "credential"
     handler: |
       <!doctype html>
       <html lang="en">

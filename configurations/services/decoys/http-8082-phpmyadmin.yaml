@@ -9,6 +9,7 @@ commands:
   - regex: '(?i)^/(?:(?:phpmyadmin|pma|dbadmin|mysql|myadmin)/?)?(?:index\.php)?(?:\?.*)?$'
     name: "phpmyadmin-login-page"
     severity: "low"
+    stage: "scan"
     methods: [GET, HEAD]
     handler: |
       <!doctype html>
@@ -34,6 +35,7 @@ commands:
   - regex: '(?i)^/(?:(?:phpmyadmin|pma|dbadmin|mysql|myadmin)/?)?(?:index\.php)?(?:\?.*)?$'
     name: "phpmyadmin-login-attempt"
     severity: "medium"
+    stage: "credential"
     handler: |
       <!doctype html>
       <html lang="en" dir="ltr">
@@ -52,6 +54,7 @@ commands:
   - regex: '(?i)^/(?:(?:phpmyadmin|pma)/)?(?:setup|scripts)(?:/.*)?$'
     name: "phpmyadmin-setup-probe"
     severity: "high"
+    stage: "enumeration"
     handler: "<!DOCTYPE HTML><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><p>You don't have permission to access this resource.</p><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address></body></html>"
     headers:
       - "Content-Type: text/html; charset=iso-8859-1"

@@ -24,6 +24,7 @@ commands:
   - regex: '^/(?:actuator|manage(?:ment)?)/info/?(?:\?.*)?$'
     name: "actuator-info"
     severity: "low"
+    stage: "enumeration"
     handler: '{"app":{"name":"{{.Install.Pick.orders_billing_shop_payments_portal_reports}}-service","version":"2.8.3"}}'
     headers:
       - "Content-Type: application/vnd.spring-boot.actuator.v3+json"
@@ -39,6 +40,7 @@ commands:
   - regex: '^/(?:(?:actuator|manage(?:ment)?)/|jolokia|heapdump|trace|dump)'
     name: "actuator-sensitive-probe"
     severity: "high"
+    stage: "enumeration"
     handler: '{"timestamp":"{{.Clock.Millis}}","status":403,"error":"Forbidden"}'
     headers:
       - "Content-Type: application/json"

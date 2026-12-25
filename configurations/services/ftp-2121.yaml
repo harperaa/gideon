@@ -14,12 +14,15 @@ commands:
   - regex: "^RETR /(backups|backup|archive|dumps|config|conf|settings)/"
     name: "sensitive-download"
     severity: "high"
+    stage: "download"
   - regex: "^(STOR|APPE|STOU)"
     name: "upload"
     severity: "high"
+    stage: "upload"
   - regex: "^(PORT|EPRT)"
     name: "active-mode"
     severity: "medium"
+    stage: "scan"
 ftp:
   anonymous: true
   passivePorts: "50000-50019"

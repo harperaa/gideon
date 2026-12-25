@@ -19,6 +19,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.env(?:\.[A-Za-z0-9_-]+)*(?:\?.*)?$'
     name: "env-file"
     severity: "high"
+    stage: "download"
     bait: "env"
     headers:
       - "Content-Type: text/plain"
@@ -28,6 +29,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/config(?:\?.*)?$'
     name: "git-config"
     severity: "high"
+    stage: "download"
     bait: "git-config"
     headers:
       - "Content-Type: text/plain"
@@ -36,6 +38,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/HEAD(?:\?.*)?$'
     name: "git-head"
     severity: "high"
+    stage: "download"
     handler: "ref: refs/heads/main\n"
     headers:
       - "Content-Type: text/plain"
@@ -44,6 +47,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.aws/(?:credentials|config)(?:\?.*)?$'
     name: "aws-credentials"
     severity: "high"
+    stage: "download"
     bait: "aws-credentials"
     headers:
       - "Content-Type: text/plain"
@@ -52,6 +56,7 @@ commands:
   - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:backup|dump|db|database|mysql|site|www)\.sql(?:\?.*)?$'
     name: "sql-backup"
     severity: "high"
+    stage: "download"
     bait: "database-dump"
     headers:
       - "Content-Type: application/sql"
@@ -60,6 +65,7 @@ commands:
   - regex: '^/server-(?:status|info)/?(?:\?.*)?$'
     name: "server-status"
     severity: "medium"
+    stage: "enumeration"
     handler: |
       <!DOCTYPE HTML><html><head><title>Apache Status</title></head><body>
       <h1>Apache Server Status for www.{{.Persona.Domain}} (via {{.Install.IP.self}})</h1>
@@ -76,6 +82,7 @@ commands:
   - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:phpinfo|info|test|php_info|i|pinfo)\.php(?:\?.*)?$'
     name: "phpinfo"
     severity: "medium"
+    stage: "enumeration"
     handler: |
       <!DOCTYPE html><html><head><title>PHP {{.Persona.Software.PHP}} - phpinfo()</title></head><body>
       <h1>PHP Version {{.Persona.Software.PHP}}</h1>
@@ -94,6 +101,7 @@ commands:
   - regex: '^/cgi-bin/?(?:\?.*)?$'
     name: "cgi-bin-index"
     severity: "medium"
+    stage: "scan"
     handler: "<!DOCTYPE HTML><html><head><title>403 Forbidden</title></head><body><h1>Forbidden</h1><p>You don't have permission to access this resource.</p><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address></body></html>"
     headers:
       - "Content-Type: text/html; charset=iso-8859-1"
@@ -102,6 +110,7 @@ commands:
   - regex: '^/cgi-bin/.'
     name: "cgi-bin-script-probe"
     severity: "high"
+    stage: "scan"
     handler: "<!DOCTYPE HTML><html><head><title>500 Internal Server Error</title></head><body><h1>Internal Server Error</h1><p>The server encountered an internal error or misconfiguration and was unable to complete your request.</p><hr><address>{{.Persona.Software.Apache}} Server at {{.Request.Host}} Port {{.Request.Port}}</address></body></html>"
     headers:
       - "Content-Type: text/html; charset=iso-8859-1"

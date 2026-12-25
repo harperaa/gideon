@@ -10,6 +10,7 @@ commands:
   - regex: '^/login(?:\?.*)?$'
     name: "jenkins-login-page"
     severity: "low"
+    stage: "scan"
     methods: [GET, HEAD]
     handler: |
       <!DOCTYPE html>
@@ -35,6 +36,7 @@ commands:
   - regex: '^/(?:j_spring_security_check|j_acegi_security_check|login)(?:\?.*)?$'
     name: "jenkins-login-attempt"
     severity: "medium"
+    stage: "credential"
     handler: ""
     headers:
       - "Location: /loginError"
@@ -53,6 +55,7 @@ commands:
   - regex: '^/(?:script|scriptText|cli|createItem|descriptorByName|securityRealm|asynchPeople|computer|credentials|manage)(?:[/?].*)?$'
     name: "jenkins-admin-probe"
     severity: "high"
+    stage: "enumeration"
     handler: "<html><head><meta http-equiv='refresh' content='1;url=/login?from=%2F'/></head><body>Authentication required</body></html>"
     headers:
       - "Content-Type: text/html;charset=utf-8"
