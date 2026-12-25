@@ -132,7 +132,7 @@ Ein Aufruf ohne das richtige `auth_token` erhält wie jedes Decoy-Tool den `hand
 | `commands` | Command-Array | je nach Protokoll | Geordnete Match-Regeln; maximal 1.000 |
 | `fallbackCommand` | Command | nein | Antwort auf nicht gematchte Eingaben |
 | `tools` | Tool-Array | nur MCP | MCP-Tool-Definitionen; maximal 1.000 |
-| `serverName` | String | nein | Hostname oder Produktname, der Clients angezeigt wird |
+| `serverName` | String | nein | Hostname oder Produktname, der Clients angezeigt wird; bei MCP der Servername, ohne Angabe `internal-tools` |
 | `serverVersion` | String | nein | Banner-/Versionsstring des Protokolls |
 | `banner` | String | nein | Initiale TCP-Daten oder HTTP-Begrüßungsinhalt |
 | `deadlineTimeoutSeconds` | Integer | nein | Verbindungs-Deadline für SSH, TCP, Telnet und FTP; die Bedeutung von null unterscheidet sich je nach Protokoll |
@@ -154,7 +154,7 @@ Commands verwenden `regex`, um Eingaben zu matchen, und können einen statischen
 | Feld | Typ | Zweck |
 | --- | --- | --- |
 | `regex` | String | Regulärer Go-Ausdruck; für Einträge in `commands` erforderlich |
-| `handler` | String | Statischer Antwort-Body |
+| `handler` | String | Statischer Antwort-Body; bei SSH steht `$1` für den Treffer der ersten Gruppe von `regex` |
 | `bait` | String | HTTP: Name eines [Köder-Templates](../../recipes/bait-templates), das den Antwort-Body liefert, anstelle von `handler` und `plugin` |
 | `plugin` | String | Name eines integrierten oder einkompilierten Plugins |
 | `name` | String | Optionaler Anzeigename |

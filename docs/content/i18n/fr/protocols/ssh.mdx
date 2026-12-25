@@ -5,6 +5,8 @@ description: Émulez des sessions SSH interactives avec des commandes statiques 
 
 Définissez `serverVersion`, `serverName` et `passwordRegex` pour façonner le handshake et la surface d'authentification. Les handlers de commande reçoivent l'entrée brute ; les sessions LLM reçoivent en outre l'historique de la session. Définissez un `deadlineTimeoutSeconds` fini et utilisez des identifiants synthétiques.
 
+Dans un `handler` statique, `$1`, `$2`, etc. représentent ce que les groupes de `regex` ont capturé, par exemple `bash: $1: command not found`. Modifiez la `passwordRegex` fournie afin que votre decoy n'accepte pas la même liste que les autres.
+
 Gideon génère une nouvelle clé d'hôte RSA-2048 à chaque démarrage d'un service SSH, y compris lorsqu'un hot-reload le redémarre après une modification de la configuration ; les clients qui ont enregistré la clé précédente verront donc un changement de clé d'hôte.
 
 La [recette SSH avec LLM](../../recipes/llm-ssh) illustre la configuration d'OpenAI sans placer de secret dans le YAML.

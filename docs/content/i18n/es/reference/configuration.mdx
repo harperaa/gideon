@@ -132,7 +132,7 @@ Una llamada sin el `auth_token` correcto recibe el `handler` de la herramienta c
 | `commands` | array de comandos | según el protocolo | Reglas de coincidencia ordenadas; máximo 1000 |
 | `fallbackCommand` | comando | no | Respuesta para la entrada sin coincidencia |
 | `tools` | array de herramientas | solo MCP | Definiciones de herramientas MCP; máximo 1000 |
-| `serverName` | cadena | no | Nombre de host o de producto expuesto a los clientes |
+| `serverName` | cadena | no | Nombre de host o de producto expuesto a los clientes; en MCP, el nombre del servidor, `internal-tools` si está vacío |
 | `serverVersion` | cadena | no | Cadena de banner o de versión del protocolo |
 | `banner` | cadena | no | Datos TCP iniciales o contenido de bienvenida HTTP |
 | `deadlineTimeoutSeconds` | entero | no | Plazo de la conexión para SSH, TCP, Telnet y FTP; la semántica del cero difiere según el protocolo |
@@ -154,7 +154,7 @@ Los comandos usan `regex` para comparar la entrada y pueden devolver un `handler
 | Campo | Tipo | Propósito |
 | --- | --- | --- |
 | `regex` | cadena | Expresión regular de Go; obligatoria para las entradas de `commands` |
-| `handler` | cadena | Cuerpo de respuesta estático |
+| `handler` | cadena | Cuerpo de respuesta estático; en SSH, `$1` es el texto capturado por el primer grupo de `regex` |
 | `bait` | cadena | HTTP: nombre de una [plantilla de cebo](../../recipes/bait-templates) que proporciona el cuerpo de respuesta, en lugar de `handler` y `plugin` |
 | `plugin` | cadena | Nombre de un plugin integrado o compilado |
 | `name` | cadena | Nombre para mostrar opcional |

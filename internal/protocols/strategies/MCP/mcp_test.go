@@ -557,6 +557,43 @@ func TestMCPStrategy_Init_InvokesToolHandler(t *testing.T) {
 	assert.Equal(t, "New MCP tool invocation", tr.events[0].Msg)
 }
 
+// The description is a label for the operator, so clients never receive it.
+func TestMCPStrategy_AdvertisedName(t *testing.T) {
+	const description = "MCP Honeypot for the operator"
+	for configured, want := range map[string]string{
+		"":              "internal-tools",
+		"  ":            "internal-tools",
+		"billing-tools": "billing-tools",
+	} {
+		t.Run(want+"/"+configured, func(t *testing.T) {
+			strategy := &MCPStrategy{}
+			config := parser.GideonServiceConfiguration{
+				Address:     "127.0.0.1:0",
+				Description: description,
+				ServerName:  configured,
+				Protocol:    "mcp",
+			}
+			require.NoError(t, strategy.Init(config, &mockTracer{}))
+			defer strategy.StopAll(context.Background())
+			ts := httptest.NewServer(strategy.servers[config.Address].stream)
+			defer ts.Close()
+
+			req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+mcp.LATEST_PROTOCOL_VERSION+`","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`))
+			require.NoError(t, err)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			resp, err := ts.Client().Do(req)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			body, err := io.ReadAll(resp.Body)
+			require.NoError(t, err)
+
+			assert.Contains(t, string(body), `"name":"`+want+`"`)
+			assert.NotContains(t, string(body), description)
+		})
+	}
+}
+
 func TestMCPStrategy_RegistryFactory(t *testing.T) {
 	group := protocols.NewServiceGroupFromRegistry(func(tracer.Event) {})
 	assert.NotNil(t, group.StrategyForProtocol("mcp"))

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -14,8 +15,20 @@ import (
 
 func loadDecoys(t *testing.T) map[string]parser.GideonServiceConfiguration {
 	t.Helper()
+	return loadServices(t, "../../../../configurations/services/decoys")
+}
+
+// loadServices reads the services of a directory by file name without ".yaml".
+func loadServices(t *testing.T, dir string) map[string]parser.GideonServiceConfiguration {
+	t.Helper()
 	t.Setenv("GIDEON_SERVICES_CONFIG", "")
-	services, err := parser.Init("", "../../../../configurations/services/decoys").ReadConfigurationsServices()
+	t.Setenv(parser.LLMHostEnvVar, "http://127.0.0.1:1/v1/chat/completions")
+	t.Setenv(parser.LLMModelEnvVar, "stub")
+	engine, err := bait.New(bait.Options{Seed: "test"})
+	require.NoError(t, err)
+	reader := parser.Init("", dir)
+	reader.UseBait(engine)
+	services, err := reader.ReadConfigurationsServices()
 	require.NoError(t, err)
 	byFile := make(map[string]parser.GideonServiceConfiguration, len(services))
 	for _, svc := range services {
@@ -69,15 +82,15 @@ func TestDecoys_AnswerCommonProbes(t *testing.T) {
 		{actuator, "GET", "/actuator", 200, "actuator-index", "/actuator/env"},
 		{actuator, "GET", "/actuator/health", 200, "actuator-health", `"status":"UP"`},
 		{actuator, "GET", "/health", 200, "actuator-health", `"status":"UP"`},
-		{actuator, "GET", "/actuator/env", 200, "actuator-env", "EXAMPLE-canary"},
+		{actuator, "GET", "/actuator/env", 200, "actuator-env", `EXAMPLE"`},
 		{actuator, "POST", "/actuator/gateway/routes/x", 403, "actuator-sensitive-probe", "Forbidden"},
 		{actuator, "GET", "/actuator/heapdump", 403, "actuator-sensitive-probe", "Forbidden"},
 
-		{files, "GET", "/.env", 200, "env-file", "EXAMPLE-canary"},
-		{files, "GET", "/api/.env.production", 200, "env-file", "EXAMPLE-canary"},
-		{files, "GET", "/.git/config", 200, "git-config", "EXAMPLE-canary"},
+		{files, "GET", "/.env", 200, "env-file", "DB_PASSWORD="},
+		{files, "GET", "/api/.env.production", 200, "env-file", "DB_PASSWORD="},
+		{files, "GET", "/.git/config", 200, "git-config", "EXAMPLE@git.example.com"},
 		{files, "GET", "/.git/HEAD", 200, "git-head", "refs/heads/main"},
-		{files, "GET", "/.aws/credentials", 200, "aws-credentials", "AKIAIOSFODNN7EXAMPLE"},
+		{files, "GET", "/.aws/credentials", 200, "aws-credentials", "0EXAMPLE\n"},
 		{files, "GET", "/backup.sql", 200, "sql-backup", "MySQL dump"},
 		{files, "GET", "/server-status?auto", 200, "server-status", "Apache Server Status"},
 		{files, "GET", "/phpinfo.php", 200, "phpinfo", "PHP Version"},
@@ -140,6 +153,63 @@ func TestDecoys_AnswerCommonProbes(t *testing.T) {
 			assert.Equal(t, sent, event.Body)
 			assert.NotEmpty(t, event.HeadersMap["Authorization"])
 		})
+	}
+}
+
+// The secrets of the exposed files come from the bait engine, so they differ
+// between seeds, and the event names the template.
+func TestDecoys_ExposedFilesAreBait(t *testing.T) {
+	engine, err := bait.New(bait.Options{Seed: "test"})
+	require.NoError(t, err)
+	decoys := loadDecoys(t)
+	for _, tc := range []struct{ file, uri, template, contentType string }{
+		{"http-8090-exposed-files", "/.env", "env", "text/plain"},
+		{"http-8090-exposed-files", "/.git/config", "git-config", "text/plain"},
+		{"http-8090-exposed-files", "/.aws/credentials", "aws-credentials", "text/plain"},
+		{"http-8090-exposed-files", "/backup.sql", "database-dump", "application/sql"},
+		{"http-8089-actuator", "/actuator/env", "actuator-env", "application/vnd.spring-boot.actuator.v3+json"},
+	} {
+		tr := &mockTracer{}
+		recorder := httptest.NewRecorder()
+		newHTTPHandler(decoys[tc.file], tr)(recorder, httptest.NewRequest(http.MethodGet, tc.uri, nil))
+		want, err := engine.Render(tc.template)
+		require.NoError(t, err)
+		assert.Equal(t, want.Content, recorder.Body.String(), tc.uri)
+		assert.Equal(t, []string{" " + tc.contentType}, recorder.Header()["Content-Type"], tc.uri)
+		require.Len(t, tr.events, 1)
+		assert.Equal(t, tc.template, tr.events[0].Metadata[bait.MetadataTemplate], tc.uri)
+	}
+}
+
+// Nothing that a shipped service sends says what it is.
+func TestShippedServices_DoNotGiveThemselvesAway(t *testing.T) {
+	const services = "../../../../configurations/services"
+	for _, dir := range []string{services, services + "/decoys"} {
+		for file, svc := range loadServices(t, dir) {
+			sent := []string{svc.Banner, svc.ServerName, svc.ServerVersion}
+			for _, command := range append(svc.Commands, svc.FallbackCommand) {
+				sent = append(append(sent, command.Handler), command.Headers...)
+				if command.BaitFile != nil {
+					sent = append(sent, command.BaitFile.Content)
+				}
+			}
+			for _, tool := range svc.Tools {
+				sent = append(sent, tool.Name, tool.Description, tool.Handler)
+				for _, param := range tool.Params {
+					sent = append(sent, param.Name, param.Description)
+				}
+			}
+			if svc.FTP != nil {
+				for _, item := range svc.FTP.Files {
+					sent = append(sent, item.Path, item.Content)
+				}
+			}
+			for _, text := range sent {
+				for _, word := range []string{"honeypot", "canary", "gideon", "@gmail.com", "404 not found!"} {
+					assert.NotContains(t, strings.ToLower(text), word, file)
+				}
+			}
+		}
 	}
 }
 

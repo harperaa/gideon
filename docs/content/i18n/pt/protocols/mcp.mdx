@@ -5,4 +5,6 @@ description: Exponha ferramentas decoy que revelam tentativas de prompt injectio
 
 Os arquivos de serviço MCP exigem `tools` e não usam `commands`. Cada ferramenta tem um nome, uma descrição, parâmetros, anotações opcionais e um handler JSON. O endpoint Streamable HTTP é `/mcp` no endereço configurado.
 
+Os clientes veem `serverName` como nome do servidor, ou `internal-tools` se o campo não estiver definido. A `description` do serviço é um rótulo para os seus eventos e nunca é enviada aos clientes.
+
 Mantenha a ferramenta decoy fora de qualquer fronteira de execução de ferramentas reais. Registre as invocações como eventos de segurança, alerte sobre usos inesperados e teste com um agente isolado. Consulte a [receita de tripwire MCP](../../recipes/mcp-tripwire).

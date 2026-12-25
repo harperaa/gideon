@@ -193,6 +193,12 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 			fill(&c.ServerVersion, "serverVersion", p.Versions.ForPort(port))
 		}
 		fill(&c.ServerName, "serverName", p.Hostname)
+	case "mcp":
+		// Tool results use neutral addresses, because persona variables would
+		// make the persona mandatory. With one, the people belong to it.
+		for i := range c.Tools {
+			c.Tools[i].Handler = strings.ReplaceAll(c.Tools[i].Handler, "@example.com", "@"+p.Domain)
+		}
 	}
 	if c.RawConfig != nil {
 		c.RawConfig = rendered

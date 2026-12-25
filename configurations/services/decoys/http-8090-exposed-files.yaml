@@ -1,7 +1,8 @@
 # Misconfigured web server that exposes files scanners look for: .env,
 # .git/config, cloud credentials, database dumps, server-status, phpinfo and
-# CGI scripts. Every secret is synthetic: replace the EXAMPLE values with your
-# own canary tokens to learn when stolen values are used.
+# CGI scripts. Every secret is synthetic and comes from a bait template. Mint
+# canaries with the IDs that the templates name to learn when stolen values are
+# used.
 apiVersion: "v1"
 protocol: "http"
 address: ":8090"
@@ -18,19 +19,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.env(?:\.[A-Za-z0-9_-]+)*(?:\?.*)?$'
     name: "env-file"
     severity: "high"
-    handler: |
-      APP_NAME=orders
-      APP_ENV=production
-      APP_KEY=base64:EXAMPLE-canary-app-key
-      APP_DEBUG=false
-      APP_URL=https://www.example.com
-      DB_CONNECTION=mysql
-      DB_HOST=db.example.com
-      DB_DATABASE=orders
-      DB_USERNAME=orders_example
-      DB_PASSWORD=EXAMPLE-canary-db-password
-      MAIL_HOST=mail.example.com
-      MAIL_PASSWORD=EXAMPLE-canary-mail-password
+    bait: "env"
     headers:
       - "Content-Type: text/plain"
       - "Server: Apache/2.4.52 (Ubuntu)"
@@ -39,17 +28,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.git/config(?:\?.*)?$'
     name: "git-config"
     severity: "high"
-    handler: |
-      [core]
-      	repositoryformatversion = 0
-      	filemode = true
-      	bare = false
-      [remote "origin"]
-      	url = https://deploy:EXAMPLE-canary-git-token@git.example.com/web/orders.git
-      	fetch = +refs/heads/*:refs/remotes/origin/*
-      [branch "main"]
-      	remote = origin
-      	merge = refs/heads/main
+    bait: "git-config"
     headers:
       - "Content-Type: text/plain"
       - "Server: Apache/2.4.52 (Ubuntu)"
@@ -65,12 +44,7 @@ commands:
   - regex: '^/(?:[A-Za-z0-9_-]+/)?\.aws/(?:credentials|config)(?:\?.*)?$'
     name: "aws-credentials"
     severity: "high"
-    # The access key pair is the documentation example, not a real credential.
-    handler: |
-      [default]
-      aws_access_key_id = AKIAIOSFODNN7EXAMPLE
-      aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
-      region = us-east-1
+    bait: "aws-credentials"
     headers:
       - "Content-Type: text/plain"
       - "Server: Apache/2.4.52 (Ubuntu)"
@@ -78,13 +52,7 @@ commands:
   - regex: '(?i)^/(?:[a-z0-9_-]+/)?(?:backup|dump|db|database|mysql|site|www)\.sql(?:\?.*)?$'
     name: "sql-backup"
     severity: "high"
-    handler: |
-      -- MySQL dump 10.13  Distrib 8.0.36, for Linux (x86_64)
-      -- Host: localhost    Database: orders
-      DROP TABLE IF EXISTS `users`;
-      CREATE TABLE `users` (`id` int NOT NULL AUTO_INCREMENT, `email` varchar(255), `password` varchar(255), PRIMARY KEY (`id`));
-      INSERT INTO `users` VALUES (1,'admin@example.com','EXAMPLE-canary-hash-1'),(2,'editor@example.com','EXAMPLE-canary-hash-2');
-      -- Dump completed
+    bait: "database-dump"
     headers:
       - "Content-Type: application/sql"
       - "Server: Apache/2.4.52 (Ubuntu)"

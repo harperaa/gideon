@@ -7,7 +7,8 @@ commands:
     plugin: "LLMHoneypot"
 serverVersion: "OpenSSH"
 serverName: "ubuntu"
-passwordRegex: "^(root|qwerty|Smoker666|123456|jenkins|minecraft|sinus|alex|postgres|Ly123456|1234)$"
+# Common weak passwords. Change the list to make your decoy different.
+passwordRegex: '^(?:(?i:admin|administrator|root|toor|user|test|guest|support|oracle|mysql|postgres|password|passw0rd|p@ssw0rd|pass|qwerty|welcome|letmein|changeme|default|master|login|server)(?:1|12|123|1234|12345|123456|!|@123|2023|2024|2025)?|1234(?:5(?:6(?:7(?:8(?:90?)?)?)?)?)?|0{4,8}|1{4,8}|abc123|1q2w3e4r|1qaz2wsx)$'
 deadlineTimeoutSeconds: 6000
 plugin:
   llmProvider: "openai"

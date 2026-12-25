@@ -132,7 +132,7 @@ Un appel sans le bon `auth_token` reçoit le `handler` de l'outil comme n'import
 | `commands` | tableau de commandes | selon le protocole | Règles de correspondance ordonnées ; 1 000 au maximum |
 | `fallbackCommand` | commande | non | Réponse aux entrées sans correspondance |
 | `tools` | tableau d'outils | MCP uniquement | Définitions des outils MCP ; 1 000 au maximum |
-| `serverName` | chaîne | non | Nom d'hôte ou nom de produit exposé aux clients |
+| `serverName` | chaîne | non | Nom d'hôte ou nom de produit exposé aux clients ; pour MCP, le nom du serveur, `internal-tools` si vide |
 | `serverVersion` | chaîne | non | Bannière ou chaîne de version du protocole |
 | `banner` | chaîne | non | Données TCP initiales ou contenu d'accueil HTTP |
 | `deadlineTimeoutSeconds` | entier | non | Échéance de connexion pour SSH, TCP, Telnet et FTP ; la sémantique de zéro diffère selon le protocole |
@@ -154,7 +154,7 @@ Les commandes utilisent `regex` pour faire correspondre l'entrée et peuvent ren
 | Champ | Type | Rôle |
 | --- | --- | --- |
 | `regex` | chaîne | Expression régulière Go ; obligatoire pour les entrées de `commands` |
-| `handler` | chaîne | Corps de réponse statique |
+| `handler` | chaîne | Corps de réponse statique ; pour SSH, `$1` est le texte capturé par le premier groupe de `regex` |
 | `bait` | chaîne | HTTP : nom d'un [modèle d'appât](../../recipes/bait-templates) qui fournit le corps de réponse, à la place de `handler` et `plugin` |
 | `plugin` | chaîne | Nom d'un plugin intégré ou compilé |
 | `name` | chaîne | Nom d'affichage facultatif |

@@ -7,4 +7,6 @@ HTTP コマンドの正規表現は、リクエスト URI に対してマッチ�
 
 静的レスポンスには `statusCode`、`headers`、`handler` を使用します。`LLMHoneypot` はマッチしなかったリクエストのフォールバックとして使用でき、`MazeHoneypot` は際限なく広がる Apache 風のディレクトリ迷路を生成します。TLS の証明書と鍵は必ずペアで設定してください。`trustedProxies` は、自分が管理するネットワークに対してのみ設定します。
 
+プラグインが失敗した場合、クライアントには `Server` ヘッダーが示すサーバー（Apache または nginx）のスタイルの `500` エラーページが返されます。それ以外の場合は簡素なページになります。
+
 [最初のサービス](../../getting-started/first-service)と [HTTP のレシピ](../../recipes/http-decoy)を試してみてください。

@@ -215,8 +215,7 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 			resp, err = buildHTTPResponse(servConf, tr, *command, request)
 			if err != nil {
 				log.Errorf("error building http response: %s: %v", request.RequestURI, err)
-				resp.StatusCode = 500
-				resp.Body = "500 Internal Server Error"
+				resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError)
 			}
 		} else if len(allowedMethods) > 0 {
 			resp.StatusCode = http.StatusMethodNotAllowed
@@ -231,8 +230,7 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 				resp, err = buildHTTPResponse(servConf, tr, command, request)
 				if err != nil {
 					log.Errorf("error building http response: %s: %v", request.RequestURI, err)
-					resp.StatusCode = 500
-					resp.Body = "500 Internal Server Error"
+					resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError)
 				}
 			}
 		}
@@ -299,8 +297,7 @@ func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tra
 				Config:   plugins.ConfigFromServiceConf(servConf),
 			})
 			if err != nil {
-				resp.Body = "404 Not Found!"
-				return resp, fmt.Errorf("plugin %q execute error: %w", command.Plugin, err)
+				return errorResponse(servConf, command.Headers, http.StatusNotFound), fmt.Errorf("plugin %q execute error: %w", command.Plugin, err)
 			}
 			resp.Body = output
 		} else if hp, ok := plugin.GetHTTP(command.Plugin); ok {

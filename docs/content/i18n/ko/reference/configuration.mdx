@@ -132,7 +132,7 @@ tools:
 | `commands` | command 배열 | 프로토콜에 따라 다름 | 순서가 있는 매칭 규칙. 최대 1,000개 |
 | `fallbackCommand` | command | 아니요 | 매칭되지 않은 입력에 대한 응답 |
 | `tools` | tool 배열 | MCP 전용 | MCP 도구 정의. 최대 1,000개 |
-| `serverName` | string | 아니요 | 클라이언트에 노출되는 호스트 이름 또는 제품 이름 |
+| `serverName` | string | 아니요 | 클라이언트에 노출되는 호스트 이름 또는 제품 이름. MCP에서는 서버 이름이며, 비어 있으면 `internal-tools` |
 | `serverVersion` | string | 아니요 | 프로토콜 배너/버전 문자열 |
 | `banner` | string | 아니요 | 초기 TCP 데이터 또는 HTTP 인사말 콘텐츠 |
 | `deadlineTimeoutSeconds` | integer | 아니요 | SSH, TCP, Telnet, FTP의 연결 데드라인. 0의 의미는 프로토콜마다 다릅니다 |
@@ -154,7 +154,7 @@ tools:
 | 필드 | 타입 | 목적 |
 | --- | --- | --- |
 | `regex` | string | Go 정규식. `commands`의 항목에는 필수입니다 |
-| `handler` | string | 정적 응답 본문 |
+| `handler` | string | 정적 응답 본문. SSH에서 `$1`은 `regex`의 첫 번째 그룹이 매칭한 텍스트 |
 | `bait` | string | HTTP: `handler`와 `plugin` 대신 응답 본문을 제공하는 [미끼 템플릿](../../recipes/bait-templates)의 이름 |
 | `plugin` | string | 내장 또는 컴파일된 plugin 이름 |
 | `name` | string | 선택적 표시 이름 |

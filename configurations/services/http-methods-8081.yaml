@@ -12,5 +12,7 @@ commands:
     handler: "Submitted!"
     statusCode: 200
 fallbackCommand:
-  handler: "404 Not Found!"
+  handler: "<!DOCTYPE html>\n<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>\n"
+  headers:
+    - "Content-Type: text/html; charset=utf-8"
   statusCode: 404

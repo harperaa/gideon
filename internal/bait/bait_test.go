@@ -111,7 +111,7 @@ func TestBuiltinTemplates_RenderUnderEveryPersona(t *testing.T) {
 func TestBuiltinTemplates_AreValidFiles(t *testing.T) {
 	for personaName, p := range personas(t) {
 		e := newEngine(t, Options{Seed: "test", Persona: p})
-		for _, name := range []string{"docker-config", "backup-manifest"} {
+		for _, name := range []string{"docker-config", "actuator-env", "backup-manifest"} {
 			assert.True(t, json.Valid([]byte(render(t, e, name).Content)), "%s of %s", name, personaName)
 		}
 		for _, name := range []string{"kubeconfig", "ci-pipeline"} {
@@ -134,7 +134,7 @@ func TestBuiltinTemplates_List(t *testing.T) {
 		perCategory[tmpl.Category]++
 	}
 	assert.Equal(t, map[string]int{
-		"credentials-config": 6, "databases": 2, "documents": 4, "source-devops": 4, "logs-backups": 3,
+		"credentials-config": 7, "databases": 2, "documents": 4, "source-devops": 4, "logs-backups": 3,
 	}, perCategory)
 
 	files, err := filepath.Glob("templates/*/*" + fileSuffix)

@@ -336,7 +336,11 @@ SHARED_REPORT_PATH={{canary "shared-report"}}
 `,
 	}, env.Templates)
 	assert.Equal(t, []Canary{
-		{ID: "backup-api-v2", Type: "api_key"}, {ID: "shared-report", Type: "url"}, {ID: "vpn-login", Type: "credential"},
+		// Two are in the .env template that the exposed-files module uses.
+		{ID: "app-database", Type: "credential"},
+		{ID: "backup-api-v2", Type: "api_key"},
+		{ID: "internal-api", Type: "api_key or url"},
+		{ID: "shared-report", Type: "url"}, {ID: "vpn-login", Type: "credential"},
 	}, env.Canaries)
 
 	files := parsed(t, env.Services[0].Data).FTP.Files

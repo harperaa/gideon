@@ -128,11 +128,11 @@ A call without the right `auth_token` gets the tool's `handler` like any decoy t
 | `apiVersion` | string | yes | Must be `v1` |
 | `protocol` | string | yes | `http`, `ssh`, `tcp`, `telnet`, `ftp`, or `mcp` |
 | `address` | string | yes | `host:port`, `:port`, bracketed IPv6, or a Unix socket path |
-| `description` | string | no | Human-readable service label |
+| `description` | string | no | Human-readable service label for your events; not sent to clients |
 | `commands` | command array | by protocol | Ordered match rules; maximum 1,000 |
 | `fallbackCommand` | command | no | Response for unmatched input |
 | `tools` | tool array | MCP only | MCP tool definitions; maximum 1,000 |
-| `serverName` | string | no | Hostname or product name exposed to clients |
+| `serverName` | string | no | Hostname or product name exposed to clients; for MCP the server name, `internal-tools` when empty |
 | `serverVersion` | string | no | Protocol banner/version string |
 | `banner` | string | no | Initial TCP data or HTTP greeting content |
 | `deadlineTimeoutSeconds` | integer | no | Connection deadline for SSH, TCP, Telnet, and FTP; zero semantics differ by protocol |
@@ -154,7 +154,7 @@ Commands use `regex` to match input and may return a static `handler` or invoke 
 | Field | Type | Purpose |
 | --- | --- | --- |
 | `regex` | string | Go regular expression; required for entries in `commands` |
-| `handler` | string | Static response body |
+| `handler` | string | Static response body; for SSH, `$1` is the text that the first group of `regex` matched |
 | `bait` | string | HTTP: name of a [bait template](../../recipes/bait-templates) that gives the response body, instead of `handler` and `plugin` |
 | `plugin` | string | Built-in or compiled plugin name |
 | `name` | string | Optional display name |

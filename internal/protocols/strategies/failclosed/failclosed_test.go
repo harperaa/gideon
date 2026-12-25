@@ -317,7 +317,7 @@ func TestLLMDecoysFailClosed(t *testing.T) {
 
 			start := time.Now()
 			out := sshExec(t, sshAddr, "cat /etc/shadow")
-			assert.Equal(t, sshCanned+"\n", out)
+			assert.Equal(t, "bash: cat: "+sshCanned+"\n", out)
 			assertNothingLeaks(t, out, host)
 
 			out = sshInteractive(t, sshAddr, "uname -a")
@@ -388,7 +388,7 @@ func testLLMDecoysLocalRateLimit(t *testing.T, limit func(t *testing.T, p *parse
 
 	assert.Equal(t, "llm-answer\n", sshExec(t, sshAddr, "id"), "gateway up: LLM answers")
 	out := sshExec(t, sshAddr, "id")
-	assert.Equal(t, sshCanned+"\n", out, "over the limit: canned reply")
+	assert.Equal(t, "bash: id: "+sshCanned+"\n", out, "over the limit: canned reply")
 	assertNothingLeaks(t, out, host)
 
 	out = tcpExchangeLen(t, tcpAddr, "PING\r\n", len("llm-answer"))

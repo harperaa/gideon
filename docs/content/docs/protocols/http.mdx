@@ -7,4 +7,6 @@ HTTP command regexes match the request URI. `methods` is optional; when present,
 
 Use `statusCode`, `headers`, and `handler` for static responses. `LLMHoneypot` can be used as a fallback for unmatched requests, while `MazeHoneypot` generates an expanding Apache-style directory maze. Configure TLS certificate/key pairs together. Configure `trustedProxies` only for networks you control.
 
+When a plugin fails, the client gets a `500` error page in the style of the server that the `Server` header names: Apache, nginx, or a plain page for any other. Give your `fallbackCommand` a 404 page that matches the same server.
+
 Try the [first service](../../getting-started/first-service) and the [HTTP recipe](../../recipes/http-decoy).
