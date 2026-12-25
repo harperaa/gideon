@@ -318,6 +318,7 @@ func (i *Install) use(profile *persona.Profile) {
 	network := i.random("network")
 	profile.Network = fmt.Sprintf("10.%d.%d.0/24", 1+network.IntN(254), network.IntN(256))
 	profile.VersionSet = i.random("versions").IntN(1 << 20)
+	profile.Install = i.text("content")
 	i.profile = profile
 }
 

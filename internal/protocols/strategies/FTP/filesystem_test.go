@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -18,15 +19,72 @@ func TestNewFilesystem(t *testing.T) {
 		{Path: "/a/b/old.txt", Content: "x", Modified: "2020-01-01"},
 		{Path: "/a/new.txt", Content: "xy", Modified: "2021-01-01"},
 		{Path: "/undated.txt"},
-	}, testNow)
+	}, nil, testNow)
 	require.NoError(t, err)
 	assert.True(t, fs.nodes["/a/b"].dir)
 	assert.Equal(t, 2021, fs.nodes["/a"].modified.Year(), "implied directories are as new as their newest entry")
 	assert.Equal(t, testNow.Add(-defaultFileAge), fs.nodes["/undated.txt"].modified)
 
-	empty, err := newFilesystem(nil, testNow)
+	empty, err := newFilesystem(nil, nil, testNow)
 	require.NoError(t, err)
 	assert.True(t, empty.nodes["/"].dir)
+}
+
+// installLive returns the live variables of an installation.
+func installLive(t *testing.T, install string) *persona.Live {
+	t.Helper()
+	p, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
+	p.Install = install
+	return p.Live()
+}
+
+func TestNewFilesystem_PerInstallation(t *testing.T) {
+	configured := []parser.FTPFile{
+		{Path: "/dumps/a_{{.Clock.Nightly1.Date}}.gz", Size: 1000000, SizeMax: 90000000, Modified: "{{.Clock.Nightly1.End}}"},
+		{Path: "/dumps/a_{{.Clock.Nightly.Date}}.gz", Size: 1000000, SizeMax: 90000000, Modified: "{{.Clock.Nightly.End}}"},
+		{Path: "/undated.txt", Content: "at {{.Clock.Nightly.Date}}"},
+	}
+	build := func(install string, now time.Time) *filesystem {
+		t.Helper()
+		fs, err := newFilesystem(configured, installLive(t, install), now)
+		require.NoError(t, err)
+		return fs
+	}
+	first := build("a", testNow)
+	dumps := first.children["/dumps"]
+	require.Len(t, dumps, 2)
+	for _, dump := range dumps {
+		assert.GreaterOrEqual(t, dump.size, int64(1000000))
+		assert.LessOrEqual(t, dump.size, int64(90000000))
+		assert.True(t, dump.modified.Before(testNow))
+		assert.Contains(t, dump.path, dump.modified.Format(time.DateOnly))
+	}
+	assert.InEpsilon(t, dumps[0].size, dumps[1].size, 0.02, "dumps of one database have almost the same size")
+	undated := first.nodes["/undated.txt"]
+	assert.Equal(t, "at "+dumps[1].modified.Format(time.DateOnly), undated.content)
+	assert.True(t, undated.modified.Before(testNow.Add(-8*24*time.Hour)))
+	assert.Contains(t, configured[0].Path, "{{", "the configuration is not modified")
+
+	// A restart changes nothing, and the next days bring new dumps.
+	again := build("a", testNow.Add(time.Second))
+	for path, node := range first.nodes {
+		require.Contains(t, again.nodes, path)
+		assert.Equal(t, node.size, again.nodes[path].size, path)
+		assert.Equal(t, node.modified, again.nodes[path].modified, path)
+	}
+	assert.NotContains(t, build("a", testNow.Add(72*time.Hour)).nodes, dumps[1].path)
+
+	other := build("b", testNow)
+	assert.NotEqual(t, dumps[0].size, other.children["/dumps"][0].size)
+	assert.NotEqual(t, undated.modified, other.nodes["/undated.txt"].modified)
+	read := func(n *node) string {
+		data, err := io.ReadAll(io.LimitReader(newContentReader(n, 0), 256))
+		require.NoError(t, err)
+		return string(data)
+	}
+	assert.Equal(t, read(dumps[0]), read(again.children["/dumps"][0]))
+	assert.NotEqual(t, read(dumps[0]), read(other.children["/dumps"][0]))
 }
 
 func TestNewFilesystem_Errors(t *testing.T) {
@@ -41,8 +99,10 @@ func TestNewFilesystem_Errors(t *testing.T) {
 		"negative size":     {{Path: "/a", Size: -1}},
 		"bad date":          {{Path: "/a", Modified: "x"}},
 		"file as parent":    {{Path: "/a"}, {Path: "/a/b"}},
+		"only sizeMax":      {{Path: "/a", SizeMax: 5}},
+		"small sizeMax":     {{Path: "/a", Size: 6, SizeMax: 5}},
 	} {
-		_, err := newFilesystem(files, testNow)
+		_, err := newFilesystem(files, nil, testNow)
 		assert.Error(t, err, name)
 	}
 }
@@ -56,7 +116,7 @@ func TestResolve(t *testing.T) {
 }
 
 func TestViewIsBounded(t *testing.T) {
-	fs, err := newFilesystem([]parser.FTPFile{{Path: "/a"}}, testNow)
+	fs, err := newFilesystem([]parser.FTPFile{{Path: "/a"}}, nil, testNow)
 	require.NoError(t, err)
 	v := newView(fs)
 	for i := range maxViewChanges + 50 {

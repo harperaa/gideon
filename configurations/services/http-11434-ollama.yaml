@@ -13,7 +13,7 @@ commands:
     statusCode: 200
   - regex: "^/api/version(?:\\?.*)?$"
     methods: [GET]
-    handler: '{"version":"0.24.0"}'
+    handler: '{"version":"{{.Persona.Software.Ollama}}"}'
     headers:
       - "Content-Type: application/json; charset=utf-8"
     statusCode: 200

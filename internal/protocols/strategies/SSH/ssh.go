@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -186,7 +185,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		}
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(sess.RawCommand()) {
-				commandOutput := staticReply(command, sess.RawCommand())
+				commandOutput := command.Reply(servConf.Live, sess.RawCommand())
 				if command.Plugin != "" {
 					if cp, ok := plugin.GetCommand(command.Plugin); ok {
 						output, err := cp.Execute(context.Background(), plugin.CommandRequest{
@@ -198,7 +197,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 						})
 						if err != nil {
 							log.Errorf("plugin %q execute error: %s", command.Plugin, err.Error())
-							commandOutput = commandNotFound(sess.RawCommand())
+							commandOutput = parser.CommandNotFound(sess.RawCommand())
 						} else {
 							commandOutput = output
 						}
@@ -271,7 +270,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
 				matched = true
-				commandOutput := staticReply(command, commandInput)
+				commandOutput := command.Reply(servConf.Live, commandInput)
 				if command.Plugin != "" {
 					if cp, ok := plugin.GetCommand(command.Plugin); ok {
 						output, err := cp.Execute(context.Background(), plugin.CommandRequest{
@@ -283,7 +282,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 						})
 						if err != nil {
 							log.Errorf("plugin %q execute error: %s", command.Plugin, err.Error())
-							commandOutput = commandNotFound(commandInput)
+							commandOutput = parser.CommandNotFound(commandInput)
 						} else {
 							commandOutput = output
 						}
@@ -493,32 +492,4 @@ func waitForSSHServer(ready <-chan struct{}) {
 
 func buildPrompt(user string, serverName string) string {
 	return fmt.Sprintf("%s@%s:~$ ", user, serverName)
-}
-
-var groupReference = regexp.MustCompile(`\$[0-9]+`)
-
-// staticReply returns the handler of a command, with "$1", "$2" and so on
-// replaced by what the groups of its regex matched in input. Text that refers
-// to no group of the regex stays as it is.
-func staticReply(command parser.Command, input string) string {
-	if command.Regex == nil || command.Regex.NumSubexp() == 0 || !strings.Contains(command.Handler, "$") {
-		return command.Handler
-	}
-	groups := command.Regex.FindStringSubmatch(input)
-	return groupReference.ReplaceAllStringFunc(command.Handler, func(reference string) string {
-		n, err := strconv.Atoi(reference[1:])
-		if err != nil || n == 0 || n >= len(groups) {
-			return reference
-		}
-		return groups[n]
-	})
-}
-
-// commandNotFound is the answer of bash to a program that does not exist.
-func commandNotFound(input string) string {
-	fields := strings.Fields(input)
-	if len(fields) == 0 {
-		return ""
-	}
-	return "bash: " + fields[0] + ": command not found"
 }

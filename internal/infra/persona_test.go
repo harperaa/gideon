@@ -52,28 +52,43 @@ func TestPersona_ReplacesGenericValues(t *testing.T) {
 	assert.NotContains(t, telnet, "telnet-server")
 
 	files := renderModule(t, ModuleSpec{Module: "exposed-files"}, "fintech")
-	assert.Contains(t, files, "<address>Apache/2.4.57 (Red Hat Enterprise Linux)")
-	assert.NotContains(t, files, "Apache/2.4.52")
+	assert.Contains(t, files, "<address>Apache/2.4.57 (Red Hat Enterprise Linux) Server at {{.Request.Host}} Port")
+	assert.NotContains(t, files, "{{.Persona")
 
 	// The version also applies when the port is not the usual one.
 	mysql := renderModule(t, ModuleSpec{Module: "mysql", Port: 13306}, "manufacturing")
 	assert.Contains(t, mysql, `banner: "5.7.44"`)
-	assert.Contains(t, mysql, `description: "Mysql 5.7.44"`)
+	assert.Contains(t, mysql, `description: "MySQL 5.7.44"`)
 	assert.Contains(t, mysql, `address: ":13306"`)
 }
 
 func TestPersona_KeepsProductSpecificValues(t *testing.T) {
-	// The last one has pages that only Apache has, and the persona uses nginx.
-	for _, name := range []string{"jenkins", "docker-api", "router-admin", "postgres", "exposed-files"} {
+	for _, name := range []string{"grafana", "router-admin", "tomcat-manager"} {
 		module, err := FindModule(name)
 		require.NoError(t, err)
 		want, err := configurations.Services.ReadFile(module.source)
 		require.NoError(t, err)
 		assert.Equal(t, string(want), renderModule(t, ModuleSpec{Module: name}, "startup"), name)
 	}
+	assert.Contains(t, renderModule(t, ModuleSpec{Module: "jenkins"}, "startup"), "Server: Jetty(10.0.")
+	// These pages exist only on Apache, and the persona uses nginx.
+	files := renderModule(t, ModuleSpec{Module: "exposed-files"}, "startup")
+	assert.Contains(t, files, "Server: Apache/2.4.")
+	assert.NotContains(t, files, "nginx")
 }
 
-func TestPersonalize_InvalidYAML(t *testing.T) {
-	_, err := personalize([]byte("commands: ["), loadPersona(t, "startup"))
-	assert.ErrorContains(t, err, "parsing the embedded configuration")
+// Without a persona the files keep their variables, and gideon fills them with
+// the names of the installation that runs them.
+func TestNoPersona_KeepsVariables(t *testing.T) {
+	module, err := FindModule("mysql")
+	require.NoError(t, err)
+	want, err := configurations.Services.ReadFile(module.source)
+	require.NoError(t, err)
+	assert.Equal(t, string(want), renderModule(t, ModuleSpec{Module: "mysql"}, ""))
+	assert.Contains(t, string(want), "{{.Persona.")
+}
+
+func TestPersonalize_UnknownVariable(t *testing.T) {
+	_, err := personalize([]byte("banner: '{{.Persona.Nope}}'"), loadPersona(t, "startup"))
+	assert.ErrorContains(t, err, "unknown persona variable {{.Persona.Nope}}")
 }

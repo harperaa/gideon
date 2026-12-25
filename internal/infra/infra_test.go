@@ -204,7 +204,7 @@ func TestRender_OperatorPortsAreReserved(t *testing.T) {
 func TestRender_Banner(t *testing.T) {
 	jenkins := renderModule(t, ModuleSpec{Module: "jenkins", Banner: "Jetty(12.0.1)"}, "")
 	assert.Contains(t, jenkins, "Server: Jetty(12.0.1)")
-	assert.NotContains(t, jenkins, "Jetty(10.0.18)")
+	assert.NotContains(t, jenkins, "{{.Persona.Software.Jetty}}")
 	assert.Equal(t, "Jetty(12.0.1)", parsed(t, []byte(jenkins)).ServerVersion)
 
 	assert.Equal(t, "OpenSSH_9.9", parsed(t, []byte(renderModule(t, ModuleSpec{Module: "ssh-jumphost", Banner: "OpenSSH_9.9"}, "startup"))).ServerVersion)
@@ -238,7 +238,7 @@ bait:
 	require.NotEmpty(t, web.Commands)
 	first := web.Commands[0]
 	assert.Equal(t, "env", first.Bait, "bait wins over the rules of the module")
-	assert.Equal(t, []string{"Server: Apache/2.4.52 (Ubuntu)"}, first.Headers)
+	assert.Equal(t, []string{"Server: {{.Persona.Software.Apache}}"}, first.Headers)
 	for url, want := range map[string]bool{"/.env": true, "/.env?x=1": true, "/aenv": false, "/.env.bak": false, "/x/.env": false} {
 		assert.Equal(t, want, regexp.MustCompile(first.RegexStr).MatchString(url), url)
 	}

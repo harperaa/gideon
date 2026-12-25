@@ -5,7 +5,7 @@ description: "Memcached 1.6.17"
 banner: ""
 commands:
   - regex: "^stats"
-    handler: "STAT pid 12345\r\nSTAT uptime 834221\r\nSTAT time 1678901234\r\nSTAT version 1.6.17\r\nSTAT curr_connections 10\r\nSTAT total_connections 1523\r\nSTAT bytes 1048576\r\nSTAT curr_items 42\r\nSTAT total_items 9876\r\nEND\r\n"
+    handler: "STAT pid {{.Install.PID.memcached}}\r\nSTAT uptime {{.Clock.ServiceSeconds}}\r\nSTAT time {{.Clock.Unix}}\r\nSTAT version 1.6.17\r\nSTAT curr_connections 10\r\nSTAT total_connections {{.Install.Digits4.connections}}\r\nSTAT bytes 10{{.Install.Digits4.bytes}}\r\nSTAT curr_items 42\r\nSTAT total_items {{.Install.Digits4.items}}\r\nEND\r\n"
     name: "stats"
   - regex: "^get (.+)"
     handler: "END\r\n"
@@ -20,4 +20,4 @@ commands:
     handler: "ERROR\r\n"
     name: "catch_all"
 deadlineTimeoutSeconds: 60
-serverName: "memcached-cache-01"
+serverName: "{{.Install.Host.cache}}"

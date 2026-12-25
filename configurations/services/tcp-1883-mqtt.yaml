@@ -24,4 +24,4 @@ commands:
     handler: ""
     name: "catch_all"
 deadlineTimeoutSeconds: 60
-serverName: "MQTT-BROKER-01"
+serverName: "{{.Install.Host.mqtt}}"

@@ -17,4 +17,4 @@ commands:
     handler: ""
     name: "catch_all"
 deadlineTimeoutSeconds: 30
-serverName: "DC01.corp.local"
+serverName: "{{.Install.Host.dc}}.{{.Persona.Domain}}"

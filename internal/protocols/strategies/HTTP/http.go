@@ -223,10 +223,11 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 		var err error
 		command, allowedMethods := matchHTTPCommand(servConf.Commands, request)
 		if command != nil {
-			resp, err = buildHTTPResponse(servConf, tr, *command, request)
+			command := fillLive(servConf, *command, request)
+			resp, err = buildHTTPResponse(servConf, tr, command, request)
 			if err != nil {
 				log.Errorf("error building http response: %s: %v", request.RequestURI, err)
-				resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError)
+				resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError, request)
 			}
 		} else if len(allowedMethods) > 0 {
 			resp.StatusCode = http.StatusMethodNotAllowed
@@ -236,12 +237,12 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 		} else {
 			// If none of the main commands matched, and we have a fallback command configured, process it here.
 			// The regexp is ignored for fallback commands, as they are catch-all for any request.
-			command := servConf.FallbackCommand
+			command := fillLive(servConf, servConf.FallbackCommand, request)
 			if command.Handler != "" || command.Plugin != "" || command.BaitFile != nil {
 				resp, err = buildHTTPResponse(servConf, tr, command, request)
 				if err != nil {
 					log.Errorf("error building http response: %s: %v", request.RequestURI, err)
-					resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError)
+					resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError, request)
 				}
 			}
 		}
@@ -309,7 +310,7 @@ func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tra
 				Config:   plugins.ConfigFromServiceConf(servConf),
 			})
 			if err != nil {
-				return errorResponse(servConf, command.Headers, http.StatusNotFound), fmt.Errorf("plugin %q execute error: %w", command.Plugin, err)
+				return errorResponse(servConf, command.Headers, http.StatusNotFound, request), fmt.Errorf("plugin %q execute error: %w", command.Plugin, err)
 			}
 			resp.Body = output
 		} else if hp, ok := plugin.GetHTTP(command.Plugin); ok {

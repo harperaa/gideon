@@ -70,6 +70,6 @@ func TestBait_RenamedReplacedAndGenerated(t *testing.T) {
 }
 
 func TestBait_NotRendered(t *testing.T) {
-	_, err := newFilesystem([]parser.FTPFile{{Path: "/a", Bait: "env"}}, time.Now())
+	_, err := newFilesystem([]parser.FTPFile{{Path: "/a", Bait: "env"}}, nil, time.Now())
 	assert.ErrorContains(t, err, `bait template "env" was not rendered`)
 }

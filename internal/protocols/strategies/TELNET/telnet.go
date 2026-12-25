@@ -376,7 +376,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
 				matched = true
-				commandOutput := command.Handler
+				commandOutput := command.Reply(servConf.Live, commandInput)
 				handlerName := command.Name
 				if handlerName == "" {
 					handlerName = "configured_regex"
@@ -393,7 +393,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 						})
 						if err != nil {
 							log.Errorf("plugin %q execute error: %s", command.Plugin, err.Error())
-							commandOutput = "command not found"
+							commandOutput = parser.CommandNotFound(commandInput)
 						} else {
 							commandOutput = output
 						}
@@ -437,7 +437,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		}
 
 		if !matched {
-			commandOutput := "command not found"
+			commandOutput := parser.CommandNotFound(commandInput)
 			_, err := conn.Write([]byte(commandOutput + "\r\n"))
 			if err != nil {
 				break

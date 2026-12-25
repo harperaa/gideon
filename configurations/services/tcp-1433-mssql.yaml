@@ -19,4 +19,4 @@ commands:
     handler: ""
     name: "catch_all"
 deadlineTimeoutSeconds: 30
-serverName: "MSSQL-PROD-01"
+serverName: "{{.Install.NetBIOS.sql}}"

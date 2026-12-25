@@ -61,7 +61,7 @@ func (s *session) generate(input string) (content string, ok bool) {
 		return "", false
 	}
 	if rule.Plugin == "" {
-		return rule.Handler, rule.Handler != ""
+		return s.srv.conf.Live.Render(rule.Handler, time.Now(), nil), rule.Handler != ""
 	}
 	command, found := plugin.GetCommand(rule.Plugin)
 	if !found {

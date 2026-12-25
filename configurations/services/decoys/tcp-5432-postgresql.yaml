@@ -41,4 +41,4 @@ commands:
     severity: "medium"
     closeAfter: true
 deadlineTimeoutSeconds: 30
-serverName: "pg-master"
+serverName: "{{.Install.Host.db}}"

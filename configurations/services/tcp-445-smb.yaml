@@ -22,4 +22,4 @@ commands:
     handler: ""
     name: "catch_all"
 deadlineTimeoutSeconds: 20
-serverName: "FILESERVER01"
+serverName: "{{.Install.NetBIOS.files}}"

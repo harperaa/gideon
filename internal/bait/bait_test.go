@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -230,6 +231,31 @@ func TestMarkers(t *testing.T) {
 	assert.Contains(t, string(block.Bytes[:40]), MarkerKey)
 }
 
+// The words of passwords and users come from no list, and every installation has
+// its own regions.
+func TestGeneratedWordsAndRegions(t *testing.T) {
+	e := newEngine(t, Options{Seed: "test"})
+	passwords, users := map[string]bool{}, map[string]bool{}
+	const count = 300
+	for i := range count {
+		label := strconv.Itoa(i)
+		word, _, _ := strings.Cut(e.fakePassword(label), "-")
+		assert.Regexp(t, `^[A-Z][a-z]+$`, word)
+		passwords[word], users[e.fakeUser(label)] = true, true
+	}
+	assert.Greater(t, len(passwords), count*9/10)
+	assert.Greater(t, len(users), count*9/10)
+
+	seen := map[string]bool{}
+	for i := range 100 {
+		e := newEngine(t, Options{Seed: strconv.Itoa(i)})
+		assert.Equal(t, e.region(""), e.region(""))
+		assert.NotEqual(t, e.region(""), e.region("backup"))
+		seen[e.region("")] = true
+	}
+	assert.Greater(t, len(seen), 8)
+}
+
 // Every value in the files that looks like a secret has its marker.
 func TestBuiltinTemplates_SecretsHaveMarkers(t *testing.T) {
 	secret := regexp.MustCompile(`(?i)(?:password|_pass|secret|token|_key|key_id|auth)["' ]*(?:=|:|', ')\s*["']?([^\s"']{12,})`)
@@ -340,7 +366,7 @@ func TestRestrictedFunctions(t *testing.T) {
 	assert.ElementsMatch(t, []string{
 		"fakeAWSKey", "fakeAWSSecret", "fakePassword", "fakePasswordHash", "fakeToken", "fakeGitHubToken", "fakeJWT",
 		"fakePrivateKey", "fakeCertificate", "canary",
-		"admin", "people", "contacts", "departments", "host", "slug",
+		"admin", "people", "contacts", "departments", "host", "slug", "region",
 		"hex", "docIP", "phone", "number", "money", "pick", "date", "seq", "add",
 		"base64", "sqlString", "csv", "words", "print", "println", "printf", "html",
 		"call", "js", "urlquery",

@@ -19,4 +19,4 @@ commands:
     handler: "\x03\x00\x00\x09\x02\xf0\x80\x21\x80"
     name: "rdp_generic_response"
 deadlineTimeoutSeconds: 15
-serverName: "WIN-DC01"
+serverName: "{{.Install.NetBIOS.dc}}"

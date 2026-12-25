@@ -2,15 +2,15 @@ apiVersion: "v1"
 protocol: "http"
 address: ":8888"
 description: "Apache Directory Listing Maze Honeypot"
-serverVersion: "Apache/2.4.41 (Ubuntu)"
-serverName: "files.internal.company.com"
+serverVersion: "{{.Persona.Software.Apache}}"
+serverName: "{{.Install.Host.files}}.{{.Persona.Domain}}"
 commands:
   - regex: "^/icons/blank\\.svg$"
     handler: >
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="22" viewBox="0 0 20 22"></svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -22,7 +22,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -35,7 +35,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -50,7 +50,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -67,7 +67,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -82,7 +82,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -100,7 +100,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -116,7 +116,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -128,7 +128,7 @@ commands:
       </svg>
     headers:
       - "Content-Type: image/svg+xml"
-      - "Server: Apache/2.4.41 (Ubuntu)"
+      - "Server: {{.Persona.Software.Apache}}"
       - "Cache-Control: public, max-age=86400"
     statusCode: 200
 
@@ -136,4 +136,4 @@ fallbackCommand:
   plugin: "MazeHoneypot"
   statusCode: 200
   headers:
-    - "Server: Apache/2.4.41 (Ubuntu)"
+    - "Server: {{.Persona.Software.Apache}}"

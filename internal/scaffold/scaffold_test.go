@@ -20,7 +20,11 @@ func loadAndValidate(t *testing.T, dir string) ([]parser.GideonServiceConfigurat
 	t.Setenv("GIDEON_SERVICES_CONFIG", "")
 	engine, err := bait.New(bait.Options{Seed: "test"})
 	require.NoError(t, err)
+	// `gideon run` fills the variables that a scaffolded file still has.
+	filler, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
 	reader := parser.Init("", dir)
+	reader.UsePersona(filler)
 	reader.UseBait(engine)
 	services, err := reader.ReadConfigurationsServices()
 	require.NoError(t, err)

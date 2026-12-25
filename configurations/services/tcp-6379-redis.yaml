@@ -1,7 +1,7 @@
 apiVersion: "v1"
 protocol: "tcp"
 address: ":6379"
-description: "Redis 7.0.12"
+description: "Redis {{.Persona.Software.Redis}}"
 banner: ""
 commands:
   - regex: "^PING"
@@ -10,11 +10,12 @@ commands:
   - regex: "^AUTH"
     handler: "-ERR Client sent AUTH, but no password is set\r\n"
     name: "auth"
+  # The first line is the length of the rest, which Gideon counts for each reply.
   - regex: "^INFO"
-    handler: "$126\r\n# Server\r\nredis_version:7.0.12\r\nos:Linux x86_64\r\ntcp_port:6379\r\nuptime_in_seconds:0\r\nuptime_in_days:0\r\nconnected_clients:1\r\n\r\n"
+    handler: "${{.Reply.BulkLength}}\r\n# Server\r\nredis_version:{{.Persona.Software.Redis}}\r\nos:Linux {{.Persona.Kernel.Release}} x86_64\r\nprocess_id:{{.Install.PID.redis}}\r\nrun_id:{{.Install.Hex40.redis}}\r\ntcp_port:6379\r\nuptime_in_seconds:{{.Clock.ServiceSeconds}}\r\nuptime_in_days:{{.Clock.ServiceDays}}\r\nconnected_clients:1\r\n\r\n"
     name: "info"
   - regex: "^(.+)$"
     handler: "-ERR unknown command\r\n"
     name: "catch_all"
 deadlineTimeoutSeconds: 60
-serverName: "redis"
+serverName: "{{.Install.Host.cache}}"

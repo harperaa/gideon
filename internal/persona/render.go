@@ -12,22 +12,25 @@ var (
 	// referencePattern finds everything that is meant to be a persona variable,
 	// including misspelled and unfinished ones. Other "{{" text, such as a
 	// template that a decoy shows on purpose, does not match.
-	referencePattern = regexp.MustCompile(`(?i)\{\{(?:[^{}]*[^\w)\]{}])?\.persona\b|\{\{-?\s*persona\.`)
+	// The other namespaces are common words, so only their exact names count.
+	referencePattern = regexp.MustCompile(`(?i:\{\{(?:[^{}]*[^\w)\]{}])?\.persona\b|\{\{-?\s*persona\.)|\{\{-?\s*\.(?:Install|Clock|Request|Reply)\b`)
 	// variablePattern is the only accepted form.
-	variablePattern = regexp.MustCompile(`^\{\{\s*\.Persona((?:\.[A-Za-z][A-Za-z0-9_]*)+)\s*\}\}`)
+	variablePattern = regexp.MustCompile(`^\{\{\s*\.(Persona|Install|Clock|Request|Reply)\.([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*)\s*\}\}`)
 )
 
 // maxQuotedRunes bounds how much of a configuration string an error repeats.
 const maxQuotedRunes = 60
 
-// HasReference reports whether text contains a persona variable, valid or not.
+// HasReference reports whether text contains a variable, valid or not.
 func HasReference(text string) bool {
-	return referencePattern.MatchString(text)
+	return strings.Contains(text, "{{") && referencePattern.MatchString(text)
 }
 
-// Render replaces every "{{.Persona.X}}" variable in text, which must come from
-// the configuration. A variable that is unknown, empty or malformed is an
-// error. Substituted values are not searched again, and all other text is kept.
+// Render replaces every "{{.Persona.X}}" and "{{.Install.X}}" variable in text,
+// which must come from the configuration. A variable that is unknown, empty or
+// malformed is an error. Substituted values are not searched again, and all
+// other text is kept. So are the variables that Live fills later, after a check
+// that they exist.
 func (p *Persona) Render(text string) (string, error) {
 	if !HasReference(text) {
 		return text, nil
@@ -47,7 +50,16 @@ func (p *Persona) Render(text string) (string, error) {
 		if match == nil {
 			return "", fmt.Errorf("%q is not a persona variable: write {{.Persona.Name}} without functions or pipes", excerpt(text))
 		}
-		value, err := lookup(data, "Persona"+match[1])
+		var value string
+		var err error
+		switch namespace, path := match[1], match[2]; namespace {
+		case "Persona":
+			value, err = lookup(data, "Persona."+path)
+		case "Install":
+			value, err = p.installValue(path)
+		default:
+			value, err = match[0], checkLive(namespace, path)
+		}
 		if err != nil {
 			return "", err
 		}
@@ -132,5 +144,10 @@ func (p *Persona) TemplateData() map[string]any {
 			"Redis":      p.Versions.Redis,
 			"MSSQL":      p.Versions.MSSQL,
 		},
+		"Kernel":   p.kernelData(),
+		"Software": p.software(),
+		"Slug":     p.slug(),
+		"HTML":     p.escaped(escapeHTML),
+		"JSON":     p.escaped(escapeJSON),
 	}}
 }

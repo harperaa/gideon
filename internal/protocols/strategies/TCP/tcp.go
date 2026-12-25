@@ -829,6 +829,8 @@ func (s *tcpSession) maxHistoryEntries() int {
 // persists the exchange to session history. It returns the event to emit, the
 // response bytes to write, and the new history entries to append locally.
 func (s *tcpSession) handleMatch(command parser.Command, rawBuffer []byte, commandInput, commandRaw string, histories []plugins.Message) (tracer.Event, []byte, []plugins.Message) {
+	// Rendered before anything of the client or of a plugin is added.
+	command.Handler = s.servConf.Live.Render(command.Handler, time.Now(), nil)
 	commandOutput := command.Handler
 	handlerName := command.Name
 	if handlerName == "" {

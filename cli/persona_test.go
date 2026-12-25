@@ -37,22 +37,19 @@ commands:
 	output, err := validate(core("core: {persona: {name: startup}}"))
 	require.NoError(t, err, output)
 
-	withoutPersona := core("core: {}")
-	output, err = validate(withoutPersona)
-	require.Error(t, err)
-	assert.Contains(t, output, "core.persona.name is not set")
+	// Without a persona, the names of the installation fill the variables.
+	output, err = validate(core("core: {}"))
+	require.NoError(t, err, output)
 
 	unknown := core("core: {persona: {name: nobody}}")
 	output, err = validate(unknown)
 	require.Error(t, err)
 	assert.Contains(t, output, `unknown persona "nobody"`)
 
-	// The runtime refuses to start for the same reasons.
+	// The runtime refuses to start for the same reason.
 	oldCore, oldServices := rootConfCore, rootConfServices
 	t.Cleanup(func() { rootConfCore, rootConfServices = oldCore, oldServices })
 	rootConfServices = services
-	rootConfCore = withoutPersona
-	assert.ErrorContains(t, runGideon(runCmd, nil), "core.persona.name is not set")
 	rootConfCore = unknown
 	assert.ErrorContains(t, runGideon(runCmd, nil), `unknown persona "nobody"`)
 }

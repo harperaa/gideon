@@ -50,7 +50,7 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 	// Until then, nobody can replace the identity.
 	defer coreConfigurations.Core.Identity.Install.Close()
 
-	p.UsePersona(coreConfigurations.Core.Persona.Resolved)
+	p.UsePersona(coreConfigurations.Core.Persona.ForServices())
 	p.UseBait(coreConfigurations.Core.Bait.Engine)
 	gideonServicesConfiguration, err := p.ReadConfigurationsServices()
 	if err != nil {

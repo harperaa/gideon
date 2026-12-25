@@ -7,7 +7,7 @@ commands:
   - regex: "^(.+)$"
     plugin: "LLMHoneypot"
 deadlineTimeoutSeconds: 120
-serverName: "pg-master"
+serverName: "{{.Install.Host.db}}"
 plugin:
   llmProvider: "openai"
   llmModel: "gpt-4o"

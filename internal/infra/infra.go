@@ -299,7 +299,14 @@ func (env *Environment) validate(spec *Spec, identity *persona.Persona) error {
 	for _, svc := range env.Services {
 		files[svc.Name+".yaml"] = svc.Data
 	}
-	services, issues, err := parser.ParseServices(files, identity, engine)
+	// Without a persona, gideon fills the variables of the files when it starts.
+	filler := identity
+	if filler == nil {
+		if filler, err = persona.ImplicitFor(nil); err != nil {
+			return err
+		}
+	}
+	services, issues, err := parser.ParseServices(files, filler, engine)
 	if err != nil {
 		return err
 	}

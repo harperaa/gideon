@@ -2,7 +2,9 @@ package parser
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"testing"
@@ -101,38 +103,131 @@ func TestPersonaConfig_Environment(t *testing.T) {
 	assert.Equal(t, "my-bank", core.Core.Persona.Resolved.Name)
 }
 
-// Without a persona, every shipped service is exactly what its file says.
-func TestNoPersona_LeavesServicesUnchanged(t *testing.T) {
+// installPersona returns the implicit persona of an installation.
+func installPersona(t *testing.T, seed uint64) *persona.Persona {
+	t.Helper()
+	template, err := persona.TemplateFor(persona.DefaultTemplate)
+	require.NoError(t, err)
+	profile := persona.Invent(rand.New(rand.NewPCG(seed, 0)).IntN, template)
+	profile.Network = fmt.Sprintf("10.1.%d.0/24", seed)
+	profile.VersionSet = int(seed)
+	profile.Install = fmt.Sprint("install ", seed)
+	p, err := persona.ImplicitFor(profile)
+	require.NoError(t, err)
+	return p
+}
+
+// shippedServices returns every service file of the repository by name.
+func shippedServices(t *testing.T) map[string]string {
+	t.Helper()
 	t.Setenv("GIDEON_LLM_HOST", "http://127.0.0.1:1/v1/chat/completions")
 	t.Setenv("GIDEON_LLM_MODEL", "stub")
-	var sources []string
+	shipped := map[string]string{}
 	for _, pattern := range []string{"services/*.yaml", "services/decoys/*.yaml"} {
 		files, err := fs.Glob(configurations.Services, pattern)
 		require.NoError(t, err)
-		sources = append(sources, files...)
+		for _, file := range files {
+			data, err := configurations.Services.ReadFile(file)
+			require.NoError(t, err)
+			shipped[file] = string(data)
+		}
 	}
-	require.NotEmpty(t, sources)
-	for _, source := range sources {
+	require.NotEmpty(t, shipped)
+	return shipped
+}
+
+func toJSON(t *testing.T, value any) string {
+	t.Helper()
+	data, err := json.Marshal(value)
+	require.NoError(t, err)
+	return string(data)
+}
+
+// An implicit persona fills variables, and changes nothing else.
+func TestImplicitPersona_OnlyFillsVariables(t *testing.T) {
+	p := installPersona(t, 1)
+	for source, data := range shippedServices(t) {
 		t.Run(source, func(t *testing.T) {
-			data, err := configurations.Services.ReadFile(source)
-			require.NoError(t, err)
-
 			var want GideonServiceConfiguration
-			require.NoError(t, yaml.Unmarshal(data, &want))
+			require.NoError(t, yaml.Unmarshal([]byte(data), &want))
 			require.NoError(t, want.ExpandPluginEnv())
-			var wantRaw any
-			require.NoError(t, yaml.Unmarshal(data, &wantRaw))
 
-			got := readService(t, nil, string(data))
+			got := readService(t, p, data)
 			assert.Nil(t, got.Persona)
+			assert.NotNil(t, got.Live)
+			assert.False(t, got.Placeholders)
+			assert.Equal(t, want.Address, got.Address)
+			assert.Equal(t, want.Banner == "", got.Banner == "", "no default banner")
+			assert.Equal(t, want.ServerName == "", got.ServerName == "", "no default name")
+			assert.Equal(t, want.ServerVersion == "", got.ServerVersion == "", "no default version")
+			assert.Empty(t, ValidateConfigSchema(got))
+			if want.UsesPersona() {
+				_, err := readServices(t, nil, data)
+				assert.ErrorIs(t, err, errNoPersona)
+				return
+			}
+			var wantRaw any
+			require.NoError(t, yaml.Unmarshal([]byte(data), &wantRaw))
 			assert.Equal(t, wantRaw, got.RawConfig)
-			wantJSON, err := json.Marshal(want)
-			require.NoError(t, err)
-			gotJSON, err := json.Marshal(got)
-			require.NoError(t, err)
-			assert.Equal(t, string(wantJSON), string(gotJSON))
+			assert.Equal(t, toJSON(t, want), toJSON(t, got))
 		})
 	}
+}
+
+// What a shipped service sends belongs to one installation, and stays the same
+// when it restarts.
+func TestShippedServices_DifferPerInstallation(t *testing.T) {
+	const installations = 8
+	for source, data := range shippedServices(t) {
+		var file GideonServiceConfiguration
+		require.NoError(t, yaml.Unmarshal([]byte(data), &file))
+		if !file.UsesPersona() {
+			continue
+		}
+		t.Run(source, func(t *testing.T) {
+			seen := map[string]bool{}
+			for seed := range uint64(installations) {
+				first := toJSON(t, readService(t, installPersona(t, seed), data))
+				assert.Equal(t, first, toJSON(t, readService(t, installPersona(t, seed), data)))
+				for _, left := range []string{"{{.Persona", "{{.Install", "example.com", "Placeholder"} {
+					assert.NotContains(t, first, left)
+				}
+				seen[first] = true
+			}
+			// A few files have only one version, chosen from a short list.
+			assert.Greater(t, len(seen), 1)
+		})
+	}
+}
+
+// Live variables are kept in the fields that are filled for every reply, and
+// refused everywhere else.
+func TestLiveVariables_Fields(t *testing.T) {
+	p := installPersona(t, 1)
+	svc := readService(t, p, "protocol: http\nfallbackCommand: {handler: '{{.Request.Host}} {{.Clock.Time}}', headers: ['Age: {{.Clock.UptimeSeconds}}']}")
+	assert.Equal(t, "{{.Request.Host}} {{.Clock.Time}}", svc.FallbackCommand.Handler)
+	assert.Equal(t, []string{"Age: {{.Clock.UptimeSeconds}}"}, svc.FallbackCommand.Headers)
+	readService(t, p, "protocol: tcp\nfallbackCommand: {handler: '{{.Reply.BulkLength}}'}")
+
+	for content, want := range map[string]string{
+		"protocol: http\nserverName: '{{.Request.Host}}'":                                         "serverName: {{.Clock}}, {{.Request}} and {{.Reply}} are not supported",
+		"protocol: tcp\nbanner: '{{.Clock.Time}}'":                                               "banner: {{.Clock}}",
+		"protocol: mcp\ntools: [{name: a, description: b, params: [], handler: '{{.Clock.Time}}'}]": "handler: {{.Clock}}",
+		"protocol: ssh\nfallbackCommand: {handler: '{{.Request.Host}}'}":                          "only in HTTP services",
+		"protocol: http\nfallbackCommand: {handler: '{{.Reply.BulkLength}}'}":                     "only in TCP services",
+		"protocol: http\nfallbackCommand: {handler: '{{.Clock.Nope}}'}":                           "unknown variable {{.Clock.Nope}}",
+	} {
+		_, err := readServices(t, p, content)
+		assert.ErrorContains(t, err, want, content)
+	}
+}
+
+// A service with the names that stand in before `gideon init` must not run.
+func TestImplicitPersona_Placeholders(t *testing.T) {
+	p, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
+	assert.True(t, readService(t, p, "protocol: ssh\ndescription: '{{.Persona.Company}}'").Placeholders)
+	assert.False(t, readService(t, p, "protocol: ssh\ndescription: shell").Placeholders)
 }
 
 func TestApplyPersona_Defaults(t *testing.T) {
@@ -164,17 +259,16 @@ func TestApplyPersona_Defaults(t *testing.T) {
 	}
 }
 
-// The people in the shipped MCP tool results belong to the persona, and to a
-// neutral organization without one.
+// The people in the shipped MCP tool results belong to the installation.
 func TestApplyPersona_MCPAddresses(t *testing.T) {
 	data, err := configurations.Services.ReadFile("services/mcp-8000.yaml")
 	require.NoError(t, err)
-	p := startupPersona(t)
-	for domain, identity := range map[string]*persona.Persona{"example.com": nil, p.Domain: p} {
-		svc := readService(t, identity, string(data))
+	for _, p := range []*persona.Persona{startupPersona(t), installPersona(t, 1)} {
+		svc := readService(t, p, string(data))
 		require.NotEmpty(t, svc.Tools)
 		for _, tool := range svc.Tools {
-			assert.Contains(t, tool.Handler, "email: admin@"+domain+",", tool.Name)
+			assert.Contains(t, tool.Handler, "@"+p.Domain, tool.Name)
+			assert.NotContains(t, tool.Handler, "@example.com", tool.Name)
 		}
 		assert.Equal(t, "internal-tools", svc.ServerName)
 		assert.Empty(t, ValidateConfigSchema(svc))
@@ -222,7 +316,7 @@ func TestApplyPersona_AllFields(t *testing.T) {
 		Commands: []Command{command}, FallbackCommand: Command{Handler: variable, Headers: []string{variable}},
 		Tools:  []Tool{{Description: variable, Handler: variable, Params: []Param{{Description: variable}}}},
 		Plugin: Plugin{Prompt: variable, InputValidationPrompt: variable, OutputValidationPrompt: variable},
-		FTP:    &FTP{Files: []FTPFile{{Path: "/" + variable, Content: variable}}},
+		FTP:    &FTP{Files: []FTPFile{{Path: "/" + variable, Content: variable, Modified: variable}}},
 	}
 	require.True(t, svc.UsesPersona())
 	raw, err := svc.rawDocument()

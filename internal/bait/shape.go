@@ -41,6 +41,14 @@ func (s Shape) Encode(fill Fill) string {
 	return fill(base62, 25) + Marker
 }
 
+// The words of canary passwords and users. The value of a canary is not stored:
+// it is derived again from its key, so another list would change every canary
+// that is already placed. They stay as they are.
+var (
+	passwordWords = []string{"Autumn", "Bramble", "Copper", "Dragon", "Ember", "Falcon", "Granite", "Harbor", "Indigo", "Juniper", "Kestrel", "Lantern", "Monsoon", "Nimbus", "Orchid", "Pepper"}
+	userWords     = []string{"backup", "deploy", "monitor", "report", "sync"}
+)
+
 // EncodeUser builds the name of a service account, in the form of fakeUser.
 func EncodeUser(fill Fill) string {
 	return "svc-" + pickWord(fill, userWords) + MarkerPassword

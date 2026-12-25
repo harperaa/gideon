@@ -99,7 +99,7 @@ func TestPersona_CloudConfigurations(t *testing.T) {
 
 	cloud := InitGideonCloud("http://cloud.example", "token", nil, 0, client)
 	_, _, err = cloud.GetHoneypotsConfigurations()
-	require.ErrorContains(t, err, "core.persona.name is not set")
+	require.ErrorContains(t, err, "persona variables are used")
 
 	p := loadPersona(t)
 	cloud.UsePersona(p)

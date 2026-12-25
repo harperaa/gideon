@@ -228,7 +228,9 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 func TestValidateConfigSchema_PublicServiceConfigurations(t *testing.T) {
 	t.Setenv("GIDEON_SERVICES_CONFIG", "")
 	servicesDir := filepath.Join("..", "..", "configurations", "services")
-	services, err := Init("", servicesDir).ReadConfigurationsServices()
+	reader := Init("", servicesDir)
+	reader.UsePersona(installPersona(t, 1))
+	services, err := reader.ReadConfigurationsServices()
 	assert.NoError(t, err)
 	assert.NotEmpty(t, services)
 
