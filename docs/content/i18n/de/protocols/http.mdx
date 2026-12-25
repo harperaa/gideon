@@ -9,4 +9,18 @@ Verwenden Sie `statusCode`, `headers` und `handler` für statische Antworten. `L
 
 Wenn ein Plugin fehlschlägt, erhält der Client eine `500`-Fehlerseite im Stil des Servers, den der `Server`-Header nennt: Apache, nginx oder sonst eine schlichte Seite.
 
+## Sitzungen [#sessions]
+
+Jeder Request ist ein Event mit eigener `ID`. Damit erkennbar ist, welche Requests vom selben Client stammen, enthalten Events außerdem eine `SessionID`. Sie stammt aus einem Session-Cookie, das Gideon wie jede Webanwendung sendet:
+
+```http
+Set-Cookie: PHPSESSID=5b0c9e2f7a41d8366e1f0b7d94c2a853; Path=/; HttpOnly
+```
+
+Über TLS ist das Cookie zusätzlich als `Secure` markiert. Der Name passt zur Software in Ihren Headern `Server` und `X-Powered-By`: `JSESSIONID` für Java-Server, `PHPSESSID` für PHP und sonst `sid`. Mit `sessionCookie` legen Sie für den Dienst einen anderen Namen fest, oder `none` für Software, die keine Cookies setzt, etwa die Docker-API. Dienste mit `MazeHoneypot` senden standardmäßig keines. Setzt ein Command in `headers` ein Cookie mit demselben Namen, behält es seinen eigenen Wert, der dann keine Requests verknüpft.
+
+- Requests ohne das Cookie erhalten die Sitzung ihrer Verbindung. Hinter einem Proxy aus `trustedProxies`, der Verbindungen für mehrere Clients nutzt, erhält jeder davon eine neue Sitzung.
+- Akzeptiert werden nur Cookies, die derselbe Dienst ausgestellt hat. Jeder andere Wert führt zu einer neuen Sitzung und erscheint nie in `SessionID`.
+- Der Server speichert keine Sitzungen. Der Schlüssel der Cookies ändert sich bei einem Neustart von Gideon, sodass Clients dann eine neue Sitzung erhalten.
+
 Probieren Sie den [ersten Dienst](../../getting-started/first-service) und das [HTTP-Rezept](../../recipes/http-decoy) aus.

@@ -48,8 +48,10 @@ type (
 type clientSession struct {
 	id string
 	// cookie is set when the client has to get one with the response.
-	cookie *http.Cookie
+	cookie *sessionCookie
 }
+
+type sessionCookie struct{ name, value string }
 
 // sessionOf returns the session of a request, which is empty unless the request
 // passed through sessionTracker.track.
@@ -150,7 +152,7 @@ func (t *sessionTracker) session(request *http.Request) clientSession {
 	// The cookie carries the ID of the connection, so this request belongs to
 	// the same session as those that send the cookie back.
 	id := t.connectionID(request)
-	return clientSession{id: id, cookie: &http.Cookie{Name: t.cookieName, Value: t.seal(id), Path: "/", HttpOnly: true}}
+	return clientSession{id: id, cookie: &sessionCookie{name: t.cookieName, value: t.seal(id)}}
 }
 
 // connectionID returns the ID of the connection. The connection of a trusted
@@ -209,10 +211,17 @@ func (t *sessionTracker) format(block []byte) string {
 // a cookie with this name itself.
 func setSessionCookie(responseWriter http.ResponseWriter, request *http.Request, headers []string) {
 	cookie := sessionOf(request).cookie
-	if cookie == nil || setsCookie(headers, cookie.Name) {
+	if cookie == nil || setsCookie(headers, cookie.name) {
 		return
 	}
-	http.SetCookie(responseWriter, cookie)
+	http.SetCookie(responseWriter, &http.Cookie{
+		Name:     cookie.name,
+		Value:    cookie.value,
+		Path:     "/",
+		HttpOnly: true,
+		// Browsers drop secure cookies that arrive over plain HTTP.
+		Secure: request.TLS != nil,
+	})
 }
 
 // setsCookie reports whether configured headers set a cookie with this name.

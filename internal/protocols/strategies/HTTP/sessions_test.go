@@ -87,6 +87,19 @@ func TestSessionCookie_IssuedOnceAndReused(t *testing.T) {
 	assert.NotEqual(t, events[0].ID, events[0].SessionID)
 }
 
+func TestSessionCookie_SecureOnlyOverTLS(t *testing.T) {
+	servConf := sessionConfig()
+	handler := newSessionTracker(servConf).track(newHTTPHandler(servConf, &mockTracer{}))
+	for target, secure := range map[string]bool{"http://example.com/": false, "https://example.com/": true} {
+		recorder := httptest.NewRecorder()
+		handler(recorder, httptest.NewRequest(http.MethodGet, target, nil))
+		cookies := recorder.Result().Cookies()
+		require.Len(t, cookies, 1, target)
+		assert.Equal(t, secure, cookies[0].Secure, target)
+		assert.True(t, cookies[0].HttpOnly, target)
+	}
+}
+
 func TestSessionCookie_ForeignValuesGetANewSession(t *testing.T) {
 	servConf := sessionConfig()
 	tracker := newSessionTracker(servConf)
@@ -115,8 +128,8 @@ func TestSessionCookie_ForeignValuesGetANewSession(t *testing.T) {
 			session := tracker.session(request)
 			assert.Regexp(t, sessionIDPattern, session.id)
 			require.NotNil(t, session.cookie, "a new cookie is issued")
-			assert.NotEqual(t, value, session.cookie.Value)
-			id, ok := tracker.open(session.cookie.Value)
+			assert.NotEqual(t, value, session.cookie.value)
+			id, ok := tracker.open(session.cookie.value)
 			assert.True(t, ok)
 			assert.Equal(t, session.id, id)
 		})

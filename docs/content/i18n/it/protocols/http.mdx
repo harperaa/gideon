@@ -9,4 +9,18 @@ Usa `statusCode`, `headers` e `handler` per le risposte statiche. `LLMHoneypot` 
 
 Se un plugin fallisce, il client riceve una pagina di errore `500` nello stile del server indicato dall'header `Server`: Apache, nginx o, negli altri casi, una pagina semplice.
 
+## Sessioni [#sessions]
+
+Ogni richiesta è un evento con un proprio `ID`. Per mostrare quali richieste provengono dallo stesso client, gli eventi riportano anche un `SessionID`. Proviene da un cookie di sessione che Gideon invia come qualsiasi applicazione web:
+
+```http
+Set-Cookie: PHPSESSID=5b0c9e2f7a41d8366e1f0b7d94c2a853; Path=/; HttpOnly
+```
+
+Su TLS il cookie è contrassegnato anche come `Secure`. Il nome si adatta al software indicato negli header `Server` e `X-Powered-By`: `JSESSIONID` per i server Java, `PHPSESSID` per PHP e `sid` negli altri casi. Imposta `sessionCookie` sul servizio per scegliere un altro nome, oppure `none` per software che non usa cookie, come l'API di Docker. I servizi con `MazeHoneypot` non ne inviano per impostazione predefinita. Un comando che imposta in `headers` un cookie con lo stesso nome mantiene il proprio valore, che quindi non collega le richieste.
+
+- Le richieste senza il cookie ricevono la sessione della loro connessione. Dietro un proxy elencato in `trustedProxies`, che condivide le connessioni tra più client, ognuna riceve una nuova sessione.
+- Vengono accettati solo i cookie emessi dallo stesso servizio. Qualsiasi altro valore riceve una nuova sessione e non compare mai in `SessionID`.
+- Il server non memorizza le sessioni. La chiave dei cookie cambia al riavvio di Gideon, quindi i client ricevono allora una nuova sessione.
+
 Prova [il primo servizio](../../getting-started/first-service) e la [ricetta HTTP](../../recipes/http-decoy).
