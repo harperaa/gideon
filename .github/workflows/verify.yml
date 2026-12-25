@@ -44,6 +44,37 @@ jobs:
       - name: Check For Generated Identities
         run: ./scripts/check-generated-identity.sh
 
+  chart:
+    name: Helm Chart
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+        with:
+          version: v4.3.3
+
+      - name: Lint And Render
+        run: |
+          helm lint --strict ./gideon-chart
+          helm template gideon ./gideon-chart
+
+      # The chart refuses every key that ends like the former one, so a neutral
+      # key proves it without the former project name.
+      - name: Refuse The Former Values Key
+        run: |
+          if output=$(helm template gideon ./gideon-chart --set-string formerServiceConfigs=x 2>&1); then
+            echo "::error::The chart accepts the former key of serviceConfigs."
+            exit 1
+          fi
+          echo "$output"
+          echo "$output" | grep -qF "the key formerServiceConfigs is now serviceConfigs"
+
   analyze:
     name: Analyze
     timeout-minutes: 30
