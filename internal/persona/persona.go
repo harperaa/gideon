@@ -79,6 +79,13 @@ type Persona struct {
 	// Placeholder is set when the company, the domain, the host names or the
 	// employees are placeholders, because the installation has no names yet.
 	Placeholder bool `yaml:"-"`
+	// Install selects the values of the "{{.Install.X}}" and "{{.Clock.X}}"
+	// variables. It is derived from the install seed, and is not the seed.
+	Install string `yaml:"-"`
+	// Implicit marks the organization of an installation that selected no
+	// persona. It only fills the variables of a service: everything else stays
+	// as its configuration says.
+	Implicit bool `yaml:"-"`
 }
 
 // Employee is a synthetic person. Email is derived from Username and the domain.
@@ -154,6 +161,8 @@ type document struct {
 	Persona `yaml:",inline"`
 	// Industry says in a few words what the organization does.
 	Industry string `yaml:"industry"`
+	// CompanyWords are generic words that end an invented company name.
+	CompanyWords []string `yaml:"companyWords"`
 	// VersionSets are alternatives to os and versions. Each one replaces the
 	// values it has.
 	VersionSets []yaml.Node `yaml:"versionSets"`
@@ -208,6 +217,17 @@ func LoadFor(name, directory string, overrides []byte, profile *Profile) (*Perso
 	if err := p.resolve(); err != nil {
 		return nil, fmt.Errorf("persona %q: %w", name, err)
 	}
+	return p, nil
+}
+
+// ImplicitFor returns the organization of an installation that selected no
+// persona, see Persona.Implicit.
+func ImplicitFor(profile *Profile) (*Persona, error) {
+	p, err := LoadFor(DefaultTemplate, "", nil, profile)
+	if err != nil {
+		return nil, err
+	}
+	p.Implicit = true
 	return p, nil
 }
 

@@ -3,6 +3,7 @@ package persona
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // DefaultTemplate is the built-in persona that gives the industry when none is
@@ -34,6 +35,8 @@ type Profile struct {
 	// one of the version sets of the template.
 	Network    string `json:"-"`
 	VersionSet int    `json:"-"`
+	// Install becomes Persona.Install.
+	Install string `json:"-"`
 }
 
 // ProfileEmployee is an Employee of a Profile.
@@ -73,6 +76,8 @@ type Template struct {
 	Departments []string
 	// Roles are the roles of the hosts.
 	Roles []string
+	// CompanyWords are generic words for the industry, such as "Logistics".
+	CompanyWords []string
 }
 
 // TemplateFor returns the template of a built-in persona, and the default one
@@ -90,12 +95,13 @@ func TemplateFor(name string) (Template, error) {
 		return Template{}, fmt.Errorf("persona %q: %w", name, err)
 	}
 	return Template{
-		Name:        name,
-		Industry:    d.Industry,
-		Description: d.Description,
-		OS:          d.OS,
-		Departments: d.Departments,
-		Roles:       append([]string{d.HostRole}, d.HostRoles...),
+		Name:         name,
+		Industry:     d.Industry,
+		Description:  d.Description,
+		OS:           d.OS,
+		Departments:  d.Departments,
+		Roles:        append([]string{d.HostRole}, d.HostRoles...),
+		CompanyWords: d.CompanyWords,
 	}, nil
 }
 
@@ -137,4 +143,11 @@ func (p *Persona) complete(profile *Profile, written map[string]bool) {
 		}
 	}
 	p.Network = profile.Network
+	p.Install = profile.Install
+}
+
+// GeneratedDomain reports whether domain has the ending of generated domains,
+// which nobody can register.
+func GeneratedDomain(domain string) bool {
+	return strings.HasSuffix(strings.ToLower(domain), "."+generatedTopLevelDomain)
 }

@@ -1,5 +1,6 @@
 # Industry template. It has no names on purpose: every installation makes its own.
 industry: "online shop"
+companyWords: ["Home", "Garden", "Store", "Shop", "Living", "Goods", "Supply", "Market"]
 description: "An online shop for home and garden goods. Its servers run the storefront, stock imports from suppliers and nightly order exports, and an agency maintains part of the code."
 os: "Debian GNU/Linux 11 (bullseye)"
 hostRole: "web"

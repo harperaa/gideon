@@ -108,10 +108,18 @@ func TestLoadFor_VersionSets(t *testing.T) {
 }
 
 func TestInvent(t *testing.T) {
-	assert.Greater(t, CompanyNameBits(), 40.0)
 	template, err := TemplateFor("unknown")
 	require.NoError(t, err)
 	assert.Equal(t, DefaultTemplate, template.Name)
+	for _, name := range Names() {
+		industry, err := TemplateFor(name)
+		require.NoError(t, err)
+		assert.NotEmpty(t, industry.CompanyWords, name)
+		size, entropy := CompanyNameSpace(industry)
+		t.Logf("%s: 2^%.1f company names, %.1f bits of entropy", name, size, entropy)
+		assert.Greater(t, size, 50.0, name)
+		assert.Greater(t, entropy, 40.0, name)
+	}
 
 	username := regexp.MustCompile(`^[a-z][a-z0-9._-]*$`)
 	companies := map[string]bool{}
@@ -134,17 +142,64 @@ func TestInvent(t *testing.T) {
 	assert.Len(t, companies, 300)
 }
 
-// A letter must not be a vowel and a consonant: then different choices always
-// give different words, and CompanyNameBits is the real size.
-func TestInventWord_IsUnambiguous(t *testing.T) {
-	for _, vowel := range vowels {
-		assert.Empty(t, strings.Trim(vowel, "aeiou"))
+// Consonants and vowels must alternate: then different choices always give
+// different words, and CompanyNameSpace is the real size.
+func TestWordShapes_AreUnambiguous(t *testing.T) {
+	const vowels = "aeiou"
+	all := func(l letters) []string { return slices.Concat(l.common, l.rare) }
+	for _, vowel := range all(wordVowels) {
+		assert.Empty(t, strings.Trim(vowel, vowels), vowel)
 	}
-	for _, consonant := range slices.Concat(onsets, medials, codas) {
-		assert.False(t, strings.ContainsAny(consonant, "aeiou"), consonant)
+	for name, shape := range map[string]wordShape{"place": placeShape, "first": firstNameShape, "last": lastNameShape} {
+		for _, consonant := range slices.Concat(all(shape.onsets), all(shape.medials)) {
+			assert.False(t, strings.ContainsAny(consonant, vowels), "%s: %s", name, consonant)
+		}
+		for _, ending := range all(shape.endings) {
+			assert.True(t, strings.ContainsAny(ending[:1], vowels+"y"), "%s: %s", name, ending)
+			if shape.long > 0 {
+				assert.Len(t, regexp.MustCompile("[aeiou]").FindAllString(ending, -1), 1, "%s: %s", name, ending)
+			}
+		}
+		for _, list := range [][]string{all(shape.onsets), all(wordVowels), all(shape.medials), all(shape.endings)} {
+			assert.Len(t, slices.Compact(slices.Sorted(slices.Values(list))), len(list), "%s: no duplicates", name)
+		}
 	}
-	for _, list := range [][]string{onsets, vowels, medials, codas} {
-		assert.Len(t, slices.Compact(slices.Sorted(slices.Values(list))), len(list), "no duplicates")
+}
+
+// Names without a language model have the shape of common names: neither long
+// nor full of vowels, and the company ends with a word of its industry.
+func TestInvent_Shape(t *testing.T) {
+	doubleVowel := regexp.MustCompile("[aeiou]{2}")
+	word := func(text string) {
+		t.Helper()
+		assert.LessOrEqual(t, len(doubleVowel.FindAllString(text, -1)), 1, text)
+		assert.GreaterOrEqual(t, len(text), 3, text)
+		assert.LessOrEqual(t, len(text), 12, text)
+		assert.Equal(t, strings.ToUpper(text[:1])+strings.ToLower(text[1:]), text)
+	}
+	for _, name := range Names() {
+		template, err := TemplateFor(name)
+		require.NoError(t, err)
+		for seed := range uint64(200) {
+			profile := Invent(picker(seed), template)
+			var invented string
+			for _, industryWord := range template.CompanyWords {
+				if rest, found := strings.CutSuffix(profile.Company, " "+industryWord); found {
+					invented = rest
+				}
+			}
+			words := strings.FieldsFunc(invented, func(r rune) bool { return r == ' ' || r == '-' })
+			require.NotEmpty(t, words, "%s has no industry word", profile.Company)
+			for _, part := range words[:min(2, len(words))] {
+				word(part)
+			}
+			for _, employee := range profile.Employees {
+				parts := strings.Fields(employee.Name)
+				require.Len(t, parts, 2)
+				word(parts[0])
+				word(parts[1])
+			}
+		}
 	}
 }
 

@@ -1,5 +1,6 @@
 # Industry template. It has no names on purpose: every installation makes its own.
 industry: "exchange for digital assets"
+companyWords: ["Exchange", "Markets", "Digital Assets", "Trading", "Capital", "Custody", "Digital", "Trade"]
 description: "An exchange for digital assets with web and API trading. Its servers handle order matching, hot wallet signing jobs and withdrawal queues, and the staff is careful about access."
 os: "Debian GNU/Linux 12 (bookworm)"
 hostRole: "gateway"
