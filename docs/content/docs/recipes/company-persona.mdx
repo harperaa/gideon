@@ -105,6 +105,8 @@ plugin:
 | `{{.Persona.Admin.Name}}`, `.Username`, `.Email`, `.Department` | The first employee |
 | `{{.Persona.Versions.SSH}}`, `.HTTP`, `.FTP`, `.Telnet`, `.MySQL`, `.PostgreSQL`, `.Redis`, `.MSSQL` | Software versions |
 | `{{.Persona.Software.Apache}}`, `.Nginx`, `.PHP`, `.PHPConfig`, `.MySQL`, `.Redis`, `.Jenkins`, `.Jetty`, `.Ollama` | Versions that fit the operating system. Each always has a value; one that the persona names itself wins |
+| `{{.Persona.Software.Docker}}`, `.Grafana`, `.Kubernetes`, `.Tomcat`, `.WordPress`, `.Memcached` | Versions that the installation selects from those that fit the age of the operating system |
+| `{{.Persona.Software.DockerAPI}}`, `.DockerMinAPI`, `.DockerCommit`, `.DockerGo`, `.DockerBuilt`, `.GrafanaCommit`, `.KubernetesMinor`, `.KubernetesGo`, `.KubernetesBuilt` | Details of the same release: API versions, commit, Go version, and build time |
 | `{{.Persona.Kernel.Uname}}`, `.Release`, `.Version` | Output of `uname -a`, `uname -r`, and `uname -v` for the operating system |
 | `{{.Persona.Slug}}` | First part of the domain |
 | `{{.Persona.HTML.Company}}`, `{{.Persona.JSON.Company}}`, and `.Description` | The same texts, escaped for a page or a JSON string |
@@ -134,7 +136,7 @@ These depend only on the install seed and on the label at the end, which you cho
 
 ### Clock, Request, And Reply
 
-These are filled for every reply. They work only in `handler` and `headers` of rules, and the clock also in FTP files.
+These are filled for every reply. They work only in `handler` and `headers` of rules, and the clock also in FTP files and in the `handler` of MCP tools.
 
 | Variable | Value |
 | --- | --- |

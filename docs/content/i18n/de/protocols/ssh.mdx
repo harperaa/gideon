@@ -5,8 +5,8 @@ description: Interaktive SSH-Sitzungen mit statischen Commands oder zustandsbeha
 
 Setzen Sie `serverVersion`, `serverName` und `passwordRegex`, um den Handshake und die Authentifizierungsoberfläche zu gestalten. Command-Handler erhalten die rohe Eingabe; LLM-Sitzungen erhalten zusätzlich den Verlauf der jeweiligen Sitzung. Setzen Sie einen endlichen Wert für `deadlineTimeoutSeconds` und verwenden Sie synthetische Zugangsdaten.
 
-In einem statischen `handler` stehen `$1`, `$2` usw. für den Text, den die Gruppen der `regex` gefunden haben, zum Beispiel `bash: $1: command not found`. Ändern Sie die mitgelieferte `passwordRegex`, damit Ihr Decoy nicht dieselbe Liste wie andere akzeptiert.
+In einem statischen `handler` stehen `$1`, `$2` usw. für den Text, den die Gruppen der `regex` gefunden haben, zum Beispiel `bash: $1: command not found`. Wenn ein Plugin fehlschlägt, erhält der Client dieselbe Meldung `command not found`. Die mitgelieferte `passwordRegex` akzeptiert verbreitete schwache Passwörter. Ändern Sie sie, damit Ihr Decoy nicht dieselbe Liste wie andere akzeptiert.
 
-Gideon erzeugt bei jedem Start eines SSH-Dienstes einen neuen RSA-2048-Hostschlüssel, auch wenn ein Hot-Reload ihn nach einer Konfigurationsänderung neu startet; Clients, die den vorherigen Schlüssel gespeichert haben, sehen daher einen geänderten Hostschlüssel.
+Der Hostschlüssel, der Hostname und die Ausgabe von `uname` gehören zur [Identität Ihrer Installation](../../recipes/install-identity). Der Schlüssel bleibt über Neustarts hinweg gleich, solange Gideon ihn speichern kann. Handler können [Variablen](../../recipes/company-persona#variables) enthalten.
 
 Das [Rezept für LLM-SSH](../../recipes/llm-ssh) zeigt die OpenAI-Konfiguration, ohne ein Secret im YAML abzulegen.

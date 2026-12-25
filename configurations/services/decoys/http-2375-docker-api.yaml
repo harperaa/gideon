@@ -4,7 +4,7 @@
 apiVersion: "v1"
 protocol: "http"
 address: ":2375"
-description: "Docker Engine API 24.0.7"
+description: "Docker Engine API {{.Persona.Software.Docker}}"
 sessionCookie: "none" # the real API sets no cookies
 commands:
   - regex: '^(?:/v1\.[0-9]+)?/_ping$'
@@ -13,30 +13,30 @@ commands:
     handler: "OK"
     headers:
       - "Content-Type: text/plain; charset=utf-8"
-      - "Api-Version: 1.43"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
       - "Docker-Experimental: false"
       - "Ostype: linux"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 200
   - regex: '^(?:/v1\.[0-9]+)?/version$'
     name: "docker-version"
     severity: "low"
     stage: "enumeration"
-    handler: '{"Platform":{"Name":"Docker Engine - Community"},"Version":"24.0.7","ApiVersion":"1.43","MinAPIVersion":"1.12","GitCommit":"311b9ff","GoVersion":"go1.20.10","Os":"linux","Arch":"amd64","KernelVersion":"{{.Persona.Kernel.Release}}","BuildTime":"2023-10-26T09:08:02.000000000+00:00"}'
+    handler: '{"Platform":{"Name":"Docker Engine - Community"},"Version":"{{.Persona.Software.Docker}}","ApiVersion":"{{.Persona.Software.DockerAPI}}","MinAPIVersion":"{{.Persona.Software.DockerMinAPI}}","GitCommit":"{{.Persona.Software.DockerCommit}}","GoVersion":"{{.Persona.Software.DockerGo}}","Os":"linux","Arch":"amd64","KernelVersion":"{{.Persona.Kernel.Release}}","BuildTime":"{{.Persona.Software.DockerBuilt}}"}'
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 200
   - regex: '^(?:/v1\.[0-9]+)?/info$'
     name: "docker-info"
     severity: "medium"
     stage: "enumeration"
-    handler: '{"ID":"{{.Install.UUID.docker}}","Containers":1,"ContainersRunning":1,"ContainersPaused":0,"ContainersStopped":0,"Images":2,"Driver":"overlay2","KernelVersion":"{{.Persona.Kernel.Release}}","OperatingSystem":"{{.Persona.OS}}","OSType":"linux","Architecture":"x86_64","NCPU":4,"MemTotal":8{{.Install.Digits4.memory}}62912,"Name":"{{.Persona.Hostname}}","ServerVersion":"24.0.7"}'
+    handler: '{"ID":"{{.Install.UUID.docker}}","Containers":1,"ContainersRunning":1,"ContainersPaused":0,"ContainersStopped":0,"Images":2,"Driver":"overlay2","KernelVersion":"{{.Persona.Kernel.Release}}","OperatingSystem":"{{.Persona.OS}}","OSType":"linux","Architecture":"x86_64","NCPU":4,"MemTotal":8{{.Install.Digits4.memory}}62912,"Name":"{{.Persona.Hostname}}","ServerVersion":"{{.Persona.Software.Docker}}"}'
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 200
   - regex: '^(?:/v1\.[0-9]+)?/containers/json(?:\?.*)?$'
     name: "docker-list-containers"
@@ -45,8 +45,8 @@ commands:
     handler: '[{"Id":"{{.Install.Hex64.registry}}","Names":["/registry"],"Image":"registry:2","Command":"/entrypoint.sh /etc/docker/registry/config.yml","Created":{{.Clock.SetupUnix}},"Ports":[{"PrivatePort":5000,"Type":"tcp"}],"State":"running","Status":"Up {{.Clock.UptimeRounded}}"}]'
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 200
   - regex: '^(?:/v1\.[0-9]+)?/images/json(?:\?.*)?$'
     name: "docker-list-images"
@@ -55,8 +55,8 @@ commands:
     handler: '[{"Id":"sha256:{{.Install.Hex64.image_registry}}","RepoTags":["registry:2"],"Created":1696282267,"Size":2{{.Install.Digits4.registry}}992},{"Id":"sha256:{{.Install.Hex64.image_alpine}}","RepoTags":["alpine:latest"],"Created":1706308000,"Size":7{{.Install.Digits4.alpine}}12}]'
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 200
   - regex: '^(?:/v1\.[0-9]+)?/images/create(?:\?.*)?$'
     name: "docker-pull-image"
@@ -64,8 +64,8 @@ commands:
     handler: "{\"status\":\"Status: Image is up to date\"}\r\n"
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 200
   - regex: '^(?:/v1\.[0-9]+)?/containers/create(?:\?.*)?$'
     name: "docker-create-container"
@@ -74,8 +74,8 @@ commands:
     handler: '{"Id":"{{.Install.Hex64.created}}","Warnings":[]}'
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 201
   - regex: '^(?:/v1\.[0-9]+)?/containers/[A-Za-z0-9_.-]+/exec$'
     name: "docker-create-exec"
@@ -84,16 +84,16 @@ commands:
     handler: '{"Id":"{{.Install.Hex64.exec}}"}'
     headers:
       - "Content-Type: application/json"
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 201
   - regex: '^(?:/v1\.[0-9]+)?/(?:containers/[A-Za-z0-9_.-]+/(?:start|stop|kill|restart)|exec/[A-Za-z0-9]+/start)(?:\?.*)?$'
     name: "docker-run"
     severity: "high"
     handler: ""
     headers:
-      - "Api-Version: 1.43"
-      - "Server: Docker/24.0.7 (linux)"
+      - "Api-Version: {{.Persona.Software.DockerAPI}}"
+      - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
     statusCode: 204
 fallbackCommand:
   name: "not-found"
@@ -101,6 +101,6 @@ fallbackCommand:
   handler: '{"message":"page not found"}'
   headers:
     - "Content-Type: application/json"
-    - "Api-Version: 1.43"
-    - "Server: Docker/24.0.7 (linux)"
+    - "Api-Version: {{.Persona.Software.DockerAPI}}"
+    - "Server: Docker/{{.Persona.Software.Docker}} (linux)"
   statusCode: 404

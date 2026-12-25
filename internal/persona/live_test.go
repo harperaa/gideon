@@ -95,6 +95,11 @@ func TestSoftware_IsComplete(t *testing.T) {
 		for key := range p.software() {
 			value, err := p.Render("{{.Persona.Software." + key + "}}")
 			require.NoError(t, err)
+			if strings.HasSuffix(key, "Built") {
+				_, err := time.Parse(time.RFC3339, value)
+				assert.NoError(t, err, key)
+				continue
+			}
 			assert.NotContains(t, value, ":", "a header value: %s", key)
 		}
 		uname, err := p.Render("{{.Persona.Kernel.Uname}}")

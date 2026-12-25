@@ -208,11 +208,14 @@ func TestLiveVariables_Fields(t *testing.T) {
 	assert.Equal(t, "{{.Request.Host}} {{.Clock.Time}}", svc.FallbackCommand.Handler)
 	assert.Equal(t, []string{"Age: {{.Clock.UptimeSeconds}}"}, svc.FallbackCommand.Headers)
 	readService(t, p, "protocol: tcp\nfallbackCommand: {handler: '{{.Reply.BulkLength}}'}")
+	tools := readService(t, p, "protocol: mcp\ntools: [{name: a, description: b, params: [], handler: '{{.Clock.Time}}'}]").Tools
+	assert.Equal(t, "{{.Clock.Time}}", tools[0].Handler)
 
 	for content, want := range map[string]string{
 		"protocol: http\nserverName: '{{.Request.Host}}'":                                         "serverName: {{.Clock}}, {{.Request}} and {{.Reply}} are not supported",
 		"protocol: tcp\nbanner: '{{.Clock.Time}}'":                                               "banner: {{.Clock}}",
-		"protocol: mcp\ntools: [{name: a, description: b, params: [], handler: '{{.Clock.Time}}'}]": "handler: {{.Clock}}",
+		"protocol: mcp\ntools: [{name: a, description: '{{.Clock.Time}}', params: [], handler: b}]": "description: {{.Clock}}",
+		"protocol: mcp\ntools: [{name: a, params: [], handler: '{{.Request.Host}}'}]":               "only in HTTP services",
 		"protocol: ssh\nfallbackCommand: {handler: '{{.Request.Host}}'}":                          "only in HTTP services",
 		"protocol: http\nfallbackCommand: {handler: '{{.Reply.BulkLength}}'}":                     "only in TCP services",
 		"protocol: http\nfallbackCommand: {handler: '{{.Clock.Nope}}'}":                           "unknown variable {{.Clock.Nope}}",

@@ -5,8 +5,8 @@ description: Emula sesiones SSH interactivas con comandos estáticos o respuesta
 
 Define `serverVersion`, `serverName` y `passwordRegex` para dar forma al handshake y a la superficie de autenticación. Los handlers de comandos reciben la entrada sin procesar; las sesiones con LLM reciben además el historial por sesión. Define un `deadlineTimeoutSeconds` finito y usa credenciales sintéticas.
 
-En un `handler` estático, `$1`, `$2`, etc. representan lo que capturaron los grupos de `regex`, por ejemplo `bash: $1: command not found`. Cambia la `passwordRegex` incluida para que tu señuelo no acepte la misma lista que otros.
+En un `handler` estático, `$1`, `$2`, etc. representan lo que capturaron los grupos de `regex`, por ejemplo `bash: $1: command not found`. Cuando un plugin falla, el cliente recibe el mismo mensaje `command not found`. La `passwordRegex` incluida acepta contraseñas débiles comunes. Cámbiala para que tu señuelo no acepte la misma lista que otros.
 
-Gideon genera una nueva clave de host RSA-2048 cada vez que se inicia un servicio SSH, incluso cuando una recarga en caliente lo reinicia tras un cambio de configuración, por lo que los clientes que guardaron la clave anterior verán un cambio de clave de host.
+La clave de host, el nombre de host y la salida de `uname` pertenecen a la [identidad de tu instalación](../../recipes/install-identity). La clave se mantiene igual entre reinicios, siempre que Gideon pueda guardarla. Los handlers pueden contener [variables](../../recipes/company-persona#variables).
 
 La [receta de SSH con LLM](../../recipes/llm-ssh) muestra la configuración de OpenAI sin colocar un secreto en el YAML.

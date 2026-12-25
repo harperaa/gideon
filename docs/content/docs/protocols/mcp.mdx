@@ -5,7 +5,7 @@ description: Expose decoy tools that reveal prompt-injection attempts against AI
 
 MCP service files require `tools` and do not use `commands`. Each tool has a name, description, parameters, optional annotations, and a JSON handler. The Streamable HTTP endpoint is `/mcp` on the configured address.
 
-Clients see `serverName` as the name of the server, or `internal-tools` when it is not set. The `description` of the service is a label for your events and is never sent to clients. With a [company persona](../../recipes/company-persona), `@example.com` addresses in tool handlers get the domain of the persona.
+Clients see `serverName` as the name of the server, or `internal-tools` when it is not set. The `description` of the service is a label for your events and is never sent to clients. With a [company persona](../../recipes/company-persona), `@example.com` addresses in tool handlers get the domain of the persona. Handlers can contain [variables](../../recipes/company-persona#variables), such as `{{.Clock.Weekly.Start}}` for a recent login.
 
 Each tool call is an event with its own `ID`. Calls of one MCP session share a `SessionID`, taken from the `Mcp-Session-Id` header. Calls without a valid one get an ID of their connection.
 

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,6 +47,40 @@ func TestEventSessionID(t *testing.T) {
 		ctx := mcpServer.WithContext(connection, namedSession{id: id})
 		assert.Equal(t, fallback, eventSessionID(ctx), "%q", id)
 	}
+}
+
+// The clock of the installation is read for every call, and the event has the
+// same text as the reply.
+func TestMCPStrategy_FillsClock(t *testing.T) {
+	login := func(install string) string {
+		strategy := &MCPStrategy{}
+		tr := &mockTracer{}
+		config := parser.GideonServiceConfiguration{
+			Address:  "127.0.0.1:0",
+			Protocol: "mcp",
+			Live:     (&persona.Persona{Install: install}).Live(),
+			Tools: []parser.Tool{{
+				Name: "account", Description: "an account", Handler: "last-login: {{.Clock.Weekly.Start}}",
+				Params: []parser.Param{{Name: "id", Description: "id"}},
+			}},
+		}
+		require.NoError(t, strategy.Init(config, tr))
+		defer strategy.StopAll(context.Background())
+		addr := mcpAddr(t, strategy, config.Address)
+		session, _ := initialize(t, addr)
+		response := postMCP(t, addr, session, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"account","arguments":{"id":"1"}}}`)
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		require.Len(t, tr.events, 1)
+		output := tr.events[0].CommandOutput
+		assert.Regexp(t, `^last-login: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`, output)
+		assert.Contains(t, string(body), output)
+		return output
+	}
+	first := login("install-1")
+	assert.Equal(t, first, login("install-1"))
+	assert.NotEqual(t, first, login("install-2"))
 }
 
 func TestMCPStrategy_SessionIDOnEvents(t *testing.T) {
