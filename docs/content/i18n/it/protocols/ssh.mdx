@@ -5,8 +5,8 @@ description: Emula sessioni SSH interattive con comandi statici o risposte LLM c
 
 Imposta `serverVersion`, `serverName` e `passwordRegex` per modellare l'handshake e la superficie di autenticazione. Gli handler di comando ricevono l'input grezzo; le sessioni LLM ricevono anche la cronologia per sessione. Imposta un valore finito per `deadlineTimeoutSeconds` e usa credenziali sintetiche.
 
-In un `handler` statico, `$1`, `$2` e così via rappresentano ciò che i gruppi di `regex` hanno catturato, per esempio `bash: $1: command not found`. Modifica la `passwordRegex` fornita, in modo che il tuo decoy non accetti lo stesso elenco degli altri.
+In un `handler` statico, `$1`, `$2` e così via rappresentano ciò che i gruppi di `regex` hanno catturato, per esempio `bash: $1: command not found`. Quando un plugin fallisce, il client riceve lo stesso messaggio `command not found`. La `passwordRegex` fornita accetta password deboli comuni. Modificala, in modo che il tuo decoy non accetti lo stesso elenco degli altri.
 
-Gideon genera una nuova chiave host RSA-2048 a ogni avvio di un servizio SSH, anche quando un hot-reload lo riavvia dopo una modifica della configurazione, quindi i client che hanno salvato la chiave precedente vedranno un cambio di chiave host.
+La chiave host, il nome host e l'output di `uname` appartengono all'[identità della tua installazione](../../recipes/install-identity). La chiave resta la stessa tra un riavvio e l'altro, purché Gideon possa salvarla. Gli handler possono contenere [variabili](../../recipes/company-persona#variables).
 
 La [ricetta SSH con LLM](../../recipes/llm-ssh) mostra la configurazione di OpenAI senza inserire un segreto nello YAML.
