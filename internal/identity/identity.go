@@ -109,7 +109,7 @@ func (*Install) GoString() string { return "install identity" }
 // Open returns the identity of this installation. Without Create it returns nil
 // when there is none, and changes nothing.
 //
-// With Create it makes the missing files, and holds a lock until Close, so that
+// With Create it never returns nil without an error. It makes the missing files, and holds a lock until Close, so that
 // nobody can replace the identity of a running honeypot. When the directory
 // cannot be written, Open still succeeds unless Strict is set: the values then
 // come from the environment, or last until the process ends.
@@ -138,7 +138,9 @@ func Open(ctx context.Context, options Options) (*Install, error) {
 		}
 	}
 	if i.root, err = openPrivate(dir); err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
+		// With Create, the directory existed a moment ago. A honeypot must not
+		// start without an identity because somebody removed it.
+		if options.Create || !errors.Is(err, fs.ErrNotExist) {
 			return fail(err)
 		}
 		if seed == nil {

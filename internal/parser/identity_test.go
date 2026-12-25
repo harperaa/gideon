@@ -88,7 +88,7 @@ func TestLoadPersona(t *testing.T) {
 	require.ErrorContains(t, err, "run `gideon init` first")
 	_, err = LoadPersona("nobody", "", nil, nil)
 	require.ErrorContains(t, err, "unknown persona")
-	p, err := LoadPersona("startup", "", []byte("company: Own\ndomain: own.example\nhostnamePattern: '{role}-1'"), nil)
+	p, err := LoadPersona("startup", "", []byte("company: Own\ndomain: own.example\nhostnamePattern: '{role}-1'\nemployees: []"), nil)
 	require.NoError(t, err)
 	assert.Equal(t, "Own", p.Company)
 }

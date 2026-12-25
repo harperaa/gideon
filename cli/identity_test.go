@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/canary"
@@ -195,6 +197,142 @@ func TestReseed_KeepsCanaries(t *testing.T) {
 	_, err = execIdentity(newIdentityCmd(), "reseed", "--confirm")
 	require.NoError(t, err)
 	assert.Equal(t, before, value())
+}
+
+// serveNames runs gideon with a persona, and returns what a client receives
+// from a page with persona variables and from a bait file.
+func serveNames(t *testing.T) (page, file string) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	address := listener.Addr().String()
+	require.NoError(t, listener.Close())
+	require.NoError(t, os.WriteFile(filepath.Join(rootConfServices, "http.yaml"), []byte(`apiVersion: v1
+protocol: http
+address: "`+address+`"
+commands:
+  - {regex: "^/staff$", bait: employee-directory, statusCode: 200}
+  - regex: ".*"
+    statusCode: 200
+    handler: "{{.Persona.Company}}|{{.Persona.FQDN}}|{{.Persona.Hosts.db}}|{{.Persona.Employees}}|{{.Persona.Admin.Email}}|{{.Persona.Network}}"
+`), 0o600))
+
+	signals, done := make(chan os.Signal, 1), make(chan error, 1)
+	testShutdownCh = signals
+	defer func() { testShutdownCh = nil }()
+	go func() { done <- runGideon(runCmd, nil) }()
+
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+	get := func(path string) string {
+		for range 600 {
+			response, err := client.Get("http://" + address + path)
+			if err == nil {
+				defer response.Body.Close()
+				body, err := io.ReadAll(response.Body)
+				require.NoError(t, err)
+				return string(body)
+			}
+			select {
+			case err := <-done:
+				require.FailNow(t, "gideon stopped", "%v", err)
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		require.FailNow(t, "gideon does not answer")
+		return ""
+	}
+	page, file = get("/"), get("/staff")
+	signals <- syscall.SIGTERM
+	require.NoError(t, <-done)
+	return page, file
+}
+
+// Whatever happens to the identity, a client never sees the placeholders that
+// stand in while a configuration is validated.
+func TestRun_NeverServesPlaceholders(t *testing.T) {
+	readOnly := func(t *testing.T, dir string) {
+		t.Helper()
+		if os.Geteuid() == 0 {
+			t.Skip("root ignores permissions")
+		}
+		require.NoError(t, os.Chmod(dir, 0o500))
+		t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	}
+	initialize := func(t *testing.T) {
+		t.Helper()
+		_, err := execIdentity(newInitCmd())
+		require.NoError(t, err)
+	}
+	for name, prepare := range map[string]func(t *testing.T, directory string){
+		"first start": func(*testing.T, string) {},
+		"model is down": func(t *testing.T, _ string) {
+			t.Setenv("GIDEON_ANALYST_ENABLED", "true")
+			t.Setenv("GIDEON_ANALYST_PROVIDER", "local")
+			t.Setenv("GIDEON_ANALYST_HOST", "http://127.0.0.1:1")
+		},
+		"names are missing": func(t *testing.T, directory string) {
+			initialize(t)
+			require.NoError(t, os.Remove(filepath.Join(directory, "identity.json")))
+		},
+		"seed is missing": func(t *testing.T, directory string) {
+			initialize(t)
+			require.NoError(t, os.Remove(filepath.Join(directory, "install.seed")))
+		},
+		"read-only and empty": func(t *testing.T, directory string) {
+			require.NoError(t, os.Mkdir(directory, 0o700))
+			readOnly(t, directory)
+		},
+		"read-only parent": func(t *testing.T, directory string) {
+			t.Setenv("GIDEON_IDENTITY_DIRECTORY", filepath.Join(directory, "identity"))
+			require.NoError(t, os.Mkdir(directory, 0o700))
+			readOnly(t, directory)
+		},
+		"read-only with a seed from the environment": func(t *testing.T, directory string) {
+			t.Setenv(identity.SeedEnv, strings.Repeat("0123456789abcdef", 4))
+			require.NoError(t, os.Mkdir(directory, 0o700))
+			readOnly(t, directory)
+		},
+		"read-only without names": func(t *testing.T, directory string) {
+			initialize(t)
+			require.NoError(t, os.Remove(filepath.Join(directory, "identity.json")))
+			readOnly(t, directory)
+		},
+		"read-only and complete": func(t *testing.T, directory string) {
+			initialize(t)
+			readOnly(t, directory)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			directory := emptyInstallation(t)
+			t.Setenv("GIDEON_SERVICES_CONFIG", "")
+			t.Setenv("GIDEON_PERSONA_NAME", "healthcare")
+			require.NoError(t, os.Mkdir(rootConfServices, 0o700))
+			prepare(t, directory)
+
+			page, file := serveNames(t)
+			for _, text := range []string{page, file} {
+				assert.NotContains(t, strings.ToLower(text), "placeholder")
+				assert.NotContains(t, text, "192.0.2.")
+			}
+			fields := strings.Split(page, "|")
+			require.Len(t, fields, 6)
+			for _, field := range fields {
+				assert.NotEmpty(t, field)
+			}
+			assert.Contains(t, file, fields[0], "the bait file has the same company")
+		})
+	}
+}
+
+// A damaged identity stops the start instead of being replaced.
+func TestRun_RefusesADamagedIdentity(t *testing.T) {
+	for _, name := range []string{"install.seed", "identity.json"} {
+		directory := emptyInstallation(t)
+		_, err := execIdentity(newInitCmd())
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(directory, name), []byte("damaged"), 0o600))
+		assert.ErrorContains(t, runGideon(runCmd, nil), name+" is damaged")
+	}
 }
 
 func TestRun_CreatesTheIdentity(t *testing.T) {

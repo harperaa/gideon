@@ -5,13 +5,27 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/protocols"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+// Placeholders are for validation only: no listener starts with them.
+func TestRun_RefusesPlaceholders(t *testing.T) {
+	p, err := persona.Load("startup", "", nil)
+	require.NoError(t, err)
+	require.True(t, p.Placeholder)
+	b := NewBuilder()
+	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
+	b.gideonCoreConfigurations.Core.Persona.Resolved = p
+	assert.ErrorContains(t, b.Run(), "placeholders instead of names")
+	assert.Nil(t, b.serviceGroup, "nothing was started")
+}
 
 // The strategies that have keys or generated pages can take the identity.
 func TestUseInstall(t *testing.T) {

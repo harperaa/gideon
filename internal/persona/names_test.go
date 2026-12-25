@@ -73,9 +73,17 @@ func TestLoadFor_Precedence(t *testing.T) {
 		assert.Contains(t, other.Departments, employee.Department)
 	}
 
-	written, err := LoadFor("startup", "", []byte("company: Own Ltd\ndomain: own.example\nhostnamePattern: '{role}-1'"), nil)
+	// Without a profile, every name that the operator did not write is a placeholder.
+	fields := []string{"company: Own Ltd", "domain: own.example", "hostnamePattern: '{role}-1'", "employees: []"}
+	written, err := LoadFor("startup", "", []byte(strings.Join(fields, "\n")), nil)
 	require.NoError(t, err)
-	assert.False(t, written.Placeholder, "nothing important is missing")
+	assert.False(t, written.Placeholder)
+	for i, missing := range fields {
+		others := slices.Delete(slices.Clone(fields), i, i+1)
+		partial, err := LoadFor("startup", "", []byte(strings.Join(others, "\n")), nil)
+		require.NoError(t, err)
+		assert.True(t, partial.Placeholder, "without %s", missing)
+	}
 }
 
 func TestLoadFor_VersionSets(t *testing.T) {

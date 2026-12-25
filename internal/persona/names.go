@@ -50,7 +50,8 @@ func (p *Profile) Domain() string {
 
 // placeholders stand in where an installation has no names yet, for example
 // when a configuration is validated before `gideon init`. A decoy never runs
-// with them.
+// with them: `gideon run` always opens an identity, and the builder refuses to
+// start with a persona that has Placeholder set.
 func placeholders() *Profile {
 	return &Profile{
 		Company:         "Placeholder Company",
@@ -103,7 +104,7 @@ func TemplateFor(name string) (Template, error) {
 func (p *Persona) complete(profile *Profile, written map[string]bool) {
 	if profile == nil {
 		profile = placeholders()
-		p.Placeholder = !written["company"] || !written["domain"] || !written["hostnamePattern"]
+		p.Placeholder = !written["company"] || !written["domain"] || !written["hostnamePattern"] || !written["employees"]
 	}
 	if !written["company"] {
 		p.Company = profile.Company

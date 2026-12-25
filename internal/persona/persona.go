@@ -76,8 +76,8 @@ type Persona struct {
 
 	// Network is the internal network of the installation, in CIDR notation.
 	Network string `yaml:"-"`
-	// Placeholder is set when the company, the domain or the host names are
-	// placeholders, because the installation has no names yet.
+	// Placeholder is set when the company, the domain, the host names or the
+	// employees are placeholders, because the installation has no names yet.
 	Placeholder bool `yaml:"-"`
 }
 
