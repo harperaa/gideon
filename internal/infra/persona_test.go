@@ -63,12 +63,20 @@ func TestPersona_ReplacesGenericValues(t *testing.T) {
 }
 
 func TestPersona_KeepsProductSpecificValues(t *testing.T) {
-	for _, name := range []string{"grafana", "router-admin", "tomcat-manager"} {
-		module, err := FindModule(name)
-		require.NoError(t, err)
-		want, err := configurations.Services.ReadFile(module.source)
-		require.NoError(t, err)
-		assert.Equal(t, string(want), renderModule(t, ModuleSpec{Module: name}, "startup"), name)
+	router, err := FindModule("router-admin")
+	require.NoError(t, err)
+	want, err := configurations.Services.ReadFile(router.source)
+	require.NoError(t, err)
+	assert.Equal(t, string(want), renderModule(t, ModuleSpec{Module: "router-admin"}, "startup"))
+	// Products get a version of their own, and never the web server of the persona.
+	for name, version := range map[string]string{
+		"grafana":        `description: "Grafana \d+\.\d+\.\d+"`,
+		"tomcat-manager": `<h1>Apache Tomcat/\d+\.\d+\.\d+</h1>`,
+	} {
+		data := renderModule(t, ModuleSpec{Module: name}, "startup")
+		assert.Regexp(t, version, data)
+		assert.NotContains(t, data, "{{.Persona", name)
+		assert.NotContains(t, data, "nginx", name)
 	}
 	assert.Contains(t, renderModule(t, ModuleSpec{Module: "jenkins"}, "startup"), "Server: Jetty(10.0.")
 	// These pages exist only on Apache, and the persona uses nginx.
