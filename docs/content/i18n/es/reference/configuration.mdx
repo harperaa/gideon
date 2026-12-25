@@ -193,7 +193,7 @@ fallbackCommand:
   severity: "low"
 ```
 
-`stage` indica qué paso de un ataque captura una regla. El valor se copia en el campo `Stage` del evento en los mismos casos que `severity`, cualquier otro valor no supera la validación y nunca se envía a los clientes.
+`stage` indica qué paso de un ataque captura una regla. El valor se copia en el campo `Stage` del evento en los mismos casos que `severity`, cualquier otro valor no supera la validación y nunca se envía a los clientes. Deja `stage` vacío en las reglas que coinciden con cualquier entrada y en las de fallback, para que los consumidores puedan clasificar esos eventos por sí mismos.
 
 ```yaml
 commands:

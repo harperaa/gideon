@@ -193,7 +193,7 @@ fallbackCommand:
   severity: "low"
 ```
 
-`stage` gibt an, welchen Schritt eines Angriffs eine Regel erfasst. Der Wert wird in denselben Fällen wie `severity` in das Feld `Stage` des Events übernommen, jeder andere Wert lässt die Validierung fehlschlagen, und er wird nie an Clients gesendet.
+`stage` gibt an, welchen Schritt eines Angriffs eine Regel erfasst. Der Wert wird in denselben Fällen wie `severity` in das Feld `Stage` des Events übernommen, jeder andere Wert lässt die Validierung fehlschlagen, und er wird nie an Clients gesendet. Lassen Sie `stage` bei Catch-all- und Fallback-Regeln leer, damit nachgelagerte Systeme diese Events selbst klassifizieren können.
 
 ```yaml
 commands:
