@@ -29,8 +29,7 @@ vhs docs/demo/quickstart.tape
 docker compose -f docker-compose.yml -f docs/demo/quickstart/compose.yml down
 ```
 
-The tape types `docker compose up -d` and sets `COMPOSE_FILE`, so that Compose also reads [`quickstart/compose.yml`](quickstart/compose.yml). That overlay replaces the full bundle with two static decoys, publishes them on `127.0.0.1` only, and keeps the state in memory. Its [`quickstart/gideon.yaml`](quickstart/gideon.yaml) sets `core.banner: always`, because `docker logs` is not a terminal. A plain `docker compose up -d` starts every service in `configurations/services` on all interfaces.
-
+The tape types `docker compose up -d` and sets `COMPOSE_FILE`, so that Compose also reads [`quickstart/compose.yml`](quickstart/compose.yml). That overlay replaces the full bundle with two static decoys, publishes them on `127.0.0.1` only, and keeps the state in memory. Its [`quickstart/gideon.yaml`](quickstart/gideon.yaml) sets `core.banner: always`, because `docker logs` is not a terminal. It also selects the fictional organization in [`quickstart/demo.yaml`](quickstart/demo.yaml), so the log has no warnings about generated names. Never use those names for a real decoy. A plain `docker compose up -d` starts every service in `configurations/services` on all interfaces.
 The prompt is fixed, and `ssh` ignores your own configuration, so nothing from your machine appears in the recording. The tape waits for each expected output and fails when it does not appear.
 
 ## LLM demo: `demo.tape`

@@ -50,6 +50,7 @@ Sleep 2s
 Type "docker logs gideon"
 Sleep 300ms
 Enter
+Wait+Screen /Deception, powered by AI/
 Wait+Screen /Started 2 of 2 service/
 Wait+Line /gideon %\s*$/
 Sleep 4s

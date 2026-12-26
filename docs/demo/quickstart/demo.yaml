@@ -1,0 +1,17 @@
+# Fictional organization for the README demo. See docs/demo/README.md.
+# With its own names, Gideon starts without a warning about generated ones.
+# Never use this file for a real decoy: everybody can read these names.
+company: "Example Demo Company"
+domain: "example.com"
+description: "A fictional company that exists only in the demo of Gideon."
+os: "Ubuntu 22.04.4 LTS"
+hostnamePattern: "demo-{role}-01"
+hostRole: "web"
+departments: ["Demo"]
+employees:
+  - { name: "Demo User", username: "demo", department: "Demo" }
+versions:
+  ssh: "OpenSSH_8.9p1 Ubuntu-3ubuntu0.10"
+  http: "Apache/2.4.52 (Ubuntu)"
+  ftp: "(vsFTPd 3.0.5)"
+  telnet: "Ubuntu 22.04.4 LTS"
