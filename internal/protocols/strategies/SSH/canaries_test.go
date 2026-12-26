@@ -106,7 +106,7 @@ func TestPromptBait(t *testing.T) {
 	require.Len(t, hits, 2)
 	assert.Equal(t, "prompt_bait command echo", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
 	assert.Equal(t, "high", hits[0].Severity)
-	assert.Equal(t, "critical", hits[1].Severity, "another session")
+	assert.Equal(t, "high", hits[1].Severity, "also in another session")
 }
 
 func TestSSHStrategy_SetCanaries(t *testing.T) {

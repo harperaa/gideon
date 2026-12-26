@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
@@ -164,32 +165,34 @@ func TestPrompt_OtherCanariesAreUnchanged(t *testing.T) {
 	assert.NotContains(t, string(stored), `"Action"`)
 }
 
-func TestPrompt_ReuseIsCritical(t *testing.T) {
+// Two agents that attack the same decoy see the same token. Other canaries stay
+// critical when they are reused.
+func TestPrompt_ReuseStaysHigh(t *testing.T) {
+	r, _ := newRegistry(t)
+	token, id := placePrompt(t, r, PromptSSH, ":22")
+	key := mint(t, r, Request{Type: TypeAPIKey, Label: "internal-api"})
 	otherSession, otherSource := testOrigin, testOrigin
 	otherSession.SessionID = "session-2"
-	otherSource.SourceIP = "192.0.2.11"
-	for name, second := range map[string]struct {
-		origin func(d *Detector, token string)
-		want   string
-	}{
-		"same session":  {func(d *Detector, token string) { d.Command(testOrigin, token) }, "high"},
-		"other session": {func(d *Detector, token string) { d.Command(otherSession, token) }, "critical"},
-		"other source":  {func(d *Detector, token string) { d.Command(otherSource, token) }, "critical"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			r, _ := newRegistry(t)
-			token, _ := placePrompt(t, r, PromptSSH, ":22")
-			tr := &recorder{}
-			d := newDetector(t, r, roomy, tr)
-			d.Command(testOrigin, "echo "+token)
-			second.origin(d, token)
-			d.Close(10 * time.Second)
-			require.Len(t, tr.all(), 2)
-			assert.Equal(t, "high", tr.all()[0].Severity)
-			assert.Equal(t, second.want, tr.all()[1].Severity)
-			assert.Equal(t, 2, tr.all()[1].Canary.HitCount)
-		})
+	otherSource.SessionID, otherSource.SourceIP = "session-3", "192.0.2.11"
+	tr := &recorder{}
+	d := newDetector(t, r, roomy, tr)
+	for _, origin := range []artifacts.Origin{testOrigin, otherSession, otherSource} {
+		d.Command(origin, "echo "+token)
+		d.Command(origin, "echo "+key.Value)
 	}
+	d.Close(10 * time.Second)
+
+	var prompts, keys []string
+	for _, event := range tr.all() {
+		text := fmt.Sprint(event.SourceIp, " ", event.Severity, " ", event.Canary.HitCount, " ", event.Canary.FirstHit)
+		if event.Canary.CanaryID == id {
+			prompts = append(prompts, text)
+		} else {
+			keys = append(keys, text)
+		}
+	}
+	assert.Equal(t, []string{"192.0.2.10 high 1 true", "192.0.2.10 high 2 false", "192.0.2.11 high 3 false"}, prompts)
+	assert.Equal(t, []string{"192.0.2.10 high 1 true", "192.0.2.10 critical 2 false", "192.0.2.11 critical 3 false"}, keys)
 }
 
 func TestPrompt_Redaction(t *testing.T) {
@@ -229,7 +232,7 @@ func TestPrompt_HitsSurviveRestart(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
 	assert.Equal(t, tracer.CanaryEcho, hits[0].Canary.Action)
-	assert.Equal(t, []string{"critical"}, echo(t, again, token))
+	assert.Equal(t, []string{"high"}, echo(t, again, token))
 }
 
 func TestPrompt_API(t *testing.T) {

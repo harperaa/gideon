@@ -520,7 +520,9 @@ func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit 
 	defer r.mu.Unlock()
 	e := r.byID[id]
 	hit.Severity = EventSeverity
-	if e.use(session, hit.SourceIp) {
+	// Everyone who sees a prompt gets the same token, so two clients that send it
+	// have nothing to do with each other.
+	if e.use(session, hit.SourceIp) && e.Type != TypePromptBait {
 		hit.Severity = EventSeverityReused
 	}
 	at = at.UTC().Truncate(time.Second)

@@ -267,10 +267,12 @@ If the [operator analyst](../analyst) is enabled, it explains the session that u
 
 | `Severity` | Meaning |
 | --- | --- |
-| `high` | All uses of this canary came from one session and one source address |
+| `high` | All uses of this canary came from one session and one source address, or it is prompt bait |
 | `critical` | The canary was used from more than one session or source address |
 
 After the first `critical` event, all later uses of the same canary are `critical` too. Rules of a service cannot set `critical`, so on these events it always means reuse. Uses outside of your decoys, if Gideon ever learns about them, will be `critical` as well.
+
+[Prompt bait](#prompt-bait) is always `high`. Everyone who sees a place gets the same token, so two clients that send it can be independent of each other. `HitCount` and `FirstHit` count all of them.
 
 What counts as a session:
 
@@ -278,7 +280,7 @@ What counts as a session:
 - HTTP and MCP: the `SessionID` of the event, which is that of the connection when the client has no session.
 - TCP and FTP: a connection.
 
-Gideon does not store sessions. A canary that was used before a restart is therefore `critical` at its next use.
+Gideon does not store sessions. A canary that was used before a restart is therefore `critical` at its next use, except for prompt bait.
 
 ## Redaction
 
