@@ -1,0 +1,10 @@
+# Used instead of /.dockerignore for sandbox.Dockerfile only. Everything stays
+# out except for the source of the agent.
+*
+!go.mod
+!go.sum
+!cmd/detonation-agent
+!internal/detonation/agent
+!internal/detonation/agentreport
+!internal/safefile
+**/*_test.go

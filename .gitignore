@@ -30,7 +30,15 @@ install.lock
 # Captured artifacts: never commit them
 /quarantine/
 /reports/
-/detonation/
+/detonation/*
+# The source of the sandbox lives next to the default output directories
+!/detonation/sandbox.Dockerfile
+!/detonation/sandbox.Dockerfile.dockerignore
+!/detonation/sandbox-wrapper
+!/detonation/sandbox-wrapper.conf.example
+!/detonation/seccomp.json
+!/detonation/e2e.sh
+!/detonation/test/
 
 # Canary registry
 /canaries/

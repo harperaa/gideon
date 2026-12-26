@@ -1,0 +1,38 @@
+# Configuration of the sandbox wrapper. Install it next to the wrapper, under the
+# name of the wrapper with ".conf" appended, with mode 0600 or 0400. It must
+# belong to root or to the user that runs "gideon detonate".
+#
+# One key=value per line, without spaces or quotes. Nothing in it is executed.
+# Replace every <placeholder>: the wrapper refuses them.
+
+# Client of the container daemon, as an absolute path and not a link.
+cli=/usr/bin/<your-container-cli>
+
+# Optional: socket of the daemon that is dedicated to detonation. Without it,
+# the client uses its default.
+#socket=/run/<your-detonation-daemon>.sock
+
+# Name under which the daemon knows the user-space-kernel runtime you configure.
+# Refused: runc, and the default runtime of the daemon.
+runtime=<your-sandbox-runtime>
+
+# Sandbox image, pinned by digest. Pull it before: the wrapper never does.
+image=ghcr.io/harperaa/gideon-detonation-sandbox@sha256:<digest>
+
+# uid:gid in the container, never 0. Unless Gideon runs as root, the uid has to
+# be the one of the user that runs Gideon.
+user=<uid>:<gid>
+
+# Limits of one sandbox. Swap is not available on top of the memory, and the
+# content of /tmp (tmpfs) counts as memory.
+memory=512m
+cpus=1
+pids=128
+tmpfs=128m
+
+# System call filter, as an absolute path.
+seccomp=/usr/local/libexec/detonation-seccomp.json
+
+# Optional: a program of yours that gets the runtime name as its argument and
+# exits with 0 only when that runtime is safe to use. It runs before each job.
+#probe=/usr/local/libexec/<your-runtime-probe>
