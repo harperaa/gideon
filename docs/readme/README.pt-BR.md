@@ -28,7 +28,7 @@ O Gideon oferece às equipes de segurança uma forma configurável de estudar a 
 
 Inicie o Gideon e depois sonde seus decoys SSH e HTTP. Handlers estáticos respondem sem um modelo de linguagem. Decoys com LLM conseguem sustentar uma interação além de um conjunto fixo de handlers de comando.
 
-<!-- ![Demonstração do Gideon iniciando e respondendo a uma sondagem SSH e HTTP](../public/readme/demo.gif) -->
+![Demonstração do Gideon iniciando e respondendo a uma sondagem SSH e HTTP](../public/readme/demo.gif)
 
 ## Como funciona
 

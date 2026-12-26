@@ -15,9 +15,13 @@ services:
     environment:
       # The container runs as uid 65532, which can write only to /state.
       GIDEON_LOGGING_LOGS_PATH: /state/gideon.log
+      # Fictional names, for the demo only.
+      GIDEON_PERSONA_NAME: demo
+      GIDEON_PERSONA_DIRECTORY: /configurations/personas
     volumes: !override
       - "./docs/demo/quickstart/gideon.yaml:/configurations/gideon.yaml:ro"
       - "./configurations/services/http-8080.yaml:/configurations/services/http-8080.yaml:ro"
       - "./docs/demo/quickstart/ssh-2222.yaml:/configurations/services/ssh-2222.yaml:ro"
+      - "./docs/demo/quickstart/demo.yaml:/configurations/personas/demo.yaml:ro"
     tmpfs:
       - "/state:uid=65532,gid=65532,mode=0700"

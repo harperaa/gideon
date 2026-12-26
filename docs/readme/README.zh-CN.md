@@ -28,7 +28,7 @@ Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱�
 
 启动 Gideon，然后探测它的 SSH 和 HTTP 诱饵。静态处理器无需语言模型即可响应。由 LLM 驱动的诱饵能让交互持续下去，而不局限于一组固定的命令处理器。
 
-<!-- ![Gideon 启动并响应 SSH 和 HTTP 探测的演示](../public/readme/demo.gif) -->
+![Gideon 启动并响应 SSH 和 HTTP 探测的演示](../public/readme/demo.gif)
 
 ## 工作原理
 
