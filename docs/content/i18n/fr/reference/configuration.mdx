@@ -40,7 +40,7 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `artifacts.upload.bearerToken` | chaîne | `${GIDEON_UPLOAD_TOKEN}` | Jeton que chaque requête doit envoyer ; aucune autre variable n'est développée ici |
 | `artifacts.upload.requestsPerMinute` | entier | `10` | Envois acceptés par minute |
 | `analyst.enabled` | booléen | `false` | Fait expliquer les sessions et les rapports à l'opérateur par un modèle de langage ; voir l'[analyste de l'opérateur](../../operations/analyst) |
-| `analyst.provider` | chaîne | `local` | `local` (Ollama) ou `openai` (toute API compatible avec OpenAI) |
+| `analyst.provider` | chaîne | `local` | `local` (Ollama), `openai` (toute API compatible avec OpenAI) ou `none` (aucun modèle de langage) |
 | `analyst.host` | chaîne | `${GIDEON_ANALYST_HOST}` | URL complète de la requête ; obligatoire pour `openai`. Vide avec `local` : `http://127.0.0.1:11434` |
 | `analyst.model` | chaîne | `${GIDEON_ANALYST_MODEL}` | Nom du modèle ; obligatoire pour `openai`. Vide avec `local` : `llama3` |
 | `analyst.apiKey` | chaîne | `${GIDEON_ANALYST_API_KEY}` | Clé du fournisseur ; obligatoire pour `openai`. Aucune autre variable n'est développée ici |
@@ -57,6 +57,7 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `analyst.chat.listenAddress` | chaîne | `127.0.0.1:2114` | Adresse d'écoute du chat ; ne doit pas recouvrir celle d'un service ni d'un autre listener de l'opérateur |
 | `analyst.chat.bearerToken` | chaîne | `${GIDEON_ANALYST_TOKEN}` | Jeton que chaque requête doit envoyer ; aucune autre variable n'est développée ici |
 | `analyst.chat.requestsPerMinute` | entier | `10` | Questions acceptées par minute |
+| `analyst.chat.reanalyzesPerMinute` | entier | `6` | [Demandes d'une nouvelle analyse statique](../../operations/analyst#re-run-a-static-analysis) acceptées par minute |
 | `enrichment.enabled` | booléen | `false` | Recherche passivement des informations sur les adresses source ; voir l'[enrichissement IP](../../operations/ip-enrichment) |
 | `enrichment.asnDatabase` | chaîne | vide | Chemin d'une base ASN au format MaxMind DB |
 | `enrichment.reverseDNS` | booléen | `false` | Recherche le nom DNS inverse de chaque adresse |

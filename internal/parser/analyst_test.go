@@ -120,6 +120,8 @@ func TestValidateAnalyst(t *testing.T) {
 		"disabled is not checked": {config: Analyst{Provider: "bad", MaxPromptBytes: -1}},
 		"local needs nothing":     {config: Analyst{Enabled: true}},
 		"openai":                  {config: openAI},
+		"no model":                {config: Analyst{Enabled: true, Provider: " None "}},
+		"negative reanalyzes":     {config: Analyst{Enabled: true, Chat: AnalystChat{ReanalyzesPerMinute: -1}}, errors: "chat.reanalyzesPerMinute"},
 		"unknown provider":        {config: Analyst{Enabled: true, Provider: "other"}, errors: "provider"},
 		"openai without host":     {config: with(func(a *Analyst) { a.Host = "" }), errors: "GIDEON_ANALYST_HOST"},
 		"openai without model":    {config: with(func(a *Analyst) { a.Model = "" }), errors: "GIDEON_ANALYST_MODEL"},

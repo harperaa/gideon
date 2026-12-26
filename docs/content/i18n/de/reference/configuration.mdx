@@ -40,7 +40,7 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `artifacts.upload.bearerToken` | String | `${GIDEON_UPLOAD_TOKEN}` | Token, das jede Anfrage senden muss; andere Variablen werden hier nicht expandiert |
 | `artifacts.upload.requestsPerMinute` | Integer | `10` | Pro Minute akzeptierte Uploads |
 | `analyst.enabled` | Boolean | `false` | Sitzungen und Berichte dem Betreiber von einem Sprachmodell erklären lassen; siehe [Operator Analyst](../../operations/analyst) |
-| `analyst.provider` | String | `local` | `local` (Ollama) oder `openai` (jede OpenAI-kompatible API) |
+| `analyst.provider` | String | `local` | `local` (Ollama), `openai` (jede OpenAI-kompatible API) oder `none` (kein Sprachmodell) |
 | `analyst.host` | String | `${GIDEON_ANALYST_HOST}` | Vollständige Anfrage-URL; für `openai` erforderlich. Leer bei `local`: `http://127.0.0.1:11434` |
 | `analyst.model` | String | `${GIDEON_ANALYST_MODEL}` | Modellname; für `openai` erforderlich. Leer bei `local`: `llama3` |
 | `analyst.apiKey` | String | `${GIDEON_ANALYST_API_KEY}` | Schlüssel des Anbieters; für `openai` erforderlich. Andere Variablen werden hier nicht expandiert |
@@ -57,6 +57,7 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `analyst.chat.listenAddress` | String | `127.0.0.1:2114` | Listen-Adresse des Chats; darf sich nicht mit einem Service oder einem anderen Betreiber-Listener überschneiden |
 | `analyst.chat.bearerToken` | String | `${GIDEON_ANALYST_TOKEN}` | Token, das jede Anfrage senden muss; andere Variablen werden hier nicht expandiert |
 | `analyst.chat.requestsPerMinute` | Integer | `10` | Pro Minute akzeptierte Fragen |
+| `analyst.chat.reanalyzesPerMinute` | Integer | `6` | Pro Minute akzeptierte [Anforderungen einer neuen statischen Analyse](../../operations/analyst#re-run-a-static-analysis) |
 | `enrichment.enabled` | Boolean | `false` | Quelladressen passiv nachschlagen; siehe [IP-Anreicherung](../../operations/ip-enrichment) |
 | `enrichment.asnDatabase` | String | leer | Pfad einer ASN-Datenbank im MaxMind-DB-Format |
 | `enrichment.reverseDNS` | Boolean | `false` | Reverse-DNS-Namen jeder Adresse nachschlagen |

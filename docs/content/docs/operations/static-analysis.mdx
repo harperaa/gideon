@@ -28,7 +28,9 @@ The first form analyzes what is there and exits. The second one keeps running an
 
 The two directories must not contain each other, also not through a symbolic link. The command refuses a report directory that gives any access to group or others.
 
-An artifact is analyzed once. Delete its report to have it analyzed again, for example after you add rules.
+Every artifact in the quarantine is analyzed, whatever its `source` is: request bodies, uploads over HTTP, SCP, and FTP, payloads inside commands, your own uploads, and files that a sample wrote in the sandbox. Files that artifact capture did not store, for example because the quarantine was full, cannot be analyzed.
+
+An artifact is analyzed once. To have it analyzed again, for example after you add rules, delete its report, or [request a new analysis](../analyst#re-run-a-static-analysis) from your dashboard. A requested analysis replaces the report when it is finished.
 
 ### Isolate The Worker
 
@@ -64,10 +66,63 @@ Reports are named `<sha256>.json`. All text in them comes from the artifact, so 
 | `layers` | Up to 16 base64 or hex encoded layers, decoded up to three levels deep, with `depth`, `encoding`, `size`, `sha256`, `type`, and `excerpt` |
 | `rules` | Matching rules with `name`, `source`, `description`, `severity`, and `strings`; `layer` is the position in `layers`, from 1, when a decoded layer matched |
 | `excerpt` | The first 2 KiB of a text artifact |
+| `sha1`, `ssdeep` | SHA-1 of the artifact, and the fuzzy hash from the quarantine metadata |
+| `Static` | The [structured summary](#the-static-object) for dashboards |
 
 Fields without a value are omitted, and new fields may be added. A binary with damaged or crafted headers is not parsed: the report is `partial` and the other checks still run.
 
-Read a report once its `.json` file exists. Ignore names that start with a dot.
+Read a report once its `.json` file exists. Ignore names that start with a dot. The worker and the honeypot use them to exchange requests: `.request-<sha256>` asks for an analysis, `.running-<sha256>` marks one that runs, and `.worker-alive` shows that a worker is running.
+
+## The Static Object
+
+`Static` is in every report and in the [`Artifact analysis` event](../analyst#event-contract-analysis-and-enrichment). It has all of its fields, also when a list is empty. No language model is involved.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `fileType` | string | Format found in the content, such as `ELF binary` or `shell script`; `unknown` when it was not examined |
+| `mimeType` | string | MIME type found in the content |
+| `size` | integer | Captured bytes |
+| `truncated` | boolean | Only the first `size` bytes of the file were captured |
+| `sha256`, `sha1`, `md5`, `ssdeep` | string | Hashes of the captured bytes. `ssdeep` is empty when the file is too small for one |
+| `entropy` | number | Shannon entropy from 0 to 8 bits per byte |
+| `strings` | string array | The first 500 printable strings, at most 200 characters each |
+| `stringsTotal` | integer | Number of strings found in the first 4 MiB of text |
+| `iocs` | object | String arrays `urls`, `ips`, `domains`, `emails`, and `keywords`, each with at most 100 distinct entries. A keyword has the form `category:keyword`, such as `mining:xmrig` |
+| `riskScore` | integer | From 0 to 100; see [below](#risk-score) |
+| `riskReasons` | string array | The reasons for the score in words, such as `contains URL (+10)` |
+| `riskFactors` | object array | The same reasons for programs: `factor` and `points` |
+| `analyzedAt` | string | Time of the analysis, RFC 3339 in UTC |
+| `analyzerVersion` | string | Changes when the keywords or points change. Compare scores of the same version only |
+
+Strings and indicators are valid UTF-8 without control characters, and defanged. They still come from an attacker: escape them before you display them.
+
+### Partial Files
+
+Artifact capture keeps at most `artifacts.maxArtifactBytes` of a file. A larger one is stored in part and analyzed like any other, with `truncated` set. Its hashes cover the captured part only, so they do not match the complete file on other services. Capture does not record how large the complete file was, so the reason in the report says `partial file: captured 5242880 of unknown bytes (+5)`.
+
+### Risk Score
+
+The score is the sum of these points, limited to 100. The same content and rules always give the same score.
+
+| `factor` | Points | When |
+| --- | --- | --- |
+| `rule:<name>` | 30, 15, or 5 | A YARA rule of `high` or `critical`, `medium`, or any other severity matched. Each rule counts once |
+| `executable` | 10 | An executable for Linux, Windows, macOS, DOS, Android, or Java, a WebAssembly module, or a Windows shortcut |
+| `script` | 5 | A script |
+| `script_in_image` | 20 | A script inside an image |
+| `high_entropy` | 10 | An executable with an entropy of 7.2 or more, so probably packed or encrypted |
+| `encoded_content` | 10 | Base64 or hex encoded content |
+| `url` | 10 | A URL |
+| `ip` | 5 | An IP address |
+| `wallet` | 10 | A cryptocurrency wallet address |
+| `keywords_command` | 10 | At least two different commands or paths that droppers use, such as `wget` and `chmod` |
+| `keywords_mining` | 20 | A word used by coin miners |
+| `keywords_ransomware` | 30 | A phrase from ransom notes, or a command that deletes backups |
+| `keywords_c2` | 20 | A word used by remote shells or bots |
+| `partial_file` | 5 | The file was captured in part |
+| `incomplete`, `partly_read` | 0 | A check failed or ran out of time, or the file exceeds `--max-bytes`. A low score then says little |
+
+The score sorts files for you to look at. It is not a verdict: harmless administration scripts can score high, and unknown malware can score low.
 
 ## YARA Rules
 
@@ -97,4 +152,4 @@ A rule that uses an unsupported feature stops the command with an error, so no r
 
 ## Explain Reports
 
-Point the [operator analyst](../analyst) to the report directory to have a language model explain new reports. The analyst reads the reports, never the quarantine.
+Point the [operator analyst](../analyst) to the report directory to have a language model explain new reports, or only to trace their `Static` object as events. The analyst reads the reports and never opens an artifact.

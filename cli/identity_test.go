@@ -367,6 +367,7 @@ func TestRun_WarnsAboutNames(t *testing.T) {
 
 func TestIdentityModel_IncompleteSettings(t *testing.T) {
 	assert.Nil(t, identityModel(parser.Analyst{Provider: "openai", Host: "http://127.0.0.1:1"}), "not enabled")
+	assert.Nil(t, identityModel(parser.Analyst{Enabled: true, Provider: "none"}), "no model")
 	model := identityModel(parser.Analyst{Enabled: true, Provider: "openai"})
 	require.NotNil(t, model)
 	_, err := model(context.Background(), "", "")

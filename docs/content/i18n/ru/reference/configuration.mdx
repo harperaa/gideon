@@ -40,7 +40,7 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `artifacts.upload.bearerToken` | строка | `${GIDEON_UPLOAD_TOKEN}` | Токен, который должен передавать каждый запрос; другие переменные здесь не подставляются |
 | `artifacts.upload.requestsPerMinute` | целое число | `10` | Число загрузок, принимаемых в минуту |
 | `analyst.enabled` | логический | `false` | Языковая модель объясняет оператору сессии и отчёты; см. [аналитик оператора](../../operations/analyst) |
-| `analyst.provider` | строка | `local` | `local` (Ollama) или `openai` (любой API, совместимый с OpenAI) |
+| `analyst.provider` | строка | `local` | `local` (Ollama), `openai` (любой API, совместимый с OpenAI) или `none` (без языковой модели) |
 | `analyst.host` | строка | `${GIDEON_ANALYST_HOST}` | Полный URL запроса; обязателен для `openai`. Если пусто при `local`: `http://127.0.0.1:11434` |
 | `analyst.model` | строка | `${GIDEON_ANALYST_MODEL}` | Имя модели; обязательно для `openai`. Если пусто при `local`: `llama3` |
 | `analyst.apiKey` | строка | `${GIDEON_ANALYST_API_KEY}` | Ключ провайдера; обязателен для `openai`. Другие переменные здесь не подставляются |
@@ -57,6 +57,7 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `analyst.chat.listenAddress` | строка | `127.0.0.1:2114` | Адрес прослушивания чата; не должен пересекаться с адресом сервиса или другого слушателя оператора |
 | `analyst.chat.bearerToken` | строка | `${GIDEON_ANALYST_TOKEN}` | Токен, который должен передавать каждый запрос; другие переменные здесь не подставляются |
 | `analyst.chat.requestsPerMinute` | целое число | `10` | Число вопросов, принимаемых в минуту |
+| `analyst.chat.reanalyzesPerMinute` | целое число | `6` | Число [запросов нового статического анализа](../../operations/analyst#re-run-a-static-analysis), принимаемых в минуту |
 | `enrichment.enabled` | логический | `false` | Пассивно собирает сведения об адресах источников; см. [обогащение IP-адресов](../../operations/ip-enrichment) |
 | `enrichment.asnDatabase` | строка | пусто | Путь к базе ASN в формате MaxMind DB |
 | `enrichment.reverseDNS` | логический | `false` | Запрашивает обратное DNS-имя каждого адреса |

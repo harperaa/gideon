@@ -40,7 +40,7 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `artifacts.upload.bearerToken` | 文字列 | `${GIDEON_UPLOAD_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
 | `artifacts.upload.requestsPerMinute` | 整数 | `10` | 1 分あたりに受け付けるアップロードの数 |
 | `analyst.enabled` | 真偽値 | `false` | 言語モデルがセッションとレポートをオペレーターに説明する。[オペレーターアナリスト](../../operations/analyst)を参照 |
-| `analyst.provider` | 文字列 | `local` | `local` (Ollama) または `openai` (OpenAI 互換の任意の API) |
+| `analyst.provider` | 文字列 | `local` | `local` (Ollama)、`openai` (OpenAI 互換の任意の API)、または `none` (言語モデルなし) |
 | `analyst.host` | 文字列 | `${GIDEON_ANALYST_HOST}` | 完全なリクエスト URL。`openai` では必須。`local` で空の場合は `http://127.0.0.1:11434` |
 | `analyst.model` | 文字列 | `${GIDEON_ANALYST_MODEL}` | モデル名。`openai` では必須。`local` で空の場合は `llama3` |
 | `analyst.apiKey` | 文字列 | `${GIDEON_ANALYST_API_KEY}` | プロバイダーのキー。`openai` では必須。ここでは他の変数は展開されない |
@@ -57,6 +57,7 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `analyst.chat.listenAddress` | 文字列 | `127.0.0.1:2114` | チャットの待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |
 | `analyst.chat.bearerToken` | 文字列 | `${GIDEON_ANALYST_TOKEN}` | すべてのリクエストが送信するトークン。ここでは他の変数は展開されない |
 | `analyst.chat.requestsPerMinute` | 整数 | `10` | 1 分あたりに受け付ける質問の数 |
+| `analyst.chat.reanalyzesPerMinute` | 整数 | `6` | 1 分あたりに受け付ける[新しい静的解析の要求](../../operations/analyst#re-run-a-static-analysis)の数 |
 | `enrichment.enabled` | 真偽値 | `false` | 送信元アドレスの情報を受動的に調べる。[IP エンリッチメント](../../operations/ip-enrichment)を参照 |
 | `enrichment.asnDatabase` | 文字列 | 空 | MaxMind DB 形式の ASN データベースのパス |
 | `enrichment.reverseDNS` | 真偽値 | `false` | 各アドレスの逆引き DNS 名を調べる |

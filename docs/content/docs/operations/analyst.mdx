@@ -44,13 +44,17 @@ core:
 
 `host` is the full request URL. The host, model, and key are all required. Each field expands only its own variable, and the key is separate from `OPEN_AI_SECRET_KEY`.
 
+### No Model
+
+`none` uses no language model and sends nothing anywhere. Captured files still produce `Artifact analysis` events with their [`Static` object](../static-analysis#the-static-object), and `Analysis.Status` is `unavailable` in them. Sessions are not analyzed, and `POST /analyst/ask` answers `503`.
+
 ## What Is Analyzed
 
 | Source | When |
 | --- | --- |
 | SSH and Telnet sessions | At the end of the session, after `maxInteractions`, or after `idleTimeoutSeconds` without input |
 | HTTP requests | Requests from one source to one service form a session, which ends after `maxInteractions` or `idleTimeoutSeconds` |
-| Captured files | When a new report appears in `reportsDirectory` |
+| Captured files | When a new report appears in `reportsDirectory`, and when an analysis that you [requested](#re-run-a-static-analysis) is finished |
 | Detonated files | When the first report of a file appears in `detonationReportsDirectory` |
 
 Login attempts, sessions without a command, and TCP and MCP traffic are not analyzed. Reports that exist when Gideon starts are not explained again, but you can ask about them.
@@ -69,7 +73,7 @@ To explain captured files, run [`gideon analyze`](../static-analysis) as a separ
 | `maxPromptBytes` | `16384` | Longer input is cut, and the event has `Truncated` set |
 | `maxResponseTokens` | `2048` | Limit sent to the model |
 
-Each session and each file is analyzed at most once. The analyst never slows down a honeypot: when it falls behind, it drops work and counts it.
+Each session and each file is analyzed at most once, unless you request a file again. Requested files count toward the same limits. The analyst never slows down a honeypot: when it falls behind, it drops work and counts it.
 
 With [Prometheus](../observability) enabled, `gideon_analyst_analyses_total` counts analyses by `kind` (`session`, `artifact`, or `detonation`) and `status`. `gideon_analyst_dropped_total` counts skipped sessions by `reason`: `queue_full`, `cooldown`, `sessions_full`, or `shutdown`.
 
@@ -87,12 +91,12 @@ An attacker can still influence the wording. Treat a summary as a hint, and chec
 
 ## Event Contract: Analysis And Enrichment
 
-Events gain two optional fields, `Analysis` and `Enrichment`. Both are omitted when they do not apply, so existing consumers see unchanged events. They appear only on separate events, which reach every output: logs, RabbitMQ, the live event stream, and Cloud reporting.
+Events gain three optional fields, `Analysis`, `Static`, and `Enrichment`. They are omitted when they do not apply, so existing consumers see unchanged events. They appear only on separate events, which reach every output: logs, RabbitMQ, the live event stream, and Cloud reporting.
 
 | `Msg` | Carries | Join with |
 | --- | --- | --- |
 | `Session analysis` | `Analysis` | `ID`, the `ID` of the session. For HTTP it is the `ID` of the first request, and `Analysis.RelatedIDs` lists the others |
-| `Artifact analysis` | `Analysis` and `Artifact` | `Artifact.SHA256` |
+| `Artifact analysis` | `Analysis`, `Artifact`, and `Static` | `Artifact.SHA256`. A file has several of these events when you request it again: the latest `Static.analyzedAt` is current |
 | `Detonation analysis` | `Analysis` and `Artifact` | `Artifact.SHA256`, or `ID`, the `ID` of the [`Detonation` event](../dynamic-analysis#event-contract-detonation). In `Artifact`, only `SHA256` and `MimeType` are filled in |
 | `IP enrichment` | `Enrichment` | `SourceIp` |
 
@@ -142,6 +146,48 @@ All of them have `Status` set to `Stateless`. A session analysis also carries `P
     "Model": "llama3",
     "Trigger": "end",
     "Interactions": 4
+  }
+}
+```
+
+### Static
+
+The result of the static analysis: file type, hashes, strings, indicators, and a risk score. It does not depend on the model and is present when `Analysis.Status` is `unavailable` too. Its fields start with a lowercase letter; see [their list](../static-analysis#the-static-object). It is omitted when the report was written by a version that did not have it.
+
+```json
+{
+  "Msg": "Artifact analysis",
+  "Status": "Stateless",
+  "Artifact": { "SHA256": "<sha256>", "Source": "scp_upload" },
+  "Analysis": { "Status": "ok", "Risk": "high" },
+  "Static": {
+    "fileType": "shell script",
+    "mimeType": "text/x-shellscript",
+    "size": 71,
+    "truncated": false,
+    "sha256": "<sha256>",
+    "sha1": "<sha1>",
+    "md5": "<md5>",
+    "ssdeep": "",
+    "entropy": 4.71,
+    "strings": ["#!/bin/sh", "wget hxxp://198[.]51[.]100[.]7/a"],
+    "stringsTotal": 2,
+    "iocs": {
+      "urls": ["hxxp://198[.]51[.]100[.]7/a"],
+      "ips": ["198[.]51[.]100[.]7"],
+      "domains": [],
+      "emails": [],
+      "keywords": ["command:wget"]
+    },
+    "riskScore": 20,
+    "riskReasons": ["is a shell script (+5)", "contains URL (+10)", "contains IP address (+5)"],
+    "riskFactors": [
+      { "factor": "script", "points": 5 },
+      { "factor": "url", "points": 10 },
+      { "factor": "ip", "points": 5 }
+    ],
+    "analyzedAt": "2026-01-02T03:04:05Z",
+    "analyzerVersion": "1"
   }
 }
 ```
@@ -236,6 +282,71 @@ curl -s http://127.0.0.1:2114/analyst/ask \
 | `415` | The content type is not `application/json` |
 | `429` | More than `chat.requestsPerMinute` requests; retry after the `Retry-After` seconds |
 | `502` | The model could not be reached or its answer was not valid |
-| `503` | Two questions are already being answered; retry after the `Retry-After` seconds |
+| `503` | Two questions are already being answered; retry after the `Retry-After` seconds. Also when the provider is `none` |
 
 Except for `401`, errors have a JSON body with one `error` string. A request to the model may take up to 20 seconds.
+
+## Re-Run A Static Analysis
+
+The same listener lets your dashboard read the [static analysis](../static-analysis) of a file and request a new one. It uses the same token, and is off whenever the chat is off.
+
+### Required Configuration
+
+A new analysis needs all of the following. When something is missing, the API answers `503` with `analysis_unavailable`, and the log says what it is.
+
+1. [Artifact capture](../artifact-capture) has a quarantine, and `core.artifacts.directory` points to it.
+2. [`gideon analyze`](../static-analysis) keeps running as its own process, without `--once`. It reads that quarantine and writes to a report directory.
+3. `core.analyst.reportsDirectory` is that same report directory. The honeypot must be able to write to it, because it leaves its requests there. Run both processes with the same UID, and do not mount the directory read-only.
+4. The analyst and its chat listener are enabled, with a token.
+
+```yaml
+core:
+  artifacts:
+    enabled: true
+    directory: "/quarantine/artifacts"
+  analyst:
+    enabled: true
+    provider: "none" # or a model that also explains the reports
+    reportsDirectory: "/reports/artifacts"
+    chat:
+      enabled: true
+      listenAddress: "127.0.0.1:2114"
+      bearerToken: "${GIDEON_ANALYST_TOKEN}"
+```
+
+```bash
+gideon analyze --quarantine /quarantine/artifacts --reports /reports/artifacts
+```
+
+### Request A New Analysis
+
+`POST /analyst/artifacts/{sha256}/reanalyze` with `Authorization: Bearer <token>` and no body, or `{}` as `application/json`:
+
+```bash
+curl -s -X POST "http://127.0.0.1:2114/analyst/artifacts/$SHA256/reanalyze" \
+  -H "Authorization: Bearer $GIDEON_ANALYST_TOKEN"
+```
+
+The answer is `202` with `{"queued": true}`. The honeypot does not open the file: it only checks that the quarantine has it and leaves a request for the worker. The result arrives as a new `Artifact analysis` event, usually within half a minute. With a model, the event also has to wait for `maxAnalysesPerMinute`.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| `202` | | The analysis is queued |
+| `400` | `invalid_sha256`, `invalid_request` | The path has no 64 lowercase hex digits, or the body is not empty |
+| `401` | | The token is missing or wrong |
+| `404` | `unknown_artifact` | The quarantine has no such file |
+| `405` | `method_not_allowed` | The method is not `POST` |
+| `409` | `in_progress` | An analysis of this file is waiting or running, or its event is not out yet |
+| `413` | `request_too_large` | The body is larger than 1 KiB |
+| `415` | `unsupported_media_type` | There is a body that is not `application/json` |
+| `429` | `rate_limited` | More than `chat.reanalyzesPerMinute` requests, `6` by default; retry after the `Retry-After` seconds |
+| `503` | `analysis_unavailable` | The [required configuration](#required-configuration) is not complete, or the worker is not running |
+| `503` | `queue_full` | 32 analyses are waiting; retry after the `Retry-After` seconds |
+
+When an analysis fails, for example because the file is damaged, there is no event. The log of `gideon analyze` tells why, and you can request it again.
+
+### Read The Stored Analysis
+
+`GET /analyst/artifacts/{sha256}/analysis` returns the stored [`Static` object](../static-analysis#the-static-object) with status `200`. It accepts 120 requests per minute and needs only the report directory, not a running worker.
+
+The errors are the same, except that `404` has the code `no_report`: the file has no report, or one from a version without the object. Request a new analysis to get one.
