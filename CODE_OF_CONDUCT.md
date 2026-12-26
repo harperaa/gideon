@@ -59,8 +59,13 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-mario.candela.personal@gmail.com.
+reported to the community leaders responsible for enforcement privately through
+GitHub, with the [private report form](https://github.com/harperaa/gideon/security/advisories/new)
+that [SECURITY.md](SECURITY.md) also uses. Start the title with "Conduct".
+If the form is not available to you, open an
+[issue](https://github.com/harperaa/gideon/issues/new) that only asks the
+maintainers for a private contact. Issues are public, so do not describe the
+incident or name anyone there.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

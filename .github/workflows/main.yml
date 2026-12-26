@@ -53,6 +53,9 @@ jobs:
   deploy:
     name: Deploy
     needs: test
-    secrets: inherit
     uses: ./.github/workflows/deploy.yml
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+
+    permissions:
+      contents: read
+      packages: write
