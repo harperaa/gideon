@@ -274,12 +274,12 @@ func (d *Detector) process(o observation) {
 	for _, in := range o.inputs {
 		for _, found := range d.canariesIn(in) {
 			where, ok := place(found.Type, in.where)
-			if !ok || seen[found.ID] || in.promptOnly && found.Type != TypePromptBait {
+			if !ok || seen[found.ID] || in.promptOnly && found.Type != tracer.CanaryTypePromptBait {
 				continue
 			}
 			seen[found.ID] = true
 			action := ""
-			if found.Type == TypePromptBait {
+			if found.Type == tracer.CanaryTypePromptBait {
 				action = d.registry.promptAction(found.ID, where, in.text)
 			}
 			d.hit(o, found, where, action)

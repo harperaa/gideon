@@ -186,7 +186,7 @@ func TestTracker_Canaries(t *testing.T) {
 
 func TestDescribeCanary_PromptBait(t *testing.T) {
 	event := canaryUse("s1", "SSH", "192.0.2.10")
-	event.Canary.CanaryID, event.Canary.Type = "prompt-bait-ssh-2222-0123456789", "prompt_bait"
+	event.Canary.CanaryID, event.Canary.Type = "prompt-bait-ssh-2222-0123456789", tracer.CanaryTypePromptBait
 	event.Canary.Where, event.Canary.Action = tracer.CanaryCommand, tracer.CanaryEcho
 	text := describeCanary(event)
 	assert.Contains(t, text, "LLM agent action=echo where=command protocol=SSH")

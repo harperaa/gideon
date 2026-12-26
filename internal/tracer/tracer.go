@@ -172,7 +172,6 @@ type Canary struct {
 // CanaryTypePromptBait is the Canary.Type of text that only a language model
 // would repeat, such as an instruction hidden in a decoy file. It differs from
 // the type bait, which is a secret in a bait file that a person can use too.
-// Nothing creates such canaries yet.
 const CanaryTypePromptBait = "prompt_bait"
 
 // IsPromptBait reports whether the client repeated prompt bait, so that a

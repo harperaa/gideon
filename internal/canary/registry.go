@@ -402,7 +402,7 @@ func (r *Registry) revoke(id string) (changed bool, err error) {
 	switch e.Type {
 	case TypeBait:
 		return false, ErrBait
-	case TypePromptBait:
+	case tracer.CanaryTypePromptBait:
 		return false, ErrPrompt
 	}
 	if e.RevokedAt != nil {
@@ -522,7 +522,7 @@ func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit 
 	hit.Severity = EventSeverity
 	// Everyone who sees a prompt gets the same token, so two clients that send it
 	// have nothing to do with each other.
-	if e.use(session, hit.SourceIp) && e.Type != TypePromptBait {
+	if e.use(session, hit.SourceIp) && e.Type != tracer.CanaryTypePromptBait {
 		hit.Severity = EventSeverityReused
 	}
 	at = at.UTC().Truncate(time.Second)

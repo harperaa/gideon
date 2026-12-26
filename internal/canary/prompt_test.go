@@ -80,7 +80,7 @@ func TestPrompt_TokenPerPlacement(t *testing.T) {
 	listed := r.ListPrompts()
 	require.Len(t, listed, 5, "asking again adds nothing")
 	assert.Regexp(t, "^prompt-bait-ssh-22-[0-9a-f]{10}$", listed[0].ID)
-	assert.Equal(t, TypePromptBait, listed[0].Type)
+	assert.Equal(t, tracer.CanaryTypePromptBait, listed[0].Type)
 	assert.Equal(t, "ssh :22", listed[0].Label)
 	assert.Equal(t, []Placement{{PromptSSH, ":22"}}, listed[0].Placements)
 	assert.Empty(t, r.List())

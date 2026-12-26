@@ -71,7 +71,7 @@ func (r *Registry) Prompt(service, location string) string {
 	}
 	token := r.key.promptToken(service, location)
 	id := r.key.derivedID(promptPrefix, "prompt-id", service, location)
-	if !r.addDerived(id, TypePromptBait, service+" "+location, token, Placement{Service: service, Location: location}) {
+	if !r.addDerived(id, tracer.CanaryTypePromptBait, service+" "+location, token, Placement{Service: service, Location: location}) {
 		if due(&r.baitWarning) {
 			log.Warnf("There are more than %d secrets and prompts in bait: the others are not placed", maxBait)
 		}
@@ -105,7 +105,7 @@ func (r *Registry) promptAction(id, where, text string) string {
 }
 
 // ListPrompts returns the prompts that were placed.
-func (r *Registry) ListPrompts() []Metadata { return r.listDerived(TypePromptBait) }
+func (r *Registry) ListPrompts() []Metadata { return r.listDerived(tracer.CanaryTypePromptBait) }
 
 // Prompt is Registry.Prompt for the protocol strategies. A nil *Detector gives
 // no text.

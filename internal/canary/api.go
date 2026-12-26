@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/operatorauth"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 )
@@ -159,10 +160,10 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.List()})
 	case TypeBait:
 		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.ListBait()})
-	case TypePromptBait:
+	case tracer.CanaryTypePromptBait:
 		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.ListPrompts()})
 	default:
-		writeError(w, http.StatusBadRequest, "type can only be "+TypeBait+" or "+TypePromptBait)
+		writeError(w, http.StatusBadRequest, "type can only be "+TypeBait+" or "+tracer.CanaryTypePromptBait)
 	}
 }
 

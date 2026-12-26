@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -45,7 +46,9 @@ func checkBaitHits(id string, hits *baitHits) error {
 
 // isDerived reports whether canaries of a type come from the key and their place
 // alone. They are not minted, and not in the registry file until they are used.
-func isDerived(canaryType string) bool { return canaryType == TypeBait || canaryType == TypePromptBait }
+func isDerived(canaryType string) bool {
+	return canaryType == TypeBait || canaryType == tracer.CanaryTypePromptBait
+}
 
 func isDerivedID(id string) bool {
 	return (strings.HasPrefix(id, baitPrefix) || strings.HasPrefix(id, promptPrefix)) && slug(id) == id

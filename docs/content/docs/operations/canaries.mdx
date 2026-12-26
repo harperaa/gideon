@@ -160,6 +160,7 @@ Nothing else changes. JSON, CSV, and log files, your own bait templates, results
 - `Action` in the [event](#event-contract-canary) is `fetch` when the token was in the path or query string of an HTTP request, or behind `/verify/` in other input. Otherwise it is `echo`.
 - No rule for `/verify/` is needed. Gideon recognizes the request whatever the decoy answers.
 - The tokens are in `GET /canaries?type=prompt_bait`, without their values. You cannot revoke one.
+- The [operator analyst](../analyst#automation) classifies a session that sent a token as `llm_agent`, with the reason `prompt_bait_echo`.
 - They count towards the 2,000 secrets of bait files. A line whose token would not be recognized is not added.
 
 <Callout type="warn" title="A strong heuristic, not proof">
