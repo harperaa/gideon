@@ -55,6 +55,25 @@ func TestExtract_URLHostForms(t *testing.T) {
 	assert.Contains(t, Extract("http://[2001:db8::2]/a", 10), IOC{KindIP, "2001[:]db8[:][:]2"})
 }
 
+func TestGroups(t *testing.T) {
+	var text strings.Builder
+	for range 3 {
+		for _, host := range []string{"a", "b", "c", "d"} {
+			text.WriteString("http://" + host + ".example/x ")
+		}
+	}
+	text.WriteString("ping 198.51.100.7, write to Ops.Team@Mail.Example.COM or nobody@host.local")
+	groups := NewGroups(3)
+	groups.Add(text.String())
+	groups.Add(text.String())
+	assert.Equal(t, []string{"hxxp://a[.]example/x", "hxxp://b[.]example/x", "hxxp://c[.]example/x"}, groups.Values(KindURL))
+	assert.Equal(t, []string{"a[.]example", "b[.]example", "c[.]example"}, groups.Values(KindDomain))
+	assert.Equal(t, []string{"198[.]51[.]100[.]7"}, groups.Values(KindIP), "not pushed out by the URLs")
+	assert.Equal(t, []string{"Ops.Team@mail[.]example[.]com"}, groups.Values(KindEmail))
+	assert.Empty(t, groups.Values(KindWallet))
+	assert.NotContains(t, Extract("ops@mail.example.com", 10), IOC{KindEmail, "ops@mail[.]example[.]com"})
+}
+
 func TestDecode_NestedLayers(t *testing.T) {
 	inner := "wget http://192.0.2.1/payload -O /tmp/x"
 	once := base64.StdEncoding.EncodeToString([]byte(inner))

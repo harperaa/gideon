@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/staticreport"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	log "github.com/sirupsen/logrus"
@@ -72,6 +73,9 @@ type Event struct {
 	// analysis" events. It is meant for the operator: it never influences what a
 	// honeypot client sees.
 	Analysis *Analysis `json:",omitempty"`
+	// Static is the result of the static analysis of an artifact. It is set only
+	// on the "Artifact analysis" event and needs no language model.
+	Static *staticreport.Report `json:",omitempty"`
 	// Enrichment is set only on the separate "IP enrichment" event, which is
 	// joined to other events by SourceIp.
 	Enrichment *Enrichment `json:",omitempty"`

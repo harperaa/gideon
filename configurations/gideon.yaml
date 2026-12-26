@@ -78,6 +78,8 @@ core:
   #   provider "openai": any OpenAI-compatible API. Needs GIDEON_ANALYST_HOST
   #                      (such as https://openrouter.ai/api/v1/chat/completions),
   #                      GIDEON_ANALYST_MODEL and GIDEON_ANALYST_API_KEY.
+  #   provider "none":   no language model. Artifacts have only their static
+  #                      analysis, and sessions are not explained.
   analyst:
     enabled: false
     provider: "local"
@@ -95,13 +97,15 @@ core:
     queueSize: 64
     maxPromptBytes: 16384
     maxResponseTokens: 2048
-    # Operator-only POST /analyst/ask. Keep it on a loopback or management
+    # Operator-only POST /analyst/ask, and /analyst/artifacts/ to read a static
+    # analysis or request a new one. Keep it on a loopback or management
     # address. Gideon refuses to start when it is enabled without a token.
     chat:
       enabled: false
       listenAddress: "127.0.0.1:2114"
       bearerToken: "${GIDEON_ANALYST_TOKEN}"
       requestsPerMinute: 10
+      reanalyzesPerMinute: 6
   # Passive context about source addresses. Nothing connects to them.
   # Reputation services are used only when ABUSEIPDB_API_KEY or GREYNOISE_API_KEY
   # is set in the environment.

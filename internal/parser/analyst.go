@@ -14,6 +14,7 @@ import (
 const (
 	AnalystProviderLocal  = "local"
 	AnalystProviderOpenAI = "openai"
+	AnalystProviderNone   = "none"
 )
 
 // Environment names of the analyst secrets.
@@ -34,6 +35,8 @@ const (
 	DefaultAnalystChatListenAddress     = "127.0.0.1:2114"
 	DefaultAnalystChatRequestsPerMinute = 10
 
+	DefaultAnalystChatReanalyzesPerMinute = 6
+
 	minAnalystPromptBytes = 1024
 	maxAnalystPromptBytes = 256 << 10
 	maxAnalystLimit       = 10_000
@@ -46,8 +49,9 @@ const (
 // above.
 type Analyst struct {
 	Enabled bool `yaml:"enabled"`
-	// Provider is "local" (an Ollama server, the default) or "openai" (any
-	// service with an OpenAI-compatible chat completions API).
+	// Provider is "local" (an Ollama server, the default), "openai" (any service
+	// with an OpenAI-compatible chat completions API) or "none" (no language
+	// model: artifacts have only their static analysis).
 	Provider string `yaml:"provider"`
 	// Host, Model and APIKey are required for "openai". For "local", they
 	// default to an Ollama server on this machine.
@@ -81,6 +85,8 @@ type AnalystChat struct {
 	ListenAddress     string `yaml:"listenAddress"`
 	BearerToken       string `yaml:"bearerToken"`
 	RequestsPerMinute int    `yaml:"requestsPerMinute"`
+	// ReanalyzesPerMinute limits the requests to analyze an artifact again.
+	ReanalyzesPerMinute int `yaml:"reanalyzesPerMinute"`
 }
 
 // WithDefaults returns a copy with the defaults in place of zero values.
@@ -97,6 +103,7 @@ func (a Analyst) WithDefaults() Analyst {
 	setDefault(&a.MaxPromptBytes, DefaultAnalystMaxPromptBytes)
 	setDefault(&a.MaxResponseTokens, DefaultAnalystMaxResponseTokens)
 	setDefault(&a.Chat.RequestsPerMinute, DefaultAnalystChatRequestsPerMinute)
+	setDefault(&a.Chat.ReanalyzesPerMinute, DefaultAnalystChatReanalyzesPerMinute)
 	a.Chat.ListenAddress = strings.TrimSpace(a.Chat.ListenAddress)
 	if a.Chat.ListenAddress == "" {
 		a.Chat.ListenAddress = DefaultAnalystChatListenAddress
@@ -201,9 +208,9 @@ func validateAnalyst(config Analyst, filename string) []ValidationIssue {
 		}
 	}
 	switch config.Provider {
-	case AnalystProviderLocal, AnalystProviderOpenAI:
+	case AnalystProviderLocal, AnalystProviderOpenAI, AnalystProviderNone:
 	default:
-		add(LevelError, "analyst provider %q is not valid, use %s or %s", config.Provider, AnalystProviderLocal, AnalystProviderOpenAI)
+		add(LevelError, "analyst provider %q is not valid, use %s, %s or %s", config.Provider, AnalystProviderLocal, AnalystProviderOpenAI, AnalystProviderNone)
 	}
 	if config.Host != "" && !envDefaultPattern.MatchString(config.Host) {
 		parsed, err := url.Parse(config.Host)
@@ -227,6 +234,7 @@ func validateAnalyst(config Analyst, filename string) []ValidationIssue {
 		{"maxPromptBytes", config.MaxPromptBytes, minAnalystPromptBytes, maxAnalystPromptBytes},
 		{"maxResponseTokens", config.MaxResponseTokens, 1, maxAnalystTokens},
 		{"chat.requestsPerMinute", config.Chat.RequestsPerMinute, 1, maxAnalystLimit},
+		{"chat.reanalyzesPerMinute", config.Chat.ReanalyzesPerMinute, 1, maxAnalystLimit},
 	} {
 		if field.value < field.min || field.value > field.max {
 			add(LevelError, "analyst %s must be from %d to %d", field.name, field.min, field.max)

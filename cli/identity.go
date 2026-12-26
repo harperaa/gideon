@@ -32,12 +32,12 @@ func createOptions(core *parser.GideonCoreConfigurations) identity.Options {
 }
 
 // identityModel returns the language model that the operator configured for the
-// analyst, or nil when it is not enabled. The model of the decoys is never used.
+// analyst, or nil when there is none. The model of the decoys is never used.
 func identityModel(settings parser.Analyst) identity.Model {
-	if !settings.Enabled {
+	settings = settings.WithDefaults()
+	if !settings.Enabled || settings.Provider == parser.AnalystProviderNone {
 		return nil
 	}
-	settings = settings.WithDefaults()
 	client, err := analyst.NewModel(analyst.Config{
 		Provider:          settings.Provider,
 		Host:              settings.Host,
