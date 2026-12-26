@@ -20,6 +20,13 @@ const (
 	DetonationRunnerWrapper = "wrapper"
 )
 
+// Values of Detonation.Trace.
+const (
+	DetonationTraceOff      = "off"
+	DetonationTraceOptional = "optional"
+	DetonationTraceRequired = "required"
+)
+
 // DetonationTokenEnvVar holds the bearer token of the detonation API.
 const DetonationTokenEnvVar = "GIDEON_DETONATION_TOKEN"
 
@@ -37,6 +44,14 @@ const (
 	DefaultDetonationAPIListenAddress     = "127.0.0.1:2115"
 	DefaultDetonationAPIRequestsPerMinute = 30
 
+	DefaultDetonationTraceMaxBytes         = 16 << 20
+	DefaultDetonationTraceMaxEvents        = 200_000
+	DefaultDetonationMassFileChanges       = 100
+	DefaultDetonationMassFileWindowSeconds = 10
+
+	maxDetonationTraceBytes  = 64 << 20
+	maxDetonationTraceEvents = 2_000_000
+
 	minDetonationTimeoutSeconds = 5
 	maxDetonationTimeoutSeconds = 600
 	maxDetonationConcurrent     = 8
@@ -49,6 +64,8 @@ const (
 
 // detonationNetworkModes are the values of Detonation.NetworkMode.
 var detonationNetworkModes = []string{"none", "simulated", "filtered"}
+
+var detonationTraceModes = []string{DetonationTraceOff, DetonationTraceOptional, DetonationTraceRequired}
 
 var mimeTypePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$`)
 
@@ -77,8 +94,24 @@ type Detonation struct {
 	MaxOutputBytes  int64 `yaml:"maxOutputBytes"`
 	MaxReportsBytes int64 `yaml:"maxReportsBytes"`
 
-	Auto DetonationAuto `yaml:"auto"`
-	API  DetonationAPI  `yaml:"api"`
+	// Trace tells whether a run may ("optional") or must ("required") come with
+	// a trace of the sandbox runtime. It is "off" by default, and a trace is then
+	// refused like any other unexpected output.
+	Trace          string `yaml:"trace"`
+	TraceMaxBytes  int64  `yaml:"traceMaxBytes"`
+	TraceMaxEvents int    `yaml:"traceMaxEvents"`
+
+	Alerts DetonationAlerts `yaml:"alerts"`
+	Auto   DetonationAuto   `yaml:"auto"`
+	API    DetonationAPI    `yaml:"api"`
+}
+
+// DetonationAlerts has the thresholds of the alerts derived from a trace.
+type DetonationAlerts struct {
+	// More than MassFileChanges changed files within MassFileWindowSeconds are
+	// an alert.
+	MassFileChanges       int `yaml:"massFileChanges"`
+	MassFileWindowSeconds int `yaml:"massFileWindowSeconds"`
 }
 
 // DetonationAuto detonates new artifacts of some types without a request.
@@ -108,6 +141,7 @@ func (d Detonation) WithDefaults() Detonation {
 		{&d.ReportsDirectory, DefaultDetonationReportsDirectory},
 		{&d.OutputDirectory, DefaultDetonationOutputDirectory},
 		{&d.NetworkMode, DefaultDetonationNetworkMode},
+		{&d.Trace, DetonationTraceOff},
 		{&d.API.ListenAddress, DefaultDetonationAPIListenAddress},
 	} {
 		*field.value = strings.TrimSpace(*field.value)
@@ -120,6 +154,10 @@ func (d Detonation) WithDefaults() Detonation {
 	setDefault(&d.MaxPerHour, DefaultDetonationMaxPerHour)
 	setDefault(&d.MaxOutputBytes, DefaultDetonationMaxOutputBytes)
 	setDefault(&d.MaxReportsBytes, DefaultDetonationMaxReportsBytes)
+	setDefault(&d.TraceMaxBytes, DefaultDetonationTraceMaxBytes)
+	setDefault(&d.TraceMaxEvents, DefaultDetonationTraceMaxEvents)
+	setDefault(&d.Alerts.MassFileChanges, DefaultDetonationMassFileChanges)
+	setDefault(&d.Alerts.MassFileWindowSeconds, DefaultDetonationMassFileWindowSeconds)
 	setDefault(&d.Auto.MaxPerHour, DefaultDetonationAutoMaxPerHour)
 	setDefault(&d.API.RequestsPerMinute, DefaultDetonationAPIRequestsPerMinute)
 	return d
@@ -133,6 +171,7 @@ func (d *Detonation) applyEnv() error {
 		"GIDEON_DETONATION_REPORTS_DIRECTORY":  &d.ReportsDirectory,
 		"GIDEON_DETONATION_OUTPUT_DIRECTORY":   &d.OutputDirectory,
 		"GIDEON_DETONATION_NETWORK_MODE":       &d.NetworkMode,
+		"GIDEON_DETONATION_TRACE":              &d.Trace,
 		"GIDEON_DETONATION_API_LISTEN_ADDRESS": &d.API.ListenAddress,
 		DetonationTokenEnvVar:                  &d.API.BearerToken,
 	} {
@@ -194,6 +233,12 @@ func validateDetonation(config Detonation, quarantine, filename string) []Valida
 	if !slices.Contains(detonationNetworkModes, config.NetworkMode) {
 		add(LevelError, "detonation networkMode %q is not valid, use one of %s", config.NetworkMode, strings.Join(detonationNetworkModes, ", "))
 	}
+	if !slices.Contains(detonationTraceModes, config.Trace) {
+		add(LevelError, "detonation trace %q is not valid, use one of %s", config.Trace, strings.Join(detonationTraceModes, ", "))
+	}
+	if config.Trace != DetonationTraceOff && config.TraceMaxBytes >= config.MaxOutputBytes {
+		add(LevelError, "detonation traceMaxBytes must be less than maxOutputBytes, which includes the trace")
+	}
 
 	for _, dir := range []struct{ name, path string }{
 		{"reportsDirectory", config.ReportsDirectory},
@@ -220,6 +265,10 @@ func validateDetonation(config Detonation, quarantine, filename string) []Valida
 		{"maxPerHour", int64(config.MaxPerHour), 1, maxDetonationPerHour},
 		{"maxOutputBytes", config.MaxOutputBytes, minDetonationBytes, maxDetonationOutputBytes},
 		{"maxReportsBytes", config.MaxReportsBytes, minDetonationBytes, maxDetonationReportsBytes},
+		{"traceMaxBytes", config.TraceMaxBytes, minDetonationBytes, maxDetonationTraceBytes},
+		{"traceMaxEvents", int64(config.TraceMaxEvents), 1, maxDetonationTraceEvents},
+		{"alerts.massFileChanges", int64(config.Alerts.MassFileChanges), 1, maxDetonationTraceEvents},
+		{"alerts.massFileWindowSeconds", int64(config.Alerts.MassFileWindowSeconds), 1, maxDetonationTimeoutSeconds},
 		{"auto.maxPerHour", int64(config.Auto.MaxPerHour), 1, maxDetonationPerHour},
 		{"api.requestsPerMinute", int64(config.API.RequestsPerMinute), 1, maxDetonationAPIRequests},
 	} {

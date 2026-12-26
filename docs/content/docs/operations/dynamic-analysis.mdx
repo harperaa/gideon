@@ -28,7 +28,7 @@ Gideon contains no sandbox. It calls a program of yours, the wrapper, and that p
 | Runner | Creates and destroys the sandbox. It gets no secrets from Gideon |
 | Sandbox | Runs one sample once. Everything that comes out of it counts as hostile |
 
-The controller accepts only `report.json` and a flat `files` directory. It refuses links, devices, unknown entries, invalid JSON, unknown fields, values out of range, files that are too large, and files whose hash does not match. If one rule is broken, nothing of the output is used and the report has the status `invalid_output`. Text is stripped of control characters and defanged. New artifacts enter the quarantine only through artifact capture, with its size limits and without the execute permission.
+The controller accepts only `report.json`, a flat `files` directory, and, when you turn it on, a [`trace.ndjson`](#system-call-trace). It refuses links, devices, unknown entries, invalid JSON, unknown fields, values out of range, files that are too large, and files whose hash does not match. If one rule is broken, nothing of the output is used and the report has the status `invalid_output`. Text is stripped of control characters and defanged. New artifacts enter the quarantine only through artifact capture, with its size limits and without the execute permission.
 
 ## Set It Up
 
@@ -71,6 +71,8 @@ Gideon refuses to start the controller when:
 | `maxPerHour` | `10` | All detonations in any 60 minutes, also across restarts |
 | `maxOutputBytes` | `67108864` | The runner is stopped when one output grows beyond this or 1000 entries |
 | `maxReportsBytes` | `268435456` | No detonation starts when the report directory reaches this size |
+| `traceMaxBytes` | `16777216` | How much of a [trace](#system-call-trace) is read, from 1 MiB to 64 MiB. Must be less than `maxOutputBytes` |
+| `traceMaxEvents` | `200000` | How many lines of a trace are read, at most 2000000 |
 
 Up to 32 requests may wait. If an output directory cannot be removed after a run, nothing else is detonated until it can.
 
@@ -120,9 +122,10 @@ Exit with `0` only after the sandbox is destroyed. Processes still in the group 
 <output directory>/
   report.json
   files/<sha256>
+  trace.ndjson
 ```
 
-The [agent](#the-agent) writes this layout. Nothing else may be in the directory, apart from the optional `files`. The limits are 4 MiB for `report.json`, and 32 files of at most 8 MiB each and 32 MiB in total.
+The [agent](#the-agent) writes `report.json` and the optional `files`. The wrapper adds `trace.ndjson` when you use a [trace](#system-call-trace); with `core.detonation.trace` set to `off`, that file is refused. Nothing else may be in the directory. The limits are 4 MiB for `report.json`, and 32 files of at most 8 MiB each and 32 MiB in total.
 
 `report.json` is one JSON object. Unknown fields are refused:
 
@@ -216,6 +219,9 @@ The configuration always is the path of the wrapper with `.conf` appended. It mu
 | `memory`, `cpus`, `pids`, `tmpfs` | `512m`, `1`, `128`, `128m` | Limits |
 | `seccomp` | `/usr/local/libexec/detonation-seccomp.json` | System call filter |
 | `probe` | `/usr/local/libexec/<your-runtime-probe>` | Optional program that gets the runtime name as its argument. The wrapper refuses to work unless it exits with `0` |
+| `trace` | `off` | `off`, `optional`, or `required`; see [System Call Trace](#system-call-trace). `off` when it is missing |
+| `trace_dir` | `/var/lib/<your-trace-directory>` | Where your collector leaves the traces. Needed unless `trace` is `off` |
+| `trace_max_mib` | `16` | Largest trace that is taken over, in MiB, from 1 to 64. `16` when it is missing |
 
 Only root and the user that runs Gideon may be able to change `cli`, `seccomp`, and `probe`. The paths of the detonation directories may contain only letters, digits, and `.`, `_`, `-`, `/`.
 
@@ -263,7 +269,7 @@ The wrapper never falls back to another runtime. It exits with `2` before it cre
 - `runtime` is empty, contains `runc`, or is the default runtime of the daemon, or the daemon does not answer.
 - Anything is wrong with the configuration, the image reference, the arguments, or the ownership or mode of a file.
 
-A container that exists is inspected before it starts. If it has another runtime than `runtime`, it is removed and the wrapper exits with `1`. The same exit code follows a sandbox that failed, that ran 15 seconds longer than the timeout, or that left no valid output layout, and `SIGTERM`, `SIGINT`, or `SIGHUP`.
+A container that exists is inspected before it starts. If it has another runtime than `runtime`, it is removed and the wrapper exits with `1`. The same exit code follows a sandbox that failed, that ran 15 seconds longer than the timeout, that left no valid output layout, or that has no usable trace although `trace` is `required`, and `SIGTERM`, `SIGINT`, or `SIGHUP`.
 
 In every case, the wrapper removes the container by its name and exits only after the daemon confirmed that it is gone. If the daemon hangs, the wrapper waits until Gideon kills it. Then look for containers named `gideon-detonation-<job ID>`.
 
@@ -279,7 +285,114 @@ Run this as the user that runs Gideon, with the runtime in place:
 
 The sample is a harmless script. It checks the sandbox from the inside, writes a file, and the test then checks `report.json`. CI does not run this test, because it has no such runtime, and a sample must never run on a kernel that is shared with the host. CI only tests the wrapper against a fake container client, and the image without a sample.
 
-### Other Runners
+## System Call Trace
+
+The agent looks from inside the sandbox and misses what is short-lived. A user-space kernel sees every system call of a sample. If your sandbox runtime can report them, Gideon can use that: a collector of yours reads the sandbox runtime's monitoring stream and writes it in a neutral format. Gideon then adds what the agent missed to the report, and derives [alerts](#alert-rules).
+
+This is off by default. Gideon contains no collector and no tracer. It adds nothing to the host, loads nothing into its kernel, and needs no privileges for this. All layers under [What Isolates a Sample](#what-isolates-a-sample) stay as they are, and the sandbox does not learn about the trace.
+
+### Turn It On
+
+Set the same mode in both places, `trace` in the configuration of the wrapper and `core.detonation.trace` in that of the controller:
+
+```yaml
+core:
+  detonation:
+    trace: "optional"
+```
+
+| Mode | Effect |
+| --- | --- |
+| `off` | No trace. The controller refuses an output that has one |
+| `optional` | A trace is used when it is there. What is missing or not usable is noted, and the run counts |
+| `required` | The run fails when the trace is missing, too large, or not a private regular file, when a line is malformed, when it has no events, or when it has more than `traceMaxEvents` lines |
+
+Use `required` only when your collector is reliable: a sample that causes very many events can make its own run fail.
+
+### Collector Contract
+
+- Write one file per container: `<trace_dir>/<full container ID>.ndjson`. The full ID has 64 hexadecimal digits.
+- `trace_dir` is a directory with mode `0700` that belongs to the user that runs Gideon, and not a link.
+- The file is a regular file with mode `0600` that belongs to the same user.
+- Finish the file before the container is removed. Write it under another name in the same directory and rename it at the end, so that nobody reads half of it. If it is not there when the container is gone, the wrapper waits for up to 5 seconds.
+- Stay below `trace_max_mib` and `traceMaxBytes`. With `optional`, only the start of a larger trace is used.
+- Write the events in the order in which they happened.
+- Run the collector outside of the sandbox, and treat everything it reads as hostile.
+
+The wrapper asks for the container ID before it starts the container. After the container is gone and the output of the agent has been checked, it copies the trace to `trace.ndjson` in the output directory. A `trace.ndjson` that is already there came from the sample, and the run fails. The wrapper removes the file of the collector after every run, also after a failed one. A file that the collector writes later than that, or after the wrapper was killed, stays: remove old files from `trace_dir` regularly.
+
+### Trace Format
+
+The trace is UTF-8 text with one JSON object per line. The [JSON Schema](/schemas/sandbox-trace.schema.json) describes one line:
+
+```json
+{"ts":"2026-01-01T12:00:00.123456789Z","pid":12,"ppid":7,"tid":12,"comm":"sh","class":"process_exec","path":"/bin/busybox","argv":["wget","http://198.51.100.7/a"],"cwd":"/tmp","result":0}
+```
+
+Every event has `ts` (RFC 3339), `pid`, `ppid`, `tid`, `comm`, and `class`. Process IDs are those that the sandbox sees. `result` is the return value of the system call, and a failure is the negative error number, such as `-101`. Leave it out when you do not know it. The other fields depend on the class:
+
+| Class | Fields |
+| --- | --- |
+| `process_exec` | `path`, `argv`, `cwd` |
+| `process_exit` | `code` |
+| `process_clone` | `child_pid`, `flags` |
+| `file_open` | `path`, `flags`; optional `mode` |
+| `file_read`, `file_write` | `bytes`, and `path` or `fd` |
+| `file_unlink` | `path` |
+| `file_rename` | `from`, `to` |
+| `net_socket` | `family`, `type` |
+| `net_connect` | `family`, and `address` and `port` for an internet address |
+| `net_bind`, `net_listen`, `net_accept` | optional `family`, `address`, `port`, `fd` |
+| `net_sendto` | `bytes`; optional `address`, `port`, `fd` |
+| `dns_query` | `name`; optional `address`, `port` |
+| `mem_map_exec` | `prot`, `flags`, `length`, `wx` |
+| `mem_protect` | `prot`, `wx`; optional `length` |
+| `ptrace` | `request`, `target_pid` |
+| `module_load` | `result`; optional `name`, `path` |
+| `memfd_create` | `name` |
+
+Flags are symbolic names joined with `|`, such as `O_WRONLY|O_CREAT`. `cwd` can be added to every event with a relative path. If your collector does not parse DNS, it can add the first bytes that were sent to port 53 as `payload`, in base64 and at most 512 bytes, to `net_connect` and `net_sendto`. Gideon reads the name from it.
+
+### How It Is Read
+
+A trace is hostile input, because the sample decides what is in it:
+
+- Gideon reads at most `traceMaxBytes` and `traceMaxEvents`, and no line longer than 64 KiB. When something was cut, the summary has `truncated` set.
+- A line that is not valid UTF-8, not valid JSON, or not what its class requires is counted in `malformedLines` and dropped.
+- Events of an unknown class are counted in `unknownClasses` and dropped. This does not make a required trace fail.
+- A link or a directory in place of `trace.ndjson` makes the output invalid in every mode.
+- Text in the report and in events is shortened, stripped of control characters, and defanged.
+
+The raw trace stays next to the report as `<sha256>.trace.ndjson` with mode `0600`, and counts toward `maxReportsBytes`. It is neither cleaned nor defanged. The next detonation of the same artifact replaces it.
+
+### Alert Rules
+
+Each rule gives at most one alert per run, with the number of matches and the time of the first one. Attempts that failed count as well.
+
+| Rule | Severity | Matches |
+| --- | --- | --- |
+| `exec_from_tmp` | high | A program is executed from `/tmp`, `/var/tmp`, or `/dev/shm` |
+| `downloader_exec` | medium; high with a URL | `wget`, `curl`, `nc`, `socat`, `tftp`, `ftp`, and similar tools, also as BusyBox commands |
+| `interpreter_exec` | low | A shell, Python, Perl, or PHP gets code as an argument, as in `sh -c` |
+| `base64_decode_exec` | high | Base64-decoded content is executed |
+| `memfd_exec` | critical | A program is executed from memory, without a file |
+| `sensitive_file_access` | high | Password hashes, SSH keys, cloud credentials, cron files, or service secrets are opened, or `/etc/passwd` is changed |
+| `persistence_attempt` | high | A write to cron, systemd, init scripts, shell profiles, `authorized_keys`, or `ld.so.preload` |
+| `ptrace_use` | medium; high for attaching or writing | A process traces another one |
+| `module_load_attempt` | high | A kernel module is loaded |
+| `wx_mapping` | high | Memory is writable and executable at the same time |
+| `outbound_connect_attempt` | medium | A connection or packet to an address that is not local |
+| `dns_query` | low | A name is looked up |
+| `listener_open` | medium | A port is opened for incoming connections |
+| `mass_file_change` | high | More files than `alerts.massFileChanges` (100) are changed within `alerts.massFileWindowSeconds` (10) |
+
+The rules leave out what the agent itself does, and the one start of the sample. The agent is the first program that is executed as `/detonation-agent`. If another process traces it or writes to its memory, its events count from then on. With another agent path in an image of your own, the work of the agent can cause alerts.
+
+Alerts are for you. No decoy sees them, and nothing acts on them. They are hints: a sample can cause alerts on purpose, and one that does nothing causes none.
+
+The telemetry classes and alert ideas were inspired by an open-source eBPF process tracer (GPL-2.0). Gideon's implementation was written independently and contains none of its code.
+
+## Other Runners
 
 The runner is an interface in the code. A runner that starts microVMs directly could be added behind it, with the same limits, output format, and checks. There is none today. A wrapper can already start such a virtual machine.
 
@@ -313,6 +426,8 @@ The agent observes from the outside of the sample, by reading the process and so
 - The sample runs with the same rights as the agent, so it can stop the agent or forge the report.
 - A sample can notice the sandbox and do nothing.
 
+A [system call trace](#system-call-trace) closes the first gap.
+
 ## Reports
 
 Reports are named `<sha256>.json`. Everything a sample could influence is untrusted, even though it is cleaned and defanged.
@@ -327,15 +442,27 @@ Reports are named `<sha256>.json`. Everything a sample could influence is untrus
 | `runner`, `networkMode` | From the configuration |
 | `startedAt`, `durationSeconds`, `timeoutSeconds`, `timedOut` | `timedOut` is also set when only the sample was stopped at the end of the observation |
 | `execution`, `method`, `exitCode`, `signal` | From the agent |
-| `processes`, `filesWritten`, `connectionAttempts` | From the agent |
+| `processes`, `filesWritten`, `connectionAttempts` | From the agent and the trace. With a trace, each entry has `sources`: `agent`, `trace`, or both |
 | `droppedFiles` | Collected files with `sha256`, `size`, `mimeType`, and `stored` |
 | `truncated`, `errors`, `runnerLog` | What is missing, and why |
+| `trace` | Summary of the [trace](#system-call-trace), when the run had one; see below |
+
+A file that only the trace has gets the `operation` `written`, because it is not known whether it existed before. Its `size` is the number of bytes written. The `protocol` of a connection that only the trace has can be `unknown`.
+
+| `trace` field | Content |
+| --- | --- |
+| `events`, `classes` | Number of events, in total and by class |
+| `unknownClasses`, `malformedLines` | What was dropped |
+| `truncated` | A limit left something out |
+| `maxSeverity`, `alerts` | The highest severity, and the [alerts](#alert-rules) with `rule`, `severity`, `title`, `count`, and `firstTs`, the most severe first |
+| `notable` | Up to 8 different events per rule, with `rule`, `ts`, `pid`, `comm`, `class`, `detail`, and `result`. `mass_file_change` has none |
+| `rawFile` | Name of the raw trace in the report directory |
 
 The verdict is a hint for triage:
 
 | `verdict` | Meaning |
 | --- | --- |
-| `suspicious` | At least one reason: `network_attempt`, `dropped_executable`, or `persistence_path` |
+| `suspicious` | At least one reason: `network_attempt`, `dropped_executable`, `persistence_path`, or `trace_alert` for an alert that is high or critical |
 | `no_indicators` | The sample ran and none of these was seen. This does not mean that it is harmless |
 | `inconclusive` | The sample did not run, or the observation is not complete |
 
@@ -345,7 +472,7 @@ Set `core.analyst.detonationReportsDirectory` to let the [operator analyst](../a
 
 ## Event Contract: Detonation
 
-Events gain one optional field, `Detonation`. It is omitted from all other events, so existing consumers see no change. There is one event per report, with these values:
+Events gain the optional field `Detonation`, and `Alerts` and `MaxSeverity` for runs with a trace. They are omitted from all other events, so existing consumers see no change. There is one event per report, with these values:
 
 | Field | Value |
 | --- | --- |
@@ -354,23 +481,25 @@ Events gain one optional field, `Detonation`. It is omitted from all other event
 | `ID` | The job ID |
 | `Artifact` | The detonated artifact. Join on `Artifact.SHA256` |
 | `Detonation` | The object below |
+| `Alerts` | The [alerts](#alerts-in-events), when any |
+| `MaxSeverity` | The highest severity in `Alerts`: `low`, `medium`, `high`, or `critical` |
 
 | `Detonation` field | Type | Present | Meaning |
 | --- | --- | --- | --- |
 | `JobID` | string | always | Same as `ID` |
 | `Status` | string | always | `completed`, `timed_out`, `failed`, or `invalid_output` |
 | `Verdict` | string | always | `suspicious`, `no_indicators`, or `inconclusive` |
-| `VerdictReasons` | string array | when any | `network_attempt`, `dropped_executable`, `persistence_path` |
+| `VerdictReasons` | string array | when any | `network_attempt`, `dropped_executable`, `persistence_path`, `trace_alert` |
 | `Trigger` | string | always | `cli`, `api`, or `auto` |
 | `Runner` | string | always | `wrapper` or `fake` |
 | `NetworkMode` | string | always | `none`, `simulated`, or `filtered` |
 | `DurationSeconds` | number | always | Whole run, including the sandbox |
 | `TimedOut` | boolean | always | The sample or the runner was stopped |
 | `ExitCode` | integer | when known | Exit code of the sample |
-| `Processes` | object array | when any | `PID`, `PPID`, `Command` |
-| `FilesWritten` | object array | when any | `Path`, `Operation`, `Size`, `SHA256` |
+| `Processes` | object array | when any | `PID`, `PPID`, `Command`, and with a trace `Sources` |
+| `FilesWritten` | object array | when any | `Path`, `Operation`, `Size`, `SHA256`, and with a trace `Sources` |
 | `DroppedSHA256` | string array | when any | Hashes of the collected files. Those that were stored have their own `Artifact captured` event with the source `detonation_drop` and the job ID as `ID` |
-| `ConnectionAttempts` | object array | when any | `Protocol`, `Address` (defanged), `Port`, `State` |
+| `ConnectionAttempts` | object array | when any | `Protocol`, `Address` (defanged), `Port`, `State`, and with a trace `Sources` |
 | `Truncated` | boolean | when true | A list is not complete. Each has at most 50 entries here; the report has more |
 | `Errors` | string array | when any | What went wrong |
 
@@ -403,6 +532,32 @@ Events gain one optional field, `Detonation`. It is omitted from all other event
 ```
 
 The example is shortened. New fields may be added. Escape all values before you display them.
+
+### Alerts in Events
+
+`Alerts` and `MaxSeverity` are at the top level of the event. The keys inside an alert are in lower case, unlike other event fields:
+
+```json
+{
+  "Msg": "Detonation analysis",
+  "ID": "3b0c1f5e-6c1d-4a52-9f0e-2f6f4d1f7c20",
+  "Alerts": [
+    { "rule": "downloader_exec", "severity": "high", "title": "Download or network tool executed", "count": 2, "firstTs": "2026-01-01T12:00:01.25Z" },
+    { "rule": "outbound_connect_attempt", "severity": "medium", "title": "Attempt to reach a remote address", "count": 4, "firstTs": "2026-01-01T12:00:01.5Z" }
+  ],
+  "MaxSeverity": "high"
+}
+```
+
+| Alert field | Type | Meaning |
+| --- | --- | --- |
+| `rule` | string | ID from the [table of rules](#alert-rules) |
+| `severity` | string | `low`, `medium`, `high`, or `critical` |
+| `title` | string | Short English description |
+| `count` | integer | Number of matches |
+| `firstTs` | string | Time of the first match, RFC 3339 in UTC |
+
+The most severe alert comes first. The `Detonation` event and the [`Detonation analysis` event](../analyst#event-contract-analysis-and-enrichment) of a run carry the same alerts and the same `ID`, so count them once. The second one exists only when the analyst is enabled, and only for the first report of a file.
 
 The controller sends its events to the outputs in its own configuration: logs, RabbitMQ, and Cloud reporting. They do not appear in the [live event stream](../live-events), which belongs to the honeypot process. A dashboard can get them from one of these outputs or read reports through the API.
 

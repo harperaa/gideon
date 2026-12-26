@@ -74,6 +74,11 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `detonation.maxPerHour` | 整数 | `10` | 任意の 60 分間に開始するデトネーションの数 |
 | `detonation.maxOutputBytes` | 整数 | `67108864` | 実行を停止する、1 回の実行の出力サイズ |
 | `detonation.maxReportsBytes` | 整数 | `268435456` | デトネーションを開始しなくなるレポートディレクトリのサイズ |
+| `detonation.trace` | 文字列 | `off` | `off`、`optional`、または `required`。利用者のコレクターが提供する[システムコールトレース](../../operations/dynamic-analysis#system-call-trace)を使うかどうか |
+| `detonation.traceMaxBytes` | 整数 | `16777216` | トレースを読み取る最大サイズ。上限は 64 MiB で、`maxOutputBytes` より小さくする必要がある |
+| `detonation.traceMaxEvents` | 整数 | `200000` | トレースを読み取る最大行数。上限は 2000000 |
+| `detonation.alerts.massFileChanges` | 整数 | `100` | 時間枠内に変更されたファイルがこの数を超えると、アラート `mass_file_change` を出す |
+| `detonation.alerts.massFileWindowSeconds` | 整数 | `10` | その時間枠の秒数。1 から 600 まで |
 | `detonation.auto.enabled` | 真偽値 | `false` | 新しいアーティファクトをリクエストなしでデトネーションする |
 | `detonation.auto.mimeTypes` | 文字列の配列 | 空 | 自動モードが対象とする検出済みの型。自動モードでは必須 |
 | `detonation.auto.maxPerHour` | 整数 | `5` | 自動モードが任意の 60 分間に開始するデトネーションの数 |

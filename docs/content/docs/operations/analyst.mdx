@@ -96,6 +96,8 @@ Events gain two optional fields, `Analysis` and `Enrichment`. Both are omitted w
 | `Detonation analysis` | `Analysis` and `Artifact` | `Artifact.SHA256`, or `ID`, the `ID` of the [`Detonation` event](../dynamic-analysis#event-contract-detonation). In `Artifact`, only `SHA256` and `MimeType` are filled in |
 | `IP enrichment` | `Enrichment` | `SourceIp` |
 
+When the detonation had a [system call trace](../dynamic-analysis#system-call-trace), `Detonation analysis` also has `Alerts` and `MaxSeverity`. They come from fixed rules and not from the model, and are present when `Analysis.Status` is `unavailable` too. See [their fields](../dynamic-analysis#alerts-in-events).
+
 All of them have `Status` set to `Stateless`. A session analysis also carries `Protocol`, `SourceIp`, `RemoteAddr`, and `Description`. The others leave `Protocol` empty, and `ID` too unless the table names it.
 
 ### Analysis

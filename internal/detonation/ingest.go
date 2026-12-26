@@ -12,6 +12,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/detonation/agentreport"
+	"github.com/harperaa/gideon/v3/internal/detonation/trace"
 	"github.com/harperaa/gideon/v3/internal/safefile"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 )
@@ -29,8 +30,8 @@ type drop struct {
 // readOutput checks everything a runner left in its output directory. It
 // returns nothing of an output that breaks one rule. Its errors never contain
 // text from the output.
-func readOutput(root *os.Root, sample string) (*agentreport.Report, []drop, error) {
-	names, err := listLimited(root, 2)
+func readOutput(root *os.Root, sample, traceMode string) (*agentreport.Report, []drop, error) {
+	names, err := listLimited(root, 3)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -40,6 +41,10 @@ func readOutput(root *os.Root, sample string) (*agentreport.Report, []drop, erro
 		case agentreport.FileName:
 		case agentreport.FilesDir:
 			hasFiles = true
+		case trace.FileName:
+			if traceMode == TraceOff {
+				return nil, nil, errors.New("output has a trace, but core.detonation.trace is off")
+			}
 		default:
 			return nil, nil, errors.New("output has an unexpected entry")
 		}
@@ -103,6 +108,65 @@ func readOutput(root *os.Root, sample string) (*agentreport.Report, []drop, erro
 		drops = append(drops, drop{sha256: name, size: size, path: path})
 	}
 	return report, drops, nil
+}
+
+// readTrace analyzes the trace of a run and returns it together with the bytes
+// that were read. Unless a trace is required, a problem is only added to the
+// report, and the result is nil when there is nothing to use.
+func readTrace(root *os.Root, config TraceConfig, report *Report) (*trace.Result, []byte, error) {
+	if config.Mode == TraceOff {
+		return nil, nil, nil
+	}
+	required := config.Mode == TraceRequired
+	data, cutOff, err := readStart(root, trace.FileName, config.MaxBytes)
+	switch {
+	case err != nil && required:
+		return nil, nil, outputError("required trace", err)
+	case errors.Is(err, safefile.ErrNotRegular):
+		// No runner leaves a link or directory here by accident.
+		return nil, nil, outputError("trace", err)
+	case errors.Is(err, fs.ErrNotExist):
+		report.addError("the run has no trace")
+		return nil, nil, nil
+	case err != nil:
+		report.addError(outputError("trace", err).Error())
+		return nil, nil, nil
+	case cutOff && required:
+		return nil, nil, outputError("required trace", safefile.ErrTooLarge)
+	}
+	result := trace.Analyze(data, cutOff, trace.Options{
+		MaxEvents:       config.MaxEvents,
+		MassFileChanges: config.MassFileChanges,
+		MassFileWindow:  config.MassFileWindow,
+	})
+	if required {
+		switch summary := result.Summary; {
+		case summary.MalformedLines > 0:
+			return nil, nil, errors.New("required trace has malformed lines")
+		case summary.Events == 0:
+			return nil, nil, errors.New("required trace has no events")
+		case result.Incomplete:
+			return nil, nil, errors.New("required trace is not complete or has too many events")
+		}
+	}
+	return result, data, nil
+}
+
+// readStart returns up to maxBytes of a regular file, and whether it has more.
+func readStart(root *os.Root, name string, maxBytes int64) ([]byte, bool, error) {
+	file, _, err := safefile.OpenRegular(root, name)
+	if err != nil {
+		return nil, false, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
+	if err != nil {
+		return nil, false, err
+	}
+	if int64(len(data)) > maxBytes {
+		return data[:maxBytes], true, nil
+	}
+	return data, false, nil
 }
 
 // listLimited returns the names in root and fails when there are more than

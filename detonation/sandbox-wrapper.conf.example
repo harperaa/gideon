@@ -36,3 +36,19 @@ seccomp=/usr/local/libexec/detonation-seccomp.json
 # Optional: a program of yours that gets the runtime name as its argument and
 # exits with 0 only when that runtime is safe to use. It runs before each job.
 #probe=/usr/local/libexec/<your-runtime-probe>
+
+# Optional: system call trace. A collector of yours, outside the sandbox, turns
+# the monitoring stream of the sandbox runtime into the neutral format of Gideon
+# and writes <trace_dir>/<full container ID>.ndjson for each container.
+#   off       no trace (the default)
+#   optional  use it when it is there
+#   required  a run without a complete trace fails
+# Set core.detonation.trace of Gideon to the same value.
+#trace=off
+
+# Private directory (0700) of the user that runs Gideon. The wrapper removes each
+# file from it.
+#trace_dir=/var/lib/<your-trace-directory>
+
+# Largest trace that is taken over, in MiB, from 1 to 64.
+#trace_max_mib=16

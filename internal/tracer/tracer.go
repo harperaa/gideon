@@ -79,6 +79,13 @@ type Event struct {
 	// to other events by Artifact.SHA256. The honeypot never traces it: it comes
 	// from the detonation controller, a process of its own.
 	Detonation *Detonation `json:",omitempty"`
+	// Alerts are the rules that matched the sandbox trace of an artifact, the
+	// most severe first. They are set only on the "Detonation" and "Detonation
+	// analysis" events, and are meant for the operator.
+	Alerts []Alert `json:",omitempty"`
+	// MaxSeverity is the highest severity in Alerts: low, medium, high or
+	// critical.
+	MaxSeverity string `json:",omitempty"`
 	// Canary is set only on the separate "Canary triggered" event, which has the
 	// ID of the session or request that used the canary.
 	Canary *Canary `json:",omitempty"`
@@ -120,6 +127,18 @@ type CanaryPlacement struct {
 	Location string
 }
 
+// Alert is a rule that matched what an artifact did in the operator's sandbox.
+// The rule, severity and title come from Gideon and not from the artifact.
+type Alert struct {
+	Rule string `json:"rule"`
+	// Severity is low, medium, high or critical.
+	Severity string `json:"severity"`
+	Title    string `json:"title"`
+	// Count is how often the rule matched.
+	Count   int       `json:"count"`
+	FirstTs time.Time `json:"firstTs"`
+}
+
 // Detonation is what a captured artifact did in the operator's sandbox. The
 // artifact itself could have forged any of the observations, so consumers must
 // treat them as untrusted. URLs, addresses and domains are defanged.
@@ -155,15 +174,20 @@ type DetonationProcess struct {
 	PID     int
 	PPID    int
 	Command string
+	// Sources tells who saw it: agent, trace or both. It is omitted, here and
+	// below, when the run had no trace.
+	Sources []string `json:",omitempty"`
 }
 
 // DetonationFile is a file created or modified in the sandbox.
 type DetonationFile struct {
 	Path string
-	// Operation is created or modified.
+	// Operation is created or modified, or written when only the trace saw it.
+	// Size is then the number of bytes written.
 	Operation string
 	Size      int64
-	SHA256    string `json:",omitempty"`
+	SHA256    string   `json:",omitempty"`
+	Sources   []string `json:",omitempty"`
 }
 
 // DetonationConnection is a remote address the artifact tried to reach.
@@ -172,7 +196,8 @@ type DetonationConnection struct {
 	Address  string
 	Port     int
 	// State is attempted or established.
-	State string
+	State   string
+	Sources []string `json:",omitempty"`
 }
 
 // Values of Analysis.Status.

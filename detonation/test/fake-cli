@@ -5,6 +5,8 @@
 #
 # The directory "state" next to it holds the script of the test:
 #   default-runtime, actual-runtime   what info and inspect answer
+#   id                                the full ID of the pretended container
+#   trace                             what the pretended collector leaves
 #   agent                             what the pretended container does
 #   rm-failures                       how often rm fails before it works
 #   create-fails, silent              make create or every later answer fail
@@ -47,7 +49,10 @@ case "$1 ${2-}" in
     ;;
   "container inspect")
     [ -e "$state/container" ] && [ ! -e "$state/silent" ] || exit 1
-    cat "$state/actual-runtime"
+    case $* in
+      *.Id*) cat "$state/id" ;;
+      *) cat "$state/actual-runtime" ;;
+    esac
     ;;
   "container ls")
     [ ! -e "$state/silent" ] || exit 1
@@ -57,9 +62,13 @@ case "$1 ${2-}" in
     output=$(cat "$state/output")
     : >"$state/started"
     echo "text of the sample"
+    # Stands in for the collector, which works outside of the sandbox.
+    if [ -e "$state/trace" ] || [ -L "$state/trace" ]; then
+      cp -P -p "$state/trace" "$state/../traces/$(cat "$state/id").ndjson"
+    fi
     agent=$(cat "$state/agent")
     case $agent in
-      report | extra | locked | exit-3)
+      report | extra | forged-trace | locked | exit-3)
         printf '{"schemaVersion":1}' >"$output/report.json"
         mkdir "$output/files"
         printf 'x' >"$output/files/x"
@@ -76,6 +85,7 @@ case "$1 ${2-}" in
         ;;
     esac
     case $agent in
+      forged-trace) printf 'x' >"$output/trace.ndjson" ;;
       extra) printf 'x' >"$output/other" ;;
       locked) chmod 000 "$output/files" ;;
     esac

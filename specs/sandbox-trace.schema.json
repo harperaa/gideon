@@ -1,0 +1,295 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://harperaa.github.io/gideon/specs/sandbox-trace.schema.json",
+  "title": "Gideon Sandbox Trace Event",
+  "description": "One line of trace.ndjson: something that a sample did in the sandbox. A trace has one JSON object per line, in the order of the events.",
+  "type": "object",
+  "required": [
+    "ts",
+    "pid",
+    "ppid",
+    "tid",
+    "comm",
+    "class"
+  ],
+  "properties": {
+    "ts": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "description": "Time of the event, RFC 3339 with up to nanoseconds."
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Process ID, as processes in the sandbox see it."
+    },
+    "ppid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Process ID of the parent; 0 when it is not known."
+    },
+    "tid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Thread ID; 0 when it is not known."
+    },
+    "comm": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Name of the thread. The sample can change it."
+    },
+    "class": {
+      "type": "string",
+      "enum": [
+        "process_exec",
+        "process_exit",
+        "process_clone",
+        "file_open",
+        "file_read",
+        "file_write",
+        "file_unlink",
+        "file_rename",
+        "net_socket",
+        "net_connect",
+        "net_bind",
+        "net_listen",
+        "net_accept",
+        "net_sendto",
+        "dns_query",
+        "mem_map_exec",
+        "mem_protect",
+        "ptrace",
+        "module_load",
+        "memfd_create"
+      ],
+      "description": "What happened. Gideon counts and drops events of any other class."
+    },
+    "result": {
+      "type": "integer",
+      "description": "Return value of the system call. A failure is the negative error number, such as -101. Leave it out when it is not known."
+    },
+    "path": {
+      "type": "string",
+      "maxLength": 4096,
+      "description": "File that was executed, opened, read, written or removed. For a program that is executed through a file descriptor, /proc/self/fd/<number>."
+    },
+    "argv": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "maxLength": 4096
+      },
+      "description": "Arguments, starting with the name of the program. The collector shortens it to the limits."
+    },
+    "cwd": {
+      "type": "string",
+      "maxLength": 4096,
+      "description": "Working directory, used to resolve a relative path."
+    },
+    "code": {
+      "type": "integer",
+      "description": "Exit code."
+    },
+    "child_pid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Process ID of the new process."
+    },
+    "target_pid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Process that is traced."
+    },
+    "flags": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Symbolic names joined with |, such as O_WRONLY|O_CREAT, CLONE_VM or MAP_PRIVATE."
+    },
+    "mode": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Permissions of a new file, in octal digits such as 0644."
+    },
+    "fd": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "File descriptor. Gideon finds its path when the trace has the file_open with this result."
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of bytes read, written or sent."
+    },
+    "from": {
+      "type": "string",
+      "maxLength": 4096,
+      "description": "Old path of a file."
+    },
+    "to": {
+      "type": "string",
+      "maxLength": 4096,
+      "description": "New path of a file."
+    },
+    "family": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Address family, such as AF_INET, AF_INET6 or AF_UNIX."
+    },
+    "type": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Socket type, such as SOCK_STREAM or SOCK_DGRAM."
+    },
+    "address": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "IP address without a port, or the path of a local socket."
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "payload": {
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+      "description": "Start of the data sent to port 53, in base64, at most 512 bytes. Gideon turns the event into a dns_query when it is one. Leave it out for all other ports."
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Name that is looked up, name of the module, or name of the memory file."
+    },
+    "prot": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Memory protection, such as PROT_READ|PROT_EXEC."
+    },
+    "length": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Size of the memory region in bytes."
+    },
+    "wx": {
+      "type": "boolean",
+      "description": "The memory is writable and executable at the same time."
+    },
+    "request": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Request to ptrace, such as PTRACE_ATTACH."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "class": { "enum": ["process_exec"] } }
+      },
+      "then": { "required": ["path", "argv", "cwd"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["process_exit"] } }
+      },
+      "then": { "required": ["code"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["process_clone"] } }
+      },
+      "then": { "required": ["child_pid", "flags"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["file_open"] } }
+      },
+      "then": { "required": ["path", "flags"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["file_read", "file_write"] } }
+      },
+      "then": {
+        "required": ["bytes"],
+        "anyOf": [{ "required": ["path"] }, { "required": ["fd"] }]
+      }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["file_unlink"] } }
+      },
+      "then": { "required": ["path"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["file_rename"] } }
+      },
+      "then": { "required": ["from", "to"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["net_socket"] } }
+      },
+      "then": { "required": ["family", "type"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["net_connect"] } }
+      },
+      "then": { "required": ["family"] }
+    },
+    {
+      "if": {
+        "properties": {
+          "class": { "enum": ["net_connect"] },
+          "family": { "enum": ["AF_INET", "AF_INET6"] }
+        }
+      },
+      "then": { "required": ["address", "port"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["net_sendto"] } }
+      },
+      "then": { "required": ["bytes"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["dns_query"] } }
+      },
+      "then": { "required": ["name"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["mem_map_exec"] } }
+      },
+      "then": { "required": ["prot", "flags", "length", "wx"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["mem_protect"] } }
+      },
+      "then": { "required": ["prot", "wx"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["ptrace"] } }
+      },
+      "then": { "required": ["request", "target_pid"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["module_load"] } }
+      },
+      "then": { "required": ["result"] }
+    },
+    {
+      "if": {
+        "properties": { "class": { "enum": ["memfd_create"] } }
+      },
+      "then": { "required": ["name"] }
+    }
+  ]
+}

@@ -74,6 +74,11 @@ Todos los ajustes principales están anidados bajo `core`.
 | `detonation.maxPerHour` | entero | `10` | Detonaciones iniciadas en cualquier intervalo de 60 minutos |
 | `detonation.maxOutputBytes` | entero | `67108864` | Salida de una ejecución a partir de la cual se detiene |
 | `detonation.maxReportsBytes` | entero | `268435456` | Tamaño del directorio de informes a partir del cual no se inicia ninguna detonación |
+| `detonation.trace` | cadena | `off` | `off`, `optional` o `required`: uso de una [traza de llamadas al sistema](../../operations/dynamic-analysis#system-call-trace) que proporciona tu recolector |
+| `detonation.traceMaxBytes` | entero | `16777216` | Cuánto se lee de una traza, hasta 64 MiB; debe ser menor que `maxOutputBytes` |
+| `detonation.traceMaxEvents` | entero | `200000` | Cuántas líneas de una traza se leen, 2000000 como máximo |
+| `detonation.alerts.massFileChanges` | entero | `100` | Si dentro de la ventana cambian más archivos que este número, se genera la alerta `mass_file_change` |
+| `detonation.alerts.massFileWindowSeconds` | entero | `10` | Duración de esa ventana, de 1 a 600 |
 | `detonation.auto.enabled` | booleano | `false` | Detona los artefactos nuevos sin una solicitud |
 | `detonation.auto.mimeTypes` | array de cadenas | vacío | Tipos detectados que acepta el modo automático; obligatorio para usarlo |
 | `detonation.auto.maxPerHour` | entero | `5` | Detonaciones que inicia el modo automático en cualquier intervalo de 60 minutos |

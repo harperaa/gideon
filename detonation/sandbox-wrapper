@@ -108,6 +108,21 @@ is_job() {
   esac
 }
 
+is_trace_mode() {
+  case $1 in
+    off | optional | required) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# The full ID of a container, never the short one.
+is_container_id() {
+  case $1 in
+    *[!0-9a-f]*) return 1 ;;
+  esac
+  [ "${#1}" -eq 64 ]
+}
+
 # --- Checks of files ---------------------------------------------------------
 
 # Sets perms and owner. A link is not followed.
@@ -147,6 +162,7 @@ esac
 [ -r "$config" ] || refuse "the configuration cannot be read"
 
 cli='' socket='' runtime='' image='' user='' memory='' cpus='' pids='' tmpfs='' seccomp='' probe=''
+trace=off trace_dir='' trace_max_mib=16
 seen=' '
 while IFS= read -r line || [ -n "$line" ]; do
   case $line in
@@ -172,6 +188,9 @@ while IFS= read -r line || [ -n "$line" ]; do
     tmpfs) is_size "$value" && tmpfs=$value ;;
     seccomp) is_path "$value" && seccomp=$value ;;
     probe) is_path "$value" && probe=$value ;;
+    trace) is_trace_mode "$value" && trace=$value ;;
+    trace_dir) is_path "$value" && trace_dir=$value ;;
+    trace_max_mib) is_number "$value" && [ "$value" -le 64 ] && trace_max_mib=$value ;;
     *) refuse "the configuration has an unknown key" ;;
   esac || refuse "the configuration has an invalid value for $key"
 done <"$config"
@@ -183,6 +202,14 @@ is_trusted "$cli" && [ -x "$cli" ] || refuse "cli is not a program that only roo
 is_trusted "$seccomp" && [ -s "$seccomp" ] || refuse "seccomp is not a file that only root or this user can change"
 if [ -n "$probe" ]; then
   is_trusted "$probe" && [ -x "$probe" ] || refuse "probe is not a program that only root or this user can change"
+fi
+if [ "$trace" != off ]; then
+  [ -n "$trace_dir" ] || refuse "trace needs trace_dir"
+  look "$trace_dir"
+  case $owner$perms in
+    "$self"drwx------) ;;
+    *) refuse "trace_dir is not a directory that is private to this user" ;;
+  esac
 fi
 
 # --- Arguments ---------------------------------------------------------------
@@ -252,6 +279,37 @@ is_gone() {
   left=$(client container ls --all --quiet --filter "name=$name" 2>/dev/null) && [ -z "$left" ]
 }
 
+# What the collector of the operator writes about this container. It is known
+# once the container exists, and removed in every case.
+trace_file=''
+
+no_trace() {
+  [ "$trace" = optional ] || fail "$1"
+  say "$1"
+}
+
+# Copies the trace into the output. The collector may need a moment to finish
+# after the container ended.
+take_trace() {
+  waited=0
+  until [ -e "$trace_file" ] || [ -L "$trace_file" ] || [ "$waited" -ge 5 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [ ! -e "$trace_file" ] && [ ! -L "$trace_file" ]; then
+    no_trace "the collector left no trace"
+    return
+  fi
+  if ! is_trusted "$trace_file" || [ ! -r "$trace_file" ]; then
+    no_trace "the trace is not a regular file that only root or this user can change"
+    return
+  fi
+  limit=$((trace_max_mib * 1048576))
+  size=$(wc -c <"$trace_file") || fail "the trace cannot be read"
+  [ "$size" -le "$limit" ] || no_trace "the trace is larger than trace_max_mib"
+  head -c "$limit" <"$trace_file" >"$output/trace.ndjson" || fail "the trace could not be copied"
+}
+
 # Does not return before the container is gone. Gideon limits the wait.
 destroy() {
   tries=0
@@ -268,6 +326,9 @@ end() {
   trap '' TERM INT HUP
   trap - EXIT
   destroy
+  if [ -n "$trace_file" ]; then
+    rm -f -- "$trace_file" 2>/dev/null || say "the trace of the collector could not be removed"
+  fi
   if [ "$self" = 0 ]; then
     chown -h 0:0 "$output"
   fi
@@ -313,6 +374,12 @@ actual=$(client container inspect --format '{{.HostConfig.Runtime}}' "$name" 2>/
   fail "the runtime of the container is not known"
 [ "$actual" = "$runtime" ] || fail "the container has another runtime than the configured one"
 
+if [ "$trace" != off ]; then
+  id=$(client container inspect --format '{{.Id}}' "$name" 2>/dev/null) || fail "the ID of the container is not known"
+  is_container_id "$id" || fail "the ID of the container is not known"
+  trace_file=$trace_dir/$id.ndjson
+fi
+
 # What the container prints is up to the sample, so it is not passed on. The
 # client runs in the background because a trap waits for a foreground command.
 client start --attach "$name" >/dev/null 2>&1 &
@@ -342,5 +409,11 @@ if [ -L "$files" ] || { [ -e "$files" ] && [ ! -d "$files" ]; }; then
 fi
 extra=$(find "$output/." ! -name . -prune ! -name report.json ! -name files -print) || fail "the output cannot be read"
 [ -z "$extra" ] || fail "the output has an unexpected entry"
+
+# Added only now: a trace.ndjson that was there before came from the sample, and
+# the check above has refused it.
+if [ "$trace" != off ]; then
+  take_trace
+fi
 say "completed"
 end 0

@@ -74,6 +74,11 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `detonation.maxPerHour` | 整数 | `10` | 任意 60 分钟内启动的引爆数 |
 | `detonation.maxOutputBytes` | 整数 | `67108864` | 单次运行的输出达到此大小时将被停止 |
 | `detonation.maxReportsBytes` | 整数 | `268435456` | 报告目录达到此大小后不再启动引爆 |
+| `detonation.trace` | 字符串 | `off` | `off`、`optional` 或 `required`：是否使用由您的采集器提供的[系统调用跟踪](../../operations/dynamic-analysis#system-call-trace) |
+| `detonation.traceMaxBytes` | 整数 | `16777216` | 读取跟踪的最大大小，最多 64 MiB；必须小于 `maxOutputBytes` |
+| `detonation.traceMaxEvents` | 整数 | `200000` | 读取跟踪的最大行数，最多 2000000 |
+| `detonation.alerts.massFileChanges` | 整数 | `100` | 时间窗口内更改的文件超过此数量时，触发告警 `mass_file_change` |
+| `detonation.alerts.massFileWindowSeconds` | 整数 | `10` | 该时间窗口的秒数，从 1 到 600 |
 | `detonation.auto.enabled` | 布尔值 | `false` | 无需请求即引爆新工件 |
 | `detonation.auto.mimeTypes` | 字符串数组 | 空 | 自动模式接受的检测类型；使用自动模式时必填 |
 | `detonation.auto.maxPerHour` | 整数 | `5` | 自动模式在任意 60 分钟内启动的引爆数 |

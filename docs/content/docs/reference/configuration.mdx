@@ -74,6 +74,11 @@ All core settings are nested below `core`.
 | `detonation.maxPerHour` | integer | `10` | Detonations started in any 60 minutes |
 | `detonation.maxOutputBytes` | integer | `67108864` | Output of one run at which it is stopped |
 | `detonation.maxReportsBytes` | integer | `268435456` | Size of the report directory at which no detonation starts |
+| `detonation.trace` | string | `off` | `off`, `optional`, or `required`: use of a [system call trace](../../operations/dynamic-analysis#system-call-trace) that your collector provides |
+| `detonation.traceMaxBytes` | integer | `16777216` | How much of a trace is read, up to 64 MiB; must be less than `maxOutputBytes` |
+| `detonation.traceMaxEvents` | integer | `200000` | How many lines of a trace are read, at most 2000000 |
+| `detonation.alerts.massFileChanges` | integer | `100` | More changed files than this within the window raise the alert `mass_file_change` |
+| `detonation.alerts.massFileWindowSeconds` | integer | `10` | Length of that window, from 1 to 600 |
 | `detonation.auto.enabled` | boolean | `false` | Detonate new artifacts without a request |
 | `detonation.auto.mimeTypes` | string array | empty | Detected types that auto mode takes; required for it |
 | `detonation.auto.maxPerHour` | integer | `5` | Detonations that auto mode starts in any 60 minutes |

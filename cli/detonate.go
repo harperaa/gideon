@@ -190,6 +190,13 @@ func startDetonation(core *parser.GideonCoreConfigurations) (*detonation.Control
 		MaxOutputBytes:  config.MaxOutputBytes,
 		MaxReportsBytes: config.MaxReportsBytes,
 		NetworkMode:     config.NetworkMode,
+		Trace: detonation.TraceConfig{
+			Mode:            config.Trace,
+			MaxBytes:        config.TraceMaxBytes,
+			MaxEvents:       config.TraceMaxEvents,
+			MassFileChanges: config.Alerts.MassFileChanges,
+			MassFileWindow:  time.Duration(config.Alerts.MassFileWindowSeconds) * time.Second,
+		},
 		Auto: detonation.AutoConfig{
 			Enabled:    config.Auto.Enabled,
 			MimeTypes:  config.Auto.MimeTypes,
