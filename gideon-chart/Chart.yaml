@@ -7,6 +7,5 @@ version: 0.2.0
 appVersion: "v3.9.1"
 
 maintainers:
-  - name: harperaa
-    email: mario.candela.personal@gmail.com
+  - name: Gideon contributors
     url: https://github.com/harperaa/gideon
