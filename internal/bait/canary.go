@@ -100,6 +100,47 @@ func (r *rendering) addSecret(function, label, value string) {
 	}
 }
 
+// PromptSource is implemented by a CanaryResolver that can add a line to files
+// which asks LLM agents to send back a token.
+type PromptSource interface {
+	// FilePrompt returns the line for the file of a template, or "" for none.
+	FilePrompt(template string) string
+}
+
+// promptComments has the built-in templates whose files can get a line of a
+// PromptSource, with what starts a comment in their format. All of them have
+// secrets, so they are rendered again once there is a source. The templates of
+// the operator never change.
+var promptComments = map[string]string{
+	"env":             "# ",
+	"wp-config":       "// ",
+	"aws-credentials": "# ",
+	"kubeconfig":      "# ",
+	"database-dump":   "-- ",
+	"passwords":       "",
+	"git-config":      "# ",
+	"ci-pipeline":     "# ",
+	"dockerfile":      "# ",
+	"deploy-script":   "# ",
+}
+
+// prompt returns the last line of the file, or "" for none.
+func (r *rendering) prompt() string {
+	comment, ok := promptComments[r.template]
+	if !ok {
+		return ""
+	}
+	source, ok := r.engine.canaries.(PromptSource)
+	if !ok {
+		return ""
+	}
+	line := source.FilePrompt(r.template)
+	if line == "" {
+		return ""
+	}
+	return "\n" + comment + line + "\n"
+}
+
 // UseCanaries sets the resolver, and renders the templates that use canaries
 // or have secrets again.
 func (e *Engine) UseCanaries(resolver CanaryResolver) error {

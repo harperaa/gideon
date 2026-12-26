@@ -139,6 +139,53 @@ func TestBuilder_Canaries(t *testing.T) {
 	assert.Len(t, hits, 1, "from before the restart")
 }
 
+// The decoy shows the token, and every event has the ID instead.
+func TestBuilder_PromptBait(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
+			b := canaryBuilder(t, "127.0.0.1:0")
+			forwarded := make(chan tracer.Event, 16)
+			b.traceStrategy = func(event tracer.Event) {
+				select {
+				case forwarded <- event:
+				default:
+				}
+			}
+			b.gideonCoreConfigurations.Core.Canaries.PromptBait = enabled
+			decoy := httpServiceOn(freeLoopbackAddr(t))
+			decoy.Commands = []parser.Command{{
+				RegexStr: "^/$", Handler: "<html></html>", Headers: []string{"Content-Type: text/html"}, StatusCode: 200,
+			}}
+			require.NoError(t, decoy.CompileCommandRegex())
+			b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{decoy}
+			require.NoError(t, b.Run())
+
+			page := fetch(t, "http://"+decoy.Address+"/")
+			if !enabled {
+				assert.Equal(t, "<html></html>", page)
+				assert.Empty(t, b.canaryRegistry.ListPrompts())
+				return
+			}
+			_, token, found := strings.Cut(page, "/verify/")
+			require.True(t, found, page)
+			token, _, _ = strings.Cut(token, " ")
+			assert.Len(t, token, 24)
+			listed := b.canaryRegistry.ListPrompts()
+			require.NotEmpty(t, listed)
+
+			b.traceStrategy(tracer.Event{Command: "echo " + token})
+			for {
+				event := <-forwarded
+				if event.Command == "" {
+					continue // the request of this test
+				}
+				assert.Regexp(t, `^echo \[canary:prompt-bait-http-[a-z0-9-]+\]$`, event.Command)
+				break
+			}
+		})
+	}
+}
+
 func TestBuilder_CanariesAreOffByDefault(t *testing.T) {
 	b := canaryBuilder(t, "")
 	b.gideonCoreConfigurations.Core.Canaries.Enabled = false

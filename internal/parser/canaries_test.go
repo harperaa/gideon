@@ -18,7 +18,7 @@ func clearCanaryEnv(t *testing.T) {
 	for _, name := range []string{
 		"GIDEON_CANARIES_ENABLED", "GIDEON_CANARIES_REGISTRY", "GIDEON_CANARIES_RATE_LIMIT_REQUESTS",
 		"GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS", "GIDEON_CANARIES_QUEUE_SIZE", "GIDEON_CANARY_API_ENABLED",
-		"GIDEON_CANARIES_HIT_LOG_MAX_BYTES",
+		"GIDEON_CANARIES_HIT_LOG_MAX_BYTES", "GIDEON_CANARIES_PROMPT_BAIT",
 		"GIDEON_CANARY_LISTEN_ADDRESS", CanaryTokenEnvVar, canary.KeyEnv,
 	} {
 		t.Setenv(name, "")
@@ -34,6 +34,7 @@ func TestCanaries_ShippedConfigurationIsOff(t *testing.T) {
 	canaries := core.Core.Canaries
 	assert.False(t, canaries.Enabled)
 	assert.False(t, canaries.API.Enabled)
+	assert.False(t, canaries.PromptBait)
 	assert.Empty(t, canaries.API.BearerToken, "an unset variable must not leave its reference")
 	assert.Empty(t, canaries.Tokens)
 	assert.Equal(t, canaries.WithDefaults(), canaries, "the file shows the defaults")
@@ -46,6 +47,7 @@ core:
   canaries:
     enabled: true
     registry: /data/canaries/registry.json
+    promptBait: true
     tokens:
       - type: credential
         label: app-database
@@ -59,12 +61,13 @@ core:
 		Type: "credential", Label: "app-database", Username: "svc-app",
 		Placements: []canary.Placement{{Service: "ftp", Location: "/backup/.env"}},
 	}}, core.Core.Canaries.Tokens)
+	assert.True(t, core.Core.Canaries.PromptBait)
 
 	for name, value := range map[string]string{
 		"GIDEON_CANARIES_ENABLED": "true", "GIDEON_CANARIES_REGISTRY": "/data/registry.json",
 		"GIDEON_CANARIES_RATE_LIMIT_REQUESTS": "5", "GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS": "6",
 		"GIDEON_CANARIES_QUEUE_SIZE": "7", "GIDEON_CANARIES_HIT_LOG_MAX_BYTES": "70000", "GIDEON_CANARY_API_ENABLED": "true",
-		"GIDEON_CANARY_LISTEN_ADDRESS": "127.0.0.1:9005", CanaryTokenEnvVar: "synthetic-token",
+		"GIDEON_CANARIES_PROMPT_BAIT": "true", "GIDEON_CANARY_LISTEN_ADDRESS": "127.0.0.1:9005", CanaryTokenEnvVar: "synthetic-token",
 	} {
 		t.Setenv(name, value)
 	}
@@ -72,8 +75,14 @@ core:
 	require.NoError(t, err)
 	assert.Equal(t, Canaries{
 		Enabled: true, Registry: "/data/registry.json", RateLimitRequests: 5, RateLimitWindowSeconds: 6, QueueSize: 7, HitLogMaxBytes: 70000,
-		API: CanaryAPI{Enabled: true, ListenAddress: "127.0.0.1:9005", BearerToken: "synthetic-token"},
+		PromptBait: true,
+		API:        CanaryAPI{Enabled: true, ListenAddress: "127.0.0.1:9005", BearerToken: "synthetic-token"},
 	}, core.Core.Canaries)
+
+	t.Setenv("GIDEON_CANARIES_PROMPT_BAIT", "maybe")
+	_, err = readCoreYAML(t, "core: {}")
+	require.ErrorContains(t, err, "GIDEON_CANARIES_PROMPT_BAIT")
+	t.Setenv("GIDEON_CANARIES_PROMPT_BAIT", "")
 
 	t.Setenv("GIDEON_CANARIES_QUEUE_SIZE", "many")
 	_, err = readCoreYAML(t, "core: {}")
@@ -99,6 +108,10 @@ func TestValidateCore_Canaries(t *testing.T) {
 		"valid": {change: func(*GideonCoreConfigurations) {}},
 		"off is not checked": {key: "-", change: func(c *GideonCoreConfigurations) {
 			c.Core.Canaries = Canaries{QueueSize: -1}
+		}},
+		"prompt bait": {change: func(c *GideonCoreConfigurations) { c.Core.Canaries.PromptBait = true }},
+		"prompt bait without canaries does nothing": {key: "-", change: func(c *GideonCoreConfigurations) {
+			c.Core.Canaries = Canaries{PromptBait: true}
 		}},
 		"no key":    {key: "-", change: func(*GideonCoreConfigurations) {}, errors: canary.KeyEnv + " is not set"},
 		"short key": {key: "synthetic-short", change: func(*GideonCoreConfigurations) {}, errors: "too short"},

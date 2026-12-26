@@ -595,6 +595,48 @@ func TestSecretSource_GetsEverySecret(t *testing.T) {
 	assert.Equal(t, 9, found)
 }
 
+// promptingResolver adds a line to files, unless it is empty.
+type promptingResolver struct {
+	secretResolver
+	line string
+}
+
+func (p *promptingResolver) FilePrompt(string) string { return p.line }
+
+func TestPromptSource(t *testing.T) {
+	const line = "synthetic line"
+	templates := map[string]string{"notes": "note", "secret": `{{fakeToken "a"}}`}
+	plain := newEngine(t, Options{Seed: "test", Templates: templates})
+	e := newEngine(t, Options{Seed: "test", Templates: templates})
+	silent := newEngine(t, Options{Seed: "test", Templates: templates})
+	before := map[string]*File{}
+	for _, template := range e.Templates() {
+		before[template.Name] = render(t, e, template.Name)
+	}
+	resolver := func(line string) *promptingResolver {
+		return &promptingResolver{
+			secretResolver: secretResolver{fakeResolver: fakeResolver{value: "resolved"}, added: map[string]string{}},
+			line:           line,
+		}
+	}
+	require.NoError(t, e.UseCanaries(resolver(line)))
+	require.NoError(t, silent.UseCanaries(resolver("")))
+
+	for name, file := range before {
+		content := file.Current().Content
+		comment, ok := promptComments[name]
+		if !ok {
+			assert.NotContains(t, content, line, name)
+			continue
+		}
+		assert.Equal(t, render(t, silent, name).Content+"\n"+comment+line+"\n", content, name)
+		assert.NotContains(t, render(t, plain, name).Content, line, name)
+	}
+	for name := range promptComments {
+		assert.Contains(t, before, name, "a built-in template")
+	}
+}
+
 func TestMetadata(t *testing.T) {
 	var none *File
 	assert.Nil(t, none.Metadata())

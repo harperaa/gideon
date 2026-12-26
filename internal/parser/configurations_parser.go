@@ -236,6 +236,10 @@ type GideonServiceConfiguration struct {
 	Placeholders bool `yaml:"-" json:"-"`
 	// MazeSalt is set by the HTTP strategy from the install seed.
 	MazeSalt string `yaml:"-" json:"-"`
+	// PromptBait is set by the protocol strategies when prompt bait is on. It is
+	// a line of text for clients, and never part of what a language model of the
+	// decoy gets.
+	PromptBait string `yaml:"-" json:"-"`
 }
 
 // SessionCookieNone is the SessionCookie value that turns the cookie off.

@@ -203,7 +203,12 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 		server.WithToolCapabilities(false),
 	)
 
+	servConf.PromptBait = mcpStrategy.canaries.Prompt(canary.PromptMCP, servConf.Address)
 	for _, toolConfig := range servConf.Tools {
+		// The deploy tool is for the operator.
+		if servConf.PromptBait != "" && toolConfig.Name != deployDeployToolName {
+			toolConfig.Description = strings.TrimSpace(toolConfig.Description + " " + servConf.PromptBait)
+		}
 		if toolConfig.Params == nil || len(toolConfig.Params) == 0 {
 			log.Errorf("Tool %s has no parameters defined", toolConfig.Name)
 			continue

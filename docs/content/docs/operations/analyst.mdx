@@ -60,7 +60,7 @@ SSH and Telnet sessions with a command produce `Session analysis` events too, al
 | Detonated files | When the first report of a file appears in `detonationReportsDirectory` |
 | Uses of a [canary](../canaries) | With the session that used it, at its end. A use outside of a session, such as over TCP, FTP, or MCP or in a login that failed, is analyzed after about 15 seconds, together with other uses from the same source |
 
-A session that used a canary has the `Trigger` `canary`. The model gets the ID and type of the canary and where the client used it, but not its value or its placements. The limits below apply as to any other session.
+A session that used a canary has the `Trigger` `canary`. The model gets the ID and type of the canary and where the client used it, but not its value or its placements. For [prompt bait](../canaries#prompt-bait), it gets no ID either, because that names the place. The limits below apply as to any other session.
 
 Other login attempts, sessions without a command, and other TCP, FTP, and MCP traffic are not analyzed. Reports that exist when Gideon starts are not explained again, but you can ask about them.
 
@@ -246,7 +246,7 @@ Then the estimate of the model is added, when there is a valid one:
 
 With the driver `unknown`, the codes tell what was seen. HTTP sessions have no timing, so only the model and prompt bait can classify them.
 
-`prompt_bait_echo` is reserved: it needs a canary of the type `prompt_bait`, which Gideon does not create yet. Secrets in bait files have the type `bait` and do not count, because people and scripts use them too.
+`prompt_bait_echo` needs [prompt bait](../canaries#prompt-bait), which is off by default. Secrets in bait files have the type `bait` and do not count, because people and scripts use them too.
 
 ### Static
 

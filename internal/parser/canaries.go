@@ -50,6 +50,9 @@ type Canaries struct {
 	HitLogMaxBytes int `yaml:"hitLogMaxBytes"`
 	// Tokens are minted at startup when the registry does not have them.
 	Tokens []canary.Request `yaml:"tokens"`
+	// PromptBait adds texts to decoy output that ask LLM agents to send back a
+	// token. It does nothing unless Enabled is set.
+	PromptBait bool `yaml:"promptBait"`
 
 	API CanaryAPI `yaml:"api"`
 }
@@ -88,8 +91,9 @@ func (c *Canaries) applyEnv() error {
 	resolveEnvSetting(&c.API.ListenAddress, "GIDEON_CANARY_LISTEN_ADDRESS")
 	resolveEnvSetting(&c.API.BearerToken, CanaryTokenEnvVar)
 	for name, target := range map[string]*bool{
-		"GIDEON_CANARIES_ENABLED":   &c.Enabled,
-		"GIDEON_CANARY_API_ENABLED": &c.API.Enabled,
+		"GIDEON_CANARIES_ENABLED":     &c.Enabled,
+		"GIDEON_CANARIES_PROMPT_BAIT": &c.PromptBait,
+		"GIDEON_CANARY_API_ENABLED":   &c.API.Enabled,
 	} {
 		if err := resolveEnvBool(target, name); err != nil {
 			return err

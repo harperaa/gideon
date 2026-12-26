@@ -3,9 +3,13 @@ package analyst
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -363,6 +367,51 @@ func TestAnalysis_JSON(t *testing.T) {
 	data, err = json.Marshal(tracer.Event{ReceivedAt: time.Now(), TracedAt: time.Now(), Keystrokes: &tracer.Keystrokes{}})
 	require.NoError(t, err)
 	assert.JSONEq(t, string(plain), string(data), "the fields for this process are never sent")
+}
+
+// The events of the detector itself lead to the reason, whatever the model says.
+func TestAnalyst_PromptBaitHit(t *testing.T) {
+	for name, enabled := range map[string]bool{"prompt bait": true, "ordinary session": false} {
+		t.Run(name, func(t *testing.T) {
+			lab := canarytest.New(t)
+			lab.Registry.EnablePrompts()
+			line := lab.Detector.Prompt(canary.PromptSSH, ":22")
+			text := "echo hello"
+			if enabled {
+				text = line[strings.LastIndex(line, "echo "):]
+			}
+			lab.Detector.Command(artifacts.Origin{Protocol: "SSH", SessionID: "s1", SourceIP: "192.0.2.10"}, text)
+			hits := lab.Hits()
+
+			config, c := testConfig(), newClock()
+			reply := strings.TrimSuffix(validReply, "}") + `,"automation":{"driver":"human","confidence":1}}`
+			a, _, _ := testAnalyst(t, config, reply)
+			a.sessions = newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, c.now)
+			a.Observe(lab.Registry.RedactEvent(command("s1", text)))
+			for _, hit := range hits {
+				a.Observe(hit)
+			}
+			a.Observe(end("s1"))
+			c.advance(endGrace)
+			closed := a.sessions.sweep()
+			require.Len(t, closed, 1)
+			event := a.analyzeSession(closed[0])
+
+			require.NotNil(t, event.Analysis.Automation)
+			if !enabled {
+				assert.Empty(t, hits)
+				assert.NotContains(t, event.Analysis.Automation.Reasons, reasonPromptBaitEcho)
+				return
+			}
+			require.Len(t, hits, 1)
+			assert.Equal(t, "s1", event.ID)
+			assert.Equal(t, triggerCanary, event.Analysis.Trigger)
+			assert.Equal(t, &tracer.AnalysisAutomation{
+				Driver: tracer.DriverLLMAgent, Confidence: promptBaitConfidence,
+				Reasons: []string{"prompt_bait_echo"}, Heuristic: true,
+			}, event.Analysis.Automation)
+		})
+	}
 }
 
 func TestTracker_PromptBait(t *testing.T) {

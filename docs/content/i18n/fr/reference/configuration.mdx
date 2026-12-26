@@ -100,6 +100,7 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `canaries.rateLimitWindowSeconds` | entier | `60` | Durée de cette fenêtre en secondes |
 | `canaries.queueSize` | entier | `1024` | Entrées de clients pouvant attendre la vérification ; les suivantes ne sont pas vérifiées |
 | `canaries.hitLogMaxBytes` | entier | `10485760` | Taille en octets du fichier des utilisations à côté du registre, de 65536 à 1073741824 ; un fichier précédent de même taille est conservé |
+| `canaries.promptBait` | booléen | `false` | Ajoute au contenu statique des leurres une ligne avec un [canari](../../operations/canaries) qui reconnaît les agents IA ; requiert `canaries.enabled` |
 | `canaries.tokens` | tableau | vide | Canaris créés au démarrage s'ils n'existent pas : `type`, `label` et, facultativement, `username` et `placements` |
 | `canaries.api.enabled` | booléen | `false` | Démarre l'[API des canaris](../../operations/canaries#operator-api) ; requiert un jeton bearer |
 | `canaries.api.listenAddress` | chaîne | `127.0.0.1:2117` | Adresse d'écoute de l'API ; ne doit pas recouvrir celle d'un service ni d'un autre listener de l'opérateur |

@@ -41,6 +41,7 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS` | integer | Overrides `core.canaries.rateLimitWindowSeconds` |
 | `GIDEON_CANARIES_QUEUE_SIZE` | integer | Overrides `core.canaries.queueSize` |
 | `GIDEON_CANARIES_HIT_LOG_MAX_BYTES` | integer | Overrides `core.canaries.hitLogMaxBytes` |
+| `GIDEON_CANARIES_PROMPT_BAIT` | boolean | Overrides `core.canaries.promptBait` |
 | `GIDEON_CANARY_API_ENABLED` | boolean | Enable the [canary API](../../operations/canaries#operator-api); overrides `core.canaries.api.enabled` |
 | `GIDEON_CANARY_LISTEN_ADDRESS` | string | Listen address of the canary API (default `127.0.0.1:2117`) |
 | `GIDEON_CANARY_TOKEN` | secret string | Bearer token required by the canary API |

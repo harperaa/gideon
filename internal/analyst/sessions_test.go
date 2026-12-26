@@ -184,6 +184,15 @@ func TestTracker_Canaries(t *testing.T) {
 	assert.Len(t, tr.active, 2)
 }
 
+func TestDescribeCanary_PromptBait(t *testing.T) {
+	event := canaryUse("s1", "SSH", "192.0.2.10")
+	event.Canary.CanaryID, event.Canary.Type = "prompt-bait-ssh-2222-0123456789", tracer.CanaryTypePromptBait
+	event.Canary.Where, event.Canary.Action = tracer.CanaryCommand, tracer.CanaryEcho
+	text := describeCanary(event)
+	assert.Contains(t, text, "LLM agent action=echo where=command protocol=SSH")
+	assert.NotContains(t, text, "2222", "the ID has the place in it")
+}
+
 func TestTracker_IsBounded(t *testing.T) {
 	c := newClock()
 	tr := testTracker(c, 50)

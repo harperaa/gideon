@@ -58,6 +58,9 @@ func (b *Builder) startCanaries() error {
 	if err := registry.Ensure(config.Tokens); err != nil {
 		return fmt.Errorf("core.canaries.tokens: %w", err)
 	}
+	if config.PromptBait {
+		registry.EnablePrompts()
+	}
 	if engine := core.Core.Bait.Engine; engine != nil {
 		registry.SetBaseURL(engine.BaseURL())
 		if err := engine.UseCanaries(registry); err != nil {

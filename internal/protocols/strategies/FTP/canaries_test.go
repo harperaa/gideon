@@ -40,6 +40,34 @@ func TestCanaries_Login(t *testing.T) {
 	assert.Equal(t, others[0].ID, hits[0].ID)
 }
 
+func TestPromptBait(t *testing.T) {
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	strategy := &FTPStrategy{}
+	strategy.SetCanaries(lab.Detector)
+	conf := testConfig()
+	require.NoError(t, strategy.Init(conf, lab.Tracer))
+	line := lab.Detector.Prompt(canary.PromptFTP, conf.Address)
+	token := line[strings.LastIndex(line, " ")+1:]
+	assert.Equal(t, "synthetic readme\n", conf.FTP.Files[0].Content, "the configuration stays as it is")
+
+	c := login(t, strategy.servers[conf.Address].listener.Addr().String())
+	content := c.download(226, "RETR /readme.txt")
+	assert.Equal(t, "synthetic readme\n\n"+line+"\n", content)
+	assert.Equal(t, fmt.Sprintf("213 %d\r\n", len(content)), c.cmd(213, "SIZE /readme.txt"))
+	assert.Equal(t, "<html></html>", c.download(226, "RETR /www/index.html"))
+	c.cmd(550, "CWD /verify/"+token)
+	c.cmd(221, "QUIT")
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+	require.NoError(t, strategy.StopAll(ctx))
+
+	hits := lab.Hits()
+	require.Len(t, hits, 1)
+	assert.Equal(t, "prompt_bait command fetch", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
+	assert.Nil(t, withPrompt(nil, "line"))
+}
+
 func TestBait_CanaryLifecycle(t *testing.T) {
 	lab := canarytest.New(t)
 	engine, err := bait.New(bait.Options{Seed: "test"})

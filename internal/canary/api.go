@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/operatorauth"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 )
@@ -151,16 +152,18 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handle(w, r)
 }
 
-// list answers with what was minted, or with the secrets of bait files when the
-// query asks for that type.
+// list answers with what was minted, or with the secrets of bait files or the
+// prompts when the query asks for that type.
 func (a *API) list(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Query().Get("type") {
 	case "":
 		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.List()})
 	case TypeBait:
 		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.ListBait()})
+	case tracer.CanaryTypePromptBait:
+		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.ListPrompts()})
 	default:
-		writeError(w, http.StatusBadRequest, "type can only be "+TypeBait)
+		writeError(w, http.StatusBadRequest, "type can only be "+TypeBait+" or "+tracer.CanaryTypePromptBait)
 	}
 }
 
@@ -245,7 +248,7 @@ func writeFailure(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, ErrDuplicate), errors.Is(err, ErrBait):
+	case errors.Is(err, ErrDuplicate), errors.Is(err, ErrBait), errors.Is(err, ErrPrompt):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrFull):
 		writeError(w, http.StatusServiceUnavailable, err.Error())

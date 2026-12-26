@@ -14,7 +14,9 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -172,14 +174,32 @@ func (srv *server) tree(now time.Time) *filesystem {
 	return srv.files
 }
 
+// withPrompt returns the configuration with a line of text at the end of every
+// readme file that has content. Its size follows from the content.
+func withPrompt(conf *parser.FTP, prompt string) *parser.FTP {
+	if conf == nil || prompt == "" {
+		return conf
+	}
+	changed := *conf
+	changed.Files = slices.Clone(conf.Files)
+	for i := range changed.Files {
+		file := &changed.Files[i]
+		if file.Content != "" && strings.HasPrefix(strings.ToLower(path.Base(file.Path)), "readme") {
+			file.Content = strings.TrimRight(file.Content, "\n") + "\n\n" + prompt + "\n"
+		}
+	}
+	return &changed
+}
+
 func (ftpStrategy *FTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+	ftpStrategy.mu.Lock()
+	defer ftpStrategy.mu.Unlock()
+	servConf.FTP = withPrompt(servConf.FTP, ftpStrategy.canaries.Prompt(canary.PromptFTP, servConf.Address))
 	srv, err := newServer(servConf, tr)
 	if err != nil {
 		return err
 	}
 
-	ftpStrategy.mu.Lock()
-	defer ftpStrategy.mu.Unlock()
 	if old, ok := ftpStrategy.servers[servConf.Address]; ok {
 		delete(ftpStrategy.servers, servConf.Address)
 		if err := old.stop(); err != nil {

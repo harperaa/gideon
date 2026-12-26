@@ -66,6 +66,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 	})
 
 	capture, canaries := sshStrategy.capture, sshStrategy.canaries
+	servConf.PromptBait = canaries.Prompt(canary.PromptSSH, servConf.Address)
 	server := &ssh.Server{
 		Addr:        servConf.Address,
 		MaxTimeout:  time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
@@ -213,6 +214,10 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 
 	typed := newTypedInput(sess)
 	terminal := term.NewTerminal(typed, buildPrompt(sess.User(), servConf.ServerName))
+	// Like the message of the day, which a single command does not show.
+	if servConf.PromptBait != "" && sess.RawCommand() == "" {
+		terminal.Write([]byte(servConf.PromptBait + "\n"))
+	}
 	var histories []plugins.Message
 	if sessions.HasKey(sessionKey) {
 		histories = sessions.Query(sessionKey)

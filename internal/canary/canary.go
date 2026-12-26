@@ -31,6 +31,7 @@ const (
 	TypeURL = "url"
 	// TypeBait is a secret that a fake* function of a bait template made. It
 	// cannot be minted or revoked: it exists as long as the template names it.
+	// The same goes for tracer.CanaryTypePromptBait, see Registry.Prompt.
 	TypeBait = "bait"
 )
 

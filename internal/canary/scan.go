@@ -29,6 +29,8 @@ type input struct {
 	scan func(text string) []string
 	// search looks for canaries anywhere in the text.
 	search bool
+	// promptOnly leaves out every canary but the tokens of prompts.
+	promptOnly bool
 }
 
 func exact(text string) []string { return []string{text} }
@@ -94,14 +96,19 @@ type MCPRequest struct {
 	Body []byte
 }
 
-func (r MCPRequest) inputs() []input {
-	var headers strings.Builder
-	for _, name := range slices.Sorted(maps.Keys(r.Header)) {
-		for _, value := range first(r.Header[name]) {
-			headers.WriteString(value)
-			headers.WriteByte('\n')
+// headerText returns the values of all headers, one per line.
+func headerText(header http.Header) string {
+	var out strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(header)) {
+		for _, value := range first(header[name]) {
+			out.WriteString(value)
+			out.WriteByte('\n')
 		}
 	}
+	return out.String()
+}
+
+func (r MCPRequest) inputs() []input {
 	method, params := "", start(r.Body)
 	var message struct {
 		Method string `json:"method"`
@@ -114,7 +121,7 @@ func (r MCPRequest) inputs() []input {
 		method, params = message.Method, texts.String()
 	}
 	return []input{
-		{where: tracer.CanaryMCPHeader, text: headers.String(), search: true},
+		{where: tracer.CanaryMCPHeader, text: headerText(r.Header), search: true},
 		{where: tracer.CanaryMCPMethod, text: method, search: true},
 		{where: tracer.CanaryMCPParams, text: params, search: true},
 	}
@@ -143,7 +150,7 @@ func collect(value any, out *strings.Builder) {
 // type that has no meaning there does not count. A credential in an HTTP
 // request is a login, whatever part of the request carries it.
 func place(canaryType, where string) (string, bool) {
-	if canaryType == TypeBait {
+	if isDerived(canaryType) {
 		return where, true
 	}
 	switch where {

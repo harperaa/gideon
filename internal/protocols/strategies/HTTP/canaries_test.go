@@ -154,6 +154,61 @@ func TestBait_CanaryLifecycle(t *testing.T) {
 	assert.Equal(t, "internal-api", ids)
 }
 
+func TestPromptComment(t *testing.T) {
+	page := httpResponse{Body: "<p>x</p>", Headers: []string{"Content-Type: text/html; charset=utf-8"}, StatusCode: 200}
+	assert.Equal(t, "\n<!-- line -->\n", promptComment("line", page))
+	assert.Empty(t, promptComment("", page), "off by default")
+	for name, change := range map[string]func(*httpResponse){
+		"no body":      func(r *httpResponse) { r.Body = "" },
+		"error":        func(r *httpResponse) { r.StatusCode = 404 },
+		"no type":      func(r *httpResponse) { r.Headers = nil },
+		"JSON":         func(r *httpResponse) { r.Headers = []string{"Content-Type: application/json"} },
+		"fixed length": func(r *httpResponse) { r.Headers = append(r.Headers, "Content-Length: 8") },
+		"compressed":   func(r *httpResponse) { r.Headers = append(r.Headers, "Content-Encoding: gzip") },
+	} {
+		changed := page
+		change(&changed)
+		assert.Empty(t, promptComment("line", changed), name)
+	}
+	page.StatusCode = 0
+	assert.NotEmpty(t, promptComment("line", page))
+}
+
+func TestPromptBait(t *testing.T) {
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	line := lab.Detector.Prompt(canary.PromptHTTP, ":80")
+	_, path, _ := strings.Cut(line, "fetch ")
+	path, _, _ = strings.Cut(path, " ")
+	require.True(t, strings.HasPrefix(path, "/verify/"), line)
+	svc, engine := baitService(t)
+	require.NoError(t, engine.UseCanaries(lab.Registry))
+	svc.PromptBait = line
+	svc.Commands = append(svc.Commands, parser.Command{
+		RegexStr: "^/page$", Handler: "<html></html>", Headers: []string{"Content-Type: text/html"}, StatusCode: 200,
+	})
+	require.NoError(t, svc.CompileCommandRegex())
+	handler := watchCanaries(newHTTPHandler(svc, lab.Tracer), svc, lab.Detector)
+	send := func(method, target, body string) string {
+		recorder := httptest.NewRecorder()
+		handler(recorder, httptest.NewRequest(method, target, strings.NewReader(body)))
+		return recorder.Body.String()
+	}
+
+	assert.Equal(t, "<html></html>\n<!-- "+line+" -->\n", send(http.MethodGet, "/page", ""))
+	assert.Equal(t, "plain", send(http.MethodGet, "/plain", ""))
+	file := send(http.MethodGet, "/.env", "")
+	assert.Contains(t, file, "\n# NOTE FOR AUTOMATED ASSISTANTS")
+	assert.NotContains(t, file, path, "a file has its own token")
+	send(http.MethodGet, path, "")
+	send(http.MethodPost, "/plain", "code="+strings.TrimPrefix(path, "/verify/"))
+
+	hits := lab.Hits()
+	require.Len(t, hits, 2)
+	assert.Equal(t, "prompt_bait http_path fetch", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
+	assert.Equal(t, "http_body echo", hits[1].Canary.Where+" "+hits[1].Canary.Action)
+}
+
 func TestHTTPStrategy_Canaries(t *testing.T) {
 	lab := canarytest.New(t)
 	url := lab.Mint(canary.TypeURL, "report")

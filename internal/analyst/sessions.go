@@ -232,6 +232,11 @@ func (t *tracker) canarySession(event tracer.Event) *session {
 // describeCanary renders the use of a canary. The value is not in the event,
 // and where the operator placed the canary is left out.
 func describeCanary(event tracer.Event) string {
+	if event.Canary.IsPromptBait() {
+		// The ID has the place in it.
+		return fmt.Sprintf("[followed an instruction for AI assistants that was planted in decoy output, which suggests an LLM agent action=%s where=%s protocol=%s]",
+			event.Canary.Action, event.Canary.Where, event.Protocol)
+	}
 	return fmt.Sprintf("[used a planted decoy secret id=%s type=%s where=%s protocol=%s]",
 		event.Canary.CanaryID, event.Canary.Type, event.Canary.Where, event.Protocol)
 }

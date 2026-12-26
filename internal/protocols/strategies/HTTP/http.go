@@ -64,6 +64,7 @@ type httpResponse struct {
 
 func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	servConf.MazeSalt = httpStrategy.install.MazeSalt()
+	servConf.PromptBait = httpStrategy.canaries.Prompt(canary.PromptHTTP, servConf.Address)
 	serverMux := http.NewServeMux()
 
 	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
@@ -282,6 +283,9 @@ func buildHTTPResponse(servConf parser.GideonServiceConfiguration, tr tracer.Tra
 		Body:       command.Handler,
 		Headers:    command.Headers,
 		StatusCode: command.StatusCode,
+	}
+	if command.BaitFile == nil && command.Plugin == "" {
+		resp.Body += promptComment(servConf.PromptBait, resp)
 	}
 	if file := command.BaitFile; file != nil {
 		resp.Body = file.Content

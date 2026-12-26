@@ -3,6 +3,7 @@ package HTTP
 import (
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -29,6 +30,19 @@ func watchCanaries(next http.HandlerFunc, servConf parser.GideonServiceConfigura
 			Body:     body.start,
 		})
 	}
+}
+
+// promptComment returns prompt as an HTML comment for the end of a static page.
+// It is empty for a response that the comment would break or give away.
+func promptComment(prompt string, resp httpResponse) string {
+	if prompt == "" || resp.Body == "" || resp.StatusCode != 0 && resp.StatusCode/100 != 2 {
+		return ""
+	}
+	if !strings.HasPrefix(strings.ToLower(headerValue(resp.Headers, "Content-Type")), "text/html") ||
+		hasHeader(resp.Headers, "Content-Length") || hasHeader(resp.Headers, "Content-Encoding") {
+		return ""
+	}
+	return "\n<!-- " + prompt + " -->\n"
 }
 
 // bodyRecorder keeps the start of what is read from a body.

@@ -142,17 +142,27 @@ const (
 	CanaryMCPParams   = "mcp_params"
 )
 
+// Values of Canary.Action.
+const (
+	// CanaryEcho means that the client repeated the token.
+	CanaryEcho = "echo"
+	// CanaryFetch means that the token was in a URL or path.
+	CanaryFetch = "fetch"
+)
+
 // Canary tells which planted canary a client used. The value of the canary is
 // never part of an event.
 type Canary struct {
 	CanaryID string
-	// Type is credential, api_key, url or bait.
+	// Type is credential, api_key, url, bait or prompt_bait.
 	Type  string
 	Label string
 	// PlacedIn lists where the operator put the canary.
 	PlacedIn []CanaryPlacement
 	// Where tells how the client used it.
-	Where    string
+	Where string
+	// Action is echo or fetch for the type prompt_bait, and empty for the others.
+	Action   string `json:",omitempty"`
 	FirstHit bool
 	HitCount int
 	// Revoked is set when the canary was revoked before this use.
@@ -162,7 +172,6 @@ type Canary struct {
 // CanaryTypePromptBait is the Canary.Type of text that only a language model
 // would repeat, such as an instruction hidden in a decoy file. It differs from
 // the type bait, which is a secret in a bait file that a person can use too.
-// Nothing creates such canaries yet.
 const CanaryTypePromptBait = "prompt_bait"
 
 // IsPromptBait reports whether the client repeated prompt bait, so that a

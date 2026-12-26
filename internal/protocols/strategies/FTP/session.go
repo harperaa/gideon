@@ -186,6 +186,7 @@ func (s *session) handle(line []byte) {
 	s.turn.rule = s.findRule(verb, arg)
 	s.dispatch(verb, arg)
 	s.traceCommand(verb, line)
+	s.srv.canaries.FTPCommand(s.origin(), string(line))
 }
 
 // commandHandlers holds the commands that need a login.

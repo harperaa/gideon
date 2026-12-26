@@ -84,6 +84,31 @@ func TestCanaries(t *testing.T) {
 	assert.NotEqual(t, calls[0].ID, calls[1].ID)
 }
 
+func TestPromptBait(t *testing.T) {
+	const list = `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
+	plain := startEcho(t, &canarytest.Tracer{}, nil)
+	session, _ := initialize(t, plain)
+	assert.NotContains(t, post(t, plain, session, list), "NOTE FOR AUTOMATED ASSISTANTS")
+
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	address := startEcho(t, lab.Tracer, lab.Detector)
+	session, _ = initialize(t, address)
+	line := lab.Detector.Prompt(canary.PromptMCP, "127.0.0.1:0")
+	assert.Contains(t, post(t, address, session, list), "echoes a response "+line)
+	_, token, _ := strings.Cut(line, "the code ")
+	token, _, _ = strings.Cut(token, " ")
+	reply := post(t, address, session,
+		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"value":"x `+token+`"}}}`)
+	assert.Contains(t, reply, "echo response")
+	assert.NotContains(t, reply, "NOTE FOR AUTOMATED ASSISTANTS")
+
+	hits := lab.Hits()
+	require.Len(t, hits, 1)
+	assert.Equal(t, "prompt_bait mcp_params echo", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
+	assert.Equal(t, session, hits[0].SessionID)
+}
+
 func TestRequestSessionID(t *testing.T) {
 	request, err := http.NewRequest(http.MethodPost, "/mcp", nil)
 	require.NoError(t, err)
