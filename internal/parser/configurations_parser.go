@@ -39,8 +39,21 @@ type GideonCoreConfigurations struct {
 		Identity IdentityConfig `yaml:"identity"`
 		Persona  PersonaConfig  `yaml:"persona"`
 		Bait     BaitConfig     `yaml:"bait"`
+
+		// Banner is one of the Banner* constants. Empty means BannerAuto.
+		Banner string `yaml:"banner"`
 	}
 }
+
+// Values of core.banner, which controls what `gideon run` prints at startup.
+const (
+	// BannerAuto prints the art only on a terminal, and the version always.
+	BannerAuto = "auto"
+	// BannerAlways prints the art everywhere, for example in `docker logs`.
+	BannerAlways = "always"
+	// BannerNever prints nothing.
+	BannerNever = "never"
+)
 
 // MCPDeploy controls the operator-only gideon:deploy MCP tool.
 // It is disabled by default; when enabled, every call must carry AuthToken.
@@ -469,6 +482,7 @@ func (bp configurationsParser) ReadSettings() (*GideonCoreConfigurations, error)
 //
 //	GIDEON_LOGGING_DEBUG, GIDEON_LOGGING_DEBUG_REPORT_CALLER,
 //	GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP, GIDEON_LOGGING_LOGS_PATH,
+//	GIDEON_NO_BANNER,
 //	GIDEON_RABBITMQ_ENABLED, GIDEON_RABBITMQ_URI,
 //	GIDEON_PROMETHEUS_ENABLED, GIDEON_PROMETHEUS_PATH, GIDEON_PROMETHEUS_PORT,
 //	GIDEON_CLOUD_ENABLED, GIDEON_CLOUD_URI, GIDEON_CLOUD_AUTH_TOKEN,
@@ -533,6 +547,15 @@ func applyEnvOverrides(cfg *GideonCoreConfigurations) error {
 	}
 	if v := os.Getenv("GIDEON_LOGGING_LOGS_PATH"); v != "" {
 		cfg.Core.Logging.LogsPath = v
+	}
+	if v := os.Getenv("GIDEON_NO_BANNER"); v != "" {
+		parsed, err := parse("GIDEON_NO_BANNER", v)
+		if err != nil {
+			return err
+		}
+		if parsed {
+			cfg.Core.Banner = BannerNever
+		}
 	}
 	if v := os.Getenv("GIDEON_RABBITMQ_ENABLED"); v != "" {
 		parsed, err := parse("GIDEON_RABBITMQ_ENABLED", v)

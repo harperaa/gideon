@@ -15,6 +15,7 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `logging.debugReportCaller` | booléen | `false` | Ajoute l'appelant (emplacement dans le code source) aux enregistrements de log |
 | `logging.logDisableTimestamp` | booléen | `true` | Supprime les horodatages de la sortie des logs |
 | `logging.logsPath` | chaîne | `./logs` | Répertoire des fichiers de log |
+| `banner` | chaîne | `auto` | [Bannière de démarrage](../../operations/observability#startup-banner) : `auto` (grandes lettres uniquement dans un terminal, sinon seulement la version), `always` ou `never` |
 | `tracings.rabbit-mq.enabled` | booléen | `false` | Publie les événements de tracing vers RabbitMQ |
 | `tracings.rabbit-mq.uri` | chaîne | vide | URI de connexion AMQP |
 | `tracings.liveEvents.enabled` | booléen | `false` | Démarre le [flux d'événements en direct](../../operations/live-events) ; nécessite un jeton bearer |

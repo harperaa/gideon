@@ -587,6 +587,8 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			Identity parser.IdentityConfig `yaml:"identity"`
 			Persona  parser.PersonaConfig  `yaml:"persona"`
 			Bait     parser.BaitConfig     `yaml:"bait"`
+
+			Banner string `yaml:"banner"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -811,6 +813,8 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			Identity parser.IdentityConfig `yaml:"identity"`
 			Persona  parser.PersonaConfig  `yaml:"persona"`
 			Bait     parser.BaitConfig     `yaml:"bait"`
+
+			Banner string `yaml:"banner"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:                true,
@@ -1213,6 +1217,8 @@ func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
 			Identity parser.IdentityConfig `yaml:"identity"`
 			Persona  parser.PersonaConfig  `yaml:"persona"`
 			Bait     parser.BaitConfig     `yaml:"bait"`
+
+			Banner string `yaml:"banner"`
 		}{
 			GideonCloud: parser.GideonCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
 		},

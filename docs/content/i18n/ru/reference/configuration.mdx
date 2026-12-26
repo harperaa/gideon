@@ -15,6 +15,7 @@ Gideon читает один YAML-файл ядра и либо каталог Y
 | `logging.debugReportCaller` | логический | `false` | Добавлять в записи лога место вызова в исходном коде |
 | `logging.logDisableTimestamp` | логический | `true` | Убрать метки времени из вывода логов |
 | `logging.logsPath` | строка | `./logs` | Каталог для файлов логов |
+| `banner` | строка | `auto` | [Баннер при запуске](../../operations/observability#startup-banner): `auto` (крупные буквы только в терминале, иначе только версия), `always` или `never` |
 | `tracings.rabbit-mq.enabled` | логический | `false` | Публиковать события трассировки в RabbitMQ |
 | `tracings.rabbit-mq.uri` | строка | пусто | URI подключения AMQP |
 | `tracings.liveEvents.enabled` | логическое | `false` | Запускает [поток событий в реальном времени](../../operations/live-events); требуется bearer-токен |

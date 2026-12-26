@@ -4,6 +4,10 @@ core:
     debugReportCaller: false
     logDisableTimestamp: true
     logsPath: ./logs
+  # What `gideon run` prints before the first log line. No client ever sees it.
+  # auto: large letters on a terminal, otherwise only the version. always: large
+  # letters everywhere, also in `docker logs`. never: nothing.
+  banner: auto
   # Make all decoys look like they belong to one organization: startup,
   # crypto-exchange, healthcare, fintech, ecommerce, manufacturing, or a file
   # <name>.yaml in your own directory. Empty: no persona. A value set in a

@@ -20,3 +20,15 @@ core:
 カウンターは `gideon_events_total`、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_ftp_events_total`、`gideon_mcp_events_total` です。`gideon_ftp_events_dropped_total` は、イベント出力の遅延によって失われた FTP イベントを数えます。
 
 RabbitMQ トレーシングを有効にすると、JSON イベントが `event` キューにパブリッシュされます。TLS、認証、キューの権限、保持期間の制御、専用の vhost を使用してください。ログとイベントには、認証情報、ヘッダー、リクエストボディ、コマンド、環境に関するデータが含まれる可能性があります。アクセスを制限し、下流でマスキングを行ってください。
+
+## 起動バナー [#startup-banner]
+
+`gideon run` は、最初のログ行の前にバナーを表示します。内容は、大きな文字の GIDEON、バージョン、タグラインです。JSON ログと同じ標準出力に書き込まれるため、順序は常に同じです。バナーを見るのはオペレーターだけで、サービスがクライアントに送信することはありません。
+
+| 設定 | 出力 |
+| --- | --- |
+| `core.banner: auto` (デフォルト) | 端末ではバナー全体。パイプ、ファイル、TTY のないコンテナではバージョン行のみ |
+| `core.banner: always` | `docker logs` を含め、常にバナー全体 |
+| `core.banner: never`、`gideon run --no-banner`、または `GIDEON_NO_BANNER=1` | バナーもバージョン行も表示しない |
+
+フラグと環境変数は `core.banner` を上書きします。バナーは JSON ではありません。ログコレクターがそのような行を拒否する場合は、無効にしてください。

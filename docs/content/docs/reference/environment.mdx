@@ -11,6 +11,7 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_LOGGING_DEBUG_REPORT_CALLER` | boolean | Include caller information |
 | `GIDEON_LOGGING_LOG_DISABLE_TIMESTAMP` | boolean | Disable log timestamps |
 | `GIDEON_LOGGING_LOGS_PATH` | string | Log directory |
+| `GIDEON_NO_BANNER` | boolean | `1` turns off the [startup banner](../../operations/observability#startup-banner); overrides `core.banner` |
 | `GIDEON_RABBITMQ_ENABLED` | boolean | Enable RabbitMQ tracing |
 | `GIDEON_RABBITMQ_URI` | string | AMQP connection URI |
 | `GIDEON_PROMETHEUS_ENABLED` | boolean | Enable the metrics listener (default `false`); overrides `core.prometheus.enabled` |

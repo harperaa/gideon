@@ -446,6 +446,16 @@ func validateLiveEvents(config LiveEvents, filename string) []ValidationIssue {
 func ValidateCore(config *GideonCoreConfigurations, filename string) ValidateResult {
 	var issues []ValidationIssue
 
+	switch config.Core.Banner {
+	case "", BannerAuto, BannerAlways, BannerNever:
+	default:
+		issues = append(issues, ValidationIssue{
+			Level:    LevelError,
+			Message:  fmt.Sprintf("banner %q must be auto, always, or never", config.Core.Banner),
+			Filename: filename,
+		})
+	}
+
 	if config.Core.Tracings.RabbitMQ.Enabled && config.Core.Tracings.RabbitMQ.URI == "" {
 		issues = append(issues, ValidationIssue{
 			Level:    LevelError,
