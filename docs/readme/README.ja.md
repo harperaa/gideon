@@ -28,7 +28,7 @@ Gideon は、デコイサービスに向けられたアクティビティを調�
 
 Gideon を起動し、SSH と HTTP のデコイにアクセスしてみてください。静的ハンドラーは言語モデルなしで応答します。LLM を利用したデコイは、固定のコマンドハンドラーだけでは続かないやり取りを継続できます。
 
-<!-- ![Gideon が起動し、SSH と HTTP のプローブに応答するデモ](../public/readme/demo.gif) -->
+![Gideon が起動し、SSH と HTTP のプローブに応答するデモ](../public/readme/demo.gif)
 
 ## 仕組み
 

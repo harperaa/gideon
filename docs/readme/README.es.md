@@ -28,7 +28,7 @@ Gideon ofrece a los equipos de seguridad una forma configurable de estudiar la a
 
 Inicia Gideon y prueba después sus señuelos SSH y HTTP. Los handlers estáticos responden sin un modelo de lenguaje. Los señuelos basados en LLM pueden sostener una interacción más allá de un conjunto fijo de handlers de comandos.
 
-<!-- ![Demostración de Gideon iniciándose y respondiendo a un sondeo SSH y HTTP](../public/readme/demo.gif) -->
+![Demostración de Gideon iniciándose y respondiendo a un sondeo SSH y HTTP](../public/readme/demo.gif)
 
 ## Cómo funciona
 

@@ -28,7 +28,7 @@ Gideon bietet Sicherheitsteams eine konfigurierbare Möglichkeit, Aktivitäten z
 
 Starten Sie Gideon und sprechen Sie dann die SSH- und HTTP-Decoys an. Statische Handler antworten ohne Sprachmodell. LLM-gestützte Decoys können eine Interaktion über einen festen Satz von Befehls-Handlern hinaus aufrechterhalten.
 
-<!-- ![Demo: Gideon startet und beantwortet eine SSH- und eine HTTP-Anfrage](../public/readme/demo.gif) -->
+![Demo: Gideon startet und beantwortet eine SSH- und eine HTTP-Anfrage](../public/readme/demo.gif)
 
 ## So funktioniert es
 

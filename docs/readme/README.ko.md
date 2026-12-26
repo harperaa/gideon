@@ -28,7 +28,7 @@ Gideon은 디코이 서비스를 향한 활동을 연구할 수 있는 설정 �
 
 Gideon을 시작한 다음 SSH 및 HTTP 디코이에 접속해 보세요. 정적 핸들러는 언어 모델 없이 응답합니다. LLM 기반 디코이는 고정된 명령 핸들러 집합의 한계를 넘어 상호작용을 지속시킬 수 있습니다.
 
-<!-- ![Gideon이 시작되어 SSH 및 HTTP 프로브에 응답하는 데모](../public/readme/demo.gif) -->
+![Gideon이 시작되어 SSH 및 HTTP 프로브에 응답하는 데모](../public/readme/demo.gif)
 
 ## 동작 방식
 
