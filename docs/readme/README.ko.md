@@ -25,9 +25,9 @@ Gideon은 decoy 서비스를 향한 활동을 연구할 수 있는 설정 가능
 
 ## 실제 동작 살펴보기
 
-LLM 기반 decoy가 공격자의 입력에 응답하는 모습을 확인하세요. 이 데모는 생성된 응답이 고정된 명령 핸들러 집합의 한계를 넘어 상호작용을 지속시킬 수 있음을 보여 줍니다.
+Gideon을 시작한 다음 SSH 및 HTTP decoy에 접속해 보세요. 정적 핸들러는 언어 모델 없이 응답합니다. LLM 기반 decoy는 고정된 명령 핸들러 집합의 한계를 넘어 상호작용을 지속시킬 수 있습니다.
 
-![LLM 기반 Gideon decoy가 공격자의 입력에 응답하는 데모](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
+<!-- ![Gideon이 시작되어 SSH 및 HTTP 프로브에 응답하는 데모](../public/readme/demo.gif) -->
 
 ## 동작 방식
 

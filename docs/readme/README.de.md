@@ -25,9 +25,9 @@ Gideon bietet Sicherheitsteams eine konfigurierbare Möglichkeit, Aktivitäten z
 
 ## In Aktion erleben
 
-Sehen Sie, wie ein LLM-gestützter Decoy auf Eingaben eines Angreifers reagiert. Die Demo zeigt, wie generierte Antworten eine Interaktion über einen festen Satz von Befehls-Handlern hinaus aufrechterhalten können.
+Starten Sie Gideon und sprechen Sie dann die SSH- und HTTP-Decoys an. Statische Handler antworten ohne Sprachmodell. LLM-gestützte Decoys können eine Interaktion über einen festen Satz von Befehls-Handlern hinaus aufrechterhalten.
 
-![Demo eines LLM-gestützten Gideon-Decoys, der auf Eingaben eines Angreifers reagiert](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
+<!-- ![Demo: Gideon startet und beantwortet eine SSH- und eine HTTP-Anfrage](../public/readme/demo.gif) -->
 
 ## So funktioniert es
 
