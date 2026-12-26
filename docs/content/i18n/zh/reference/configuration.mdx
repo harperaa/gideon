@@ -15,6 +15,7 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `logging.debugReportCaller` | 布尔值 | `false` | 在日志记录中添加源代码调用方 |
 | `logging.logDisableTimestamp` | 布尔值 | `true` | 从日志输出中移除时间戳 |
 | `logging.logsPath` | 字符串 | `./logs` | 日志文件目录 |
+| `banner` | 字符串 | `auto` | [启动横幅](../../operations/observability#startup-banner)：`auto`（仅在终端中显示大号字母，否则只显示版本）、`always` 或 `never` |
 | `tracings.rabbit-mq.enabled` | 布尔值 | `false` | 将追踪事件发布到 RabbitMQ |
 | `tracings.rabbit-mq.uri` | 字符串 | 空 | AMQP 连接 URI |
 | `tracings.liveEvents.enabled` | 布尔值 | `false` | 启动[实时事件流](../../operations/live-events)；需要 Bearer 令牌 |

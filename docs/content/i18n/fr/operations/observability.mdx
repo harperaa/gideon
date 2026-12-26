@@ -20,3 +20,15 @@ Le fichier Docker Compose par défaut ne publie pas le port des métriques. Pour
 Les compteurs sont `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total` et `gideon_mcp_events_total`. `gideon_ftp_events_dropped_total` compte les événements FTP perdus à cause d'une sortie d'événements trop lente.
 
 Le tracing RabbitMQ publie des événements JSON dans la file `event` lorsqu'il est activé. Utilisez TLS, l'authentification, des permissions sur les files, des contrôles de rétention et un vhost dédié. Les logs et les événements peuvent contenir des identifiants, des en-têtes, des corps de requêtes, des commandes et des données d'environnement ; restreignez l'accès et caviardez les données en aval.
+
+## Bannière de démarrage [#startup-banner]
+
+`gideon run` affiche une bannière avant la première ligne de log : GIDEON en grandes lettres, la version et un slogan. Elle est écrite sur la sortie standard, comme les logs JSON, donc l'ordre est toujours le même. Seul l'opérateur la voit : aucun service ne l'envoie à un client.
+
+| Réglage | Sortie |
+| --- | --- |
+| `core.banner: auto` (par défaut) | La bannière complète dans un terminal ; seulement la ligne de version dans un pipe, un fichier ou un conteneur sans TTY |
+| `core.banner: always` | La bannière complète partout, y compris dans `docker logs` |
+| `core.banner: never`, `gideon run --no-banner` ou `GIDEON_NO_BANNER=1` | Ni bannière ni ligne de version |
+
+Le flag et la variable remplacent `core.banner`. La bannière n'est pas du JSON : désactivez-la si votre collecteur de logs rejette ces lignes.

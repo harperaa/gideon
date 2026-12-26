@@ -18,6 +18,7 @@ import (
 
 var (
 	runMemLimitMiB int
+	runNoBanner    bool
 	// testShutdownCh overrides the signal channel for testing. Never set in production.
 	testShutdownCh <-chan os.Signal
 )
@@ -32,6 +33,7 @@ var runCmd = &cobra.Command{
 
 func init() {
 	runCmd.Flags().IntVarP(&runMemLimitMiB, "mem-limit-mib", "m", 100, "Memory limit in MiB (-1 to disable)")
+	runCmd.Flags().BoolVar(&runNoBanner, "no-banner", false, "Print no banner at startup (or set GIDEON_NO_BANNER=1)")
 }
 
 func runGideon(cmd *cobra.Command, _ []string) error {
@@ -41,6 +43,10 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 
 	p := parser.Init(rootConfCore, rootConfServices)
 	p.UseInstall(func(core *parser.GideonCoreConfigurations) (*identity.Install, error) {
+		// Here the settings are known, and creating the identity has not logged yet.
+		if !runNoBanner {
+			writeBanner(cmd.OutOrStdout(), core.Core.Banner, isTerminal(cmd.OutOrStdout()))
+		}
 		return identity.Open(context.Background(), createOptions(core))
 	})
 
@@ -65,9 +71,6 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 	if validationErr := validateRuntimeConfiguration(coreConfigurations, gideonServicesConfiguration); validationErr != nil {
 		return validationErr
 	}
-
-	// For the operator only: no service sends this line to a client.
-	fmt.Printf("gideon %s: deception runtime framework\n", Version)
 
 	gideonBuilder := builder.NewBuilder()
 	director := builder.NewDirector(gideonBuilder)

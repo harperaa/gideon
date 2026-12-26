@@ -15,6 +15,7 @@ Todos los ajustes principales están anidados bajo `core`.
 | `logging.debugReportCaller` | booleano | `false` | Añade el llamador de origen a las entradas de registro |
 | `logging.logDisableTimestamp` | booleano | `true` | Elimina las marcas de tiempo de la salida de registro |
 | `logging.logsPath` | cadena | `./logs` | Directorio de los archivos de registro |
+| `banner` | cadena | `auto` | [Banner de inicio](../../operations/observability#startup-banner): `auto` (letras grandes solo en un terminal; en otro caso, solo la versión), `always` o `never` |
 | `tracings.rabbit-mq.enabled` | booleano | `false` | Publica los eventos de trazado en RabbitMQ |
 | `tracings.rabbit-mq.uri` | cadena | vacío | URI de conexión AMQP |
 | `tracings.liveEvents.enabled` | booleano | `false` | Inicia el [flujo de eventos en vivo](../../operations/live-events); requiere un token bearer |

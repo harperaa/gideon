@@ -76,6 +76,8 @@ func TestGideonCloudStrategy_SendEventError(t *testing.T) {
 			Identity parser.IdentityConfig `yaml:"identity"`
 			Persona  parser.PersonaConfig  `yaml:"persona"`
 			Bait     parser.BaitConfig     `yaml:"bait"`
+
+			Banner string `yaml:"banner"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,
@@ -119,6 +121,8 @@ func TestGideonCloudStrategy_SendEventSuccess(t *testing.T) {
 			Identity parser.IdentityConfig `yaml:"identity"`
 			Persona  parser.PersonaConfig  `yaml:"persona"`
 			Bait     parser.BaitConfig     `yaml:"bait"`
+
+			Banner string `yaml:"banner"`
 		}{
 			GideonCloud: parser.GideonCloud{
 				Enabled:   true,

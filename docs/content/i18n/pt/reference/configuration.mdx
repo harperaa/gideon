@@ -15,6 +15,7 @@ Todas as configurações core ficam aninhadas em `core`.
 | `logging.debugReportCaller` | boolean | `false` | Adiciona aos registros de log o ponto do código-fonte que fez a chamada |
 | `logging.logDisableTimestamp` | boolean | `true` | Remove os timestamps da saída de log |
 | `logging.logsPath` | string | `./logs` | Diretório dos arquivos de log |
+| `banner` | string | `auto` | [Banner de inicialização](../../operations/observability#startup-banner): `auto` (letras grandes apenas em um terminal; caso contrário, só a versão), `always` ou `never` |
 | `tracings.rabbit-mq.enabled` | boolean | `false` | Publica os eventos de tracing no RabbitMQ |
 | `tracings.rabbit-mq.uri` | string | vazio | URI de conexão AMQP |
 | `tracings.liveEvents.enabled` | booleano | `false` | Inicia o [fluxo de eventos ao vivo](../../operations/live-events); exige um token bearer |

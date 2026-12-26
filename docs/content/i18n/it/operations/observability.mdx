@@ -20,3 +20,15 @@ Il file Docker Compose predefinito non pubblica la porta delle metriche. Per ese
 I contatori sono `gideon_events_total`, `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total` e `gideon_mcp_events_total`. `gideon_ftp_events_dropped_total` conta gli eventi FTP persi a causa di un output degli eventi lento.
 
 Quando è abilitato, il tracing RabbitMQ pubblica eventi JSON sulla coda `event`. Usa TLS, autenticazione, permessi sulle code, controlli di retention e un vhost dedicato. Log ed eventi possono includere credenziali, header, corpi delle richieste, comandi e dati di ambiente; limita l'accesso e oscura i dati sensibili a valle.
+
+## Banner di avvio [#startup-banner]
+
+`gideon run` stampa un banner prima della prima riga di log: GIDEON in lettere grandi, la versione e uno slogan. Va sullo standard output come i log JSON, quindi l'ordine è sempre lo stesso. Lo vede solo l'operatore: nessun servizio lo invia a un client.
+
+| Impostazione | Output |
+| --- | --- |
+| `core.banner: auto` (predefinito) | Il banner completo in un terminale; solo la riga della versione in una pipe, in un file o in un container senza TTY |
+| `core.banner: always` | Il banner completo ovunque, anche in `docker logs` |
+| `core.banner: never`, `gideon run --no-banner` o `GIDEON_NO_BANNER=1` | Né banner né riga della versione |
+
+Il flag e la variabile sovrascrivono `core.banner`. Il banner non è JSON: disattivalo se il tuo collettore di log rifiuta queste righe.

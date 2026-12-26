@@ -20,3 +20,15 @@ core:
 计数器包括 `gideon_events_total`、`gideon_ssh_events_total`、`gideon_http_events_total`、`gideon_tcp_events_total`、`gideon_telnet_events_total`、`gideon_ftp_events_total` 和 `gideon_mcp_events_total`。`gideon_ftp_events_dropped_total` 统计因事件输出缓慢而丢失的 FTP 事件。
 
 启用 RabbitMQ 追踪后，JSON 事件会被发布到 `event` 队列。请使用 TLS、身份认证、队列权限、保留策略控制以及专用的 vhost。日志和事件可能包含凭据、请求头、请求体、命令和环境数据；请限制访问权限，并在下游进行脱敏。
+
+## 启动横幅 [#startup-banner]
+
+`gideon run` 会在第一行日志之前打印横幅：大号字母的 GIDEON、版本和一句标语。它与 JSON 日志一样写入标准输出，因此顺序始终一致。只有运维人员能看到它：任何服务都不会将其发送给客户端。
+
+| 设置 | 输出 |
+| --- | --- |
+| `core.banner: auto`（默认） | 在终端中显示完整横幅；在管道、文件或没有 TTY 的容器中只显示版本行 |
+| `core.banner: always` | 在任何位置都显示完整横幅，包括 `docker logs` |
+| `core.banner: never`、`gideon run --no-banner` 或 `GIDEON_NO_BANNER=1` | 不显示横幅，也不显示版本行 |
+
+该标志和环境变量会覆盖 `core.banner`。横幅不是 JSON：如果您的日志采集器拒绝此类行，请将其关闭。

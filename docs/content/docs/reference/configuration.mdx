@@ -15,6 +15,7 @@ All core settings are nested below `core`.
 | `logging.debugReportCaller` | boolean | `false` | Add the source caller to log records |
 | `logging.logDisableTimestamp` | boolean | `true` | Remove timestamps from log output |
 | `logging.logsPath` | string | `./logs` | Directory for log files |
+| `banner` | string | `auto` | [Startup banner](../../operations/observability#startup-banner): `auto` (large letters only on a terminal, otherwise only the version), `always`, or `never` |
 | `tracings.rabbit-mq.enabled` | boolean | `false` | Publish tracing events to RabbitMQ |
 | `tracings.rabbit-mq.uri` | string | empty | AMQP connection URI |
 | `tracings.liveEvents.enabled` | boolean | `false` | Start the [live event stream](../../operations/live-events); requires a bearer token |

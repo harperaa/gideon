@@ -15,6 +15,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `logging.debugReportCaller` | booleano | `false` | Aggiunge il chiamante nel sorgente ai record di log |
 | `logging.logDisableTimestamp` | booleano | `true` | Rimuove i timestamp dall'output dei log |
 | `logging.logsPath` | stringa | `./logs` | Directory dei file di log |
+| `banner` | stringa | `auto` | [Banner di avvio](../../operations/observability#startup-banner): `auto` (lettere grandi solo in un terminale, altrimenti solo la versione), `always` o `never` |
 | `tracings.rabbit-mq.enabled` | booleano | `false` | Pubblica gli eventi di tracing su RabbitMQ |
 | `tracings.rabbit-mq.uri` | stringa | vuoto | URI di connessione AMQP |
 | `tracings.liveEvents.enabled` | booleano | `false` | Avvia lo [stream di eventi in tempo reale](../../operations/live-events); richiede un token bearer |

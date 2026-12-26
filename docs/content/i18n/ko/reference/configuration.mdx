@@ -15,6 +15,7 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `logging.debugReportCaller` | boolean | `false` | 로그 레코드에 소스 호출자를 추가합니다 |
 | `logging.logDisableTimestamp` | boolean | `true` | 로그 출력에서 타임스탬프를 제거합니다 |
 | `logging.logsPath` | string | `./logs` | 로그 파일 디렉터리 |
+| `banner` | string | `auto` | [시작 배너](../../operations/observability#startup-banner): `auto`(큰 글자는 터미널에서만 출력하고, 그 외에는 버전만 출력), `always`, `never` 중 하나 |
 | `tracings.rabbit-mq.enabled` | boolean | `false` | 트레이싱 이벤트를 RabbitMQ에 게시합니다 |
 | `tracings.rabbit-mq.uri` | string | 비어 있음 | AMQP 연결 URI |
 | `tracings.liveEvents.enabled` | boolean | `false` | [라이브 이벤트 스트림](../../operations/live-events)을 시작합니다. Bearer 토큰이 필요합니다 |

@@ -15,6 +15,7 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `logging.debugReportCaller` | 真偽値 | `false` | ログレコードに呼び出し元のソース位置を追加する |
 | `logging.logDisableTimestamp` | 真偽値 | `true` | ログ出力からタイムスタンプを取り除く |
 | `logging.logsPath` | 文字列 | `./logs` | ログファイルのディレクトリ |
+| `banner` | 文字列 | `auto` | [起動バナー](../../operations/observability#startup-banner)。`auto` (大きな文字は端末でのみ表示し、それ以外はバージョンのみ)、`always`、`never` のいずれか |
 | `tracings.rabbit-mq.enabled` | 真偽値 | `false` | トレーシングイベントを RabbitMQ にパブリッシュする |
 | `tracings.rabbit-mq.uri` | 文字列 | 空 | AMQP の接続 URI |
 | `tracings.liveEvents.enabled` | 真偽値 | `false` | [ライブイベントストリーム](../../operations/live-events)を起動する。Bearer トークンが必要 |

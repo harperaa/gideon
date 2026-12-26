@@ -1,0 +1,6 @@
+# Core configuration used to record the README demo. See docs/demo/README.md.
+core:
+  logging:
+    logDisableTimestamp: true
+  # `docker logs` is not a terminal, so the default would leave out the letters.
+  banner: always

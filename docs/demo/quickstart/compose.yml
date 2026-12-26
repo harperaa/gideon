@@ -16,7 +16,7 @@ services:
       # The container runs as uid 65532, which can write only to /state.
       GIDEON_LOGGING_LOGS_PATH: /state/gideon.log
     volumes: !override
-      - "./configurations/gideon.yaml:/configurations/gideon.yaml:ro"
+      - "./docs/demo/quickstart/gideon.yaml:/configurations/gideon.yaml:ro"
       - "./configurations/services/http-8080.yaml:/configurations/services/http-8080.yaml:ro"
       - "./docs/demo/quickstart/ssh-2222.yaml:/configurations/services/ssh-2222.yaml:ro"
     tmpfs:
