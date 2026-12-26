@@ -328,6 +328,9 @@ func (a *Analyst) Observe(event tracer.Event) {
 	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
 		return
 	}
+	if a.model == nil && event.Canary == nil && event.Protocol == tracer.HTTP.String() {
+		return // see enqueue: it must not take the place of other sessions
+	}
 	closed, evicted := a.sessions.observe(event)
 	if evicted {
 		droppedTotal.WithLabelValues(dropSessionsFull).Inc()

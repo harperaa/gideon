@@ -169,8 +169,23 @@ func TestObserve_CanaryEvents(t *testing.T) {
 	assert.Contains(t, fake.lastUser(), "id=app-database type=credential where=ssh_login")
 	assert.NotContains(t, fake.lastUser(), "/secret/place")
 
-	none, _, _ := testAnalyst(t, testConfig(), validReply)
+	none, _, _ := testAnalyst(t, config, validReply)
 	none.model = nil
+	none.sessions = newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, c.now)
+	none.Observe(httpRequest("r1", "192.0.2.11"))
+	assert.Empty(t, none.sessions.active, "HTTP requests are not kept without a model")
+
+	bait := canaryUse("c3", "TCP", "192.0.2.12")
+	bait.Canary.Type = tracer.CanaryTypePromptBait
 	none.Observe(canaryUse("c2", "TCP", "192.0.2.10"))
-	assert.Empty(t, none.sessions.active, "nothing is kept without a model")
+	none.Observe(bait)
+	c.advance(config.IdleTimeout)
+	closed := none.sessions.sweep()
+	require.Len(t, closed, 2)
+	for _, s := range closed {
+		none.enqueue(s)
+	}
+	require.Len(t, none.queue, 1, "without a model, only prompt bait says something on its own")
+	automation := none.analyzeSession((<-none.queue).session).Analysis.Automation
+	assert.Equal(t, tracer.DriverLLMAgent, automation.Driver)
 }
