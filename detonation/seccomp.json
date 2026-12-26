@@ -1,0 +1,104 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "defaultErrnoRet": 1,
+  "archMap": [
+    { "architecture": "SCMP_ARCH_X86_64", "subArchitectures": [] },
+    { "architecture": "SCMP_ARCH_AARCH64", "subArchitectures": [] }
+  ],
+  "syscalls": [
+    {
+      "comment": "Files",
+      "names": [
+        "access", "chdir", "chmod", "chown", "close", "close_range", "copy_file_range", "creat",
+        "dup", "dup2", "dup3", "faccessat", "faccessat2", "fadvise64", "fallocate", "fchdir",
+        "fchmod", "fchmodat", "fchmodat2", "fchown", "fchownat", "fcntl", "fdatasync", "fgetxattr",
+        "flistxattr", "flock", "fstat", "fstatfs", "fsync", "ftruncate", "getcwd", "getdents",
+        "getdents64", "getxattr", "ioctl", "lchown", "lgetxattr", "link", "linkat", "listxattr",
+        "llistxattr", "lseek", "lstat", "mkdir", "mkdirat", "mknod", "mknodat", "newfstatat",
+        "open", "openat", "openat2", "pipe", "pipe2", "pread64", "preadv", "preadv2",
+        "pwrite64", "pwritev", "pwritev2", "read", "readlink", "readlinkat", "readv", "rename",
+        "renameat", "renameat2", "rmdir", "sendfile", "stat", "statfs", "statx", "symlink",
+        "symlinkat", "sync", "truncate", "umask", "unlink", "unlinkat", "utime", "utimensat",
+        "utimes", "write", "writev"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "comment": "Memory",
+      "names": [
+        "brk", "madvise", "mincore", "mmap", "mprotect", "mremap", "msync", "munmap"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "comment": "Processes, threads and signals",
+      "names": [
+        "alarm", "arch_prctl", "capget", "execve", "execveat", "exit", "exit_group", "fork",
+        "futex", "get_robust_list", "getegid", "geteuid", "getgid", "getgroups", "getitimer", "getpgid",
+        "getpgrp", "getpid", "getppid", "getpriority", "getresgid", "getresuid", "getrlimit", "getrusage",
+        "getsid", "gettid", "getuid", "kill", "membarrier", "pause", "pidfd_open", "pidfd_send_signal",
+        "prctl", "prlimit64", "restart_syscall", "rseq", "rt_sigaction", "rt_sigpending", "rt_sigprocmask", "rt_sigreturn",
+        "rt_sigsuspend", "rt_sigtimedwait", "sched_get_priority_max", "sched_get_priority_min", "sched_getaffinity", "sched_getparam", "sched_getscheduler", "sched_yield",
+        "set_robust_list", "set_tid_address", "setgid", "setitimer", "setpgid", "setpriority", "setregid", "setresgid",
+        "setresuid", "setreuid", "setrlimit", "setsid", "setuid", "sigaltstack", "tgkill", "tkill",
+        "vfork", "wait4", "waitid"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "comment": "Time and system information",
+      "names": [
+        "clock_getres", "clock_gettime", "clock_nanosleep", "getcpu", "getrandom", "gettimeofday", "nanosleep", "sysinfo",
+        "time", "times", "uname"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "comment": "Waiting for events",
+      "names": [
+        "epoll_create", "epoll_create1", "epoll_ctl", "epoll_pwait", "epoll_pwait2", "epoll_wait", "eventfd2", "poll",
+        "ppoll", "pselect6", "select"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "comment": "Sockets, so that connection attempts can be observed. The sandbox has no network",
+      "names": [
+        "accept", "accept4", "bind", "connect", "getpeername", "getsockname", "getsockopt", "listen",
+        "recvfrom", "recvmmsg", "recvmsg", "sendmmsg", "sendmsg", "sendto", "setsockopt", "shutdown",
+        "socketpair"
+      ],
+      "action": "SCMP_ACT_ALLOW"
+    },
+    {
+      "comment": "AF_UNIX sockets",
+      "names": ["socket"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [{ "index": 0, "value": 1, "op": "SCMP_CMP_EQ" }]
+    },
+    {
+      "comment": "AF_INET sockets",
+      "names": ["socket"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [{ "index": 0, "value": 2, "op": "SCMP_CMP_EQ" }]
+    },
+    {
+      "comment": "AF_INET6 sockets",
+      "names": ["socket"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [{ "index": 0, "value": 10, "op": "SCMP_CMP_EQ" }]
+    },
+    {
+      "comment": "New processes and threads, but no new namespaces",
+      "names": ["clone"],
+      "action": "SCMP_ACT_ALLOW",
+      "args": [{ "index": 0, "value": 2114060288, "valueTwo": 0, "op": "SCMP_CMP_MASKED_EQ" }]
+    },
+    {
+      "comment": "The flags of clone3 cannot be checked. Not implemented makes programs use clone",
+      "names": ["clone3"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 38
+    }
+  ]
+}

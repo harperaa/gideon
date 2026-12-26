@@ -1,0 +1,170 @@
+name: Detonation Sandbox
+
+# No job here runs a sample. These machines have no sandbox runtime, and a sample
+# must never run on a kernel that is shared with the host. See detonation/e2e.sh.
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches: ["main"]
+    paths: &paths
+      - "detonation/**"
+      - "cmd/detonation-agent/**"
+      - "internal/detonation/agent/**"
+      - "internal/detonation/agentreport/**"
+      - "internal/safefile/**"
+      - "go.mod"
+      - ".github/workflows/detonation.yml"
+
+  pull_request:
+    branches: ["main"]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LOCAL_IMAGE: detonation-sandbox:ci
+
+jobs:
+  wrapper:
+    name: Wrapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+        with:
+          persist-credentials: false
+
+      - name: Run ShellCheck
+        run: shellcheck detonation/sandbox-wrapper detonation/e2e.sh detonation/test/fake-cli detonation/test/wrapper-test.sh
+
+      - name: Test With A Fake Container Client
+        run: detonation/test/wrapper-test.sh
+
+      - name: Test With A Fake Container Client As Root
+        run: sudo detonation/test/wrapper-test.sh
+
+  image:
+    name: Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+        with:
+          persist-credentials: false
+
+      - name: Build Image
+        run: docker build --file detonation/sandbox.Dockerfile --tag "$LOCAL_IMAGE" .
+
+      - name: Check Image Settings
+        run: |
+          settings=$(docker image inspect --format '{{json .Config.Entrypoint}} {{.Config.User}} {{json .Config.Volumes}}' "$LOCAL_IMAGE")
+          echo "$settings"
+          test "$settings" = '["/detonation-agent","--sandboxed"] 65532:65532 null'
+
+      # Only commands of this file run here, never a sample. The input of the
+      # agent is the empty file of the image, which it reports as unsupported.
+      - name: Check The Seccomp Profile And The Contents
+        run: |
+          sandbox() {
+            docker run --rm --init --network none --ipc none --read-only --cap-drop ALL \
+              --security-opt no-new-privileges --security-opt seccomp=detonation/seccomp.json \
+              --pids-limit 128 --memory 512m --memory-swap 512m \
+              --tmpfs /tmp:rw,exec,nosuid,nodev,size=64m,mode=0700,uid=65532,gid=65532 \
+              --tmpfs /output:rw,nosuid,nodev,size=16m,mode=0700,uid=65532,gid=65532 "$@"
+          }
+          sandbox "$LOCAL_IMAGE" --timeout 1 --all-processes
+          sandbox --entrypoint /bin/sh "$LOCAL_IMAGE" -ec '
+            for name in apk pip pip3 gcc; do
+              if command -v "$name"; then echo "unexpected program"; exit 1; fi
+            done
+            python3 -c "
+          import hashlib, socket, ssl, subprocess, threading
+          thread = threading.Thread(target=print, args=(\"python thread\",))
+          thread.start()
+          thread.join()
+          subprocess.run([\"/bin/sh\", \"-c\", \"echo python child | cat\"], check=True)
+          socket.socket(socket.AF_INET, socket.SOCK_STREAM).close()
+          "
+            perl -e "use Socket; print \`echo perl child\`; socket(S, PF_INET, SOCK_STREAM, 0) or die"
+            echo written >/tmp/file
+            if unshare -U true 2>/dev/null; then echo "a new namespace was allowed"; exit 1; fi
+          '
+
+      - name: Scan Image
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+
+        with:
+          image: ${{ env.LOCAL_IMAGE }}
+          severity-cutoff: high
+          only-fixed: true
+          fail-build: true
+          output-format: table
+
+      - name: Export Image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: docker save --output "$RUNNER_TEMP/sandbox-image.tar" "$LOCAL_IMAGE"
+
+      - name: Hand Over The Scanned Image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+
+        with:
+          name: sandbox-image
+          path: ${{ runner.temp }}/sandbox-image.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [wrapper, image]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      packages: write
+
+    env:
+      IMAGE: ghcr.io/harperaa/gideon-detonation-sandbox
+
+    steps:
+      - name: Get The Scanned Image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+
+        with:
+          name: sandbox-image
+          path: ${{ runner.temp }}
+
+      - name: Push Image
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker load --input "$RUNNER_TEMP/sandbox-image.tar"
+          docker tag "$LOCAL_IMAGE" "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA" | tee "$RUNNER_TEMP/push.log"
+          digest=$(grep -Eo 'digest: sha256:[0-9a-f]{64}' "$RUNNER_TEMP/push.log" | cut -d ' ' -f 2)
+          test -n "$digest"
+          {
+            echo "### Detonation sandbox image"
+            echo
+            echo "Pull it by digest:"
+            echo
+            echo '```text'
+            echo "$IMAGE@$digest"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

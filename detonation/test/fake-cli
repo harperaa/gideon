@@ -1,0 +1,100 @@
+#!/bin/sh
+# Stands in for the client of a container daemon in the wrapper tests. It only
+# records how it is called and keeps the state of one pretended container in
+# files. It starts nothing and never opens the sample.
+#
+# The directory "state" next to it holds the script of the test:
+#   default-runtime, actual-runtime   what info and inspect answer
+#   agent                             what the pretended container does
+#   rm-failures                       how often rm fails before it works
+#   create-fails, silent              make create or every later answer fail
+set -u
+state=$(dirname "$0")/state
+
+printf '%s\n' "$*" >>"$state/calls"
+env >"$state/env"
+if [ "$1" = --host ]; then
+  printf '%s\n' "$2" >"$state/host"
+  shift 2
+fi
+
+case "$1 ${2-}" in
+  "info --format")
+    cat "$state/default-runtime"
+    ;;
+  "create --name")
+    printf '%s\n' "$@" >"$state/create.argv"
+    for argument; do
+      case $argument in
+        type=bind,source=*,target=/output)
+          output=${argument#type=bind,source=}
+          output=${output%,target=/output}
+          printf '%s\n' "$output" >"$state/output"
+          ls -ldn "$output" >"$state/output.owner"
+          ;;
+        type=bind,source=*,target=/input/sample,readonly)
+          sample=${argument#type=bind,source=}
+          ls -ldn "${sample%,target=/input/sample,readonly}" >"$state/sample.owner"
+          ;;
+      esac
+    done
+    if [ -e "$state/create-fails" ]; then
+      echo "no such runtime" >&2
+      exit 125
+    fi
+    : >"$state/container"
+    echo 0123456789ab
+    ;;
+  "container inspect")
+    [ -e "$state/container" ] && [ ! -e "$state/silent" ] || exit 1
+    cat "$state/actual-runtime"
+    ;;
+  "container ls")
+    [ ! -e "$state/silent" ] || exit 1
+    if [ -e "$state/container" ]; then echo 0123456789ab; fi
+    ;;
+  "start --attach")
+    output=$(cat "$state/output")
+    : >"$state/started"
+    echo "text of the sample"
+    agent=$(cat "$state/agent")
+    case $agent in
+      report | extra | locked | exit-3)
+        printf '{"schemaVersion":1}' >"$output/report.json"
+        mkdir "$output/files"
+        printf 'x' >"$output/files/x"
+        ;;
+      link) ln -s /etc/passwd "$output/report.json" ;;
+      files-link)
+        printf '{"schemaVersion":1}' >"$output/report.json"
+        ln -s /etc "$output/files"
+        ;;
+      empty) ;;
+      hang)
+        while [ -e "$state/container" ]; do sleep 0.1; done
+        exit 137
+        ;;
+    esac
+    case $agent in
+      extra) printf 'x' >"$output/other" ;;
+      locked) chmod 000 "$output/files" ;;
+    esac
+    # The client can end before the container does.
+    [ -e "$state/rm-failures" ] || rm -f "$state/container"
+    [ "$agent" != exit-3 ] || exit 3
+    ;;
+  "rm --force")
+    if [ -s "$state/rm-failures" ]; then
+      left=$(cat "$state/rm-failures")
+      if [ "$left" -gt 0 ]; then
+        echo "$((left - 1))" >"$state/rm-failures"
+        exit 1
+      fi
+    fi
+    rm -f "$state/container"
+    ;;
+  *)
+    echo "unexpected call: $*" >>"$state/unexpected"
+    exit 64
+    ;;
+esac

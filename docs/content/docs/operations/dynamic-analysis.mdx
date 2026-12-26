@@ -8,7 +8,7 @@ description: Run captured artifacts in an isolated sandbox that you provide, and
 It is a separate command and off by default. `gideon run` never executes an artifact, whatever the configuration says, and the Gideon image does not contain the agent that does.
 
 <Callout type="warn" title="This executes live malware">
-Gideon contains no sandbox. It calls a program of yours, the wrapper, and that program has to provide the isolation. An ordinary container shares the kernel of its host, so one kernel flaw is enough to escape from it. Strong isolation is your responsibility. Keep this feature off unless everything under [Required Isolation](#required-isolation) is in place.
+Gideon contains no sandbox. It calls a program of yours, the wrapper, and that program has to provide the isolation. There is a [reference wrapper](#the-reference-wrapper), which needs a sandbox runtime that you install. An ordinary container shares the kernel of its host, so one kernel flaw is enough to escape from it. Strong isolation is your responsibility. Keep this feature off unless everything under [Required Isolation](#required-isolation) is in place.
 </Callout>
 
 ## How It Works
@@ -157,13 +157,135 @@ Your wrapper must guarantee all of this. Gideon cannot check it.
 
 `networkMode` is `none`, `simulated`, or `filtered`. Gideon copies it to reports and events, and does not enforce it.
 
+## The Reference Wrapper
+
+The directory `detonation` of the repository has a wrapper that you can use as it is or adapt. It runs each sample in one disposable container, on the user-space-kernel runtime you configure. Gideon does not install, start, or enable any of it.
+
+| File | Purpose |
+| --- | --- |
+| `sandbox-wrapper` | The wrapper, a POSIX shell script |
+| `sandbox-wrapper.conf.example` | Its configuration, with placeholders |
+| `sandbox.Dockerfile` | The sandbox image |
+| `seccomp.json` | A system call filter that allows only what is listed in it |
+| `e2e.sh` | A test for your host, with a harmless sample |
+
+<Callout type="warn" title="Access to the container daemon is root access">
+The wrapper needs the container daemon, and whoever can talk to that daemon can become root on the host. This is your responsibility:
+
+- Use a separate daemon that only serves detonation, or a rootless setup. Best is a machine that does nothing else.
+- Run `gideon detonate` under a user of its own that owns nothing but the detonation files. Do not give any other user access to the daemon.
+- Never give decoy processes access to the daemon, its socket, or that user.
+</Callout>
+
+### Get the Image
+
+The image contains the agent, `sh` with the BusyBox commands, `python3`, and `perl`. It has no package manager and no secrets, and its user is not root. The Gideon image still does not contain the agent.
+
+CI builds and scans it, and publishes it from `main` for `linux/amd64`. The digest is in the summary of the `Detonation Sandbox` workflow run. Pull it by digest, with the client and daemon that the wrapper uses:
+
+```bash
+docker pull ghcr.io/harperaa/gideon-detonation-sandbox@sha256:<digest>
+```
+
+The wrapper accepts only a digest and never pulls. To update, pull the new digest and change the configuration. For another architecture, build the image from the repository and push it to a registry of yours, which gives it a digest:
+
+```bash
+docker build -f detonation/sandbox.Dockerfile -t <your-registry>/detonation-sandbox .
+```
+
+### Install the Wrapper
+
+```bash
+sudo install -d -o root -g root -m 0755 /usr/local/libexec
+sudo install -o root -g root -m 0755 detonation/sandbox-wrapper /usr/local/libexec/detonation-wrapper
+sudo install -o root -g root -m 0644 detonation/seccomp.json /usr/local/libexec/detonation-seccomp.json
+sudo install -o <runner-user> -g <runner-group> -m 0400 detonation/sandbox-wrapper.conf.example /usr/local/libexec/detonation-wrapper.conf
+```
+
+Then edit the configuration and set `wrapperPath` to `/usr/local/libexec/detonation-wrapper`.
+
+The configuration always is the path of the wrapper with `.conf` appended. It must be a regular file with mode `0600` or stricter that belongs to root or to the user that runs Gideon. That user has to be able to read it. The wrapper reads it as data, one `key=value` per line, and refuses unknown, repeated, missing, and invalid entries:
+
+| Key | Example | Meaning |
+| --- | --- | --- |
+| `cli` | `/usr/bin/<your-container-cli>` | Container client that understands the options of the Docker CLI. Absolute path, not a link |
+| `socket` | `/run/<your-detonation-daemon>.sock` | Optional socket of the dedicated daemon |
+| `runtime` | `<your-sandbox-runtime>` | Name under which the daemon knows your sandbox runtime |
+| `image` | `ghcr.io/harperaa/gideon-detonation-sandbox@sha256:<digest>` | Sandbox image. A tag without a digest is refused |
+| `user` | `<uid>:<gid>` | User in the container, never `0` |
+| `memory`, `cpus`, `pids`, `tmpfs` | `512m`, `1`, `128`, `128m` | Limits |
+| `seccomp` | `/usr/local/libexec/detonation-seccomp.json` | System call filter |
+| `probe` | `/usr/local/libexec/<your-runtime-probe>` | Optional program that gets the runtime name as its argument. The wrapper refuses to work unless it exits with `0` |
+
+Only root and the user that runs Gideon may be able to change `cli`, `seccomp`, and `probe`. The paths of the detonation directories may contain only letters, digits, and `.`, `_`, `-`, `/`.
+
+### File Ownership
+
+The sample copy and the output directory are private to the user of the controller, but the container has a user of its own. No mode is ever widened:
+
+- **Gideon runs as an unprivileged user.** `user` must have the ID of that user, so the files already fit. Only the numeric ID is the same: the container does not get the groups of that user, so it has no access to the daemon.
+- **Gideon runs as root.** The wrapper gives the sample copy and the output directory of the job to `user`, and takes the output directory back afterwards.
+
+A daemon that maps user IDs, as rootless daemons do, gives the container another ID on the host. The reference wrapper does not translate IDs, so every job fails there until you adapt that part.
+
+### What Isolates a Sample
+
+| Option | Purpose |
+| --- | --- |
+| `--runtime <your-sandbox-runtime>` | The sample talks to a kernel in user space and not to that of the host |
+| `--network none` | No network at all, only an unconnected loopback interface |
+| `--read-only` | The sample cannot change the image |
+| `--mount ...,target=/input/sample,readonly` | The sample copy can only be read |
+| `--mount ...,target=/output` | The output directory of the job, the only writable mount of the host |
+| `--tmpfs /tmp:...` | Scratch space in memory with a size limit. It allows execution, because the sample runs from it |
+| `--user` | Not root |
+| `--cap-drop ALL` | No capabilities |
+| `--security-opt no-new-privileges` | No way to gain privileges, for example with setuid programs |
+| `--security-opt seccomp=...` | Refuses all system calls that the profile does not list |
+| `--pids-limit`, `--memory`, `--memory-swap`, `--cpus` | Limits for processes, memory without extra swap, and processor time |
+| `--ipc none` | No shared memory with the host or other containers |
+| `--init` | An init process collects ended processes, and the container ends with the agent |
+| `--log-driver none` | The sample cannot fill the disk through the container log |
+| `--pull never`, `--rm`, `--name` | Only the image you pulled, removed after the job, and found by the job ID |
+
+The wrapper passes no environment variables and no devices, and shares no namespace of the host.
+
+Three things remain for you:
+
+- **Check the filter.** Some sandbox runtimes ignore the system call filter of a container unless you turn it on.
+- **Limit the disk.** Gideon stops a job that writes more than `maxOutputBytes`, but it looks only every 250 milliseconds. Put `outputDirectory` on a small file system of its own, mounted with `nodev`, `nosuid`, and `noexec`.
+- **Know the filter.** The profile allows only 64-bit system calls, and leaves out some that malware uses. A sample may then do less than elsewhere.
+
+### When It Refuses
+
+The wrapper never falls back to another runtime. It exits with `2` before it creates a container when:
+
+- `runtime` is empty, contains `runc`, or is the default runtime of the daemon, or the daemon does not answer.
+- Anything is wrong with the configuration, the image reference, the arguments, or the ownership or mode of a file.
+
+A container that exists is inspected before it starts. If it has another runtime than `runtime`, it is removed and the wrapper exits with `1`. The same exit code follows a sandbox that failed, that ran 15 seconds longer than the timeout, or that left no valid output layout, and `SIGTERM`, `SIGINT`, or `SIGHUP`.
+
+In every case, the wrapper removes the container by its name and exits only after the daemon confirmed that it is gone. If the daemon hangs, the wrapper waits until Gideon kills it. Then look for containers named `gideon-detonation-<job ID>`.
+
+The name of a runtime does not prove what it does. Use `probe` to check what matters on your host.
+
+### Test It on Your Host
+
+Run this as the user that runs Gideon, with the runtime in place:
+
+```bash
+./detonation/e2e.sh /usr/local/libexec/detonation-wrapper
+```
+
+The sample is a harmless script. It checks the sandbox from the inside, writes a file, and the test then checks `report.json`. CI does not run this test, because it has no such runtime, and a sample must never run on a kernel that is shared with the host. CI only tests the wrapper against a fake container client, and the image without a sample.
+
 ### Other Runners
 
 The runner is an interface in the code. A runner that starts microVMs directly could be added behind it, with the same limits, output format, and checks. There is none today. A wrapper can already start such a virtual machine.
 
 ## The Agent
 
-`cmd/detonation-agent` is a small static program for Linux that you put into the sandbox image as its entrypoint. No release contains it. Build it from the source:
+`cmd/detonation-agent` is a small static program for Linux that is the entrypoint of the sandbox image. Only [that image](#get-the-image) contains it. For an image of your own, build it from the source:
 
 ```bash
 CGO_ENABLED=0 go build -trimpath -o detonation-agent ./cmd/detonation-agent
@@ -352,3 +474,7 @@ The answer is `202` with the job. A request for an artifact that is already wait
 | `507` | The report directory reached `maxReportsBytes` |
 
 Except for `401`, errors have a JSON body with one `error` string.
+
+## Deviations
+
+The project this feature set was ported from had only static analysis (hashing, strings, IOC patterns, an LLM summary) and never executed samples or used a sandbox. Dynamic analysis in Gideon is new.

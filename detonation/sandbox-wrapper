@@ -1,0 +1,346 @@
+#!/bin/sh
+# Reference wrapper for "gideon detonate": runs one sample in one disposable
+# container on the user-space-kernel runtime that you configure.
+#
+#   sandbox-wrapper <job ID> <sample path> <output directory> <timeout seconds>
+#
+# The configuration is the file next to this program with ".conf" appended. It
+# is read as data and never executed. Whatever is not exactly as expected is
+# refused, and there is no fallback to another runtime.
+#
+# Exit codes: 0 the output is complete, 1 the run failed, 2 refused before any
+# container existed. It exits only after the container is gone.
+set -fu
+umask 077
+
+# Nothing of the caller's environment decides which daemon or files are used.
+# The missing client directory keeps settings of the user, such as proxy
+# variables for new containers, away from the sandbox.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+LC_ALL=C
+DOCKER_CONFIG=/nonexistent
+export PATH LC_ALL DOCKER_CONFIG
+unset DOCKER_HOST DOCKER_CONTEXT
+
+# How long the agent may take after the timeout to write its report. Gideon
+# stops this program 30 seconds after the timeout.
+grace=15
+
+say() {
+  printf 'sandbox-wrapper: %s\n' "$1" >&2
+}
+
+refuse() {
+  say "refused: $1"
+  exit 2
+}
+
+# --- Checks of single values -------------------------------------------------
+
+is_path() {
+  case $1 in
+    *[!A-Za-z0-9._/-]* | *//* | */./* | */../* | */. | */.. | */) return 1 ;;
+    /*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# A whole number from 1, with at most 10 digits.
+is_number() {
+  case $1 in
+    '' | 0* | *[!0-9]* | ???????????*) return 1 ;;
+  esac
+}
+
+is_size() {
+  case $1 in
+    *[kmg]) is_number "${1%?}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# Like 2 or 0.5. Zero would mean no limit.
+is_cpus() {
+  case $1 in
+    *.*.* | *. | 0.0 | 0.00) return 1 ;;
+    *.*)
+      case ${1#*.} in
+        *[!0-9]* | ???*) return 1 ;;
+      esac
+      [ "${1%.*}" = 0 ] || is_number "${1%.*}"
+      ;;
+    *) is_number "$1" ;;
+  esac
+}
+
+# uid:gid, neither of them root.
+is_user() {
+  case $1 in
+    *:*) is_number "${1%%:*}" && is_number "${1#*:}" ;;
+    *) return 1 ;;
+  esac
+}
+
+is_runtime() {
+  case $1 in
+    '' | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*) return 1 ;;
+    *[Rr][Uu][Nn][Cc]*) return 1 ;; # shares the kernel of the host
+  esac
+}
+
+# A name, then exactly one @ with a SHA-256 digest. A tag alone can be moved.
+is_image() {
+  case $1 in
+    [!A-Za-z0-9]* | *[!A-Za-z0-9._/:@-]*) return 1 ;;
+  esac
+  digest=${1##*@sha256:}
+  case $digest in
+    *[!0-9a-f]*) return 1 ;;
+  esac
+  [ "${#digest}" -eq 64 ] && [ "$1" = "${1%%@*}@sha256:$digest" ]
+}
+
+is_job() {
+  case $1 in
+    *[!0-9a-f-]*) return 1 ;;
+    ????????-????-????-????-????????????) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# --- Checks of files ---------------------------------------------------------
+
+# Sets perms and owner. A link is not followed.
+look() {
+  # shellcheck disable=SC2012 # find has no portable way to print the mode
+  perms=$(ls -ldn -- "$1" 2>/dev/null | awk '{ print $1, $3 }')
+  owner=${perms#* }
+  perms=${perms%% *}
+  perms=${perms%.}
+}
+
+# A regular file that only root and this user can change.
+is_trusted() {
+  if [ -L "$1" ] || [ ! -f "$1" ]; then
+    return 1
+  fi
+  look "$1"
+  if [ "$owner" != 0 ] && [ "$owner" != "$self" ]; then
+    return 1
+  fi
+  case $perms in
+    ?????w* | ????????w*) return 1 ;;
+  esac
+}
+
+self=$(id -u) || refuse "the user is not known"
+
+# --- Configuration -----------------------------------------------------------
+
+is_path "$0" || refuse "call this program by its absolute path"
+config=$0.conf
+is_trusted "$config" || refuse "the configuration must be a regular file of root or of this user"
+case $perms in
+  -[r-][w-]-------) ;;
+  *) refuse "the configuration must have mode 0600 or stricter" ;;
+esac
+[ -r "$config" ] || refuse "the configuration cannot be read"
+
+cli='' socket='' runtime='' image='' user='' memory='' cpus='' pids='' tmpfs='' seccomp='' probe=''
+seen=' '
+while IFS= read -r line || [ -n "$line" ]; do
+  case $line in
+    '' | '#'*) continue ;;
+    *=*) ;;
+    *) refuse "the configuration has a line that is not key=value" ;;
+  esac
+  key=${line%%=*}
+  value=${line#*=}
+  case $seen in
+    *" $key "*) refuse "the configuration has a key twice" ;;
+  esac
+  seen="$seen$key "
+  case $key in
+    cli) is_path "$value" && cli=$value ;;
+    socket) is_path "$value" && socket=$value ;;
+    runtime) is_runtime "$value" && runtime=$value ;;
+    image) is_image "$value" && image=$value ;;
+    user) is_user "$value" && user=$value ;;
+    memory) is_size "$value" && memory=$value ;;
+    cpus) is_cpus "$value" && cpus=$value ;;
+    pids) is_number "$value" && pids=$value ;;
+    tmpfs) is_size "$value" && tmpfs=$value ;;
+    seccomp) is_path "$value" && seccomp=$value ;;
+    probe) is_path "$value" && probe=$value ;;
+    *) refuse "the configuration has an unknown key" ;;
+  esac || refuse "the configuration has an invalid value for $key"
+done <"$config"
+
+for value in "$cli" "$runtime" "$image" "$user" "$memory" "$cpus" "$pids" "$tmpfs" "$seccomp"; do
+  [ -n "$value" ] || refuse "the configuration lacks a required key"
+done
+is_trusted "$cli" && [ -x "$cli" ] || refuse "cli is not a program that only root or this user can change"
+is_trusted "$seccomp" && [ -s "$seccomp" ] || refuse "seccomp is not a file that only root or this user can change"
+if [ -n "$probe" ]; then
+  is_trusted "$probe" && [ -x "$probe" ] || refuse "probe is not a program that only root or this user can change"
+fi
+
+# --- Arguments ---------------------------------------------------------------
+
+[ "$#" -eq 4 ] || refuse "expected 4 arguments"
+is_job "$1" || refuse "the job ID is not a UUID"
+is_path "$2" || refuse "a path has characters that are not supported"
+is_path "$3" || refuse "a path has characters that are not supported"
+is_number "$4" && [ "$4" -le 86400 ] || refuse "the timeout is not valid"
+name=gideon-detonation-$1
+sample=$2
+output=$3
+timeout=$4
+
+if [ -L "$sample" ] || [ ! -f "$sample" ]; then
+  refuse "the sample is not a regular file"
+fi
+look "$sample"
+case $owner$perms in
+  "$self"-r[w-]-------) ;;
+  *) refuse "the sample is not private to this user" ;;
+esac
+look "$output"
+case $owner$perms in
+  "$self"drwx------) ;;
+  *) refuse "the output directory is not private to this user" ;;
+esac
+[ -z "$(ls -A -- "$output")" ] || refuse "the output directory is not empty"
+
+# --- Runtime -----------------------------------------------------------------
+
+# The container client. It has no other way to the daemon than this one.
+client() {
+  if [ -n "$socket" ]; then
+    "$cli" --host "unix://$socket" "$@" </dev/null
+  else
+    "$cli" "$@" </dev/null
+  fi
+}
+
+default=$(client info --format '{{.DefaultRuntime}}' 2>/dev/null) || refuse "the container daemon does not answer"
+[ -n "$default" ] || refuse "the default runtime of the daemon is not known"
+[ "$default" != "$runtime" ] || refuse "the configured runtime is the default runtime of the daemon"
+if [ -n "$probe" ]; then
+  "$probe" "$runtime" </dev/null >/dev/null 2>&1 || refuse "the probe did not accept the runtime"
+fi
+
+# --- File ownership ----------------------------------------------------------
+
+# Both paths exist only for this job and stay in directories that only this user
+# can enter. Root hands exactly these two to the user of the container. Another
+# user can neither do that nor remove what a different user leaves behind, so
+# the container then has to use the same ID. No mode is changed.
+if [ "$self" = 0 ]; then
+  chown -h "$user" "$sample" "$output" || refuse "the job files could not be handed to the container user"
+elif [ "$self" != "${user%:*}" ]; then
+  refuse "user must have the ID of the user that runs Gideon, unless that is root"
+fi
+
+# --- Life of the container ---------------------------------------------------
+
+# Only a daemon that answers can confirm that the container is gone.
+is_gone() {
+  if client container inspect "$name" >/dev/null 2>&1; then
+    return 1
+  fi
+  left=$(client container ls --all --quiet --filter "name=$name" 2>/dev/null) && [ -z "$left" ]
+}
+
+# Does not return before the container is gone. Gideon limits the wait.
+destroy() {
+  tries=0
+  until is_gone; do
+    client rm --force "$name" >/dev/null 2>&1
+    is_gone && break
+    tries=$((tries + 1))
+    [ "$tries" -ne 5 ] || say "the container is still there, trying on"
+    sleep 1
+  done
+}
+
+end() {
+  trap '' TERM INT HUP
+  trap - EXIT
+  destroy
+  if [ "$self" = 0 ]; then
+    chown -h 0:0 "$output"
+  fi
+  # The sample may have locked directories to prevent that they are removed.
+  # This gives access back to their owner only, and follows no link.
+  find "$output" -type d -exec chmod u+rwx {} \; 2>/dev/null
+  exit "$1"
+}
+
+fail() {
+  say "failed: $1"
+  end 1
+}
+
+trap 'fail "ended early"' EXIT
+trap 'fail "stopped by a signal"' TERM INT HUP
+
+problem=$(client create \
+  --name "$name" \
+  --rm \
+  --pull never \
+  --runtime "$runtime" \
+  --init \
+  --network none \
+  --ipc none \
+  --read-only \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  --security-opt "seccomp=$seccomp" \
+  --user "$user" \
+  --pids-limit "$pids" \
+  --memory "$memory" \
+  --memory-swap "$memory" \
+  --cpus "$cpus" \
+  --log-driver none \
+  --tmpfs "/tmp:rw,exec,nosuid,nodev,size=$tmpfs,mode=0700,uid=${user%:*},gid=${user#*:}" \
+  --mount "type=bind,source=$sample,target=/input/sample,readonly" \
+  --mount "type=bind,source=$output,target=/output" \
+  "$image" --timeout "$timeout" --all-processes 2>&1 >/dev/null) ||
+  fail "the container was not created: $(printf '%s' "$problem" | tail -c 300)"
+
+actual=$(client container inspect --format '{{.HostConfig.Runtime}}' "$name" 2>/dev/null) ||
+  fail "the runtime of the container is not known"
+[ "$actual" = "$runtime" ] || fail "the container has another runtime than the configured one"
+
+# What the container prints is up to the sample, so it is not passed on. The
+# client runs in the background because a trap waits for a foreground command.
+client start --attach "$name" >/dev/null 2>&1 &
+child=$!
+limit=$((timeout + grace))
+elapsed=0
+while kill -0 "$child" 2>/dev/null; do
+  [ "$elapsed" -lt "$limit" ] || fail "the time limit is reached"
+  sleep 1
+  elapsed=$((elapsed + 1))
+done
+wait "$child"
+code=$?
+[ "$code" -eq 0 ] || fail "the container ended with code $code"
+
+# --- Output ------------------------------------------------------------------
+
+# Checked only once nothing can change it any more. Gideon checks the content.
+destroy
+report=$output/report.json
+if [ -L "$report" ] || [ ! -f "$report" ] || [ ! -s "$report" ]; then
+  fail "the agent left no report"
+fi
+files=$output/files
+if [ -L "$files" ] || { [ -e "$files" ] && [ ! -d "$files" ]; }; then
+  fail "the output has an unexpected entry"
+fi
+extra=$(find "$output/." ! -name . -prune ! -name report.json ! -name files -print) || fail "the output cannot be read"
+[ -z "$extra" ] || fail "the output has an unexpected entry"
+say "completed"
+end 0
