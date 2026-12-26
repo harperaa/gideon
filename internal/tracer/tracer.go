@@ -95,6 +95,18 @@ type Event struct {
 	// Canary is set only on the separate "Canary triggered" event, which has the
 	// ID of the session or request that used the canary.
 	Canary *Canary `json:",omitempty"`
+	// CanaryDrops is set only on the separate "Canary hits dropped" event, which
+	// belongs to no client.
+	CanaryDrops *CanaryDrops `json:",omitempty"`
+}
+
+// CanaryDrops counts what canary detection skipped since the last event of this
+// kind.
+type CanaryDrops struct {
+	// QueueFull counts inputs that were not checked.
+	QueueFull int64
+	// RateLimited counts uses of a canary that were not traced.
+	RateLimited int64
 }
 
 // Values of Canary.Where.

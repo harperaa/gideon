@@ -18,6 +18,7 @@ const (
 	DefaultCanaryRateLimitRequests      = 30
 	DefaultCanaryRateLimitWindowSeconds = 60
 	DefaultCanaryQueueSize              = 1024
+	DefaultCanaryHitLogMaxBytes         = 10 << 20
 	DefaultCanaryAPIListenAddress       = "127.0.0.1:2117"
 	DefaultCanaryAPIRequestsPerMinute   = 30
 
@@ -27,6 +28,8 @@ const (
 	maxCanaryLimit             = 1_000_000
 	maxCanaryQueueSize         = 100_000
 	maxCanaryRequestsPerMinute = 10_000
+	minCanaryHitLogBytes       = 64 << 10
+	maxCanaryHitLogBytes       = 1 << 30
 )
 
 // Canaries controls the values that reveal who uses them. It is disabled by
@@ -42,6 +45,9 @@ type Canaries struct {
 	RateLimitWindowSeconds int `yaml:"rateLimitWindowSeconds"`
 	// QueueSize is how many client inputs may wait to be checked.
 	QueueSize int `yaml:"queueSize"`
+	// HitLogMaxBytes limits the file next to the registry that keeps the hits.
+	// One older file of the same size is kept.
+	HitLogMaxBytes int `yaml:"hitLogMaxBytes"`
 	// Tokens are minted at startup when the registry does not have them.
 	Tokens []canary.Request `yaml:"tokens"`
 
@@ -70,6 +76,7 @@ func (c Canaries) WithDefaults() Canaries {
 	setDefault(&c.RateLimitRequests, DefaultCanaryRateLimitRequests)
 	setDefault(&c.RateLimitWindowSeconds, DefaultCanaryRateLimitWindowSeconds)
 	setDefault(&c.QueueSize, DefaultCanaryQueueSize)
+	setDefault(&c.HitLogMaxBytes, DefaultCanaryHitLogMaxBytes)
 	setDefault(&c.API.RequestsPerMinute, DefaultCanaryAPIRequestsPerMinute)
 	return c
 }
@@ -92,6 +99,7 @@ func (c *Canaries) applyEnv() error {
 		"GIDEON_CANARIES_RATE_LIMIT_REQUESTS":       &c.RateLimitRequests,
 		"GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS": &c.RateLimitWindowSeconds,
 		"GIDEON_CANARIES_QUEUE_SIZE":                &c.QueueSize,
+		"GIDEON_CANARIES_HIT_LOG_MAX_BYTES":         &c.HitLogMaxBytes,
 	} {
 		if err := resolveEnvInt(target, name); err != nil {
 			return err
@@ -146,6 +154,9 @@ func validateCanaries(core *GideonCoreConfigurations, filename string) []Validat
 		if field.value < 1 || field.value > field.max {
 			add(LevelError, "canaries %s must be from 1 to %d", field.name, field.max)
 		}
+	}
+	if config.HitLogMaxBytes < minCanaryHitLogBytes || config.HitLogMaxBytes > maxCanaryHitLogBytes {
+		add(LevelError, "canaries hitLogMaxBytes must be from %d to %d", minCanaryHitLogBytes, maxCanaryHitLogBytes)
 	}
 	labels := make(map[string]bool)
 	for i, token := range config.Tokens {

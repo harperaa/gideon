@@ -107,6 +107,10 @@ type Registry struct {
 	hits          map[string][]Hit
 	onChange      func()
 	baseURL       string
+	openedAt      time.Time
+	drops         dropCounts
+	// hitLog is nil unless KeepHits was called.
+	hitLog *hitLog
 	// index is nil until the first search after a change.
 	index *index
 
@@ -140,6 +144,7 @@ func Open(path string, key Key) (*Registry, error) {
 		key:           key,
 		root:          root,
 		name:          name,
+		openedAt:      now(),
 		byID:          make(map[string]*entry),
 		byFingerprint: make(map[string]*entry),
 		hits:          make(map[string][]Hit),
@@ -302,6 +307,9 @@ func (r *Registry) mint(request Request) (Minted, error) {
 	if r.byID[id] != nil || slices.ContainsFunc(r.order, func(e *entry) bool { return e.Label == request.Label }) {
 		return Minted{}, ErrDuplicate
 	}
+	if id == statsID {
+		return Minted{}, fmt.Errorf("%w: the ID %q is reserved, choose another label", ErrInvalid, id)
+	}
 	if len(r.order) >= maxCanaries {
 		return Minted{}, ErrFull
 	}
@@ -426,8 +434,7 @@ func (r *Registry) Get(id string) (Metadata, error) {
 	return e.metadata(), nil
 }
 
-// Hits returns the most recent uses of a canary since the start, the newest
-// first.
+// Hits returns the most recent uses of a canary, the newest first.
 func (r *Registry) Hits(id string, limit int) ([]Hit, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -532,12 +539,18 @@ func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit 
 		HitCount: e.HitCount,
 		Revoked:  e.RevokedAt != nil,
 	}
+	r.remember(hit)
+	return hit
+}
+
+// remember must be called with mu held.
+func (r *Registry) remember(hit Hit) {
+	id := hit.Canary.CanaryID
 	hits := append(r.hits[id], hit)
 	if len(hits) > maxHits {
 		hits = slices.Delete(hits, 0, len(hits)-maxHits)
 	}
 	r.hits[id] = hits
-	return hit
 }
 
 // flush saves the hits counted since the last save.
@@ -560,6 +573,9 @@ func (r *Registry) Close() error {
 	var err error
 	if r.changed {
 		err = r.save()
+	}
+	if r.hitLog != nil {
+		err = errors.Join(err, r.hitLog.close())
 	}
 	r.closed = true
 	return errors.Join(err, r.release())

@@ -134,6 +134,9 @@ func TestBuilder_Canaries(t *testing.T) {
 	again.gideonCoreConfigurations.Core.Canaries = core.Canaries
 	require.NoError(t, again.Run())
 	assert.Len(t, again.canaryRegistry.List(), 3)
+	hits, err := again.canaryRegistry.Hits("internal-api", 10)
+	require.NoError(t, err)
+	assert.Len(t, hits, 1, "from before the restart")
 }
 
 func TestBuilder_CanariesAreOffByDefault(t *testing.T) {

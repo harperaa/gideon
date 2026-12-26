@@ -67,6 +67,11 @@ type Detector struct {
 
 	dropWarning atomic.Int64
 	saveWarning atomic.Int64
+	hitWarning  atomic.Int64
+
+	// What the last event about drops covered. Only the worker uses them.
+	reported   Dropped
+	reportedAt time.Time
 }
 
 // NewDetector starts the worker.
@@ -174,6 +179,7 @@ func (d *Detector) enqueue(o observation) string {
 
 func (d *Detector) drop(reason string) {
 	droppedTotal.WithLabelValues(reason).Inc()
+	d.registry.drops.add(reason)
 	if due(&d.dropWarning) {
 		log.WithField("reason", reason).Warn("Canary detection skips input; see gideon_canary_dropped_total")
 	}
@@ -213,6 +219,7 @@ func (d *Detector) work() {
 		case o, open := <-d.queue:
 			if !open {
 				d.flush()
+				d.reportDrops(time.Now(), true)
 				return
 			}
 			if d.aborted.Load() {
@@ -223,6 +230,7 @@ func (d *Detector) work() {
 			d.pendingBytes.Add(-o.size)
 		case <-ticker.C:
 			d.flush()
+			d.reportDrops(time.Now(), false)
 		}
 	}
 }
@@ -230,6 +238,13 @@ func (d *Detector) work() {
 func (d *Detector) flush() {
 	if err := d.registry.flush(); err != nil && due(&d.saveWarning) {
 		log.Errorf("canary hit counts are not saved: %s", err.Error())
+	}
+	d.warnHitLog(d.registry.syncHits())
+}
+
+func (d *Detector) warnHitLog(err error) {
+	if err != nil && due(&d.hitWarning) {
+		log.Errorf("canary hits are not kept for the next start: %s", err.Error())
 	}
 }
 
@@ -306,6 +321,7 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		Stage:       hit.Stage,
 		Canary:      &canary,
 	})
+	d.warnHitLog(d.registry.keep(hit))
 }
 
 // due reports whether warnInterval has passed since it last returned true.

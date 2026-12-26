@@ -52,6 +52,9 @@ func (b *Builder) startCanaries() error {
 	}
 	b.canaryRegistry = registry
 	b.canaryRedactor.use(registry)
+	if err := registry.KeepHits(int64(config.HitLogMaxBytes)); err != nil {
+		return fmt.Errorf("starting canaries: %w", err)
+	}
 	if err := registry.Ensure(config.Tokens); err != nil {
 		return fmt.Errorf("core.canaries.tokens: %w", err)
 	}
