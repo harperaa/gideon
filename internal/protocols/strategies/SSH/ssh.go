@@ -26,12 +26,10 @@ import (
 )
 
 type SSHStrategy struct {
-	Sessions    *historystore.HistoryStore
-	servers     map[string]*ssh.Server
-	serverReady map[string]<-chan struct{}
-	listeners   map[string]net.Listener
+	Sessions *historystore.HistoryStore
+	servers  map[string]*sshServer
 	// draining holds servers removed by Stop whose sessions are still open.
-	draining    map[*ssh.Server]struct{}
+	draining    map[*sshServer]struct{}
 	serversMu   sync.RWMutex
 	cleanerOnce sync.Once
 	// capture is nil unless artifact capture is enabled.
@@ -58,20 +56,6 @@ func (sshStrategy *SSHStrategy) SetCanaries(canaries *canary.Detector) {
 func (sshStrategy *SSHStrategy) SetArtifactCapture(capture *artifacts.Capturer) {
 	sshStrategy.capture = capture
 }
-
-type readyListener struct {
-	net.Listener
-	ready     chan struct{}
-	readyOnce *sync.Once
-}
-
-func (l *readyListener) Accept() (net.Conn, error) {
-	l.readyOnce.Do(func() { close(l.ready) })
-	return l.Listener.Accept()
-}
-
-// serveSSH is a test seam for injecting Serve failures.
-var serveSSH = (*ssh.Server).Serve
 
 func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	if sshStrategy.Sessions == nil {
@@ -106,38 +90,13 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 	if err != nil {
 		return err
 	}
-	ready := make(chan struct{}, 1)
-	readyOnce := &sync.Once{}
-	server.Addr = ln.Addr().String()
 
 	sshStrategy.serversMu.Lock()
+	defer sshStrategy.serversMu.Unlock()
 	if sshStrategy.servers == nil {
-		sshStrategy.servers = make(map[string]*ssh.Server)
+		sshStrategy.servers = make(map[string]*sshServer)
 	}
-	if sshStrategy.serverReady == nil {
-		sshStrategy.serverReady = make(map[string]<-chan struct{})
-	}
-	if sshStrategy.listeners == nil {
-		sshStrategy.listeners = make(map[string]net.Listener)
-	}
-	sshStrategy.servers[servConf.Address] = server
-	sshStrategy.serverReady[servConf.Address] = ready
-	sshStrategy.listeners[servConf.Address] = ln
-	sshStrategy.serversMu.Unlock()
-
-	go func() {
-		defer readyOnce.Do(func() { close(ready) })
-		err := serveSSH(server, &readyListener{Listener: ln, ready: ready, readyOnce: readyOnce})
-		if err != nil {
-			// Stop closes the listener itself, so a closed listener is a
-			// normal stop too.
-			if errors.Is(err, ssh.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
-				log.Debugf("SSH server on %s stopped: %s", servConf.Address, err.Error())
-			} else {
-				log.Errorf("error during init SSH Protocol: %s", err.Error())
-			}
-		}
-	}()
+	sshStrategy.servers[servConf.Address] = startServer(server, ln)
 	return nil
 }
 
@@ -380,9 +339,9 @@ func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServ
 	return matched
 }
 
-// StopAll shuts down every live and draining server in parallel. Sessions may
-// end on their own until ctx is done; servers still busy then are closed.
-// Reaching the deadline is not an error.
+// StopAll closes every listener, then drains every live and stopped server in
+// parallel. Connections may end on their own until ctx is done; the ones left
+// then are closed. Reaching the deadline is not an error.
 func (sshStrategy *SSHStrategy) StopAll(ctx context.Context) error {
 	if sshStrategy.Sessions != nil {
 		sshStrategy.Sessions.Close()
@@ -390,34 +349,29 @@ func (sshStrategy *SSHStrategy) StopAll(ctx context.Context) error {
 	sshStrategy.cleanerOnce = sync.Once{}
 
 	sshStrategy.serversMu.Lock()
-	servers := make(map[*ssh.Server]<-chan struct{}, len(sshStrategy.servers)+len(sshStrategy.draining))
-	for address, server := range sshStrategy.servers {
-		servers[server] = sshStrategy.serverReady[address]
-	}
-	for server := range sshStrategy.draining {
-		servers[server] = nil
-	}
+	live := sshStrategy.servers
 	sshStrategy.servers = nil
-	sshStrategy.serverReady = nil
-	sshStrategy.listeners = nil
+	servers := make([]*sshServer, 0, len(live)+len(sshStrategy.draining))
+	for server := range sshStrategy.draining {
+		servers = append(servers, server)
+	}
 	sshStrategy.serversMu.Unlock()
 
-	var (
-		wg   sync.WaitGroup
-		mu   sync.Mutex
-		errs []error
-	)
-	for server, ready := range servers {
+	var errs []error
+	for _, server := range live {
+		if err := server.stopListening(); err != nil {
+			log.Errorf("error shutting down SSH server: %s", err.Error())
+			errs = append(errs, err)
+		}
+		servers = append(servers, server)
+	}
+
+	var wg sync.WaitGroup
+	for _, server := range servers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			waitForSSHServer(ready)
-			if err := shutdownOrClose(ctx, server); err != nil {
-				log.Errorf("error shutting down SSH server: %s", err.Error())
-				mu.Lock()
-				errs = append(errs, err)
-				mu.Unlock()
-			}
+			server.drain(ctx)
 		}()
 	}
 	wg.Wait()
@@ -425,23 +379,6 @@ func (sshStrategy *SSHStrategy) StopAll(ctx context.Context) error {
 		return fmt.Errorf("ssh stop errors: %w", errors.Join(errs...))
 	}
 	return nil
-}
-
-// shutdownOrClose shuts server down gracefully until ctx is done, then
-// force-closes the sessions left. A listener that is already closed is not
-// an error.
-func shutdownOrClose(ctx context.Context, server *ssh.Server) error {
-	err := server.Shutdown(ctx)
-	if err != nil && errors.Is(err, ctx.Err()) {
-		// Shutdown already closed the listeners, so Close only closes the
-		// remaining connections and cannot fail.
-		server.Close()
-		return nil
-	}
-	if errors.Is(err, net.ErrClosed) {
-		return nil
-	}
-	return err
 }
 
 // Stop closes the service's listener and forgets the server. Open sessions
@@ -454,40 +391,24 @@ func (sshStrategy *SSHStrategy) Stop(servConf parser.GideonServiceConfiguration)
 		sshStrategy.serversMu.Unlock()
 		return nil
 	}
-	ready := sshStrategy.serverReady[servConf.Address]
-	ln := sshStrategy.listeners[servConf.Address]
 	delete(sshStrategy.servers, servConf.Address)
-	delete(sshStrategy.serverReady, servConf.Address)
-	delete(sshStrategy.listeners, servConf.Address)
 	if sshStrategy.draining == nil {
-		sshStrategy.draining = make(map[*ssh.Server]struct{})
+		sshStrategy.draining = make(map[*sshServer]struct{})
 	}
 	sshStrategy.draining[server] = struct{}{}
 	sshStrategy.serversMu.Unlock()
 
-	// Serve must track the listener before Shutdown runs, or Shutdown would
-	// not stop it.
-	waitForSSHServer(ready)
-	err := ln.Close()
+	err := server.stopListening()
 	go func() {
-		server.Shutdown(context.Background())
+		server.drain(context.Background())
 		sshStrategy.serversMu.Lock()
 		delete(sshStrategy.draining, server)
 		sshStrategy.serversMu.Unlock()
 	}()
-	if errors.Is(err, net.ErrClosed) {
-		return nil
-	}
 	if err != nil {
 		log.Errorf("error closing SSH listener on %s: %s", servConf.Address, err.Error())
 	}
 	return err
-}
-
-func waitForSSHServer(ready <-chan struct{}) {
-	if ready != nil {
-		<-ready
-	}
 }
 
 func buildPrompt(user string, serverName string) string {

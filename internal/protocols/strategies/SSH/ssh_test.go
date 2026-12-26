@@ -8,7 +8,6 @@ import (
 	"net"
 	"regexp"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -515,7 +514,7 @@ func TestHandleSession_EndSession(t *testing.T) {
 
 func TestSSHStrategy_Stop_ServerNotFound(t *testing.T) {
 	strategy := &SSHStrategy{}
-	strategy.servers = map[string]*ssh.Server{"other:0": nil}
+	strategy.servers = map[string]*sshServer{"other:0": nil}
 
 	err := strategy.Stop(parser.GideonServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
@@ -529,15 +528,9 @@ func TestSSHStrategy_StopAll_ShutdownError(t *testing.T) {
 	server := &ssh.Server{
 		Handler: ssh.Handler(func(s ssh.Session) {}),
 	}
-	ready := make(chan struct{}, 1)
-	readyOnce := &sync.Once{}
-	go func() {
-		server.Serve(&readyListener{Listener: failL, ready: ready, readyOnce: readyOnce})
-	}()
-	<-ready
 
 	strategy := &SSHStrategy{}
-	strategy.servers = map[string]*ssh.Server{"test:0": server}
+	strategy.servers = map[string]*sshServer{"test:0": startServer(server, failL)}
 
 	err = strategy.StopAll(context.Background())
 	require.Error(t, err)
@@ -737,8 +730,7 @@ func TestSSHStrategy_Init_HandlerAndPasswordHandlerInvoked(t *testing.T) {
 	err := strategy.Init(servConf, mt)
 	require.NoError(t, err)
 
-	server := strategy.servers[servConf.Address]
-	require.NotNil(t, server)
+	require.NotNil(t, strategy.servers[servConf.Address])
 
 	clientConfig := &gocrypto_ssh.ClientConfig{
 		User: "testuser",
@@ -748,7 +740,7 @@ func TestSSHStrategy_Init_HandlerAndPasswordHandlerInvoked(t *testing.T) {
 		HostKeyCallback: gocrypto_ssh.InsecureIgnoreHostKey(),
 	}
 
-	conn := dialSSHWithRetry(t, server.Addr, clientConfig)
+	conn := dialSSHWithRetry(t, servConf.Address, clientConfig)
 	defer conn.Close()
 
 	session, err := conn.NewSession()
@@ -798,8 +790,7 @@ func TestSSHStrategy_Init_TerminalSession(t *testing.T) {
 	err := strategy.Init(servConf, mt)
 	require.NoError(t, err)
 
-	server := strategy.servers[servConf.Address]
-	require.NotNil(t, server)
+	require.NotNil(t, strategy.servers[servConf.Address])
 
 	clientConfig := &gocrypto_ssh.ClientConfig{
 		User: "testuser",
@@ -809,7 +800,7 @@ func TestSSHStrategy_Init_TerminalSession(t *testing.T) {
 		HostKeyCallback: gocrypto_ssh.InsecureIgnoreHostKey(),
 	}
 
-	conn := dialSSHWithRetry(t, server.Addr, clientConfig)
+	conn := dialSSHWithRetry(t, servConf.Address, clientConfig)
 	defer conn.Close()
 
 	session, err := conn.NewSession()
@@ -892,10 +883,9 @@ func TestSSHStrategy_Init_PasswordHandlerRejectsInvalidPassword(t *testing.T) {
 	err := strategy.Init(servConf, mt)
 	require.NoError(t, err)
 
-	server := strategy.servers[servConf.Address]
-	require.NotNil(t, server)
+	require.NotNil(t, strategy.servers[servConf.Address])
 
-	waitForServer(t, server.Addr)
+	waitForServer(t, servConf.Address)
 
 	clientConfig := &gocrypto_ssh.ClientConfig{
 		User: "testuser",
@@ -905,7 +895,7 @@ func TestSSHStrategy_Init_PasswordHandlerRejectsInvalidPassword(t *testing.T) {
 		HostKeyCallback: gocrypto_ssh.InsecureIgnoreHostKey(),
 	}
 
-	_, err = gocrypto_ssh.Dial("tcp", server.Addr, clientConfig)
+	_, err = gocrypto_ssh.Dial("tcp", servConf.Address, clientConfig)
 	require.Error(t, err)
 
 	time.Sleep(100 * time.Millisecond)
@@ -976,17 +966,9 @@ func TestSSHStrategy_Stop_ShutdownError(t *testing.T) {
 	server := &ssh.Server{
 		Handler: ssh.Handler(func(s ssh.Session) {}),
 	}
-	// Wait until Serve tracks the listener (first Accept) instead of sleeping:
-	// host-key generation can take longer than a fixed delay under -race.
-	ready := make(chan struct{})
-	go func() {
-		server.Serve(&readyListener{Listener: failL, ready: ready, readyOnce: &sync.Once{}})
-	}()
 
 	strategy := &SSHStrategy{}
-	strategy.servers = map[string]*ssh.Server{"test:0": server}
-	strategy.serverReady = map[string]<-chan struct{}{"test:0": ready}
-	strategy.listeners = map[string]net.Listener{"test:0": failL}
+	strategy.servers = map[string]*sshServer{"test:0": startServer(server, failL)}
 
 	servConf := parser.GideonServiceConfiguration{
 		Address: "test:0",
