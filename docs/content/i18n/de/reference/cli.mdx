@@ -13,7 +13,7 @@ Globale Flags werden an jeden Unterbefehl vererbt und können vor oder nach dem 
 
 | Befehl | Argumente und Flags | Verhalten |
 | --- | --- | --- |
-| `gideon run` | `-m, --mem-limit-mib` (Standard `100`; `-1` deaktiviert das Limit) | Validiert, baut und startet jeden konfigurierten Dienst; beendet sich bei SIGINT/SIGTERM geordnet |
+| `gideon run` | `-m, --mem-limit-mib` (Standard `100`; `-1` deaktiviert das Limit) | Validiert, baut und startet jeden konfigurierten Dienst; beendet sich bei SIGINT/SIGTERM geordnet. Gibt beim Start eine Zeile mit der Version aus |
 | `gideon init` | keine lokalen Flags | Erzeugt Seed, Namen und SSH-Host-Key dieser [Installation](../../recipes/install-identity); vorhandene Dateien werden nie ersetzt |
 | `gideon identity show` | keine lokalen Flags | Gibt die Namen dieser Installation und ihre Herkunft aus, aber nie den Seed oder einen Schlüssel |
 | `gideon identity regenerate` | `--llm` | Ersetzt nur die Namen durch neue aus dem Sprachmodell des Analysten; Seed und Schlüssel bleiben. Verweigert dies, solange Gideon läuft, und ändert nichts, wenn das Modell fehlschlägt |

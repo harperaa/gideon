@@ -13,7 +13,7 @@ As flags globais são herdadas por todos os subcomandos e podem aparecer antes o
 
 | Comando | Argumentos e flags | Comportamento |
 | --- | --- | --- |
-| `gideon run` | `-m, --mem-limit-mib` (padrão `100`; `-1` desabilita) | Valida, constrói e inicia todos os serviços configurados; encerra de forma graciosa ao receber SIGINT/SIGTERM |
+| `gideon run` | `-m, --mem-limit-mib` (padrão `100`; `-1` desabilita) | Valida, constrói e inicia todos os serviços configurados; encerra de forma graciosa ao receber SIGINT/SIGTERM. Ao iniciar, exibe uma linha com a versão |
 | `gideon init` | sem flags locais | Cria a semente, os nomes e a chave de host SSH desta [instalação](../../recipes/install-identity); arquivos existentes nunca são substituídos |
 | `gideon identity show` | sem flags locais | Exibe os nomes desta instalação e a origem deles, mas nunca a semente ou uma chave |
 | `gideon identity regenerate` | `--llm` | Substitui apenas os nomes por novos, criados pelo modelo de linguagem do analista; a semente e as chaves permanecem. Recusa enquanto o Gideon estiver em execução e não altera nada se o modelo falhar |

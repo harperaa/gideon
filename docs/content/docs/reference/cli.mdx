@@ -13,7 +13,7 @@ Global flags are inherited by every subcommand and may appear before or after th
 
 | Command | Arguments and flags | Behavior |
 | --- | --- | --- |
-| `gideon run` | `-m, --mem-limit-mib` (default `100`; `-1` disables) | Validate, build, and start every configured service; stop gracefully on SIGINT/SIGTERM. The first start creates the [install identity](../../recipes/install-identity) |
+| `gideon run` | `-m, --mem-limit-mib` (default `100`; `-1` disables) | Validate, build, and start every configured service; stop gracefully on SIGINT/SIGTERM. Prints one line with the version at startup. The first start creates the [install identity](../../recipes/install-identity) |
 | `gideon init` | no local flags | Create the seed, names, and SSH host key of this [installation](../../recipes/install-identity); existing files are never replaced |
 | `gideon identity show` | no local flags | Print the names of this installation and their origin, but never the seed or a key |
 | `gideon identity regenerate` | `--llm` | Replace only the names with new ones from the language model of the analyst; the seed and keys stay. Refuses while Gideon runs, and changes nothing if the model fails |
