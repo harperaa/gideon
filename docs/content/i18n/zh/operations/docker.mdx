@@ -3,7 +3,7 @@ title: Docker 与 Compose
 description: 以可复现的容器化部署方式运行 Gideon。
 ---
 
-镜像分两个阶段构建，并基于最小化的 scratch 镜像运行。构建阶段会安装已声明的插件并编译出单个二进制文件；Compose 会挂载 `configurations/` 和 `state/`，并发布已配置的端口。
+镜像分两个阶段构建，并基于最小化的 scratch 镜像运行。构建阶段会安装已声明的插件并编译出单个二进制文件；Compose 会挂载 `configurations/` 和卷 `state`，并发布已配置的端口。
 
 ```bash
 docker compose up -d --build
@@ -13,3 +13,29 @@ docker compose down
 ```
 
 访问私有插件时，请使用构建参数或环境变量。投入生产之前，请检查端口发布、重启策略、卷和主机网络配置。容器的入口点是 `main run`。
+
+## 状态与日志 [#state-and-logs]
+
+Gideon 在容器中以非特权用户 65532 运行，并将日志文件 `gideon.log` 和[安装身份](../../recipes/install-identity)保存在 `/state` 中。Compose 会在该处挂载命名卷 `state`。新卷会沿用镜像中的所有者和权限 `0700`，因此不需要 `chown`，也不需要 `.env` 文件。
+
+```bash
+docker compose logs -f gideon
+docker compose cp gideon:/state/gideon.log ./gideon.log
+docker volume inspect gideon_state
+```
+
+日志文件的内容与 `docker compose logs` 相同。镜像中没有 shell，也没有 `cat`，因此请复制该文件，而不要用 `docker compose exec` 读取。卷名以 Compose 项目名开头，默认是检出目录的名称。
+
+`docker compose down` 会保留该卷。`docker compose down --volumes` 会将其连同日志和身份一起删除，之后诱饵会获得新的名称和密钥。
+
+`.env` 中的 `GIDEON_LOGGING_LOGS_PATH` 用于更改日志文件的路径。Compose 文件始终会设置此变量，因此 `core.logging.logsPath` 在容器中不起作用。若只想将日志写到标准输出，请设置 `core.logging.logsPath: ""`，并在 `docker-compose.override.yml` 的 `environment` 下添加 `GIDEON_LOGGING_LOGS_PATH: ""`。
+
+## 保留现有的状态目录 [#keep-an-existing-state-directory]
+
+早期版本的 Compose 文件挂载的是主机目录 `./state`。如果其中保存了诱饵的身份，请在启动新版本之前将以下内容添加到 `.env`：
+
+```dotenv
+GIDEON_STATE_VOLUME=./state
+```
+
+该目录必须属于用户 65532。如果没有这一行，Gideon 会在卷中创建新的身份，`./state` 保持不变。

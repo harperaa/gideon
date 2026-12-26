@@ -106,26 +106,7 @@ gideon run --conf-services ./my-decoys
 
    结果：当前目录包含 `docker-compose.yml`。
 
-2. 创建状态目录和私有的 `.env` 文件。容器只能写入 `/state`，因此日志文件必须位于该目录。
-
-   ```bash
-   mkdir -p state
-   touch .env
-   chmod 600 .env
-   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
-   ```
-
-   结果：`.env` 包含一行 `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log`。
-
-3. 仅在 Linux 上，将状态目录的所有者改为容器的用户（UID 65532）。使用 Docker Desktop 时跳过此步骤。
-
-   ```bash
-   sudo chown 65532:65532 state
-   ```
-
-   结果：`ls -ldn state` 显示 `65532 65532`。
-
-4. 构建镜像并启动容器。
+2. 构建镜像并启动容器。
 
    ```bash
    docker compose up -d --build
@@ -133,6 +114,8 @@ gideon run --conf-services ./my-decoys
    ```
 
    结果：`gideon` 的状态以 `Up` 开头。
+
+Gideon 在容器中以非特权用户 65532 运行。日志文件 `/state/gideon.log` 和诱饵的身份保存在 Docker 卷 `gideon_state` 中。如果早期版本将它们保存在 `./state` 目录中，请在启动前阅读[如何保留该目录](../content/docs/operations/docker.mdx)。
 
 ### 方案 B：从源码构建
 
@@ -166,7 +149,7 @@ gideon run --conf-services ./my-decoys
    docker compose logs gideon
    ```
 
-   结果：输出的版本行包含 `deception runtime framework`；方案 A 的输出还包含 `Started 20 of 20 service(s)`。在终端中，版本行之前会显示大号 GIDEON 横幅。在 Docker 日志中只显示版本行。
+   结果：输出的版本行包含 `deception runtime framework`；方案 A 的输出还包含 `Started 20 of 20 service(s)`。在终端中，版本行之前会显示大号 GIDEON 横幅。在 Docker 日志中只显示版本行。若要将日志文件复制到当前目录，请运行 `docker compose cp gideon:/state/gideon.log .`。镜像中没有 shell，因此无法用 `docker compose exec` 读取该文件。
 
 2. 测试 HTTP 诱饵。
 
@@ -190,13 +173,13 @@ gideon run --conf-services ./my-decoys
    docker compose down
    ```
 
-   结果：容器被移除。`state/` 中的文件会保留。
+   结果：容器被移除。保存日志和身份的卷会保留。`docker compose down --volumes` 会将其一并删除。
 
 ### 配置
 
 - **`configurations/gideon.yaml`** 包含核心设置，其中没有必须修改的键。RabbitMQ、实时事件流、Prometheus、Platform 上报、样本捕获、分析师、IP 信息补充、引爆分析和金丝雀默认均为关闭。
 - **`configurations/services/`** 中每个诱饵对应一个 YAML 文件。Gideon 会启动此目录中的所有服务。
-- **`.env`** 包含环境变量，它们会覆盖 `gideon.yaml`。Docker Compose 会读取此文件。方案 A 必须设置 `GIDEON_LOGGING_LOGS_PATH`，其他均为可选。方案 B 不读取 `.env`：请在启动 Gideon 的 shell 中导出这些变量。
+- **`.env`** 包含环境变量，它们会覆盖 `gideon.yaml`。Docker Compose 会读取此文件。该文件是可选的：需要时用 `touch .env && chmod 600 .env` 创建。方案 B 不读取 `.env`：请在启动 Gideon 的 shell 中导出这些变量。
 
 检查配置，然后应用 `.env` 中的更改：
 
@@ -209,7 +192,7 @@ docker compose up -d --force-recreate
 
 ### 可选：LLM 诱饵和分析师
 
-请将密钥和令牌保存在环境变量中，或保存在权限为 0600 的文件中，例如方案 A 的 `.env`。**切勿将它们写入会提交到 Git 的 YAML 文件。**
+请将密钥和令牌保存在环境变量中，或保存在权限为 0600 的文件中，例如 `.env`。**切勿将它们写入会提交到 Git 的 YAML 文件。**
 
 **LLM 诱饵**需要在 `.env` 中设置 `OPEN_AI_SECRET_KEY=<your-key>`。示例文件中的密钥只是占位符。
 
@@ -239,7 +222,7 @@ GIDEON_ANALYST_API_KEY=<your-key>
 | --- | --- | --- |
 | `port is already allocated` 或 `address already in use` | 端口被其他程序占用。 | 在 `docker-compose.yml` 中修改映射左侧的端口号，例如将 `"22:22"` 改为 `"10022:22"`。然后运行 `docker compose up -d`。 |
 | 访问 Docker 守护进程套接字时出现 `permission denied` | 你的用户无权访问 Docker。 | 运行 `sudo usermod -aG docker "$USER"`，注销后重新登录。该组拥有与 root 相同的权限。 |
-| `open ./logs: permission denied` 或 `open /state/gideon.log: permission denied` | 容器无法写入其日志文件。 | 重复方案 A 的步骤 2 和 3。然后运行 `docker compose up -d --force-recreate`。 |
+| `open ./logs: permission denied` 或 `open /state/gideon.log: permission denied` | 镜像比 `docker-compose.yml` 旧，或者 `GIDEON_STATE_VOLUME` 指定的主机目录不属于 UID 65532。 | 运行 `docker compose up -d --build`。如果是主机目录，请先运行 `sudo chown 65532:65532 <directory>`。 |
 | `docker logs` 中没有大号横幅 | `core.banner: auto` 在没有终端时只输出版本行。 | 这不是错误。若要显示横幅，请设置 `core.banner: always` 并运行 `docker compose restart`。 |
 | `The decoys use fallback names` | 名称是在没有语言模型的情况下生成的。 | 这是一条警告，诱饵可以正常工作。若要使用更好的名称，请开启分析师并配置模型，然后依次运行 `docker compose down`、`docker compose run --rm --entrypoint /main gideon identity regenerate --llm` 和 `docker compose up -d`。 |
 | `runtime configuration validation failed` | 缺少必填值，例如使用 `openai` 时的 `GIDEON_ANALYST_API_KEY`，或聊天 API 开启时的 `GIDEON_ANALYST_TOKEN`。 | 运行 `docker compose run --rm --entrypoint /main gideon validate`。设置错误信息中指出的变量。 |

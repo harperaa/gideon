@@ -106,26 +106,7 @@ gideon run --conf-services ./my-decoys
 
    결과: 현재 디렉터리에 `docker-compose.yml`이 있습니다.
 
-2. state 디렉터리와 비공개 `.env` 파일을 만듭니다. 컨테이너는 `/state`에만 쓸 수 있으므로 로그 파일이 그곳에 있어야 합니다.
-
-   ```bash
-   mkdir -p state
-   touch .env
-   chmod 600 .env
-   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
-   ```
-
-   결과: `.env`에 `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log` 줄이 있습니다.
-
-3. Linux에서만 state 디렉터리의 소유자를 컨테이너 사용자(UID 65532)로 변경합니다. Docker Desktop에서는 이 단계를 건너뜁니다.
-
-   ```bash
-   sudo chown 65532:65532 state
-   ```
-
-   결과: `ls -ldn state`에 `65532 65532`가 표시됩니다.
-
-4. 이미지를 빌드하고 컨테이너를 시작합니다.
+2. 이미지를 빌드하고 컨테이너를 시작합니다.
 
    ```bash
    docker compose up -d --build
@@ -133,6 +114,8 @@ gideon run --conf-services ./my-decoys
    ```
 
    결과: `gideon`의 상태가 `Up`으로 시작합니다.
+
+Gideon은 컨테이너에서 권한이 없는 사용자 65532로 실행됩니다. 로그 파일 `/state/gideon.log`와 디코이의 ID는 Docker 볼륨 `gideon_state`에 있습니다. 이전 버전이 이 파일을 `./state` 디렉터리에 저장했다면, 시작하기 전에 [계속 사용하는 방법](../content/docs/operations/docker.mdx)을 읽어 보세요.
 
 ### 옵션 B: 소스에서 빌드
 
@@ -166,7 +149,7 @@ gideon run --conf-services ./my-decoys
    docker compose logs gideon
    ```
 
-   결과: 출력의 버전 줄에 `deception runtime framework`가 있고, 옵션 A에서는 `Started 20 of 20 service(s)`도 있습니다. 터미널에서는 버전 줄 앞에 큰 GIDEON 배너가 표시됩니다. Docker 로그에는 버전 줄만 표시됩니다.
+   결과: 출력의 버전 줄에 `deception runtime framework`가 있고, 옵션 A에서는 `Started 20 of 20 service(s)`도 있습니다. 터미널에서는 버전 줄 앞에 큰 GIDEON 배너가 표시됩니다. Docker 로그에는 버전 줄만 표시됩니다. 로그 파일을 현재 디렉터리로 복사하려면 `docker compose cp gideon:/state/gideon.log .`을 실행합니다. 이미지에 셸이 없으므로 `docker compose exec`로는 읽을 수 없습니다.
 
 2. HTTP 디코이를 테스트합니다.
 
@@ -190,13 +173,13 @@ gideon run --conf-services ./my-decoys
    docker compose down
    ```
 
-   결과: 컨테이너가 제거됩니다. `state/`의 파일은 유지됩니다.
+   결과: 컨테이너가 제거됩니다. 로그와 ID가 있는 볼륨은 유지됩니다. `docker compose down --volumes`는 볼륨도 삭제합니다.
 
 ### 설정
 
 - **`configurations/gideon.yaml`**: 핵심 설정이 있습니다. 반드시 변경해야 하는 키는 없습니다. RabbitMQ, 라이브 이벤트 스트림, Prometheus, Platform 리포팅, 아티팩트 수집, 분석가, IP 정보 보강, 디토네이션, 카나리는 기본적으로 꺼져 있습니다.
 - **`configurations/services/`**: 디코이마다 YAML 파일이 하나씩 있습니다. Gideon은 이 디렉터리의 모든 서비스를 시작합니다.
-- **`.env`**: `gideon.yaml`보다 우선하는 환경 변수가 있습니다. Docker Compose가 이 파일을 읽습니다. 옵션 A에는 `GIDEON_LOGGING_LOGS_PATH`가 필수이며, 나머지는 모두 선택 사항입니다. 옵션 B는 `.env`를 읽지 않으므로 Gideon을 시작하는 셸에서 변수를 export하세요.
+- **`.env`**: `gideon.yaml`보다 우선하는 환경 변수가 있습니다. Docker Compose가 이 파일을 읽습니다. 이 파일은 선택 사항이며, 필요할 때 `touch .env && chmod 600 .env`로 만듭니다. 옵션 B는 `.env`를 읽지 않으므로 Gideon을 시작하는 셸에서 변수를 export하세요.
 
 설정을 검사한 다음 `.env`의 변경 사항을 적용합니다.
 
@@ -209,7 +192,7 @@ docker compose up -d --force-recreate
 
 ### 선택 사항: LLM 디코이와 분석가
 
-키와 토큰은 환경 변수나 옵션 A의 `.env`처럼 모드가 0600인 파일에 보관하세요. **Git에 커밋되는 YAML 파일에는 절대 기록하지 마세요.**
+키와 토큰은 환경 변수나 `.env`처럼 모드가 0600인 파일에 보관하세요. **Git에 커밋되는 YAML 파일에는 절대 기록하지 마세요.**
 
 **LLM 디코이**에는 `.env`에 `OPEN_AI_SECRET_KEY=<your-key>`가 필요합니다. 예제 파일의 키는 자리 표시자입니다.
 
@@ -239,7 +222,7 @@ GIDEON_ANALYST_API_KEY=<your-key>
 | --- | --- | --- |
 | `port is already allocated` 또는 `address already in use` | 다른 프로그램이 포트를 사용 중입니다. | `docker-compose.yml`에서 매핑의 왼쪽 숫자를 변경합니다. 예: `"22:22"`를 `"10022:22"`로 변경. 그런 다음 `docker compose up -d`를 실행합니다. |
 | Docker 데몬 소켓에 대한 `permission denied` | 현재 사용자에게 Docker 접근 권한이 없습니다. | `sudo usermod -aG docker "$USER"`를 실행하고 로그아웃한 뒤 다시 로그인합니다. 이 그룹은 root와 동일한 권한을 가집니다. |
-| `open ./logs: permission denied` 또는 `open /state/gideon.log: permission denied` | 컨테이너가 로그 파일에 쓸 수 없습니다. | 옵션 A의 2단계와 3단계를 다시 수행합니다. 그런 다음 `docker compose up -d --force-recreate`를 실행합니다. |
+| `open ./logs: permission denied` 또는 `open /state/gideon.log: permission denied` | 이미지가 `docker-compose.yml`보다 오래되었거나, `GIDEON_STATE_VOLUME`에 지정한 호스트 디렉터리의 소유자가 UID 65532가 아닙니다. | `docker compose up -d --build`를 실행합니다. 호스트 디렉터리라면 먼저 `sudo chown 65532:65532 <directory>`를 실행합니다. |
 | `docker logs`에 큰 배너가 없음 | `core.banner: auto`는 터미널이 없으면 버전 줄만 출력합니다. | 오류가 아닙니다. 배너를 표시하려면 `core.banner: always`를 설정하고 `docker compose restart`를 실행합니다. |
 | `The decoys use fallback names` | 이름이 언어 모델 없이 생성되었습니다. | 경고이며 디코이는 정상 작동합니다. 더 나은 이름을 사용하려면 모델을 지정해 분석가를 켜고 `docker compose down`, `docker compose run --rm --entrypoint /main gideon identity regenerate --llm`, `docker compose up -d`를 차례로 실행합니다. |
 | `runtime configuration validation failed` | 필수 값이 없습니다. 예: `openai`의 `GIDEON_ANALYST_API_KEY`, 채팅 API가 켜져 있을 때의 `GIDEON_ANALYST_TOKEN`. | `docker compose run --rm --entrypoint /main gideon validate`를 실행합니다. 오류에 표시된 변수를 설정합니다. |

@@ -30,7 +30,7 @@ docker compose up -d --build
 docker compose logs -f gideon
 ```
 
-Compose compila los plugins declarados dentro de la imagen y monta `configurations/` y `state/`. Pasa `GIDEON_GITHUB_TOKEN` a través del entorno de compilación para las fuentes de plugins privadas.
+Compose compila los plugins declarados dentro de la imagen y monta `configurations/` y el volumen `state`. Pasa `GIDEON_GITHUB_TOKEN` a través del entorno de compilación para las fuentes de plugins privadas.
 
 ## Helm [#helm]
 

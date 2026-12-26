@@ -102,7 +102,7 @@ Include the directory in your backups, and treat the backup as a secret. Never c
 
 ## Containers
 
-Mount a volume that the user of the container can write to. The `docker-compose.yml` of the repository mounts `./state` as `/state`, which includes the default directory.
+Mount a volume that the user of the container can write to. The `docker-compose.yml` of the repository mounts the [named volume `state`](../../operations/docker#state-and-logs) as `/state`, which includes the default directory.
 
 ```bash
 docker compose run --rm --entrypoint /main gideon init

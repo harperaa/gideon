@@ -30,7 +30,7 @@ docker compose up -d --build
 docker compose logs -f gideon
 ```
 
-Compose は宣言されたプラグインをイメージ内でビルドし、`configurations/` と `state/` をマウントします。プライベートなプラグインソースを使用する場合は、ビルド環境を通じて `GIDEON_GITHUB_TOKEN` を渡してください。
+Compose は宣言されたプラグインをイメージ内でビルドし、`configurations/` とボリューム `state` をマウントします。プライベートなプラグインソースを使用する場合は、ビルド環境を通じて `GIDEON_GITHUB_TOKEN` を渡してください。
 
 ## Helm [#helm]
 

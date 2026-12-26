@@ -3,7 +3,7 @@ title: Docker und Compose
 description: Gideon in einer reproduzierbaren, containerisierten Bereitstellung betreiben.
 ---
 
-Das Image wird in zwei Stufen gebaut und läuft auf einem minimalen Scratch-Image. Der Builder installiert die deklarierten Plugins und kompiliert ein einzelnes Binary; Compose bindet `configurations/` und `state/` ein und veröffentlicht die konfigurierten Ports.
+Das Image wird in zwei Stufen gebaut und läuft auf einem minimalen Scratch-Image. Der Builder installiert die deklarierten Plugins und kompiliert ein einzelnes Binary; Compose bindet `configurations/` und das Volume `state` ein und veröffentlicht die konfigurierten Ports.
 
 ```bash
 docker compose up -d --build
@@ -13,3 +13,29 @@ docker compose down
 ```
 
 Verwenden Sie Build-Argumente oder die Umgebung für den Zugriff auf private Plugins. Prüfen Sie Port-Veröffentlichung, Restart-Policy, Volumes und Host-Networking vor dem Produktiveinsatz. Der Entrypoint des Containers ist `main run`.
+
+## State und Logs [#state-and-logs]
+
+Gideon läuft im Container als unprivilegierter Benutzer 65532 und speichert seine Dateien in `/state`: die Logdatei `gideon.log` und die [Installationsidentität](../../recipes/install-identity). Compose bindet dort das benannte Volume `state` ein. Ein neues Volume übernimmt den Besitzer und den Modus `0700` aus dem Image, daher brauchen Sie weder `chown` noch eine Datei `.env`.
+
+```bash
+docker compose logs -f gideon
+docker compose cp gideon:/state/gideon.log ./gideon.log
+docker volume inspect gideon_state
+```
+
+Die Logdatei hat denselben Inhalt wie `docker compose logs`. Das Image enthält weder eine Shell noch `cat`. Kopieren Sie die Datei daher, statt sie mit `docker compose exec` zu lesen. Der Name des Volumes beginnt mit dem Compose-Projekt, standardmäßig dem Namen des Checkout-Verzeichnisses.
+
+`docker compose down` behält das Volume. `docker compose down --volumes` löscht es mit dem Log und der Identität, und die Decoys erhalten danach neue Namen und Schlüssel.
+
+`GIDEON_LOGGING_LOGS_PATH` in `.env` ändert den Pfad der Logdatei. Die Compose-Datei setzt diese Variable immer, daher hat `core.logging.logsPath` im Container keine Wirkung. Um nur in die Standardausgabe zu loggen, setzen Sie `core.logging.logsPath: ""` und fügen Sie `GIDEON_LOGGING_LOGS_PATH: ""` unter `environment` in einer `docker-compose.override.yml` hinzu.
+
+## Ein vorhandenes State-Verzeichnis behalten [#keep-an-existing-state-directory]
+
+Frühere Versionen der Compose-Datei haben das Host-Verzeichnis `./state` eingebunden. Wenn es die Identität Ihrer Decoys enthält, fügen Sie diese Zeile zu `.env` hinzu, bevor Sie die neue Version starten:
+
+```dotenv
+GIDEON_STATE_VOLUME=./state
+```
+
+Das Verzeichnis muss dem Benutzer 65532 gehören. Ohne diese Zeile erstellt Gideon eine neue Identität im Volume und lässt `./state` unverändert.

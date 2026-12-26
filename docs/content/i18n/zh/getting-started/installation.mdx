@@ -30,7 +30,7 @@ docker compose up -d --build
 docker compose logs -f gideon
 ```
 
-Compose 会在镜像内构建已声明的插件，并挂载 `configurations/` 和 `state/`。对于私有插件源，请通过构建环境传入 `GIDEON_GITHUB_TOKEN`。
+Compose 会在镜像内构建已声明的插件，并挂载 `configurations/` 和卷 `state`。对于私有插件源，请通过构建环境传入 `GIDEON_GITHUB_TOKEN`。
 
 ## Helm [#helm]
 
