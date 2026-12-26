@@ -15,8 +15,8 @@ import (
 )
 
 // A Serve failure before the first Accept (e.g. host-key generation failing)
-// must still release Stop, which waits for the server to become ready, and
-// must be logged as an init error.
+// must still release StopAll, which waits for the accept loop to end, and must
+// be logged as an init error.
 func TestSSHStrategy_Init_ServeFailsBeforeAccept(t *testing.T) {
 	orig := serveSSH
 	t.Cleanup(func() { serveSSH = orig })

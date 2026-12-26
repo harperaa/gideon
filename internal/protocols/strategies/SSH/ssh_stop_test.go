@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/gliderlabs/ssh"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	gocrypto_ssh "golang.org/x/crypto/ssh"
@@ -51,9 +51,90 @@ func sshAddr(t *testing.T, s *SSHStrategy, key string) string {
 	t.Helper()
 	s.serversMu.RLock()
 	defer s.serversMu.RUnlock()
-	l, ok := s.listeners[key]
+	server, ok := s.servers[key]
 	require.True(t, ok)
-	return l.Addr().String()
+	return server.Addr().String()
+}
+
+// loginGate holds every login, and so its handshake, until release is closed.
+type loginGate struct {
+	reached chan struct{}
+	release chan struct{}
+}
+
+func (g *loginGate) TraceEvent(event tracer.Event) {
+	if event.Msg == "New SSH Login Attempt" {
+		g.reached <- struct{}{}
+		<-g.release
+	}
+}
+
+type dialResult struct {
+	client *gocrypto_ssh.Client
+	err    error
+}
+
+// dialHeld starts a service and a client whose handshake is held by the
+// returned gate. The connection is accepted when dialHeld returns.
+func dialHeld(t *testing.T, s *SSHStrategy) (*loginGate, <-chan dialResult) {
+	t.Helper()
+	gate := &loginGate{reached: make(chan struct{}, 1), release: make(chan struct{})}
+	require.NoError(t, s.Init(stopTestConfig("127.0.0.1:0", "test"), gate))
+	addr := sshAddr(t, s, "127.0.0.1:0")
+	dialed := make(chan dialResult, 1)
+	go func() {
+		client, err := gocrypto_ssh.Dial("tcp", addr, &gocrypto_ssh.ClientConfig{
+			User:            "root",
+			Auth:            []gocrypto_ssh.AuthMethod{gocrypto_ssh.Password("root")},
+			HostKeyCallback: gocrypto_ssh.InsecureIgnoreHostKey(),
+		})
+		dialed <- dialResult{client, err}
+	}()
+	select {
+	case <-gate.reached:
+	case result := <-dialed:
+		require.FailNow(t, "the login did not reach the server", "%v", result.err)
+	}
+	return gate, dialed
+}
+
+// A connection that is still in its handshake when StopAll starts is waited
+// for like any other one.
+func TestSSH_StopAll_waitsForHandshake(t *testing.T) {
+	s := &SSHStrategy{}
+	gate, dialed := dialHeld(t, s)
+	server := s.servers["127.0.0.1:0"]
+
+	stopped := make(chan error, 1)
+	go func() { stopped <- s.StopAll(context.Background()) }()
+	// The accept loop has ended, so StopAll is waiting for connections.
+	<-server.served
+
+	close(gate.release)
+	result := <-dialed
+	require.NoError(t, result.err)
+	assertSSHOpen(t, result.client)
+	select {
+	case <-stopped:
+		t.Fatal("StopAll returned with a connection open")
+	default:
+	}
+
+	require.NoError(t, result.client.Close())
+	require.NoError(t, <-stopped)
+}
+
+// At the deadline a connection still in its handshake is closed too.
+func TestSSH_StopAll_forceClosesHandshake(t *testing.T) {
+	s := &SSHStrategy{}
+	gate, dialed := dialHeld(t, s)
+	defer close(gate.release)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	require.NoError(t, s.StopAll(ctx))
+	// The login is still held, so only a closed connection ends the dial.
+	require.Error(t, (<-dialed).err)
 }
 
 func assertSSHOpen(t *testing.T, client *gocrypto_ssh.Client) {
@@ -127,12 +208,13 @@ func TestSSH_StopAll_returnsEarlyWhenSessionEnds(t *testing.T) {
 func TestSSH_StopAll_noSessionsImmediate(t *testing.T) {
 	s := &SSHStrategy{}
 	require.NoError(t, s.Init(stopTestConfig("127.0.0.1:0", "test"), &mockTracer{}))
-	// Host-key generation happens before the first Accept; wait for it so the
-	// timing below measures StopAll only.
-	s.serversMu.RLock()
-	ready := s.serverReady["127.0.0.1:0"]
-	s.serversMu.RUnlock()
-	<-ready
+	// Host-key generation happens before the first Accept; wait for the
+	// server's greeting so the timing below measures StopAll only.
+	conn, err := net.Dial("tcp", sshAddr(t, s, "127.0.0.1:0"))
+	require.NoError(t, err)
+	_, err = conn.Read(make([]byte, 1))
+	require.NoError(t, err)
+	require.NoError(t, conn.Close())
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -154,23 +236,14 @@ func TestSSH_StopAll_forceClosesDrainingSession(t *testing.T) {
 	assertSSHClosed(t, done)
 }
 
-// Shutdown closing a listener that is already closed is not an error.
+// StopAll closing a listener that is already closed is not an error.
 func TestSSH_StopAll_listenerClosedTwice(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	closed := &failOnCloseListener{Listener: l, closeErr: fmt.Errorf("wrapped: %w", net.ErrClosed)}
-	server := &ssh.Server{Handler: func(ssh.Session) {}}
-	ready := make(chan struct{})
-	served := make(chan struct{})
-	go func() {
-		defer close(served)
-		server.Serve(&readyListener{Listener: closed, ready: ready, readyOnce: &sync.Once{}})
-	}()
+	server := startServer(&ssh.Server{Handler: func(ssh.Session) {}}, closed)
 
-	s := &SSHStrategy{
-		servers:     map[string]*ssh.Server{"a": server},
-		serverReady: map[string]<-chan struct{}{"a": ready},
-	}
+	s := &SSHStrategy{servers: map[string]*sshServer{"a": server}}
 	require.NoError(t, s.StopAll(context.Background()))
-	<-served
+	<-server.served
 }
