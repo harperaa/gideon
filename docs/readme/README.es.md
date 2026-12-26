@@ -8,6 +8,8 @@
 
 Despliega señuelos realistas. Observa el comportamiento de los atacantes. Convierte las interacciones en evidencia de seguridad.
 
+Gideon está construido sobre [Beelzebub](https://github.com/beelzebub-labs/beelzebub), un excelente runtime de engaño de código abierto creado por el equipo de Beelzebub Labs. Muchísimas gracias a todo el equipo.
+
 [Inicio rápido](#primeros-pasos)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

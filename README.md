@@ -8,6 +8,8 @@
 
 Deploy realistic decoys. Observe attacker behavior. Turn interactions into security evidence.
 
+Gideon is built on [Beelzebub](https://github.com/beelzebub-labs/beelzebub), an excellent open-source deception runtime by the Beelzebub Labs team. Huge thanks to them.
+
 [Quick start](#get-started)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

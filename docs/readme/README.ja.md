@@ -8,6 +8,8 @@
 
 リアルなデコイを展開し、攻撃者の挙動を観測し、そのやり取りをセキュリティ上の証跡に変えます。
 
+Gideon は、Beelzebub Labs チームによる優れたオープンソースのデセプションランタイム [Beelzebub](https://github.com/beelzebub-labs/beelzebub) を基盤としています。チームの皆さんに心から感謝します。
+
 [クイックスタート](#はじめに)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

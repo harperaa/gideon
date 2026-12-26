@@ -8,6 +8,8 @@
 
 현실적인 디코이를 배포하고, 공격자의 행위를 관찰하고, 상호작용을 보안 증거로 전환하세요.
 
+Gideon은 Beelzebub Labs 팀이 만든 훌륭한 오픈소스 디셉션 런타임인 [Beelzebub](https://github.com/beelzebub-labs/beelzebub)을 기반으로 합니다. 팀 여러분께 깊이 감사드립니다.
+
 [빠른 시작](#시작하기)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

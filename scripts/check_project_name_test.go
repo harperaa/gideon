@@ -73,3 +73,49 @@ func TestProjectName_FindsBothSpellings(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectName_AllowsOneCreditPerReadme(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	name, slug, misspelled := "Beel"+"zebub", "beel"+"zebub", "beel"+"sebub"
+	link := "[" + name + "](https://github.com/" + slug + "-labs/" + slug + ")"
+	credit := "Built on " + link + " by the " + name + " Labs team.\n"
+	for title, test := range map[string]struct {
+		path    string
+		content string
+		allowed bool
+	}{
+		"credit in the README":        {"README.md", "# Gideon\n\n" + credit, true},
+		"credit in a translation":     {"docs/readme/README.pt-BR.md", credit, true},
+		"second credit":               {"README.md", credit + "\n" + credit, false},
+		"second mention":              {"README.md", credit + "\nAbout " + name + ".\n", false},
+		"mention before the credit":   {"README.md", "About " + name + ".\n\n" + credit, false},
+		"second mention, same line":   {"README.md", "Like " + name + ": " + credit, false},
+		"second link, same line":      {"README.md", link + " " + credit, false},
+		"misspelling":                 {"README.md", credit + "\n" + misspelled + "\n", false},
+		"misspelling, same line":      {"README.md", misspelled + " " + credit, false},
+		"other link target":           {"README.md", "[" + name + "](https://example.com/" + slug + ")\n", false},
+		"longer link target":          {"README.md", "[" + name + "](https://github.com/" + slug + "-labs/" + slug + "/issues)\n", false},
+		"credit in another document":  {"docs/index.md", credit, false},
+		"credit in a nested README":   {"docs/README.md", credit, false},
+		"credit below docs/readme":    {"docs/readme/README.d/x.md", credit, false},
+		"credit in a file of its own": {"NOTICE", credit, false},
+	} {
+		t.Run(title, func(t *testing.T) {
+			repo := t.TempDir()
+			git(t, repo, "init", "-q")
+			file := filepath.Join(repo, filepath.FromSlash(test.path))
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			require.NoError(t, os.WriteFile(file, []byte(test.content), 0o600))
+			git(t, repo, "add", "-f", test.path)
+			output, err := runNameCheck(t, repo)
+			if test.allowed {
+				assert.NoError(t, err, output)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, output, "former project name")
+		})
+	}
+}

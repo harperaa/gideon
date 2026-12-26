@@ -8,6 +8,8 @@
 
 Implante decoys realistas. Observe o comportamento do atacante. Transforme interações em evidências de segurança.
 
+O Gideon é construído sobre o [Beelzebub](https://github.com/beelzebub-labs/beelzebub), um excelente runtime de deception open source criado pela equipe da Beelzebub Labs. Um enorme agradecimento a toda a equipe.
+
 [Início rápido](#primeiros-passos)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

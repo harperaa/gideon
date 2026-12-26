@@ -8,6 +8,8 @@
 
 Déployez des leurres réalistes. Observez le comportement des attaquants. Transformez les interactions en preuves de sécurité.
 
+Gideon est construit sur [Beelzebub](https://github.com/beelzebub-labs/beelzebub), un excellent runtime de déception open source créé par l'équipe de Beelzebub Labs. Un immense merci à toute l'équipe.
+
 [Démarrage rapide](#prise-en-main)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

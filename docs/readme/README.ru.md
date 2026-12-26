@@ -8,6 +8,8 @@
 
 Разворачивайте реалистичные ловушки. Наблюдайте за поведением атакующих. Превращайте взаимодействия в доказательную базу для службы безопасности.
 
+Gideon построен на основе [Beelzebub](https://github.com/beelzebub-labs/beelzebub) — превосходной среды выполнения для киберобмана с открытым исходным кодом от команды Beelzebub Labs. Огромное спасибо всей команде.
+
 [Быстрый старт](#начало-работы)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

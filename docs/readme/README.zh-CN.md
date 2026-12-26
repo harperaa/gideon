@@ -8,6 +8,8 @@
 
 部署逼真的诱饵，观察攻击者行为，将交互转化为安全证据。
 
+Gideon 基于 [Beelzebub](https://github.com/beelzebub-labs/beelzebub) 构建，这是由 Beelzebub Labs 团队打造的一款出色的开源欺骗防御运行时。非常感谢他们。
+
 [快速开始](#快速开始)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)

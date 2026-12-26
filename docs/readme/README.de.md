@@ -8,6 +8,8 @@
 
 Realistische Decoys bereitstellen. Angreiferverhalten beobachten. Interaktionen in Sicherheitsnachweise verwandeln.
 
+Gideon baut auf [Beelzebub](https://github.com/beelzebub-labs/beelzebub) auf, einer hervorragenden Open-Source-Deception-Runtime des Teams von Beelzebub Labs. Ein riesiges Dankeschön an das Team.
+
 [Schnellstart](#erste-schritte)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
