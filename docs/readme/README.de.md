@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 Die Profile sind `web-stack`, `database`, `devops` und `enterprise`. Unter [Decoy-Profile](../content/docs/recipes/decoy-profiles.mdx) finden Sie die Ports und Pfade und erfahren, wo erfasste Zugangsdaten erscheinen.
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) ist eine Weboberfläche für die Events, Sitzungen, Artefakte und den Analysten von Gideon. Durchsuchen Sie Events, verfolgen Sie eine Sitzung von Anfang bis Ende, untersuchen Sie erfasste Artefakte und stellen Sie dem Analysten Fragen zur Aktivität. Es ist ein separates Projekt, das Sie selbst betreiben, lokal oder in einem privaten Netzwerk.
+
+**Machen Sie das Dashboard niemals für Angreifer oder aus dem Internet erreichbar.** Es ist ein Werkzeug für Betreiber, das die Konfiguration von Gideon ändern kann. Lesen Sie den zugehörigen [Leitfaden zur sicheren Bereitstellung](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md), bevor Sie es einrichten.
+
+Die Screenshots zeigen synthetische Daten.
+
+![Übersicht des Gideon Dashboard mit Event-Summen, einem Angriffsverlauf nach Protokoll und den häufigsten Quelladressen](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![Sitzungsansicht mit den Befehlen, die ein Angreifer auf einem Decoy ausgeführt hat, in zeitlicher Reihenfolge](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![Artefaktseite mit Hash, Größe, Typ und Quelle jeder erfassten Datei](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![Der Analyst beantwortet die Frage eines Betreibers zu einer aufgezeichneten Sitzung](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## Erste Schritte
 
 Sie benötigen **Git, eine Shell und Docker Engine mit Compose v2**. Verwenden Sie einen **isolierten Lab-Host**, auf dem alle konfigurierten Listener autorisiert sind: Der Installer startet ein Bündel von Beispieldiensten, darunter auch solche auf privilegierten Ports. Unter Linux kann er den **Host-Netzwerkmodus** aktivieren; in diesem Modus bietet Docker keine Netzwerkisolation.

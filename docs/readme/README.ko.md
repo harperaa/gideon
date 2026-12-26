@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 프로필은 `web-stack`, `database`, `devops`, `enterprise`입니다. 포트와 경로, 수집된 자격 증명이 나타나는 위치는 [디코이 프로필](../content/docs/recipes/decoy-profiles.mdx)을 참고하세요.
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard)는 Gideon의 이벤트, 세션, 아티팩트, 분석가를 위한 웹 UI입니다. 이벤트를 검색하고, 세션을 처음부터 끝까지 따라가고, 수집된 아티팩트를 살펴보고, 활동에 대해 분석가에게 질문할 수 있습니다. 별도의 프로젝트이며, 로컬 또는 사설 네트워크에서 직접 실행합니다.
+
+**대시보드를 공격자나 인터넷에 절대 노출하지 마세요.** 대시보드는 Gideon의 설정을 변경할 수 있는 운영자용 도구입니다. 설치하기 전에 대시보드의 [보안 배포 가이드](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md)를 읽어 보세요.
+
+스크린샷의 데이터는 모두 가상의 데이터입니다.
+
+![이벤트 합계, 프로토콜별 공격 타임라인, 상위 소스 주소를 보여 주는 Gideon Dashboard 개요 화면](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![공격자가 디코이에서 실행한 명령을 순서대로 보여 주는 세션 화면](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![수집된 각 파일의 해시, 크기, 유형, 출처를 보여 주는 아티팩트 페이지](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![기록된 세션에 대한 운영자의 질문에 답하는 분석가](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## 시작하기
 
 **Git, 셸, 그리고 Compose v2가 포함된 Docker Engine**이 필요합니다. 설정된 모든 리스너에 대해 승인을 받은 **격리된 랩 호스트**를 사용하세요. 설치 프로그램은 특권 포트를 포함한 예제 서비스 묶음을 시작합니다. Linux에서는 **호스트 네트워킹**을 활성화할 수 있으며, 이 모드에서는 Docker가 네트워크 격리를 제공하지 않습니다.

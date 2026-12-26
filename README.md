@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 The profiles are `web-stack`, `database`, `devops`, and `enterprise`. See [Decoy Profiles](docs/content/docs/recipes/decoy-profiles.mdx) for ports, paths, and where captured credentials appear.
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) is a web UI for Gideon's events, sessions, artifacts, and analyst. Search events, follow a session from start to finish, inspect captured artifacts, and ask the analyst about the activity. It is a separate project that you run yourself, locally or on a private network.
+
+**Never expose the dashboard to attackers or to the internet.** It is an operator tool that can change Gideon's configuration. Read its [security deployment guide](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md) before you set it up.
+
+The screenshots show synthetic data.
+
+![Gideon Dashboard overview with event totals, an attack timeline by protocol, and top source addresses](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![Session view listing the commands an attacker ran on a decoy, in order](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![Artifacts page with the hash, size, type, and source of each captured file](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![Analyst answering an operator's question about a recorded session](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## Get started
 
 You need **Git, a shell, and Docker Engine with Compose v2**. Use an **isolated lab host** with authorization for all configured listeners: the installer starts a bundle of example services, including privileged ports. On Linux it can enable **host networking**; Docker does not provide network isolation in that mode.

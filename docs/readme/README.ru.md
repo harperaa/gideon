@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 Доступны профили `web-stack`, `database`, `devops` и `enterprise`. Порты, пути и места, где появляются перехваченные учётные данные, описаны на странице [Профили ловушек](../content/docs/recipes/decoy-profiles.mdx).
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) — это веб-интерфейс для событий, сеансов, артефактов и аналитика Gideon. Ищите события, прослеживайте сеанс от начала до конца, изучайте собранные артефакты и задавайте аналитику вопросы об активности. Это отдельный проект, который вы запускаете сами: локально или в частной сети.
+
+**Никогда не открывайте доступ к панели злоумышленникам или из интернета.** Это инструмент оператора, который может изменять конфигурацию Gideon. Перед установкой прочитайте [руководство по безопасному развёртыванию](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md) панели.
+
+На снимках экрана показаны синтетические данные.
+
+![Обзорная страница Gideon Dashboard с общим числом событий, временной шкалой атак по протоколам и основными адресами источников](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![Страница сеанса с командами, которые злоумышленник выполнил в ловушке, по порядку](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![Страница артефактов с хешем, размером, типом и источником каждого собранного файла](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![Аналитик отвечает на вопрос оператора о записанном сеансе](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## Начало работы
 
 Вам понадобятся **Git, командная оболочка и Docker Engine с Compose v2**. Используйте **изолированный лабораторный хост**, на котором разрешён запуск всех настроенных слушателей: установщик запускает набор примеров сервисов, в том числе на привилегированных портах. В Linux он может включить **сетевой режим хоста**; в этом режиме Docker не обеспечивает сетевую изоляцию.

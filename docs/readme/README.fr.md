@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 Les profils sont `web-stack`, `database`, `devops` et `enterprise`. Consultez [Profils de leurres](../content/docs/recipes/decoy-profiles.mdx) pour connaître les ports, les chemins et l'endroit où apparaissent les identifiants capturés.
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) est une interface web pour les événements, les sessions, les artefacts et l'analyste de Gideon. Recherchez des événements, suivez une session du début à la fin, inspectez les artefacts capturés et interrogez l'analyste sur l'activité. C'est un projet distinct que vous exécutez vous-même, en local ou sur un réseau privé.
+
+**N'exposez jamais le tableau de bord aux attaquants ni à Internet.** C'est un outil destiné aux opérateurs, qui peut modifier la configuration de Gideon. Lisez son [guide de déploiement sécurisé](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md) avant de l'installer.
+
+Les captures d'écran montrent des données synthétiques.
+
+![Vue d'ensemble de Gideon Dashboard avec le nombre total d'événements, une chronologie des attaques par protocole et les principales adresses sources](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![Vue d'une session listant dans l'ordre les commandes exécutées par un attaquant sur un leurre](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![Page des artefacts avec le hash, la taille, le type et la source de chaque fichier capturé](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![L'analyste répond à la question d'un opérateur sur une session enregistrée](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## Prise en main
 
 Il vous faut **Git, un shell et Docker Engine avec Compose v2**. Utilisez un **hôte de laboratoire isolé** sur lequel tous les listeners configurés sont autorisés : l'installateur démarre un lot de services d'exemple, y compris sur des ports privilégiés. Sous Linux, il peut activer le **mode réseau de l'hôte** ; dans ce mode, Docker n'assure aucune isolation réseau.

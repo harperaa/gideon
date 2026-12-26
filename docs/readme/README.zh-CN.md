@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 可用的配置集有 `web-stack`、`database`、`devops` 和 `enterprise`。有关端口、路径以及捕获的凭据出现在何处，请参阅[诱饵配置集](../content/docs/recipes/decoy-profiles.mdx)。
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) 是一个 Web 界面，用于查看 Gideon 的事件、会话和样本文件，并使用其分析师功能。你可以搜索事件、从头到尾跟踪一个会话、检查捕获的样本文件，并就相关活动向分析师提问。它是一个独立的项目，由你自己在本地或专用网络中运行。
+
+**切勿将仪表板暴露给攻击者或互联网。** 它是供运维人员使用的工具，可以更改 Gideon 的配置。部署之前，请先阅读仪表板的[安全部署指南](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md)。
+
+截图中显示的均为虚构数据。
+
+![Gideon Dashboard 概览页面，显示事件总数、按协议划分的攻击时间线和主要来源地址](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![会话页面，按顺序列出攻击者在诱饵上执行的命令](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![样本文件页面，显示每个捕获文件的哈希值、大小、类型和来源](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![分析师回答运维人员关于某个已记录会话的问题](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## 快速开始
 
 你需要 **Git、shell，以及带有 Compose v2 的 Docker Engine**。请使用一台**隔离的实验主机**，并确保所有已配置的监听器均已获得授权：安装脚本会启动一组示例服务，其中包括特权端口。在 Linux 上，它可能会启用**主机网络模式**；在该模式下 Docker 不提供网络隔离。

@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 Los perfiles son `web-stack`, `database`, `devops` y `enterprise`. Consulta [Perfiles de señuelos](../content/docs/recipes/decoy-profiles.mdx) para conocer los puertos, las rutas y dónde aparecen las credenciales capturadas.
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) es una interfaz web para los eventos, las sesiones, los artefactos y el analista de Gideon. Busca eventos, sigue una sesión de principio a fin, inspecciona los artefactos capturados y pregunta al analista sobre la actividad. Es un proyecto independiente que ejecutas tú mismo, en local o en una red privada.
+
+**Nunca expongas el panel a los atacantes ni a internet.** Es una herramienta para operadores que puede cambiar la configuración de Gideon. Lee su [guía de despliegue seguro](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md) antes de configurarlo.
+
+Las capturas de pantalla muestran datos sintéticos.
+
+![Vista general de Gideon Dashboard con los totales de eventos, una cronología de ataques por protocolo y las principales direcciones de origen](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![Vista de sesión con los comandos que un atacante ejecutó en un señuelo, en orden](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![Página de artefactos con el hash, el tamaño, el tipo y el origen de cada archivo capturado](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![El analista responde a la pregunta de un operador sobre una sesión registrada](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## Primeros pasos
 
 Necesitas **Git, un shell y Docker Engine con Compose v2**. Usa un **host de laboratorio aislado** con autorización para todos los listeners configurados: el instalador inicia un conjunto de servicios de ejemplo que incluye puertos privilegiados. En Linux puede habilitar la **red del host**; en ese modo, Docker no proporciona aislamiento de red.

@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 プロファイルは `web-stack`、`database`、`devops`、`enterprise` です。ポート、パス、取得した認証情報が記録される場所については、[デコイプロファイル](../content/docs/recipes/decoy-profiles.mdx)を参照してください。
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) は、Gideon のイベント、セッション、アーティファクト、アナリストを扱うための Web UI です。イベントを検索し、セッションを最初から最後まで追跡し、取得したアーティファクトを調べ、アクティビティについてアナリストに質問できます。これは独立したプロジェクトで、ローカルまたはプライベートネットワーク上で自ら運用します。
+
+**ダッシュボードを攻撃者やインターネットに決して公開しないでください。** これは Gideon の設定を変更できる運用者向けのツールです。セットアップする前に、ダッシュボードの[セキュアデプロイガイド](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md)をお読みください。
+
+スクリーンショットに表示されているのは架空のデータです。
+
+![イベントの合計、プロトコル別の攻撃タイムライン、上位の送信元アドレスを表示する Gideon Dashboard の概要画面](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![攻撃者がデコイで実行したコマンドを順番に表示するセッション画面](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![取得した各ファイルのハッシュ、サイズ、種類、取得元を表示するアーティファクト画面](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![記録されたセッションに関する運用者の質問に回答するアナリスト](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## はじめに
 
 必要なものは **Git、シェル、Compose v2 を備えた Docker Engine** です。設定されたすべてのリスナーについて許可を得た、**隔離されたラボ用ホスト**を使用してください。インストーラーは、特権ポートを含むサンプルサービス一式を起動します。Linux では**ホストネットワーク**を有効にする場合があり、このモードでは Docker によるネットワーク分離は行われません。

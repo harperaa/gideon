@@ -67,6 +67,22 @@ gideon run --conf-services ./my-decoys
 
 I profili sono `web-stack`, `database`, `devops` ed `enterprise`. Consulta [Profili di decoy](../content/docs/recipes/decoy-profiles.mdx) per le porte, i percorsi e i punti in cui compaiono le credenziali acquisite.
 
+## Gideon Dashboard
+
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) è un'interfaccia web per gli eventi, le sessioni, gli artefatti e l'analista di Gideon. Cerca gli eventi, segui una sessione dall'inizio alla fine, esamina gli artefatti acquisiti e fai domande all'analista sull'attività. È un progetto separato che esegui in autonomia, in locale o su una rete privata.
+
+**Non esporre mai la dashboard agli attaccanti o a Internet.** È uno strumento per operatori che può modificare la configurazione di Gideon. Leggi la relativa [guida al deployment sicuro](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md) prima di configurarla.
+
+Gli screenshot mostrano dati sintetici.
+
+![Panoramica di Gideon Dashboard con i totali degli eventi, una cronologia degli attacchi per protocollo e i principali indirizzi di origine](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+
+![Vista di una sessione con i comandi eseguiti da un attaccante su un decoy, in ordine](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+
+![Pagina degli artefatti con hash, dimensione, tipo e origine di ogni file acquisito](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+
+![L'analista risponde alla domanda di un operatore su una sessione registrata](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+
 ## Per iniziare
 
 Ti servono **Git, una shell e Docker Engine con Compose v2**. Usa un **host di laboratorio isolato** e autorizzato per tutti i listener configurati: l'installer avvia un insieme di servizi di esempio, incluse porte privilegiate. Su Linux può abilitare la **rete dell'host**; in questa modalità Docker non fornisce isolamento di rete.
