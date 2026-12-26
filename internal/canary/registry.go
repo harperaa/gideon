@@ -70,7 +70,7 @@ func (e *entry) use(session, sourceIP string) (reused bool) {
 type registryFile struct {
 	Version  int      `json:"version"`
 	Canaries []*entry `json:"canaries"`
-	// Bait has the uses of the secrets in bait files, by ID.
+	// Bait has the uses of the secrets in bait files and of prompts, by ID.
 	Bait map[string]*baitHits `json:"bait,omitempty"`
 }
 
@@ -114,8 +114,11 @@ type Registry struct {
 	// index is nil until the first search after a change.
 	index *index
 
-	// The secrets of bait files are in byID and byFingerprint too, but not in
-	// order, which has what was minted.
+	// prompts is set by EnablePrompts.
+	prompts bool
+
+	// The secrets of bait files and the tokens of prompts are in byID and
+	// byFingerprint too, but not in order, which has what was minted.
 	baitOrder   []*entry
 	baitValues  map[string]string
 	baitHits    map[string]*baitHits
@@ -396,8 +399,11 @@ func (r *Registry) revoke(id string) (changed bool, err error) {
 	if e == nil {
 		return false, ErrNotFound
 	}
-	if e.Type == TypeBait {
+	switch e.Type {
+	case TypeBait:
 		return false, ErrBait
+	case TypePromptBait:
+		return false, ErrPrompt
 	}
 	if e.RevokedAt != nil {
 		return false, nil
@@ -508,6 +514,7 @@ func (r *Registry) search(text string) []Metadata {
 }
 
 // record counts a use, and completes the hit with the canary and the severity.
+// It keeps the action that is in the hit.
 func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -519,7 +526,7 @@ func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit 
 	at = at.UTC().Truncate(time.Second)
 	e.HitCount++
 	e.LastHitAt = &at
-	if e.Type == TypeBait {
+	if isDerived(e.Type) {
 		r.baitHits[id] = &baitHits{HitCount: e.HitCount, LastHitAt: at}
 	}
 	r.changed = true
@@ -535,6 +542,7 @@ func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit 
 		Label:    e.Label,
 		PlacedIn: placed,
 		Where:    where,
+		Action:   hit.Canary.Action,
 		FirstHit: e.HitCount == 1,
 		HitCount: e.HitCount,
 		Revoked:  e.RevokedAt != nil,
@@ -595,7 +603,7 @@ func (r *Registry) ResolveCanary(id string, field bait.CanaryField) (string, boo
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	e := r.byID[id]
-	if e == nil || e.RevokedAt != nil || e.Type == TypeBait {
+	if e == nil || e.RevokedAt != nil || isDerived(e.Type) {
 		return "", false, nil
 	}
 	switch {
@@ -613,7 +621,7 @@ func (r *Registry) CanaryShape(id string) bait.Shape {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	e := r.byID[id]
-	if e == nil || e.Type == TypeBait {
+	if e == nil || isDerived(e.Type) {
 		return ""
 	}
 	return shapeOf(e.ID, e.Type)

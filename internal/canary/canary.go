@@ -32,6 +32,9 @@ const (
 	// TypeBait is a secret that a fake* function of a bait template made. It
 	// cannot be minted or revoked: it exists as long as the template names it.
 	TypeBait = "bait"
+	// TypePromptBait is a token in a text of a decoy that addresses LLM agents,
+	// see Registry.Prompt. It cannot be minted or revoked either.
+	TypePromptBait = "prompt_bait"
 )
 
 const (

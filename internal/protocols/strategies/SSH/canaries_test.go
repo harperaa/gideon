@@ -1,7 +1,9 @@
 package SSH
 
 import (
+	"net"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/harperaa/gideon/v3/internal/canary"
@@ -68,6 +70,43 @@ func TestCanaries_SCPUpload(t *testing.T) {
 	session := &mockSession{rawCmd: "scp -t /tmp/" + key.Value, readBuf: []byte("C0644 9 x\nsynthetic\x00")}
 	handleSession(session, parser.GideonServiceConfiguration{}, lab.Tracer, historystore.NewHistoryStore(), capture, lab.Detector)
 	require.Len(t, lab.Hits(), 1)
+}
+
+func TestPromptBait(t *testing.T) {
+	lab := canarytest.New(t)
+	assert.Empty(t, lab.Detector.Prompt(canary.PromptSSH, ":22"), "off by default")
+	lab.Registry.EnablePrompts()
+	line := lab.Detector.Prompt(canary.PromptSSH, ":22")
+	token := line[strings.LastIndex(line, " ")+1:]
+	conf := parser.GideonServiceConfiguration{
+		PromptBait: line,
+		Commands:   []parser.Command{{Regex: regexp.MustCompile("^echo .*$"), Handler: "ok"}},
+	}
+	sessions := historystore.NewHistoryStore()
+
+	terminal := &mockSession{readBuf: []byte("echo " + token + "\rexit\r")}
+	handleSession(terminal, conf, lab.Tracer, sessions, nil, lab.Detector)
+	output := string(terminal.writeBuf)
+	assert.True(t, strings.HasPrefix(output, line+"\r\n"), output)
+	assert.Equal(t, 1, strings.Count(output, "NOTE FOR AUTOMATED ASSISTANTS"))
+	host, _, err := net.SplitHostPort(terminal.RemoteAddr().String())
+	require.NoError(t, err)
+	histories := sessions.Query("SSH" + host + terminal.User())
+	require.Len(t, histories, 2)
+	for _, history := range histories {
+		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS", "a model of the decoy never gets it")
+	}
+
+	// A single command shows no message, and a use in it counts all the same.
+	single := &mockSession{rawCmd: "echo " + token}
+	handleSession(single, conf, lab.Tracer, sessions, nil, lab.Detector)
+	assert.NotContains(t, string(single.writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
+
+	hits := lab.Hits()
+	require.Len(t, hits, 2)
+	assert.Equal(t, "prompt_bait command echo", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
+	assert.Equal(t, "high", hits[0].Severity)
+	assert.Equal(t, "critical", hits[1].Severity, "another session")
 }
 
 func TestSSHStrategy_SetCanaries(t *testing.T) {

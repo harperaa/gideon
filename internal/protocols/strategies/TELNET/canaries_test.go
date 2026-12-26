@@ -2,6 +2,7 @@ package TELNET
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/harperaa/gideon/v3/internal/canary"
@@ -10,6 +11,28 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPromptBait(t *testing.T) {
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	line := lab.Detector.Prompt(canary.PromptTelnet, ":23")
+	token := line[strings.LastIndex(line, " ")+1:]
+	strategy := newTelnetStrategy()
+	strategy.SetCanaries(lab.Detector)
+	conf := parser.GideonServiceConfiguration{PasswordRegex: "^root$", PromptBait: line}
+
+	refused := newScriptedConn("root\nwrong\n")
+	handleTelnetConnection(refused, conf, lab.Tracer, strategy)
+	assert.NotContains(t, refused.output(), line, "only after a login")
+
+	conn := newScriptedConn("root\nroot\necho " + token + "\nexit\n")
+	handleTelnetConnection(conn, conf, lab.Tracer, strategy)
+	assert.Equal(t, 1, strings.Count(conn.output(), line+"\r\n"))
+
+	hits := lab.Hits()
+	require.Len(t, hits, 1)
+	assert.Equal(t, "prompt_bait command echo", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
+}
 
 func TestCanaries(t *testing.T) {
 	lab := canarytest.New(t)

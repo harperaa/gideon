@@ -224,9 +224,10 @@ func (r *Registry) restore(hit Hit, at time.Time) {
 	defer r.mu.Unlock()
 	id, count := hit.Canary.CanaryID, hit.Canary.HitCount
 	e := r.byID[id]
-	if hit.Canary.Type == TypeBait {
-		// The secret itself is added later, when the bait files are rendered.
-		if !strings.HasPrefix(id, baitPrefix) || slug(id) != id || e != nil && e.Type != TypeBait {
+	if isDerived(hit.Canary.Type) {
+		// The secret itself is added later, when the bait files are rendered or
+		// the services start.
+		if !isDerivedID(id) || !strings.HasPrefix(id, slug(hit.Canary.Type)+"-") || e != nil && e.Type != hit.Canary.Type {
 			return
 		}
 		used := r.baitHits[id]

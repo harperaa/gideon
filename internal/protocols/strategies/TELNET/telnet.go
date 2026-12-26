@@ -89,6 +89,7 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.GideonServiceConfigur
 		go telnetStrategy.Sessions.HistoryCleaner()
 	})
 
+	servConf.PromptBait = telnetStrategy.canaries.Prompt(canary.PromptTelnet, servConf.Address)
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
 		return err
@@ -355,6 +356,11 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		histories = telnetStrategy.Sessions.Query(sessionKey)
 	}
 
+	// Like the message of the day. If it cannot be written, neither can what
+	// follows.
+	if servConf.PromptBait != "" {
+		conn.Write([]byte(servConf.PromptBait + "\r\n"))
+	}
 	for {
 		prompt := buildPrompt(username, servConf.ServerName)
 		_, err := conn.Write([]byte(prompt))

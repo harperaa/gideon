@@ -100,6 +100,7 @@ All core settings are nested below `core`.
 | `canaries.rateLimitWindowSeconds` | integer | `60` | Length of the window |
 | `canaries.queueSize` | integer | `1024` | Client inputs that can wait for the check; more are not checked |
 | `canaries.hitLogMaxBytes` | integer | `10485760` | Size of the [hit log](../../operations/canaries#hit-log), from 65536 to 1073741824; one older file of the same size is kept |
+| `canaries.promptBait` | boolean | `false` | Add [prompt bait](../../operations/canaries#prompt-bait) to static decoy content, which recognizes AI agents; requires `canaries.enabled` |
 | `canaries.tokens` | array | empty | Canaries to create at startup if they do not exist: `type`, `label`, and optionally `username` and `placements` |
 | `canaries.api.enabled` | boolean | `false` | Start the [canary API](../../operations/canaries#operator-api); requires a bearer token |
 | `canaries.api.listenAddress` | string | `127.0.0.1:2117` | API listen address; must not overlap a service or another operator listener |

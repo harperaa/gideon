@@ -100,6 +100,7 @@ Todas as configurações core ficam aninhadas em `core`.
 | `canaries.rateLimitWindowSeconds` | integer | `60` | Duração dessa janela em segundos |
 | `canaries.queueSize` | integer | `1024` | Entradas de clientes que podem aguardar a verificação; as demais não são verificadas |
 | `canaries.hitLogMaxBytes` | integer | `10485760` | Tamanho em bytes do arquivo de usos ao lado do registro, de 65536 a 1073741824; um arquivo anterior do mesmo tamanho é mantido |
+| `canaries.promptBait` | boolean | `false` | Adiciona ao conteúdo estático dos decoys uma linha com um [canário](../../operations/canaries) que reconhece agentes de IA; exige `canaries.enabled` |
 | `canaries.tokens` | array | vazio | Canários criados no início se não existirem: `type`, `label` e, opcionalmente, `username` e `placements` |
 | `canaries.api.enabled` | boolean | `false` | Inicia a [API de canários](../../operations/canaries#operator-api); exige um token bearer |
 | `canaries.api.listenAddress` | string | `127.0.0.1:2117` | Endereço de escuta da API; não pode coincidir com o de um serviço nem com o de outro listener do operador |

@@ -255,6 +255,7 @@ func (e *Engine) render(t Template) (*File, error) {
 	if strings.TrimSpace(content) == "" {
 		return nil, errors.New("the file is empty")
 	}
+	content += r.prompt()
 	file := &File{Template: t.Name, Content: content, ContentType: contentType(t.File), CanaryIDs: r.canaries}
 	if r.usesCanary {
 		file.latest = new(atomic.Pointer[File])

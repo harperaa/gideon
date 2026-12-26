@@ -106,6 +106,15 @@ func (d *Detector) Command(origin artifacts.Origin, command string) {
 	d.observe(origin, input{where: tracer.CanaryCommand, text: command, search: true})
 }
 
+// FTPCommand checks a command of an FTP client for the tokens of prompts. Other
+// canaries count only in its login.
+func (d *Detector) FTPCommand(origin artifacts.Origin, command string) {
+	if d == nil || !d.registry.prompts {
+		return
+	}
+	d.observe(origin, input{where: tracer.CanaryCommand, text: command, search: true, promptOnly: true})
+}
+
 // TCP checks one message of a TCP client, and the values that wire plugins
 // decoded from it.
 func (d *Detector) TCP(origin artifacts.Origin, payload string, decoded map[string]string) {
@@ -127,12 +136,16 @@ func (d *Detector) MCP(origin artifacts.Origin, request MCPRequest) {
 	d.observe(origin, request.inputs()...)
 }
 
-// HTTP checks a request.
+// HTTP checks a request. An agent can put the token of a prompt in any header.
 func (d *Detector) HTTP(origin artifacts.Origin, request HTTPRequest) {
 	if d == nil {
 		return
 	}
-	d.observe(origin, request.inputs()...)
+	inputs := request.inputs()
+	if d.registry.prompts {
+		inputs = append(inputs, input{where: tracer.CanaryHTTPHeader, text: headerText(request.Header), search: true, promptOnly: true})
+	}
+	d.observe(origin, inputs...)
 }
 
 // observe queues the inputs. It never waits: what does not fit is counted and
@@ -261,11 +274,15 @@ func (d *Detector) process(o observation) {
 	for _, in := range o.inputs {
 		for _, found := range d.canariesIn(in) {
 			where, ok := place(found.Type, in.where)
-			if !ok || seen[found.ID] {
+			if !ok || seen[found.ID] || in.promptOnly && found.Type != TypePromptBait {
 				continue
 			}
 			seen[found.ID] = true
-			d.hit(o, found, where)
+			action := ""
+			if found.Type == TypePromptBait {
+				action = d.registry.promptAction(found.ID, where, in.text)
+			}
+			d.hit(o, found, where, action)
 		}
 	}
 }
@@ -287,7 +304,7 @@ func (d *Detector) canariesIn(in input) []Metadata {
 
 // hit traces a use. The first use of a canary is never lost to the rate limit,
 // so a client cannot hide it behind uses of another canary.
-func (d *Detector) hit(o observation, found Metadata, where string) {
+func (d *Detector) hit(o observation, found Metadata, where, action string) {
 	if !d.limiter.Allow(o.origin.SourceIP) && found.HitCount > 0 {
 		d.drop(dropRateLimited)
 		return
@@ -304,6 +321,7 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		RemoteAddr:  o.origin.RemoteAddr,
 		Description: o.origin.Service,
 		Stage:       EventStage,
+		Canary:      tracer.Canary{Action: action},
 	}, o.at)
 	hitsTotal.Inc()
 	canary := hit.Canary
