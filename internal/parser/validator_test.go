@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -272,6 +273,14 @@ func TestValidateFallbackCommandSeverity(t *testing.T) {
 			assert.Equal(t, tt.wantError, hasIssueContaining(issues, LevelError, "fallbackCommand has invalid severity"), "issues: %v", issues)
 		})
 	}
+}
+
+// The canary package cannot import this one, so it has constants of its own.
+func TestCanaryEvents_UseValidValues(t *testing.T) {
+	assert.Equal(t, SeverityHigh, canary.EventSeverity)
+	assert.Equal(t, Severities[len(Severities)-1], canary.EventSeverity, "no rule can set more")
+	assert.NotContains(t, Severities, canary.EventSeverityReused, "reserved for canaries")
+	assert.Equal(t, StageCanary, canary.EventStage)
 }
 
 func TestIsValidStage(t *testing.T) {

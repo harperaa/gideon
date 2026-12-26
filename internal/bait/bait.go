@@ -53,8 +53,8 @@ type File struct {
 	// the order of their first use. Placeholders are not listed.
 	CanaryIDs []string
 
-	// latest is shared by all renderings of a template that uses canaries, and
-	// nil for the others.
+	// latest is shared by all renderings of a template that uses canaries or has
+	// secrets, and nil for the others.
 	latest *atomic.Pointer[File]
 }
 
@@ -237,7 +237,7 @@ func (e *Engine) Render(name string) (*File, error) {
 }
 
 func (e *Engine) render(t Template) (*File, error) {
-	r := &rendering{engine: e}
+	r := &rendering{engine: e, template: t.Name}
 	parsed, err := template.New(t.Name).Option("missingkey=error").Funcs(r.functions()).Parse(t.source)
 	if err != nil {
 		return nil, err

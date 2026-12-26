@@ -25,7 +25,7 @@ The [operator analyst](../../operations/analyst) and [IP enrichment](../../opera
 
 [Dynamic analysis](../../operations/dynamic-analysis), also off by default, is a separate process. It adds one event with a `Detonation` object for each artifact that it runs in a sandbox you provide.
 
-[Canaries](../../operations/canaries), also off by default, add an event with a `Canary` object when a client sends a planted password, key, or path to a decoy.
+[Canaries](../../operations/canaries), also off by default, add an event with a `Canary` object when a client sends a planted password, key, or path to a decoy. Its `Severity` is always `high` and its `Stage` `canary`. All other events then have [references instead of the values](../../operations/canaries#redaction).
 
 Prometheus is disabled by default and binds no metrics port unless `core.prometheus.enabled` is `true` (or `GIDEON_PROMETHEUS_ENABLED=true`). When enabled, it exposes `gideon_events_total` plus protocol counters such as `gideon_ssh_events_total`, `gideon_http_events_total`, `gideon_tcp_events_total`, `gideon_telnet_events_total`, `gideon_ftp_events_total`, and `gideon_mcp_events_total` at the configured endpoint (`:2112/metrics` in the repository configuration).
 

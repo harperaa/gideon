@@ -80,6 +80,11 @@ func TestDetector_EveryPlace(t *testing.T) {
 	}
 	command := func(line string) func(*Detector) { return func(d *Detector) { d.Command(testOrigin, line) } }
 	request := func(request HTTPRequest) func(*Detector) { return func(d *Detector) { d.HTTP(testOrigin, request) } }
+	tcp := func(payload string, decoded map[string]string) func(*Detector) {
+		return func(d *Detector) { d.TCP(testOrigin, payload, decoded) }
+	}
+	mcp := func(request MCPRequest) func(*Detector) { return func(d *Detector) { d.MCP(testOrigin, request) } }
+	escaped := strings.ReplaceAll(password, "-", `\u002d`)
 
 	for name, tc := range map[string]struct {
 		send func(*Detector)
@@ -108,9 +113,27 @@ func TestDetector_EveryPlace(t *testing.T) {
 		"body":                   {request(HTTPRequest{Body: []byte(`{"key":"` + secret.Value + `"}`)}), "internal-api http_body"},
 		"login form":             {request(HTTPRequest{Body: []byte("user=dbadmin&password=" + password)}), "app-database http_login"},
 		"encoded login form":     {request(HTTPRequest{Body: []byte("password=" + percent)}), "app-database http_login"},
-		"broken encoding":        {request(HTTPRequest{Body: []byte("%zz" + percent)}), ""},
+		"broken encoding":        {request(HTTPRequest{Body: []byte("%zz" + percent)}), "app-database http_login"},
+		"tcp payload":            {tcp("SET key "+secret.Value+"\r\n", nil), "internal-api tcp_payload"},
+		"password over tcp":      {tcp("AUTH "+password, nil), "app-database tcp_payload"},
+		"decoded tcp field":      {tcp("\x03\x00", map[string]string{"a": "x", "user": password}), "app-database tcp_payload"},
+		"beyond the tcp limit":   {tcp(strings.Repeat(" ", maxInputBytes)+secret.Value, nil), ""},
+		"ordinary tcp payload":   {tcp("PING\r\n", nil), ""},
+		"mcp header":             {mcp(MCPRequest{Header: http.Header{"X-Custom": {"a", secret.Value}}}), "internal-api mcp_header"},
+		"mcp basic login":        {mcp(MCPRequest{Header: http.Header{"Authorization": {basic("a:" + password)}}}), "app-database mcp_header"},
+		"mcp method":             {mcp(MCPRequest{Body: []byte(`{"method":"` + secret.Value + `"}`)}), "internal-api mcp_method"},
+		"mcp argument":           {mcp(MCPRequest{Body: []byte(`{"method":"tools/call","params":{"arguments":{"a":[1,{"b":"` + escaped + `"}]}}}`)}), "app-database mcp_params"},
+		"mcp argument name":      {mcp(MCPRequest{Body: []byte(`{"params":{"` + secret.Value + `":null}}`)}), "internal-api mcp_params"},
+		"damaged mcp message":    {mcp(MCPRequest{Body: []byte(`{"params":{"a":"` + secret.Value)}), "internal-api mcp_params"},
+		"ordinary mcp message":   {mcp(MCPRequest{Body: []byte(`{"method":"tools/list"}`)}), ""},
 		"path":                   {request(HTTPRequest{Path: url.Value}), "report http_path"},
 		"path with a slash":      {request(HTTPRequest{Path: url.Value + "/"}), "report http_path"},
+		"below the path":         {request(HTTPRequest{Path: "/files" + url.Value + "/report.pdf"}), "report http_path"},
+		"url in the query":       {request(HTTPRequest{RawQuery: "next=https%3A%2F%2Fwww.labs.example" + strings.ReplaceAll(url.Value, "/", "%2F")}), "report http_query"},
+		"url in the referer":     {request(header("Referer", "https://www.labs.example"+url.Value)), "report http_header"},
+		"url in the body":        {request(HTTPRequest{Body: []byte("u=https://www.labs.example" + url.Value)}), "report http_body"},
+		"url in another header":  {request(header("User-Agent", url.Value)), ""},
+		"key in the path":        {request(HTTPRequest{Path: "/" + secret.Value}), ""},
 		"other shared path":      {request(HTTPRequest{Path: "/share/" + strings.Repeat("a", 24)}), ""},
 		"start of a long body":   {request(HTTPRequest{Body: []byte(secret.Value + strings.Repeat(" ", 1<<20))}), "internal-api http_body"},
 		"beyond the body limit":  {request(HTTPRequest{Body: []byte(strings.Repeat(" ", maxInputBytes) + secret.Value)}), ""},
@@ -152,6 +175,7 @@ func TestDetector_Event(t *testing.T) {
 	want := tracer.Event{
 		Msg: "Canary triggered", Status: "Stateless", ID: "session-1", Protocol: "HTTP", Description: "web decoy",
 		SourceIp: "192.0.2.10", SourcePort: "5555", RemoteAddr: "192.0.2.10:5555",
+		Severity: "high", Stage: "canary",
 		Canary: &tracer.Canary{
 			CanaryID: "internal-api", Type: "api_key", Label: "Internal API",
 			PlacedIn: []tracer.CanaryPlacement{{Service: "ftp", Location: "/.env"}},
@@ -175,6 +199,7 @@ func TestDetector_Event(t *testing.T) {
 	assert.Equal(t, 3, hits[0].Canary.HitCount, "the newest first")
 	assert.Equal(t, *events[2].Canary, hits[0].Canary)
 	assert.NotEmpty(t, hits[0].DateTime)
+	assert.Equal(t, "high canary", hits[0].Severity+" "+hits[0].Stage)
 
 	metadata, err := r.Get("internal-api")
 	require.NoError(t, err)
@@ -183,6 +208,57 @@ func TestDetector_Event(t *testing.T) {
 	require.NoError(t, r.Close())
 	assert.Contains(t, readFile(t, path), `"hitCount": 3`)
 	assert.NotContains(t, readFile(t, path), minted.Value)
+}
+
+// A canary that comes from more than one session or address was passed on, or
+// its thief came back.
+func TestDetector_SeverityOfReuse(t *testing.T) {
+	r, path := newRegistry(t)
+	minted := map[string]Minted{}
+	for _, label := range []string{"session", "address", "request", "restart"} {
+		minted[label] = mint(t, r, Request{Type: TypeAPIKey, Label: label})
+	}
+	from := func(session, clientSession, ip string) artifacts.Origin {
+		origin := testOrigin
+		origin.SessionID, origin.ClientSession, origin.SourceIP = session, clientSession, ip
+		return origin
+	}
+	tr := &recorder{}
+	d := newDetector(t, r, roomy, tr)
+	use := func(d *Detector, label string, origins ...artifacts.Origin) {
+		for _, origin := range origins {
+			d.Command(origin, "echo "+minted[label].Value)
+		}
+	}
+	first := from("a", "", "192.0.2.10")
+	use(d, "session", first, first, from("b", "", "192.0.2.10"), first)
+	use(d, "address", first, from("a", "", "192.0.2.11"))
+	use(d, "request", from("a", "client", "192.0.2.10"), from("b", "client", "192.0.2.10"), from("c", "other", "192.0.2.10"))
+	use(d, "restart", first)
+	d.Close(10 * time.Second)
+
+	got := map[string][]string{}
+	for _, event := range tr.all() {
+		got[event.Canary.CanaryID] = append(got[event.Canary.CanaryID], event.Severity)
+	}
+	assert.Equal(t, map[string][]string{
+		"session": {"high", "high", "critical", "critical"},
+		"address": {"high", "critical"},
+		"request": {"high", "high", "critical"},
+		"restart": {"high"},
+	}, got)
+	hits, err := r.Hits("address", 1)
+	require.NoError(t, err)
+	assert.Equal(t, "critical", hits[0].Severity)
+
+	require.NoError(t, r.Close())
+	again := openRegistry(t, path)
+	tr = &recorder{}
+	d = newDetector(t, again, roomy, tr)
+	use(d, "restart", first)
+	d.Close(10 * time.Second)
+	require.Len(t, tr.all(), 1)
+	assert.Equal(t, "critical", tr.all()[0].Severity, "no session outlives a restart")
 }
 
 func TestDetector_SavesCountsWhileRunning(t *testing.T) {
@@ -286,6 +362,8 @@ func TestDetector_NilAndInvalid(t *testing.T) {
 	none.Login(testOrigin, tracer.CanarySSHLogin, "a", "b")
 	none.Command(testOrigin, "a")
 	none.HTTP(testOrigin, HTTPRequest{Path: "/"})
+	none.TCP(testOrigin, "a", nil)
+	none.MCP(testOrigin, MCPRequest{})
 	none.Close(time.Second)
 
 	r, _ := newRegistry(t)

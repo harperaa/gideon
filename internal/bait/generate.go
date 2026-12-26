@@ -54,15 +54,25 @@ func (e *Engine) rand(kind, label string) *rand.Rand {
 	return rand.New(e.source(kind, label))
 }
 
-func (e *Engine) bytes(kind, label string, n int) []byte {
+func randomBytes(source *rand.ChaCha8, n int) []byte {
 	data := make([]byte, n)
 	// Never fails, by the documentation of ChaCha8.
-	_, _ = e.source(kind, label).Read(data)
+	_, _ = source.Read(data)
 	return data
 }
 
-func (e *Engine) text(kind, label, alphabet string, n int) string {
-	return randomText(e.rand(kind, label), alphabet, n)
+// secretRand is rand for a secret, see secretSource.
+func (e *Engine) secretRand(kind, label string) *rand.Rand {
+	return rand.New(e.secretSource(kind, label))
+}
+
+func (e *Engine) secretText(kind, label, alphabet string, n int) string {
+	return randomText(e.secretRand(kind, label), alphabet, n)
+}
+
+func (e *Engine) secretShape(shape Shape, label string) string {
+	r := e.secretRand(string(shape), label)
+	return shape.Encode(func(alphabet string, n int) string { return randomText(r, alphabet, n) })
 }
 
 func randomText(r *rand.Rand, alphabet string, n int) string {
@@ -74,31 +84,32 @@ func randomText(r *rand.Rand, alphabet string, n int) string {
 }
 
 func (e *Engine) fakeAWSKey(label string) string {
-	return e.placeholder(ShapeAWSKey, label)
+	return e.secretShape(ShapeAWSKey, label)
 }
 
 func (e *Engine) fakeAWSSecret(label string) string {
-	return e.text("aws-secret", label, base64s, 30) + Marker + "KEY"
+	return e.secretText("aws-secret", label, base64s, 30) + Marker + "KEY"
 }
 
 func (e *Engine) fakeGitHubToken(label string) string {
-	return e.placeholder(ShapeGitHubToken, label)
+	return e.secretShape(ShapeGitHubToken, label)
 }
 
 func (e *Engine) fakeToken(label string) string {
-	return e.placeholder(ShapeToken, label)
+	return e.secretShape(ShapeToken, label)
 }
 
 func (e *Engine) fakePasswordHash(label string) string {
-	return "$2y$10$" + e.text("password-hash", label, bcrypt, 46) + Marker
+	return "$2y$10$" + e.secretText("password-hash", label, bcrypt, 46) + Marker
 }
 
 // The words of fakePassword and fakeUser are invented like the names, because a
 // short list in the repository would tell which secrets are not real.
 func (e *Engine) fakePassword(label string) string {
-	return persona.InventUnsuspicious(e.rand("password-word", label).IntN) + "-" + e.text("password", label, base62, 5) + MarkerPassword
+	return persona.InventUnsuspicious(e.secretRand("password-word", label).IntN) + "-" + e.secretText("password", label, base62, 5) + MarkerPassword
 }
 
+// fakeUser is no secret: a name alone tells nothing about who uses it.
 func (e *Engine) fakeUser(label string) string {
 	return "svc-" + strings.ToLower(persona.InventUnsuspicious(e.rand("user", label).IntN)) + MarkerPassword
 }
@@ -123,7 +134,7 @@ func (e *Engine) fakeJWT(label string) string {
 	part := func(text string) string { return base64.RawURLEncoding.EncodeToString([]byte(text)) }
 	return part(`{"alg":"RS256","kid":"`+Marker+`","typ":"JWT"}`) + "." +
 		part(fmt.Sprintf(`{"iss":"https://auth.%s","sub":%q}`, e.persona.Domain, "system:serviceaccount:default:"+label)) + "." +
-		e.text("jwt", label, base62+"-_", 335) + Marker
+		e.secretText("jwt", label, base62+"-_", 335) + Marker
 }
 
 // fakePrivateKey has the shape of a PEM file. Its data starts like the format,
@@ -138,11 +149,11 @@ func (e *Engine) fakePrivateKey(kind string, label ...string) (string, error) {
 	default:
 		return "", fmt.Errorf(`fakePrivateKey: unknown kind %q, use "OPENSSH" or "RSA"`, kind)
 	}
-	return fakePEM(kind+" PRIVATE KEY", start, e.bytes("private-key", kind+"/"+strings.Join(label, "/"), 1700)), nil
+	return fakePEM(kind+" PRIVATE KEY", start, randomBytes(e.secretSource("private-key", kind+"/"+strings.Join(label, "/")), 1700)), nil
 }
 
 func (e *Engine) fakeCertificate(label string) string {
-	return fakePEM("CERTIFICATE", "\x30\x82", e.bytes("certificate", label, 760))
+	return fakePEM("CERTIFICATE", "\x30\x82", randomBytes(e.secretSource("certificate", label), 760))
 }
 
 func fakePEM(blockType, start string, data []byte) string {
@@ -153,7 +164,7 @@ func (e *Engine) hex(label string, n int) (string, error) {
 	if n < 1 || n > maxHex {
 		return "", fmt.Errorf("hex: %d is not a length from 1 to %d", n, maxHex)
 	}
-	return hex.EncodeToString(e.bytes("hex", label, (n+1)/2))[:n], nil
+	return hex.EncodeToString(randomBytes(e.source("hex", label), (n+1)/2))[:n], nil
 }
 
 // docIP returns an address of the ranges reserved for documentation.

@@ -166,13 +166,13 @@ To use a template of your own, write it to the `bait` directory after the build,
 
 ### Canaries
 
-A canary in the spec is only a reference. The builder puts `{{canary "<id>"}}` into a bait template, never a value, and there is no field for one. All canaries with the same `service` and `path` share a file. If the file name starts or ends with `.env`, the file has lines such as `VPN_LOGIN_USER=…`; otherwise it is a plain text note.
+A canary in the spec is only a reference. The builder puts a reference such as `{{canary "<id>"}}` into a bait template, never a value, and there is no field for one. All canaries with the same `service` and `path` share a file. If the file name starts or ends with `.env`, the file has lines such as `VPN_LOGIN_USER=…`; otherwise it is a plain text note.
 
 | `type` | The file shows |
 | --- | --- |
 | `credential` | A user and a password |
 | `api_key` | A key |
-| `url` | The address of the web server and a path |
+| `url` | A [complete URL](../../operations/canaries#complete-urls) on the website of the persona |
 
 A `label` stands for the ID that follows from it: `App database` is `app-database`. An `id` has lowercase letters and digits, with single hyphens between them.
 

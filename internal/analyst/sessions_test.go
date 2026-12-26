@@ -128,6 +128,62 @@ func TestTracker_GroupsHTTPRequests(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func canaryUse(id, protocol, ip string) tracer.Event {
+	return tracer.Event{
+		ID: id, Protocol: protocol, Status: tracer.Stateless.String(), SourceIp: ip, Description: "web",
+		Canary: &tracer.Canary{
+			CanaryID: "app-database", Type: "credential", Where: "ssh_login",
+			PlacedIn: []tracer.CanaryPlacement{{Service: "ftp", Location: "/secret/place"}},
+		},
+	}
+}
+
+func TestTracker_Canaries(t *testing.T) {
+	const ip = "192.0.2.10"
+	const entry = "[used a planted decoy secret id=app-database type=credential where=ssh_login protocol="
+	for name, tc := range map[string]struct {
+		events  []tracer.Event
+		wait    time.Duration
+		id      string
+		entries int
+	}{
+		"in its session":           {[]tracer.Event{command("s1", "id"), canaryUse("s1", "SSH", ip), end("s1")}, endGrace, "s1", 2},
+		"login before the session": {[]tracer.Event{canaryUse("login", "SSH", ip), command("s1", "id"), end("s1")}, endGrace, "s1", 2},
+		"login after the start":    {[]tracer.Event{command("s1", "id"), canaryUse("login", "SSH", ip), end("s1")}, endGrace, "s1", 2},
+		"HTTP request":             {[]tracer.Event{httpRequest("r1", ip), canaryUse("r1", "HTTP", ip)}, time.Minute, "r1", 2},
+		"before its HTTP request":  {[]tracer.Event{canaryUse("r1", "HTTP", ip), httpRequest("r1", ip)}, time.Minute, "r1", 2},
+		"on its own":               {[]tracer.Event{canaryUse("t1", "TCP", ip), canaryUse("t2", "MCP", ip)}, singleCommandIdle, "t1", 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newClock()
+			tr := testTracker(c, 50)
+			for _, event := range tc.events {
+				tr.observe(event)
+			}
+			c.advance(tc.wait - time.Millisecond)
+			require.Empty(t, tr.sweep())
+			c.advance(time.Millisecond)
+			closed := tr.sweep()
+			require.Len(t, closed, 1)
+			assert.Equal(t, tc.id, closed[0].id)
+			assert.Equal(t, triggerCanary, closed[0].trigger)
+			assert.Len(t, closed[0].entries, tc.entries)
+			assert.Contains(t, closed[0].evidence(), entry)
+			assert.NotContains(t, closed[0].evidence(), "/secret/place")
+
+			tr.observe(tc.events[0])
+			assert.Empty(t, tr.active, "a closed session is not opened again")
+		})
+	}
+
+	// Sources do not mix, and a canary is no interaction.
+	tr := testTracker(newClock(), 1)
+	tr.observe(canaryUse("a", "SSH", "192.0.2.1"))
+	closed, _ := tr.observe(canaryUse("b", "SSH", "192.0.2.2"))
+	assert.Nil(t, closed)
+	assert.Len(t, tr.active, 2)
+}
+
 func TestTracker_IsBounded(t *testing.T) {
 	c := newClock()
 	tr := testTracker(c, 50)

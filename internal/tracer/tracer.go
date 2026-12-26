@@ -53,11 +53,13 @@ type Event struct {
 	SessionID string `json:",omitempty"`
 	// Severity is the severity of the command that matched the interaction
 	// (low, medium or high). Empty, and omitted from JSON, when nothing matched
-	// or the matching command has none, leaving existing events unchanged.
+	// or the matching command has none, leaving existing events unchanged. It is
+	// high on the "Canary triggered" event, or critical when the canary was used
+	// from more than one session or address.
 	Severity string `json:",omitempty"`
 	// Stage is the attack stage of the command that matched the interaction, one
 	// of parser.Stages. It is empty, and omitted from JSON, in the same cases as
-	// Severity.
+	// Severity, and always canary on the "Canary triggered" event.
 	Stage string `json:",omitempty"`
 	// Metadata carries protocol-specific values contributed by plugins without
 	// coupling the tracer to any wire protocol implementation.
@@ -106,13 +108,17 @@ const (
 	CanaryHTTPBody    = "http_body"
 	CanaryHTTPPath    = "http_path"
 	CanaryCommand     = "command"
+	CanaryTCPPayload  = "tcp_payload"
+	CanaryMCPHeader   = "mcp_header"
+	CanaryMCPMethod   = "mcp_method"
+	CanaryMCPParams   = "mcp_params"
 )
 
 // Canary tells which planted canary a client used. The value of the canary is
 // never part of an event.
 type Canary struct {
 	CanaryID string
-	// Type is credential, api_key or url.
+	// Type is credential, api_key, url or bait.
 	Type  string
 	Label string
 	// PlacedIn lists where the operator put the canary.
@@ -227,7 +233,7 @@ type Analysis struct {
 	Payloads   []AnalysisPayload `json:",omitempty"`
 	Provider   string            `json:",omitempty"`
 	Model      string            `json:",omitempty"`
-	// Trigger tells why a session was analyzed: end, idle or limit.
+	// Trigger tells why a session was analyzed: end, idle, limit or canary.
 	Trigger      string `json:",omitempty"`
 	Interactions int    `json:",omitempty"`
 	// RelatedIDs lists the other event IDs of a session made of several HTTP

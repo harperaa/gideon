@@ -322,7 +322,7 @@ func (a *Analyst) Observe(event tracer.Event) {
 	if a.model == nil {
 		return // there is nothing to explain a session with
 	}
-	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || event.Canary != nil || a.ctx.Err() != nil {
+	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
 		return
 	}
 	closed, evicted := a.sessions.observe(event)

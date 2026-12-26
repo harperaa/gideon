@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"regexp"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -38,7 +41,11 @@ func advertisedName(servConf parser.GideonServiceConfiguration) string {
 type (
 	remoteAddrCtxKey   struct{}
 	connectionIDCtxKey struct{}
+	requestIDCtxKey    struct{}
 )
+
+// maxRecordedBody is how much of a request body is searched for canaries.
+const maxRecordedBody = 64 << 10
 
 // validSessionID is what an Mcp-Session-Id header must look like to be recorded.
 var validSessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
@@ -63,6 +70,25 @@ func eventSessionID(ctx context.Context) string {
 	return uuid.New().String()
 }
 
+// requestSessionID is eventSessionID for a request that the library has not
+// seen yet.
+func requestSessionID(r *http.Request) string {
+	if id := r.Header.Get("Mcp-Session-Id"); validSessionID.MatchString(id) {
+		return id
+	}
+	id, _ := r.Context().Value(connectionIDCtxKey{}).(string)
+	return id
+}
+
+// eventID returns the ID for the event of a call. It is also the ID of the
+// canary events of the same request.
+func eventID(ctx context.Context) string {
+	if id, ok := ctx.Value(requestIDCtxKey{}).(string); ok {
+		return id
+	}
+	return uuid.New().String()
+}
+
 // mcpService pairs the MCP transport with the http.Server it runs on, which
 // StopAll needs to force-close connections at the deadline.
 type mcpService struct {
@@ -80,6 +106,63 @@ type MCPStrategy struct {
 	draining    map[*mcpService]struct{}
 	deployFn    DeployFunc
 	deployToken string
+
+	// canaries is nil unless canaries are enabled.
+	canaries *canary.Detector
+}
+
+// SetCanaries makes the strategy look for canaries. It must be called before
+// the first Init.
+func (mcpStrategy *MCPStrategy) SetCanaries(canaries *canary.Detector) {
+	mcpStrategy.canaries = canaries
+}
+
+// recordedBody keeps the start of a request body while the server reads it.
+type recordedBody struct {
+	io.ReadCloser
+	start []byte
+}
+
+func (b *recordedBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	b.start = append(b.start, p[:min(n, maxRecordedBody-len(b.start))]...)
+	return n, err
+}
+
+// watchCanaries looks for canaries in the requests that next answers. Replies
+// are not touched, and never wait for the check.
+func (mcpStrategy *MCPStrategy) watchCanaries(servConf parser.GideonServiceConfiguration, next http.Handler) http.Handler {
+	if !mcpStrategy.canaries.Enabled() {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := uuid.New().String()
+		host, port, _ := net.SplitHostPort(r.RemoteAddr)
+		origin := artifacts.Origin{
+			Protocol:       tracer.MCP.String(),
+			Service:        servConf.Description,
+			ServiceAddress: servConf.Address,
+			SessionID:      id,
+			ClientSession:  requestSessionID(r),
+			RemoteAddr:     r.RemoteAddr,
+			SourceIP:       host,
+			SourcePort:     port,
+		}
+		header := r.Header.Clone()
+		r = r.WithContext(context.WithValue(r.Context(), requestIDCtxKey{}, id))
+		// Other methods have no message, and a GET can stay open for long.
+		if r.Method != http.MethodPost || r.Body == nil {
+			mcpStrategy.canaries.MCP(origin, canary.MCPRequest{Header: header})
+			next.ServeHTTP(w, r)
+			return
+		}
+		body := &recordedBody{ReadCloser: r.Body}
+		r.Body = body
+		defer func() {
+			mcpStrategy.canaries.MCP(origin, canary.MCPRequest{Header: header, Body: body.start})
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 // EnableDeploy turns on the operator-only gideon:deploy tool. Calls are
@@ -176,7 +259,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 				RemoteAddr:    ctx.Value(remoteAddrCtxKey{}).(string),
 				SourceIp:      host,
 				SourcePort:    port,
-				ID:            uuid.New().String(),
+				ID:            eventID(ctx),
 				SessionID:     eventSessionID(ctx),
 				Description:   servConf.Description,
 				Command:       fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments)),
@@ -195,7 +278,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 		}),
 	)
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", httpServer)
+	mux.Handle("/mcp", mcpStrategy.watchCanaries(servConf, httpServer))
 	httpSrv.Handler = mux
 
 	listener, err := listenTCP("tcp", servConf.Address)

@@ -19,8 +19,11 @@ type rendering struct {
 	out      bytes.Buffer
 	steps    int
 	canaries []string
-	// usesCanary is set when the template asked for a canary, active or not.
+	// usesCanary is set when the template asked for a canary, active or not, or
+	// for a secret, which can become one.
 	usesCanary bool
+	// template is the name of the template.
+	template string
 }
 
 func (r *rendering) Write(p []byte) (int, error) {
@@ -48,15 +51,15 @@ func (r *rendering) functions() template.FuncMap {
 	e := r.engine
 	return template.FuncMap{
 		// Secrets that are fake by construction.
-		"fakeAWSKey":       labeled(e.fakeAWSKey),
-		"fakeAWSSecret":    labeled(e.fakeAWSSecret),
-		"fakePassword":     labeled(e.fakePassword),
-		"fakePasswordHash": labeled(e.fakePasswordHash),
-		"fakeToken":        labeled(e.fakeToken),
-		"fakeGitHubToken":  labeled(e.fakeGitHubToken),
-		"fakeJWT":          labeled(e.fakeJWT),
-		"fakePrivateKey":   e.fakePrivateKey,
-		"fakeCertificate":  labeled(e.fakeCertificate),
+		"fakeAWSKey":       r.secret("fakeAWSKey", e.fakeAWSKey),
+		"fakeAWSSecret":    r.secret("fakeAWSSecret", e.fakeAWSSecret),
+		"fakePassword":     r.secret("fakePassword", e.fakePassword),
+		"fakePasswordHash": r.secret("fakePasswordHash", e.fakePasswordHash),
+		"fakeToken":        r.secret("fakeToken", e.fakeToken),
+		"fakeGitHubToken":  r.secret("fakeGitHubToken", e.fakeGitHubToken),
+		"fakeJWT":          r.secret("fakeJWT", e.fakeJWT),
+		"fakePrivateKey":   r.privateKey,
+		"fakeCertificate":  r.secret("fakeCertificate", e.fakeCertificate),
 		"canary":           r.canary,
 
 		// The organization and its people.

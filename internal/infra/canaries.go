@@ -97,9 +97,7 @@ func (f *canaryFile) add(id, canaryType string) error {
 	case canary.TypeAPIKey:
 		lines = []line{{"key", `{{canary "` + id + `"}}`}}
 	case canary.TypeURL:
-		// The value is a path. The host is on its own line, so that the file
-		// stays plausible while the canary has only a placeholder.
-		lines = []line{{"host", "https://www.{{.Persona.Domain}}"}, {"path", `{{canary "` + id + `"}}`}}
+		lines = []line{{"url", `{{canary "` + id + `" "url"}}`}}
 	default:
 		return fmt.Errorf("canary %q: unknown type %q", id, canaryType)
 	}
@@ -125,10 +123,15 @@ func (f *canaryFile) add(id, canaryType string) error {
 type canaryRecorder map[string]string
 
 func (r canaryRecorder) ResolveCanary(id string, field bait.CanaryField) (string, bool, error) {
-	if field != bait.CanaryToken {
+	switch field {
+	case bait.CanaryUser, bait.CanaryPassword:
 		r[id] = canary.TypeCredential
-	} else if _, known := r[id]; !known {
-		r[id] = canary.TypeAPIKey + " or " + canary.TypeURL
+	case bait.CanaryURL:
+		r[id] = canary.TypeURL
+	default:
+		if _, known := r[id]; !known {
+			r[id] = canary.TypeAPIKey + " or " + canary.TypeURL
+		}
 	}
 	return "", false, nil
 }

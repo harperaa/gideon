@@ -331,8 +331,7 @@ backup-api-v2
 VPN_LOGIN_USER={{canary "vpn-login" "user"}}
 VPN_LOGIN_PASSWORD={{canary "vpn-login" "password"}}
 
-SHARED_REPORT_HOST=https://www.{{.Persona.Domain}}
-SHARED_REPORT_PATH={{canary "shared-report"}}
+SHARED_REPORT_URL={{canary "shared-report" "url"}}
 `,
 	}, env.Templates)
 	assert.Equal(t, []Canary{

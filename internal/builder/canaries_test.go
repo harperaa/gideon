@@ -102,6 +102,11 @@ func TestBuilder_Canaries(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, status)
 	assert.NotContains(t, fetch(t, web+"/.env"), value)
 
+	status, minted = canaryCall(t, http.MethodPost, api, `{"type":"url","label":"report"}`)
+	require.Equal(t, http.StatusCreated, status)
+	require.NotEmpty(t, engine.BaseURL())
+	assert.Equal(t, engine.BaseURL()+fmt.Sprint(minted["value"]), minted["url"])
+
 	// No decoy may use the port of the API.
 	address := b.canaryAPI.Addr()
 	require.ErrorContains(t, b.DeployService(httpServiceOn(address)), "conflicts with the canary API")
@@ -128,7 +133,7 @@ func TestBuilder_Canaries(t *testing.T) {
 	again := canaryBuilder(t, "127.0.0.1:0")
 	again.gideonCoreConfigurations.Core.Canaries = core.Canaries
 	require.NoError(t, again.Run())
-	assert.Len(t, again.canaryRegistry.List(), 2)
+	assert.Len(t, again.canaryRegistry.List(), 3)
 }
 
 func TestBuilder_CanariesAreOffByDefault(t *testing.T) {

@@ -17,7 +17,13 @@ const (
 	triggerEnd   = "end"
 	triggerIdle  = "idle"
 	triggerLimit = "limit"
+	// triggerCanary replaces the others when the session used a canary.
+	triggerCanary = "canary"
 )
+
+// canaryKeyPrefix is for sessions that consist of uses of canaries only, one
+// for each source.
+const canaryKeyPrefix = "canary|"
 
 const (
 	maxActiveSessions = 1000
@@ -31,8 +37,8 @@ const (
 	// endGrace is how long a session stays open after its end event. Several
 	// workers handle events at once, so its last command can arrive later.
 	endGrace = 2 * time.Second
-	// singleCommandIdle closes sessions that consist of one SSH command, which
-	// have no end event.
+	// singleCommandIdle closes sessions that consist of one SSH command or of
+	// uses of canaries, which have no end event.
 	singleCommandIdle = 15 * time.Second
 )
 
@@ -50,6 +56,7 @@ type session struct {
 	related      []string
 	truncated    bool
 	trigger      string
+	canary       bool // it used a canary
 
 	last    time.Time
 	expires time.Time
@@ -91,6 +98,9 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	if event.ID == "" {
 		return nil, false
 	}
+	if event.Canary != nil {
+		return nil, t.observeCanary(event)
+	}
 	key, entry := event.ID, ""
 	switch event.Protocol {
 	case tracer.SSH.String(), tracer.TELNET.String():
@@ -103,7 +113,7 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	case tracer.HTTP.String():
 		// HTTP requests are independent, so those of one source to one service
 		// form a session.
-		key = "http|" + event.SourceIp + "|" + event.Description
+		key = httpKey(event)
 		if event.Artifact == nil {
 			entry = describeRequest(event)
 		}
@@ -126,24 +136,18 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 		if event.Status == tracer.End.String() {
 			return nil, false
 		}
-		if len(t.active) >= maxActiveSessions {
-			t.evict()
-			evicted = true
+		s, evicted = t.open(key, event, now.Add(t.idle))
+		// A login with a canary comes before the session that it opens.
+		if used := t.active[canaryKeyPrefix+event.SourceIp]; used != nil {
+			delete(t.active, canaryKeyPrefix+event.SourceIp)
+			s.canary, s.entries, s.bytes, s.truncated = true, used.entries, used.bytes, used.truncated
+			s.relate(used.id)
+			for _, id := range used.related {
+				s.relate(id)
+			}
 		}
-		s = &session{id: event.ID, protocol: event.Protocol, expires: now.Add(t.idle)}
-		t.active[key] = s
 	}
-	s.last = now
-	// The first event is not always the one that has these.
-	if s.sourceIP == "" {
-		s.sourceIP, s.remoteAddr = event.SourceIp, event.RemoteAddr
-	}
-	if s.description == "" {
-		s.description = event.Description
-	}
-	if event.ID != s.id && len(s.related) < maxRelatedIDs && !slices.Contains(s.related, event.ID) {
-		s.related = append(s.related, event.ID)
-	}
+	s.update(event, now)
 	if entry != "" {
 		s.add(entry, t.maxBytes)
 		if event.Artifact == nil {
@@ -170,6 +174,93 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	return nil, evicted
 }
 
+// observeCanary records the use of a canary in the session that it belongs to,
+// or else in a session of its own. It does not change when a session ends.
+func (t *tracker) observeCanary(event tracer.Event) (evicted bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if _, done := t.recent.Get(event.ID); done {
+		return false
+	}
+	now := t.now()
+	s := t.canarySession(event)
+	if s == nil {
+		s, evicted = t.open(canaryKeyPrefix+event.SourceIp, event, now.Add(min(singleCommandIdle, t.idle)))
+	}
+	s.canary = true
+	s.update(event, now)
+	s.add(describeCanary(event), t.maxBytes)
+	return evicted
+}
+
+// canarySession returns the running session that used a canary, or nil. A login
+// has an ID of its own, so its session is the latest one of the same source and
+// protocol. It must be called with mu held.
+func (t *tracker) canarySession(event tracer.Event) *session {
+	if event.Protocol == tracer.HTTP.String() {
+		if s := t.active[httpKey(event)]; s != nil {
+			return s
+		}
+	}
+	if s := t.active[event.ID]; s != nil {
+		return s
+	}
+	if s := t.active[canaryKeyPrefix+event.SourceIp]; s != nil {
+		return s
+	}
+	if event.SourceIp == "" || event.Protocol == tracer.HTTP.String() {
+		return nil
+	}
+	var latest *session
+	for _, s := range t.active {
+		if s.sourceIP == event.SourceIp && s.protocol == event.Protocol && (latest == nil || s.last.After(latest.last)) {
+			latest = s
+		}
+	}
+	return latest
+}
+
+// describeCanary renders the use of a canary. The value is not in the event,
+// and where the operator placed the canary is left out.
+func describeCanary(event tracer.Event) string {
+	return fmt.Sprintf("[used a planted decoy secret id=%s type=%s where=%s protocol=%s]",
+		event.Canary.CanaryID, event.Canary.Type, event.Canary.Where, event.Protocol)
+}
+
+func httpKey(event tracer.Event) string {
+	return "http|" + event.SourceIp + "|" + event.Description
+}
+
+// open starts a session, and drops another one when there are too many. It must
+// be called with mu held.
+func (t *tracker) open(key string, event tracer.Event, expires time.Time) (s *session, evicted bool) {
+	if len(t.active) >= maxActiveSessions {
+		t.evict()
+		evicted = true
+	}
+	s = &session{id: event.ID, protocol: event.Protocol, expires: expires}
+	t.active[key] = s
+	return s, evicted
+}
+
+func (s *session) update(event tracer.Event, now time.Time) {
+	s.last = now
+	// The first event is not always the one that has these.
+	if s.sourceIP == "" {
+		s.sourceIP, s.remoteAddr = event.SourceIp, event.RemoteAddr
+	}
+	if s.description == "" {
+		s.description = event.Description
+	}
+	s.relate(event.ID)
+}
+
+func (s *session) relate(id string) {
+	if id != s.id && len(s.related) < maxRelatedIDs && !slices.Contains(s.related, id) {
+		s.related = append(s.related, id)
+	}
+}
+
 func (s *session) add(entry string, maxBytes int) {
 	if s.bytes+len(entry) > maxBytes {
 		entry = strings.ToValidUTF8(entry[:max(maxBytes-s.bytes, 0)], "")
@@ -184,7 +275,10 @@ func (s *session) add(entry string, maxBytes int) {
 // close must be called with mu held.
 func (t *tracker) close(key string, s *session) {
 	delete(t.active, key)
-	if s.trigger == "" {
+	switch {
+	case s.canary:
+		s.trigger = triggerCanary
+	case s.trigger == "":
 		s.trigger = triggerIdle
 	}
 	t.recent.Set(s.id, s)

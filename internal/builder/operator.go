@@ -42,7 +42,8 @@ func (d *deferredTracer) TraceEvent(event tracer.Event) {
 
 // startOperatorFeatures starts the opt-in enrichment and analyst and adds them
 // in front of the trace strategy. They only observe events and trace new ones:
-// neither is connected to a protocol strategy.
+// neither is connected to a protocol strategy. With canaries, their values are
+// removed from the events before that.
 func (b *Builder) startOperatorFeatures() error {
 	// The detonation API belongs to another process, but no decoy may answer in
 	// its place.
@@ -58,6 +59,7 @@ func (b *Builder) startOperatorFeatures() error {
 	if err := b.startAnalyst(target); err != nil {
 		return err
 	}
+	b.startCanaryRedaction()
 	if b.enricher != nil || b.analyst != nil {
 		target.set(tracer.GetInstance(b.traceStrategy))
 	}

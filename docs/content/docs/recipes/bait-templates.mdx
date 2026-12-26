@@ -76,6 +76,8 @@ The same seed, persona, and templates always give the same files. A value that a
 
 You do not have to set one. Without it, Gideon derives the seed from the [install seed](../../recipes/install-identity), so the files are different on every installation and stay the same across restarts. If you set your own, use a random value and keep it private: with the seed, anyone can calculate your bait files.
 
+While [canaries](#canaries) are enabled, the fake secrets come from `GIDEON_CANARY_KEY` instead, and everything else still from the seed. `gideon bait --render` does not use the key, so it shows other secrets of the same form.
+
 Dates in the files do not depend on the current time, for the same reason.
 
 ## Fake By Construction
@@ -113,7 +115,7 @@ The format is that of the Go package [text/template](https://pkg.go.dev/text/tem
 | `fakePassword`, `fakePasswordHash`, `fakeToken`, `fakeJWT` | Fake secrets |
 | `fakeAWSKey`, `fakeAWSSecret`, `fakeGitHubToken` | Fake credentials in the format of the provider |
 | `fakePrivateKey "OPENSSH" "label"`, `fakeCertificate` | PEM text that cannot be loaded; the kind is `OPENSSH` or `RSA` |
-| `canary "id"`, `canary "id" "user"`, `canary "id" "password"` | A token, user, or password for a [canary](#canaries) |
+| `canary "id"`, `canary "id" "user"`, `canary "id" "password"`, `canary "id" "url"` | A token, user, password, or complete URL for a [canary](#canaries) |
 | `admin`, `people 5` | The first employee, or a list; fields `.Name`, `.Username`, `.Email`, `.Department` |
 | `contacts 5` | Invented customers; fields `.Name`, `.Email`, `.Phone`, `.City` |
 | `departments`, `host "db"`, `slug` | Departments, the name of a host, and the first part of the domain |
@@ -139,7 +141,11 @@ Templates are rendered while the configuration is loaded, and again when a [cana
 
 `canary` writes a password, key, or path whose later use at a decoy raises an event. Enable [canaries](../../operations/canaries) and mint one with the ID that the template names. Files with canaries are rendered again when you mint or revoke one.
 
+For a `url` canary, `canary "id"` writes only the path, and `canary "id" "url"` writes the [complete URL](../../operations/canaries#complete-urls) on the website of the persona.
+
 Without an active canary of that ID, the function writes a placeholder of the same form, which has the markers above and which nothing watches.
+
+The secrets of the `fake…` functions need no ID. While canaries are enabled, [each of them is one](../../operations/canaries#secrets-of-bait-files).
 
 ## Events
 
@@ -148,6 +154,6 @@ Events of clients that read a bait file have these fields in `Metadata`:
 | Field | Meaning |
 | --- | --- |
 | `bait_template` | Name of the template |
-| `canary_id` | IDs of the canaries in the file, separated by commas. Absent for placeholders |
+| `canary_id` | IDs of the canaries in the file, separated by commas. Absent for placeholders and for secrets of `fake…` functions |
 
 This applies to the `RETR` command of FTP and to HTTP requests. Listings do not count as reading.

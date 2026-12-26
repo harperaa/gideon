@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -59,6 +60,35 @@ func TestWatchCanaries(t *testing.T) {
 	assert.Equal(t, requests[0].ID, hits[0].ID, "the hit refers to the request")
 	assert.Equal(t, requests[2].ID, hits[2].ID)
 	assert.Equal(t, requests[4].ID, hits[3].ID)
+}
+
+// The complete URL in a bait file leads to a decoy that recognizes it.
+func TestWatchCanaries_URLFromBait(t *testing.T) {
+	lab := canarytest.New(t)
+	lab.Mint(canary.TypeURL, "report")
+	engine, err := bait.New(bait.Options{
+		Seed: "test", Canaries: lab.Registry, Templates: map[string]string{"note": `{{canary "report" "url"}}`},
+	})
+	require.NoError(t, err)
+	file, err := engine.Render("note")
+	require.NoError(t, err)
+	planted := file.Content
+	require.True(t, strings.HasPrefix(planted, engine.BaseURL()+"/share/"), planted)
+
+	svc, _ := baitService(t)
+	handler := watchCanaries(newHTTPHandler(svc, lab.Tracer), svc, lab.Detector)
+	fromQuery := httptest.NewRequest(http.MethodGet, "/plain?next="+url.QueryEscape(planted), nil)
+	fromReferer := httptest.NewRequest(http.MethodGet, "/plain", nil)
+	fromReferer.Header.Set("Referer", planted)
+	for _, request := range []*http.Request{httptest.NewRequest(http.MethodGet, planted, nil), fromQuery, fromReferer} {
+		handler(httptest.NewRecorder(), request)
+	}
+
+	var places []string
+	for _, hit := range lab.Hits() {
+		places = append(places, hit.Canary.CanaryID+" "+hit.Canary.Where)
+	}
+	assert.Equal(t, []string{"report http_path", "report http_query", "report http_header"}, places)
 }
 
 func TestWatchCanaries_WithUploadCapture(t *testing.T) {

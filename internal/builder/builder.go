@@ -59,7 +59,8 @@ type Builder struct {
 	canaryRegistry   *canary.Registry
 	canaries         *canary.Detector
 	canaryAPI        *canary.API
-	enricher         *enrich.Enricher
+	canaryRedactor   *canaryRedactor
+	enricher        *enrich.Enricher
 	analyst          *analyst.Analyst
 	// analystModelAddress is set when the analyst uses a model on this machine.
 	analystModelAddress string
