@@ -193,14 +193,29 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 }
 
 // NewModel returns a client for the language model of the operator, for other
-// operator features than the analyst.
+// operator features than the analyst. It asks for a JSON object, and never logs
+// the messages or the reply.
 func NewModel(config Config) (*plugins.ChatClient, error) {
-	return newModel(&config)
+	settings, err := modelSettings(&config)
+	if err != nil {
+		return nil, err
+	}
+	settings.JSONObject, settings.Private = true, true
+	return plugins.NewChatClient(settings), nil
 }
 
-// newModel selects the provider and completes the settings that depend on it.
-// The errors do not repeat the host or the key.
 func newModel(config *Config) (*plugins.ChatClient, error) {
+	settings, err := modelSettings(config)
+	if err != nil {
+		return nil, err
+	}
+	return plugins.NewChatClient(settings), nil
+}
+
+// modelSettings selects the provider and completes the settings that depend on
+// it. The errors do not repeat the host or the key.
+func modelSettings(config *Config) (plugins.ChatConfig, error) {
+	var none plugins.ChatConfig
 	provider := plugins.Ollama
 	switch config.Provider {
 	case ProviderLocal:
@@ -214,27 +229,27 @@ func newModel(config *Config) (*plugins.ChatClient, error) {
 	case ProviderOpenAI:
 		provider = plugins.OpenAI
 		if config.Host == "" || config.Model == "" || config.APIKey == "" {
-			return nil, errors.New("analyst provider openai requires a host, a model and an API key")
+			return none, errors.New("analyst provider openai requires a host, a model and an API key")
 		}
 	default:
-		return nil, fmt.Errorf("invalid analyst provider %q, valid: %s, %s", config.Provider, ProviderLocal, ProviderOpenAI)
+		return none, fmt.Errorf("invalid analyst provider %q, valid: %s, %s", config.Provider, ProviderLocal, ProviderOpenAI)
 	}
 	parsed, err := url.Parse(config.Host)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, errors.New("analyst host must be an http or https URL")
+		return none, errors.New("analyst host must be an http or https URL")
 	}
 	if config.Provider == ProviderLocal && strings.Trim(parsed.Path, "/") == "" {
 		parsed.Path = localChatPath
 		config.Host = parsed.String()
 	}
-	return plugins.NewChatClient(plugins.ChatConfig{
+	return plugins.ChatConfig{
 		Provider:         provider,
 		Host:             config.Host,
 		Model:            config.Model,
 		APIKey:           config.APIKey,
 		MaxTokens:        config.MaxResponseTokens,
 		MaxResponseBytes: maxResponseBytes,
-	}), nil
+	}, nil
 }
 
 // ChatAddr returns the address the operator chat is bound to, or "".

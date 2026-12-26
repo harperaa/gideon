@@ -77,6 +77,74 @@ func TestChatClient_FailsClosed(t *testing.T) {
 	assert.NotContains(t, logs.String(), stubKey)
 }
 
+func TestChatClient_JSONObject(t *testing.T) {
+	const secret = "synthetic-reply-text"
+	complete := func(t *testing.T, provider LLMProvider, status int, failure string) (formats []any, logs string, err error) {
+		t.Helper()
+		output := captureLogs(t)
+		srv := gatewayStub(t, func(w http.ResponseWriter, r *http.Request) {
+			var body map[string]any
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+			formats = append(formats, body["response_format"])
+			w.Header().Set("Content-Type", "application/json")
+			if body["response_format"] != nil && status != http.StatusOK {
+				w.WriteHeader(status)
+				_, _ = w.Write([]byte(failure))
+				return
+			}
+			message := Message{Content: secret}
+			_ = json.NewEncoder(w).Encode(Response{Message: message, Choices: []Choice{{Message: message}}})
+		})
+		client := NewChatClient(ChatConfig{Provider: provider, Host: srv.URL, Model: stubModel, APIKey: stubKey, JSONObject: true, Private: true})
+		for range 2 {
+			var got string
+			if got, err = client.Complete(context.Background(), chatMessages); err == nil {
+				assert.Equal(t, secret, got)
+			}
+		}
+		return formats, output.String(), err
+	}
+	object := map[string]any{"type": "json_object"}
+
+	formats, logs, err := complete(t, OpenAI, http.StatusOK, "")
+	require.NoError(t, err)
+	assert.Equal(t, []any{object, object}, formats)
+	assert.NotContains(t, logs, secret, "a private client never logs the reply, not even at debug level")
+	assert.NotContains(t, logs, chatMessages[0].Content)
+
+	// The field is dropped once, and never sent again.
+	formats, logs, err = complete(t, OpenAI, http.StatusBadRequest, `{"error":{"message":"unknown field: response_format"}}`)
+	require.NoError(t, err)
+	assert.Equal(t, []any{object, nil, nil}, formats)
+	assert.Equal(t, 1, strings.Count(logs, "provider rejected response_format"))
+	assert.NotContains(t, logs, secret)
+
+	// Other errors are not about the field.
+	formats, logs, err = complete(t, OpenAI, http.StatusBadRequest, `{"error":{"message":"unknown model"}}`)
+	require.ErrorContains(t, err, "HTTP 400")
+	assert.Equal(t, []any{object, object}, formats)
+	assert.NotContains(t, logs, "response_format")
+
+	formats, _, err = complete(t, Ollama, http.StatusOK, "")
+	require.NoError(t, err)
+	assert.Equal(t, []any{nil, nil}, formats)
+}
+
+func TestChatClient_JSONObjectFailsWithoutTheFieldToo(t *testing.T) {
+	captureLogs(t)
+	requests := 0
+	srv := gatewayStub(t, func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte("response_format is not supported"))
+	})
+	client := NewChatClient(ChatConfig{Provider: OpenAI, Host: srv.URL, Model: stubModel, APIKey: stubKey, JSONObject: true})
+	_, err := client.Complete(context.Background(), chatMessages)
+	require.ErrorIs(t, err, ErrResponseFormatRejected)
+	require.ErrorIs(t, err, ErrLLMGateway)
+	assert.Equal(t, 2, requests)
+}
+
 func TestSetLimits_OpenAIHostUsesCurrentName(t *testing.T) {
 	var request Request
 	(&LLMHoneypot{Provider: OpenAI, Host: openAIEndpoint, maxTokens: 5}).setLimits(&request)

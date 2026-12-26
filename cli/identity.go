@@ -213,6 +213,9 @@ func newIdentityReseedCmd() *cobra.Command {
 func printOrigin(w io.Writer, summary identity.Summary) {
 	fmt.Fprintf(w, "Names: %s, for the industry template %q. `gideon identity show` prints them.\n",
 		summary.NamesFrom, summary.Profile.Template)
+	if summary.FallbackReason != "" {
+		fmt.Fprintf(w, "The language model gave no usable names: %s\n", summary.FallbackReason)
+	}
 }
 
 // printIdentity prints everything that is not a secret. p is the persona in
@@ -235,6 +238,9 @@ func printIdentity(w io.Writer, summary identity.Summary, p *persona.Persona) er
 	row("Systems look older by", fmt.Sprintf("%d days", summary.Age/(24*time.Hour)))
 	row("Industry template", profile.Template)
 	row("Names from", summary.NamesFrom)
+	if summary.FallbackReason != "" {
+		row("Fallback reason", summary.FallbackReason)
+	}
 	row("Seed from", summary.SeedFrom)
 	if p != nil {
 		fmt.Fprintf(table, "\nPersona in use, with your own files and overrides:\t\n")

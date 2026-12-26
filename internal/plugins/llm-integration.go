@@ -79,9 +79,11 @@ type LLMHoneypot struct {
 	limiter *llmRateLimiter
 	// ctx, when set, cancels the request to the LLM host with the session.
 	ctx context.Context
-	// maxTokens and jsonOutput are set only by ChatClient.
+	// The following are set only by ChatClient.
 	maxTokens  int
 	jsonOutput bool
+	jsonObject bool
+	private    bool
 }
 
 type Choice struct {
@@ -114,6 +116,12 @@ type Request struct {
 	MaxCompletionTokens int             `json:"max_completion_tokens,omitempty"`
 	Format              string          `json:"format,omitempty"`
 	Options             *RequestOptions `json:"options,omitempty"`
+	ResponseFormat      *ResponseFormat `json:"response_format,omitempty"`
+}
+
+// ResponseFormat selects the output format of an OpenAI-compatible API.
+type ResponseFormat struct {
+	Type string `json:"type"`
 }
 
 // RequestOptions holds model options of the Ollama API.
@@ -453,7 +461,9 @@ func (llmHoneypot *LLMHoneypot) post(messages []Message, bearer bool) (*Response
 		return nil, err
 	}
 
-	log.Debug(string(requestJSON))
+	if !llmHoneypot.private {
+		log.Debug(string(requestJSON))
+	}
 	request := llmHoneypot.client.R().
 		SetHeader("Content-Type", "application/json").
 		SetBody(requestJSON).
@@ -473,9 +483,14 @@ func (llmHoneypot *LLMHoneypot) post(messages []Message, bearer bool) (*Response
 		if response.StatusCode() == http.StatusTooManyRequests {
 			return nil, fmt.Errorf("%w: rate limited (HTTP 429)", ErrLLMGateway)
 		}
+		if body.ResponseFormat != nil && refusesResponseFormat(response) {
+			return nil, ErrResponseFormatRejected
+		}
 		return nil, fmt.Errorf("%w: HTTP %d", ErrLLMGateway, response.StatusCode())
 	}
-	log.Debug(response)
+	if !llmHoneypot.private {
+		log.Debug(response)
+	}
 
 	result, ok := response.Result().(*Response)
 	if !ok || result == nil {

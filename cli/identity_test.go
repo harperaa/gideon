@@ -135,14 +135,16 @@ func TestIdentity_InvalidSettings(t *testing.T) {
 	assert.ErrorContains(t, err, identity.SeedEnv)
 }
 
+const syntheticNames = `{"company":"Aaaa Bbbb","domainLabel":"aaaa-bbbb","hostnamePattern":"ab-{role}-01","hosts":[],` +
+	`"departments":["Dept One","Dept Two","Dept Three"],"employees":[` +
+	`{"name":"Aa Aaa","username":"a.aaa","department":"Dept One"},{"name":"Bb Bbb","username":"b.bbb","department":"Dept Two"},` +
+	`{"name":"Cc Ccc","username":"c.ccc","department":"Dept Three"},{"name":"Dd Ddd","username":"d.ddd","department":"Dept One"}]}`
+
 // useModel enables a language model that always invents the same names, and
 // returns the requests it got.
 func useModel(t *testing.T) *[]string {
 	t.Helper()
-	names, err := json.Marshal(`{"company":"Aaaa Bbbb","domainLabel":"aaaa-bbbb","hostnamePattern":"ab-{role}-01","hosts":[],` +
-		`"departments":["Dept One","Dept Two","Dept Three"],"employees":[` +
-		`{"name":"Aa Aaa","username":"a.aaa","department":"Dept One"},{"name":"Bb Bbb","username":"b.bbb","department":"Dept Two"},` +
-		`{"name":"Cc Ccc","username":"c.ccc","department":"Dept Three"},{"name":"Dd Ddd","username":"d.ddd","department":"Dept One"}]}`)
+	names, err := json.Marshal(syntheticNames)
 	require.NoError(t, err)
 	var bodies []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -173,6 +175,75 @@ func TestInit_AsksTheOperatorModel(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, *requests, 1)
 	assert.NotContains(t, (*requests)[0], strings.TrimPrefix(seedText(t, directory), "v1:"))
+}
+
+// useGateway enables an OpenAI-compatible model that rejects response_format
+// and gives the replies in order. It returns the number of requests.
+func useGateway(t *testing.T, replies ...string) *int {
+	t.Helper()
+	requests, next := 0, 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		body, _ := io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		if strings.Contains(string(body), `"response_format"`) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"unknown field response_format"}}`))
+			return
+		}
+		if next == len(replies) {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		content, _ := json.Marshal(replies[next])
+		next++
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":` + string(content) + `}}]}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("GIDEON_ANALYST_ENABLED", "true")
+	t.Setenv("GIDEON_ANALYST_PROVIDER", "openai")
+	t.Setenv("GIDEON_ANALYST_HOST", server.URL+"/v1/chat/completions")
+	t.Setenv("GIDEON_ANALYST_MODEL", "synthetic-model")
+	t.Setenv("GIDEON_ANALYST_API_KEY", "synthetic-key")
+	return &requests
+}
+
+// The request without response_format does not count as the retry for an answer
+// that is not valid.
+func TestInit_ResponseFormatIsRejected(t *testing.T) {
+	emptyInstallation(t)
+	requests := useGateway(t, "Aaaa Bbbb is a good name.", "Here it is:\n"+syntheticNames+"\nDone.")
+	level := log.GetLevel()
+	log.SetLevel(log.DebugLevel)
+	hook := logtest.NewGlobal()
+	t.Cleanup(func() {
+		log.SetLevel(level)
+		log.StandardLogger().ReplaceHooks(make(log.LevelHooks))
+	})
+	out, err := execIdentity(newInitCmd())
+	require.NoError(t, err)
+	assert.Contains(t, out, "Names: language model")
+	assert.Equal(t, 3, *requests)
+	var logged strings.Builder
+	for _, entry := range hook.AllEntries() {
+		logged.WriteString(entry.Message + "\n")
+	}
+	assert.Equal(t, 1, strings.Count(logged.String(), "provider rejected response_format"))
+	assert.NotContains(t, logged.String(), "Aaaa")
+}
+
+func TestIdentity_ShowsWhyTheModelFailed(t *testing.T) {
+	emptyInstallation(t)
+	useGateway(t, "Aaaa", "Aaaa", "Aaaa", syntheticNames+syntheticNames)
+	out, err := execIdentity(newInitCmd())
+	require.NoError(t, err)
+	assert.Contains(t, out, "gave no usable names: no JSON object")
+	shown, err := execIdentity(newIdentityCmd(), "show")
+	require.NoError(t, err)
+	assert.Regexp(t, `Fallback reason: +no JSON object`, shown)
+	assert.NotContains(t, out+shown, "Aaaa")
+	_, err = execIdentity(newIdentityCmd(), "regenerate", "--llm")
+	require.ErrorContains(t, err, "nothing was changed: multiple objects")
 }
 
 func TestIdentity_Regenerate(t *testing.T) {
