@@ -49,6 +49,18 @@ jobs:
       - name: Check For Generated Identities
         run: ./scripts/check-generated-identity.sh
 
+  readmes:
+    name: README Parity
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Compare The Translated READMEs With README.md
+        run: ./scripts/check-readme-parity.sh
+
   chart:
     name: Helm Chart
     timeout-minutes: 5
