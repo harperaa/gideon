@@ -54,7 +54,23 @@ The model is asked only when an identity is created, never at a later start or f
 
 Without a model, or when it does not give a usable answer, Gideon builds fallback names from the seed. Their syllables, lengths, and endings are like those of common names, and the company gets a word of its industry, such as "Labs". There are more than 2^40 possible company names for each industry, and no list of names in the source code. A person may still notice that these names are artificial, so prefer a model, or write your own names with `overrides`.
 
-If the model is not available at the first start, Gideon starts with the fallback names and keeps them. To try the model again, use `gideon identity regenerate --llm`.
+The answer must contain exactly one JSON object. Text or a code fence around it is ignored. Gideon asks an OpenAI-compatible host for JSON with `response_format`, and asks again without it if the host rejects the field.
+
+If the model gives no usable names at the first start, Gideon starts with the fallback names and keeps them. The log and `gideon identity show` give the reason, but never the answer or a name:
+
+| Reason | Meaning |
+| --- | --- |
+| `no JSON object`, `invalid JSON object` | The answer has only text, or JSON with a mistake |
+| `incomplete JSON object` | The answer was cut off, for example by a token limit |
+| `multiple objects` | It is not clear which object to use |
+| `reply too large` | The answer has more than 16 KiB |
+| `schema: <field> <rule>` | A field breaks a rule, such as `schema: company pattern` |
+| `banned word in <field>` | A name contains a word that gives a decoy away |
+| `names do not give a valid persona` | The names do not work together, for example because a host name is too long |
+| `provider rejected response_format, and …` | The host also failed without the field |
+| `llm gateway request failed: …` | The host did not answer the request |
+
+To try the model again, use `gideon identity regenerate --llm`.
 
 `gideon identity show` prints the origin of the names:
 
@@ -76,7 +92,7 @@ gideon identity reseed --confirm
 
 `show` prints the names, but never the seed or a key. Do not publish its output: it tells everyone which systems are decoys.
 
-`regenerate --llm` replaces only the names with new ones from the language model. The seed, the SSH host key, and the certificates stay. It needs the analyst, which you can enable for this one command with `GIDEON_ANALYST_ENABLED=true`. It refuses while Gideon runs, and it changes nothing if the model gives no usable names. A persona that has all names itself does not need it.
+`regenerate --llm` replaces only the names with new ones from the language model. The seed, everything calculated from it, the SSH host key, and the stored certificates stay. A generated certificate contains the names, so a TCP service with `tlsUpgrade` and no certificate of its own gets a further one, with a new key, at the next start. It needs the analyst, which you can enable for this one command with `GIDEON_ANALYST_ENABLED=true`. It refuses while Gideon runs, and it changes nothing if the model gives no usable names. A persona that has all names itself does not need it.
 
 `reseed` replaces the seed, the names, and all keys for good. It refuses while Gideon runs.
 

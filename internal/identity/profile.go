@@ -57,8 +57,11 @@ type storedProfile struct {
 	Install string `json:"install"`
 	Source  Origin `json:"source"`
 	// Generator is the version of the rules that derived the names.
-	Generator int             `json:"generator,omitempty"`
-	Profile   persona.Profile `json:"profile"`
+	Generator int `json:"generator,omitempty"`
+	// Reason says why the names of the language model were not used. It never
+	// has a part of its answer.
+	Reason  string          `json:"reason,omitempty"`
+	Profile persona.Profile `json:"profile"`
 }
 
 //go:embed profile.schema.json
@@ -117,9 +120,10 @@ func (i *Install) readProfile() (*storedProfile, error) {
 	return &stored, nil
 }
 
-// storeProfile writes new names, and uses them once they are stored.
-func (i *Install) storeProfile(profile *persona.Profile, source Origin) error {
-	stored := storedProfile{Format: profileFormat, Install: i.id(), Source: source, Profile: *profile}
+// storeProfile writes new names, and uses them once they are stored. reason is
+// empty unless the language model failed.
+func (i *Install) storeProfile(profile *persona.Profile, source Origin, reason string) error {
+	stored := storedProfile{Format: profileFormat, Install: i.id(), Source: source, Reason: reason, Profile: *profile}
 	if source != OriginModel {
 		stored.Generator = persona.Generator
 	}
@@ -130,7 +134,7 @@ func (i *Install) storeProfile(profile *persona.Profile, source Origin) error {
 	if err := safefile.WriteAtomic(i.root, profileFile, append(data, '\n'), fileMode); err != nil {
 		return err
 	}
-	i.source, i.generator = source, stored.Generator
+	i.source, i.generator, i.reason = source, stored.Generator, reason
 	i.use(profile)
 	return nil
 }
@@ -140,13 +144,13 @@ func (i *Install) storeProfile(profile *persona.Profile, source Origin) error {
 // when its answer can be stored, and never a second time.
 func (i *Install) createProfile(ctx context.Context, options Options) error {
 	if options.OwnNames {
-		if err := i.storeProfile(i.profile, OriginOverrides); err != nil {
+		if err := i.storeProfile(i.profile, OriginOverrides, ""); err != nil {
 			return err
 		}
 		log.Info("Created the install identity. The names come from the persona in the configuration")
 		return nil
 	}
-	if err := i.storeProfile(i.profile, OriginFallback); err != nil {
+	if err := i.storeProfile(i.profile, OriginFallback, ""); err != nil {
 		return err
 	}
 	if options.Model == nil {
@@ -160,16 +164,16 @@ func (i *Install) createProfile(ctx context.Context, options Options) error {
 	profile, err := askModel(ctx, options.Model, template)
 	if err != nil {
 		log.Warnf("The language model gave no usable names, so they are derived from the install seed: %s", err)
-		return nil
+		return i.storeProfile(i.profile, OriginFallback, err.Error())
 	}
-	if err := i.storeProfile(profile, OriginModel); err != nil {
+	if err := i.storeProfile(profile, OriginModel, ""); err != nil {
 		return err
 	}
 	log.Info("Created the install identity with the language model. `gideon identity show` prints it")
 	return nil
 }
 
-const systemPrompt = `You invent the names of one fictional organization. Reply with a single JSON object and nothing else.
+const systemPrompt = `You invent the names of one fictional organization. Reply with exactly one JSON object with these keys. The first character of the reply is { and the last one is }: no text before or after the object, no code fences and no comments.
 
 {"company": "", "domainLabel": "", "hostnamePattern": "", "hosts": [], "departments": [], "employees": [{"name": "", "username": "", "department": ""}]}
 
@@ -209,19 +213,20 @@ func askModel(ctx context.Context, model Model, template persona.Template) (*per
 }
 
 func parseReply(reply string, template persona.Template) (*persona.Profile, error) {
-	if len(reply) > maxReplyBytes {
-		return nil, errors.New("the answer is too large")
-	}
-	document, err := jsonschema.UnmarshalJSON(strings.NewReader(reply))
+	object, err := extractObject(reply)
 	if err != nil {
-		return nil, errors.New("the answer is not a JSON document")
+		return nil, err
+	}
+	document, err := jsonschema.UnmarshalJSON(strings.NewReader(object))
+	if err != nil {
+		return nil, errInvalidObject
 	}
 	if err := checkSchema(document); err != nil {
 		return nil, err
 	}
 	profile := &persona.Profile{}
-	if err := json.Unmarshal([]byte(reply), profile); err != nil {
-		return nil, errors.New("the answer is not a JSON document")
+	if err := json.Unmarshal([]byte(object), profile); err != nil {
+		return nil, errInvalidObject
 	}
 	profile.Template = template.Name
 	if err := checkProfile(profile); err != nil {
@@ -236,8 +241,8 @@ func checkSchema(document any) error {
 	if err != nil {
 		return err
 	}
-	if schema.Validate(document) != nil {
-		return errors.New("the names do not match the schema")
+	if err := schema.Validate(document); err != nil {
+		return schemaReason(err)
 	}
 	return nil
 }
@@ -259,7 +264,7 @@ func checkProfile(profile *persona.Profile) error {
 		return err
 	}
 	if strings.Count(profile.HostnamePattern, "{role}") != 1 {
-		return errors.New("hostnamePattern must contain {role} once")
+		return errors.New("schema: hostnamePattern must contain {role} once")
 	}
 
 	departments := make(map[string]bool)
@@ -267,29 +272,37 @@ func checkProfile(profile *persona.Profile) error {
 		departments[department] = true
 	}
 	names, usernames := make(map[string]bool), make(map[string]bool)
-	texts := append([]string{profile.Company, profile.DomainLabel, profile.HostnamePattern}, profile.HostRoles...)
-	texts = append(texts, profile.Departments...)
-	for _, employee := range profile.Employees {
-		name := strings.ToLower(employee.Name)
+	type field struct{ name, text string }
+	fields := []field{
+		{"company", profile.Company}, {"domainLabel", profile.DomainLabel}, {"hostnamePattern", profile.HostnamePattern},
+	}
+	for i, role := range profile.HostRoles {
+		fields = append(fields, field{fmt.Sprintf("hosts[%d]", i), role})
+	}
+	for i, department := range profile.Departments {
+		fields = append(fields, field{fmt.Sprintf("departments[%d]", i), department})
+	}
+	for i, employee := range profile.Employees {
+		name, location := strings.ToLower(employee.Name), fmt.Sprintf("employees[%d]", i)
 		switch {
 		case names[name]:
-			return errors.New("two employees have the same name")
+			return fmt.Errorf("schema: %s.name duplicate", location)
 		case usernames[employee.Username]:
-			return errors.New("two employees have the same username")
+			return fmt.Errorf("schema: %s.username duplicate", location)
 		case !departments[employee.Department]:
-			return errors.New("an employee has an unknown department")
+			return fmt.Errorf("schema: %s.department unknown", location)
 		}
 		names[name], usernames[employee.Username] = true, true
-		texts = append(texts, employee.Name, employee.Username)
+		fields = append(fields, field{location + ".name", employee.Name}, field{location + ".username", employee.Username})
 	}
-	for _, text := range texts {
-		if persona.Suspicious(text) {
-			return errors.New("a name contains a word that gives a decoy away")
+	for _, f := range fields {
+		if persona.Suspicious(f.text) {
+			return fmt.Errorf("banned word in %s", f.name)
 		}
 	}
 	// The persona has its own rules, such as the length of a host name.
 	if _, err := persona.LoadFor(profile.Template, "", nil, profile); err != nil {
-		return errors.New("the names do not give a valid persona")
+		return errors.New("names do not give a valid persona")
 	}
 	return nil
 }

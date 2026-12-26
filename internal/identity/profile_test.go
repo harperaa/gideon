@@ -111,9 +111,10 @@ func TestRegenerate(t *testing.T) {
 
 	running := create(t, dir)
 	assert.Equal(t, OriginFallback, running.Origin())
-	_, err = running.Certificate("host", "")
+	certificate, err := running.Certificate("host", "")
 	require.NoError(t, err)
 	key, baitSeed, network := hostKey(t, running), running.BaitSeed(), running.Profile().Network
+	derived := seedValues(running)
 	before := snapshot(t, dir)
 	_, err = Regenerate(context.Background(), options)
 	require.ErrorIs(t, err, ErrRunning)
@@ -147,9 +148,25 @@ func TestRegenerate(t *testing.T) {
 		assert.Equal(t, name != profileFile, after[name] == content, "only the names are replaced: %s", name)
 	}
 
+	// The next start uses the new names, and presents the same keys.
 	again := create(t, dir)
 	assert.Equal(t, "Aaaa Bbbb", again.Profile().Company)
 	assert.Equal(t, OriginModel, again.Origin())
+	assert.Equal(t, derived, seedValues(again))
+	assert.Equal(t, key, hostKey(t, again))
+	same, err := again.Certificate("host", "")
+	require.NoError(t, err)
+	assert.Equal(t, certificate.Certificate, same.Certificate)
+	assert.Equal(t, after, snapshot(t, dir))
+}
+
+// seedValues returns everything besides the names that comes from the seed.
+func seedValues(install *Install) []any {
+	profile := install.Profile()
+	return []any{
+		install.id(), install.BaitSeed(), install.MazeSalt(), install.Age(),
+		profile.Network, profile.VersionSet, profile.Install,
+	}
 }
 
 func TestRegenerate_SeedFromEnvironment(t *testing.T) {
@@ -287,7 +304,6 @@ func TestParseReply_RefusesInvalidNames(t *testing.T) {
 	}
 	for name, reply := range map[string]string{
 		"not JSON":             "Here are your names",
-		"text after JSON":      syntheticReply(nil) + " done",
 		"list":                 "[]",
 		"too large":            `{"company": "` + strings.Repeat("a", maxReplyBytes) + `"}`,
 		"unknown field":        set("seed", "x"),
@@ -358,7 +374,7 @@ func TestStoredNamesAreValidated(t *testing.T) {
 
 	write("Honeypot Ltd")
 	_, err = Open(context.Background(), Options{Directory: dir})
-	assert.ErrorContains(t, err, "gives a decoy away")
+	assert.ErrorContains(t, err, "banned word in company")
 }
 
 // Derived names have to pass the same validation as those of a model.

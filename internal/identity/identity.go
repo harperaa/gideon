@@ -95,7 +95,9 @@ type Install struct {
 	// source is empty while the names are not stored.
 	source    Origin
 	generator int
-	fromEnv   bool
+	// reason says why the language model gave no names.
+	reason  string
+	fromEnv bool
 	// temporary means that nothing can be stored.
 	temporary bool
 
@@ -307,7 +309,7 @@ func (i *Install) adopt(options Options, seed []byte) error {
 			return err
 		}
 		if stored != nil {
-			i.source, i.generator = stored.Source, stored.Generator
+			i.source, i.generator, i.reason = stored.Source, stored.Generator, stored.Reason
 			i.use(&stored.Profile)
 			return nil
 		}
@@ -407,7 +409,10 @@ type Summary struct {
 	Origin Origin
 	// NamesFrom and SeedFrom say where the names and the seed come from.
 	NamesFrom, SeedFrom string
-	Age                 time.Duration
+	// FallbackReason says why the language model gave no names. It is empty when
+	// it was not asked, or gave them.
+	FallbackReason string
+	Age            time.Duration
 }
 
 // Origin says who made the names. Names that are not stored are derived.
@@ -420,7 +425,7 @@ func (i *Install) Origin() Origin {
 
 // Summary returns what an operator may see.
 func (i *Install) Summary() Summary {
-	s := Summary{Profile: i.profile, Origin: i.Origin(), SeedFrom: "seed file", Age: i.Age()}
+	s := Summary{Profile: i.profile, Origin: i.Origin(), SeedFrom: "seed file", FallbackReason: i.reason, Age: i.Age()}
 	// scripts/check-generated-identity.sh knows how these texts begin.
 	switch s.Origin {
 	case OriginModel:
@@ -537,7 +542,7 @@ func (i *Install) regenerate(ctx context.Context, options Options, seed []byte) 
 	if err != nil {
 		return fmt.Errorf("the language model gave no usable names, so nothing was changed: %w", err)
 	}
-	return i.storeProfile(profile, OriginModel)
+	return i.storeProfile(profile, OriginModel, "")
 }
 
 func (i *Install) reseed(ctx context.Context, options Options) error {
