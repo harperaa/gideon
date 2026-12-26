@@ -13,8 +13,6 @@ Implante decoys realistas. Observe o comportamento do atacante. Transforme inter
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 O Gideon oferece às equipes de segurança uma forma configurável de estudar a atividade direcionada a serviços decoy. Defina o ambiente que o atacante encontra, escolha como ele responde e capture a interação para investigação. Execute o framework de forma independente ou conecte-o ao Gideon Platform.
 
 ## Por que o Gideon
@@ -22,6 +20,7 @@ O Gideon oferece às equipes de segurança uma forma configurável de estudar a 
 - **Implante decoys que se encaixam no seu ambiente.** Defina serviços, rotas e regras de resposta em YAML. Use handlers estáticos para um comportamento previsível ou respostas geradas por LLM para interações adaptativas. Estenda o runtime com plugins Go confiáveis quando precisar de comportamento personalizado.
 - **Observe o que acontece depois do contato.** Capture evidências das interações com os decoys, incluindo comandos, detalhes das requisições HTTP e contexto da sessão, conforme o protocolo. Entregue aos analistas um registro da atividade direcionada ao serviço para apoiar a investigação.
 - **Leve as evidências para o seu fluxo de trabalho.** Inspecione os logs localmente, publique eventos estruturados no RabbitMQ ou habilite o envio de relatórios ao Gideon Platform. Habilite as métricas do Prometheus com `core.prometheus.enabled: true` para monitorar a atividade do runtime; por padrão, o listener de métricas fica desabilitado e não abre nenhuma porta.
+- **Acompanhe os eventos ao vivo.** Ative o [fluxo de eventos ao vivo](../content/docs/operations/live-events.mdx), opcional, para enviar cada evento ao seu próprio painel via Server-Sent Events. Ele exige um token bearer e, por padrão, escuta na interface de loopback.
 
 ## Veja em ação
 
@@ -35,7 +34,7 @@ Inicie o Gideon e depois sonde seus decoys SSH e HTTP. Handlers estáticos respo
 
 Defina serviços e regras em YAML, valide a configuração e inicie o runtime. Plugins Go confiáveis são compilados no runtime para estender serviços e respostas. Cada serviço trata as interações recebidas e emite evidências pela saída de eventos configurada. As respostas por LLM exigem um provedor configurado; os handlers estáticos funcionam sem ele.
 
-O framework oferece suporte a **SSH, HTTP, TCP, TELNET, FTP e MCP**. Os decoys MCP expõem ferramentas-isca que tornam observáveis as invocações suspeitas durante testes controlados de agentes. Eles podem fornecer evidências de tentativas de prompt injection; não garantem a detecção de todas as tentativas.
+O framework oferece suporte a **SSH, HTTP, TCP, TELNET, FTP e MCP**. Os decoys MCP expõem ferramentas-isca que tornam observáveis as invocações suspeitas durante testes controlados de agentes. Eles podem fornecer evidências de tentativas de injeção de prompt; não garantem a detecção de todas as tentativas.
 
 As opções de implantação incluem um binário Go local, Docker Compose e Kubernetes com Helm. Consulte o guia de arquitetura para conhecer o comportamento do runtime e os limites de extensão.
 
@@ -52,13 +51,23 @@ Comece por uma das **20 configurações de exemplo** em [configurations/services
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | Agentes de IA | [Ferramentas-isca MCP](../../configurations/services/mcp-8000.yaml) |
 
-Os exemplos vão de banners e respostas selecionadas a trocas interativas. Os exemplos com **LLM** exigem um provedor configurado; o WordPress o utiliza na rota catch-all. Confira os mapeamentos de portas da sua implantação ao habilitar exemplos adicionais.
+Os exemplos vão de banners e respostas selecionadas a trocas interativas. Os exemplos com **LLM** exigem um provedor configurado; o WordPress o utiliza na rota padrão. Confira os mapeamentos de portas da sua implantação ao habilitar exemplos adicionais.
 
-O [pacote de conteúdo](../../configurations/services/decoys) adiciona decoys estáticos para caminhos que os scanners costumam sondar, como logins administrativos e arquivos expostos; todos os segredos contidos nele são sintéticos. `gideon scaffold --list` mostra os [perfis de decoys](../content/docs/recipes/decoy-profiles.mdx) (`web-stack`, `database`, `devops`, `enterprise`) e `gideon scaffold --profile web-stack --out ./my-decoys` grava um deles em um diretório. O [fluxo de eventos ao vivo](../content/docs/operations/live-events.mdx), opcional, envia cada evento ao seu próprio painel via Server-Sent Events.
+### Pacote de conteúdo e perfis de decoys
+
+O [pacote de conteúdo](../../configurations/services/decoys) adiciona decoys estáticos para caminhos que os scanners sondam: phpMyAdmin, Jenkins, Grafana, Tomcat Manager, logins de roteadores e administrativos, APIs do Docker e do Kubernetes, endpoints do Actuator e arquivos expostos como `.env` e `.git/config`. Todos os segredos contidos nele são sintéticos. Esses decoys só são iniciados quando você os seleciona:
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+Os perfis são `web-stack`, `database`, `devops` e `enterprise`. Consulte [Perfis de decoys](../content/docs/recipes/decoy-profiles.mdx) para ver as portas, os caminhos e onde aparecem as credenciais capturadas.
 
 ## Primeiros passos
 
-Você precisa de **Git, um shell e Docker Engine com Compose v2**. Use um **host de laboratório isolado**, com autorização para todos os listeners configurados: o instalador inicia um conjunto de serviços de exemplo, incluindo portas privilegiadas. No Linux, ele pode habilitar o **host networking**; nesse modo, o Docker não oferece isolamento de rede.
+Você precisa de **Git, um shell e Docker Engine com Compose v2**. Use um **host de laboratório isolado**, com autorização para todos os listeners configurados: o instalador inicia um conjunto de serviços de exemplo, incluindo portas privilegiadas. No Linux, ele pode habilitar a **rede do host**; nesse modo, o Docker não oferece isolamento de rede.
 
 Use credenciais sintéticas e leia o guia de segurança em produção antes de expor serviços à internet.
 
@@ -90,6 +99,7 @@ Para uma configuração com um único serviço ou outro método de implantação
 ## Recursos e comunidade
 
 - **[Documentação](../):** configuração, protocolos, operações, integrações e receitas.
+- **[Guia de implantação segura](../content/docs/operations/security-deployment.mdx):** acesso administrativo privado, proteção reforçada do host, isolamento da sandbox e uma lista de verificação para concluir antes da exposição.
 - **Criação de plugins:** crie extensões com o SDK público em Go. Os plugins são executados no mesmo processo; revise o código-fonte e fixe versões confiáveis.
 - **[Contribuição](../../CONTRIBUTING.md):** contribua com código, exemplos ou documentação seguindo o [Código de Conduta](../../CODE_OF_CONDUCT.md). Relate vulnerabilidades de forma privada pelo [SECURITY.md](../../SECURITY.md).
 
@@ -98,3 +108,5 @@ Para o desenvolvimento, use a versão do Go declarada em [go.mod](../../go.mod),
 Agradecemos à [JetBrains](https://jb.gg/OpenSourceSupport) por apoiar o desenvolvimento com ferramentas por meio do seu programa de apoio a projetos open source.
 
 Licenciado sob a [GNU General Public License v3.0](../../LICENSE).
+
+O Gideon é uma versão modificada de um programa GPL-3.0 de Mario Candela. Consulte [NOTICE](../../NOTICE) para ver a atribuição e o aviso de modificação.
