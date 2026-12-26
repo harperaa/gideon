@@ -124,6 +124,12 @@ jobs:
           echo "owner, mode: $mode"
           test "$mode" = "65532:65532 700"
 
+      - name: Check That The Root Directory Is Not Writable
+        run: |
+          timeout 30 docker run --rm --env GIDEON_LOGGING_LOGS_PATH=./logs \
+            --volume "$PWD/configurations:/configurations:ro" gideon-gideon 2>&1 |
+            grep 'open ./logs: permission denied'
+
       - name: Check Log File And Identity
         run: |
           docker compose cp gideon:/state/gideon.log "$RUNNER_TEMP/gideon.log"

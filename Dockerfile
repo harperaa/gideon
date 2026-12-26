@@ -25,7 +25,7 @@ WORKDIR /dist
 RUN cp /build/main .
 
 # Scratch has no shell to create directories, so /state comes from here
-RUN mkdir -m 0700 state
+RUN mkdir rootfs && mkdir -m 0700 rootfs/state
 
 # Use scratch image as finally tiny container
 FROM scratch
@@ -34,8 +34,9 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /dist/main /
 
 # Log file and install identity. A new named volume mounted here takes this
-# owner and mode, so nobody has to run chown.
-COPY --from=builder --chown=65532:65532 /dist/state /state
+# owner and mode, so nobody has to run chown. The parent is copied, because
+# COPY gives the target directory itself the mode 0755.
+COPY --from=builder --chown=65532:65532 /dist/rootfs/ /
 
 # Run as a numeric non-root user (scratch has no /etc/passwd). A non-root
 # process gets no effective capabilities, so cap_add NET_BIND_SERVICE does not
