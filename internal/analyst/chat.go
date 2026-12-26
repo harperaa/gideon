@@ -15,6 +15,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/analysis"
 	"github.com/harperaa/gideon/v3/internal/operatorauth"
+	"github.com/harperaa/gideon/v3/internal/plugins"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 )
@@ -219,8 +220,9 @@ func (s *chatServer) handleAsk(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, errNoSession), errors.Is(err, errNoReport):
 		writeError(w, http.StatusNotFound, err.Error())
 	case err != nil:
-		log.Warnf("analyst chat: %s", err.Error())
-		writeError(w, http.StatusBadGateway, Unavailable)
+		status, code := answerFailure(err)
+		log.Warnf("analyst chat: %s: %s", code, err.Error())
+		writeError(w, status, code)
 	default:
 		writeJSON(w, http.StatusOK, askResponse{
 			Answer:    answer,
@@ -235,7 +237,35 @@ func (s *chatServer) handleAsk(w http.ResponseWriter, r *http.Request) {
 var (
 	errNoSession = errors.New("session not found")
 	errNoReport  = errors.New("report not found")
+	errEvidence  = errors.New("a report cannot be used")
 )
+
+// Values of "error" when a question was valid but got no answer.
+const (
+	codeModelUnavailable   = "model_unavailable"
+	codeModelTimeout       = "model_timeout"
+	codeModelRateLimited   = "model_rate_limited"
+	codeModelEmptyReply    = "model_empty_reply"
+	codeModelReplyTooLarge = "model_reply_too_large"
+)
+
+// answerFailure returns the status and code for an error of answer.
+func answerFailure(err error) (int, string) {
+	switch {
+	case errors.Is(err, errEvidence):
+		return http.StatusServiceUnavailable, codeAnalysisUnavailable
+	case errors.Is(err, errEmptyReply):
+		return http.StatusBadGateway, codeModelEmptyReply
+	case errors.Is(err, errReplyTooLarge), errors.Is(err, plugins.ErrLLMResponseTooLarge):
+		return http.StatusBadGateway, codeModelReplyTooLarge
+	case errors.Is(err, plugins.ErrLLMRateLimited):
+		return http.StatusBadGateway, codeModelRateLimited
+	case errors.Is(err, plugins.ErrLLMTimeout):
+		return http.StatusBadGateway, codeModelTimeout
+	default:
+		return http.StatusBadGateway, codeModelUnavailable
+	}
+}
 
 // staticEvidence returns "" when the artifact has no static analysis report.
 func (a *Analyst) staticEvidence(sha256 string) (string, error) {
@@ -301,11 +331,11 @@ func (a *Analyst) answer(ctx context.Context, ask askRequest) (string, error) {
 	if ask.SHA256 != "" {
 		static, err := a.staticEvidence(ask.SHA256)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: %w", errEvidence, err)
 		}
 		detonation, err := a.detonationEvidence(ask.SHA256)
 		if err != nil {
-			return "", err
+			return "", fmt.Errorf("%w: %w", errEvidence, err)
 		}
 		if static == "" && detonation == "" {
 			return "", errNoReport
@@ -335,11 +365,5 @@ func (a *Analyst) answer(ctx context.Context, ask askRequest) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var reply struct {
-		Answer string `json:"answer"`
-	}
-	if err := decodeReply(a.schemas.answer, text, &reply); err != nil {
-		return "", err
-	}
-	return safeText(reply.Answer, maxAnswerBytes), nil
+	return parseAnswer(text)
 }

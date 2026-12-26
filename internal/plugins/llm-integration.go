@@ -41,6 +41,13 @@ var ErrRateLimited = errors.New("rate limited")
 // never contains the host, URL, model or key.
 var ErrLLMGateway = errors.New("llm gateway request failed")
 
+// Kinds of ErrLLMGateway that callers can tell apart.
+var (
+	ErrLLMTimeout          = fmt.Errorf("%w: timeout", ErrLLMGateway)
+	ErrLLMRateLimited      = fmt.Errorf("%w: rate limited (HTTP 429)", ErrLLMGateway)
+	ErrLLMResponseTooLarge = fmt.Errorf("%w: response is too large", ErrLLMGateway)
+)
+
 // LLMRequestTimeout bounds one request to the LLM host, including connecting,
 // so a slow or hung gateway cannot hold an attacker session open indefinitely.
 var LLMRequestTimeout = 20 * time.Second
@@ -481,7 +488,7 @@ func (llmHoneypot *LLMHoneypot) post(messages []Message, bearer bool) (*Response
 	}
 	if !response.IsSuccess() {
 		if response.StatusCode() == http.StatusTooManyRequests {
-			return nil, fmt.Errorf("%w: rate limited (HTTP 429)", ErrLLMGateway)
+			return nil, ErrLLMRateLimited
 		}
 		if body.ResponseFormat != nil && refusesResponseFormat(response) {
 			return nil, ErrResponseFormatRejected
@@ -508,11 +515,11 @@ func gatewayTransportError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	switch {
 	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
-		return fmt.Errorf("%w: timeout", ErrLLMGateway)
+		return ErrLLMTimeout
 	case errors.Is(err, context.Canceled):
 		return fmt.Errorf("%w: canceled", ErrLLMGateway)
 	case errors.Is(err, resty.ErrResponseBodyTooLarge):
-		return fmt.Errorf("%w: response is too large", ErrLLMGateway)
+		return ErrLLMResponseTooLarge
 	case errors.As(err, &syntaxErr), errors.As(err, &typeErr), errors.Is(err, io.ErrUnexpectedEOF):
 		return fmt.Errorf("%w: invalid response body", ErrLLMGateway)
 	default:

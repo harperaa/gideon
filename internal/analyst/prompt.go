@@ -3,7 +3,6 @@ package analyst
 import (
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -42,9 +41,9 @@ const (
 	chatPrompt = "You are a security analyst. You answer a question from the operator of a honeypot. The question comes after the data block.\n\n" + untrustedRule + "\n\n" + `Reply with one JSON object and nothing else: {"answer": "your answer in plain text"}`
 )
 
-// The replies are validated against these schemas before anything is used.
-const (
-	resultSchema = `{
+// resultSchema validates an explanation before anything of it is used. See
+// parseAnswer for the replies to questions.
+const resultSchema = `{
   "type": "object",
   "required": ["summary", "intent", "risk"],
   "properties": {
@@ -63,58 +62,18 @@ const (
     }}
   }
 }`
-	answerSchema = `{
-  "type": "object",
-  "required": ["answer"],
-  "properties": {"answer": {"type": "string", "minLength": 1, "maxLength": 12000}}
-}`
-)
 
-type schemas struct {
-	result *jsonschema.Schema
-	answer *jsonschema.Schema
-}
-
-func compileSchemas() (schemas, error) {
-	compile := func(name, text string) (*jsonschema.Schema, error) {
-		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(text))
-		if err != nil {
-			return nil, err
-		}
-		url := "https://harperaa.github.io/gideon/analyst/" + name + ".schema.json"
-		compiler := jsonschema.NewCompiler()
-		if err := compiler.AddResource(url, doc); err != nil {
-			return nil, err
-		}
-		return compiler.Compile(url)
-	}
-	result, resultErr := compile("result", resultSchema)
-	answer, answerErr := compile("answer", answerSchema)
-	return schemas{result: result, answer: answer}, errors.Join(resultErr, answerErr)
-}
-
-// errBadReply never quotes the reply, which attackers can influence.
-var errBadReply = errors.New("the model reply does not match the schema")
-
-// decodeReply validates reply against schema and decodes it into target.
-func decodeReply(schema *jsonschema.Schema, reply string, target any) error {
-	// Some models write a sentence before or after the object.
-	start, end := strings.IndexByte(reply, '{'), strings.LastIndexByte(reply, '}')
-	if start < 0 || end < start {
-		return errBadReply
-	}
-	reply = reply[start : end+1]
-	document, err := jsonschema.UnmarshalJSON(strings.NewReader(reply))
+func compileResultSchema() (*jsonschema.Schema, error) {
+	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(resultSchema))
 	if err != nil {
-		return errBadReply
+		return nil, err
 	}
-	if err := schema.Validate(document); err != nil {
-		return errBadReply
+	const url = "https://harperaa.github.io/gideon/analyst/result.schema.json"
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(url, doc); err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal([]byte(reply), target); err != nil {
-		return errBadReply
-	}
-	return nil
+	return compiler.Compile(url)
 }
 
 type modelResult struct {
