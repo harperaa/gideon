@@ -137,7 +137,7 @@ func TestChat_UsesDetonationReport(t *testing.T) {
 
 	config = detonationConfig(t, "{")
 	chat, fake = testChat(t, config, 10)
-	assert.Equal(t, http.StatusBadGateway, ask(chat, question, nil).Code)
+	assert.Equal(t, http.StatusServiceUnavailable, ask(chat, question, nil).Code)
 	assert.Zero(t, fake.calls())
 	missing := strings.ReplaceAll(question, testSHA256, strings.Repeat("e", 64))
 	assert.Equal(t, http.StatusNotFound, ask(chat, missing, nil).Code)
