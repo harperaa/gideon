@@ -185,14 +185,15 @@ Sleep 2s
 Type "clear"
 Enter
 Sleep 300ms
-Type `docker logs gideon | grep 'New Event' | jq -c '.event | [.Protocol, .Msg, .Command + .RequestURI]'`
+Type `docker logs gideon 2>&1 | grep Event | jq -c '.event | [.Msg, .Password+.Command+.RequestURI]'`
 Sleep 300ms
 Enter
+Wait+Screen /Login Attempt","123456"\]/
 Wait+Screen /aws\/credentials"\]/
 Wait+Line /demo@gideon:~\$\s*$/
 Sleep 4s
 
-Type `docker logs gideon | grep '"Command":"wget' | jq '.event | {Protocol, User, Command, ArtifactURLs}'`
+Type `docker logs gideon 2>&1 | grep '"Command":"wget' | jq '.event | {Msg, Command, ArtifactURLs}'`
 Sleep 300ms
 Enter
 Wait+Screen /"ArtifactURLs": \[/
