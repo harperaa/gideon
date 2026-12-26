@@ -10,7 +10,7 @@
 
 Gideon построен на основе [Beelzebub](https://github.com/beelzebub-labs/beelzebub) — превосходной среды выполнения для киберобмана с открытым исходным кодом от команды Beelzebub Labs. Огромное спасибо всей команде.
 
-[Быстрый старт](#начало-работы)
+[Установка](#установка)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
@@ -83,36 +83,166 @@ gideon run --conf-services ./my-decoys
 
 ![Аналитик отвечает на вопрос оператора о записанном сеансе](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
 
-## Начало работы
+## Установка
 
-Вам понадобятся **Git, командная оболочка и Docker Engine с Compose v2**. Используйте **изолированный лабораторный хост**, на котором разрешён запуск всех настроенных слушателей: установщик запускает набор примеров сервисов, в том числе на привилегированных портах. В Linux он может включить **сетевой режим хоста**; в этом режиме Docker не обеспечивает сетевую изоляцию.
+Выполните **вариант A** (Docker) или **вариант B** (сборка из исходного кода), затем раздел **Проверка**. Выполняйте команды по порядку и продолжайте, только когда результат совпадает.
 
-Используйте синтетические учётные данные и изучите руководство по безопасности в производственной среде, прежде чем открывать сервисы для доступа из интернета.
+Используйте **изолированный лабораторный хост**, на котором вам разрешён запуск всех настроенных слушателей, и только синтетические учётные данные. Прежде чем ловушка станет доступна из интернета, полностью выполните [руководство по безопасному развёртыванию](../content/docs/operations/security-deployment.mdx).
+
+### Требования
+
+- **Вариант A:** Git, Docker Engine и плагин Docker Compose **2.24 или новее**. `docker compose version` показывает версию. Go не нужен.
+- **Вариант B:** Git, Make и Go **1.26.7 или новее**, версия из [go.mod](../../go.mod). `go version` показывает версию.
+- **Свободные порты для варианта A:** 22, 23, 80, 2222, 3306, 8080 и 8081. Для варианта B: 2222 и 8080.
+
+### Вариант A: Docker Compose
+
+1. Клонируйте репозиторий.
+
+   ```bash
+   git clone https://github.com/harperaa/gideon.git
+   cd gideon
+   ```
+
+   Результат: в текущем каталоге есть `docker-compose.yml`.
+
+2. Создайте каталог состояния и закрытый файл `.env`. Контейнер может писать только в `/state`, поэтому файл журнала должен находиться там.
+
+   ```bash
+   mkdir -p state
+   touch .env
+   chmod 600 .env
+   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
+   ```
+
+   Результат: `.env` содержит строку `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log`.
+
+3. Только в Linux: передайте каталог состояния пользователю контейнера, UID 65532. В Docker Desktop пропустите этот шаг.
+
+   ```bash
+   sudo chown 65532:65532 state
+   ```
+
+   Результат: `ls -ldn state` показывает `65532 65532`.
+
+4. Соберите образ и запустите контейнер.
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+   Результат: статус `gideon` начинается с `Up`.
+
+### Вариант B: сборка из исходного кода
+
+1. Клонируйте репозиторий и соберите исполняемый файл.
+
+   ```bash
+   git clone https://github.com/harperaa/gideon.git
+   cd gideon
+   make build
+   ```
+
+   Результат: в текущем каталоге есть файл `gideon`. Без Make тот же файл создаёт `go build -o gideon .`.
+
+2. Запустите две ловушки, которым не нужны права root.
+
+   ```bash
+   mkdir -p my-services
+   cp configurations/services/http-8080.yaml configurations/services/ssh-2222.yaml my-services/
+   ./gideon run --conf-services ./my-services
+   ```
+
+   Результат: последняя строка запуска содержит `Started 2 of 2 service(s)`. Gideon работает в этом терминале, пока вы не нажмёте `Ctrl+C`. Для раздела **Проверка** используйте второй терминал.
+
+`./gideon run` без `--conf-services` запускает все сервисы. В Linux для этого нужны права root, потому что некоторые из них используют порты ниже 1024.
+
+### Проверка
+
+1. Для варианта A прочитайте журнал. Для варианта B прочитайте вывод в терминале.
+
+   ```bash
+   docker compose logs gideon
+   ```
+
+   Результат: вывод содержит `deception runtime framework` в строке версии и, для варианта A, `Started 20 of 20 service(s)`. В терминале перед строкой версии выводится большой баннер GIDEON. В логах Docker есть только строка версии.
+
+2. Проверьте HTTP-ловушку.
+
+   ```bash
+   curl -i http://localhost:8080/
+   ```
+
+   Результат: первая строка — `HTTP/1.1 401 Unauthorized`. Это настроенный ответ ловушки.
+
+3. Проверьте SSH-ловушку. Примите ключ хоста и введите пароль `root`.
+
+   ```bash
+   ssh -p 2222 root@localhost
+   ```
+
+   Результат: приглашение, которое начинается с `root@`. Введите `exit`, чтобы выйти. Эта ловушка отвечает на команды только с действительным ключом LLM.
+
+4. Остановите Gideon. Для варианта B вместо этого нажмите `Ctrl+C`.
+
+   ```bash
+   docker compose down
+   ```
+
+   Результат: контейнер удалён. Файлы в `state/` сохраняются.
+
+### Конфигурация
+
+- **`configurations/gideon.yaml`** содержит основные настройки. Ни один ключ в нём менять не обязательно. RabbitMQ, поток событий в реальном времени, Prometheus, отправка отчётов в Platform, сбор артефактов, аналитик, обогащение данных об IP, детонация и канарейки по умолчанию выключены.
+- **`configurations/services/`** содержит по одному YAML-файлу на ловушку. Gideon запускает все сервисы из этого каталога.
+- **`.env`** содержит переменные окружения, которые переопределяют `gideon.yaml`. Этот файл читает Docker Compose. Для варианта A обязательна `GIDEON_LOGGING_LOGS_PATH`; всё остальное необязательно. Вариант B не читает `.env`: экспортируйте переменные в оболочке, из которой запускаете Gideon.
+
+Проверьте конфигурацию, затем примените изменение в `.env`:
 
 ```bash
-git clone https://github.com/harperaa/gideon.git
-cd gideon
-./install.sh --docker
+docker compose run --rm --entrypoint /main gideon validate
+docker compose up -d --force-recreate
 ```
 
-Отправка отчётов в Platform необязательна. Чтобы работать автономно, оставьте токен Platform пустым, когда установщик его запросит. Перед запуском слушателей среда выполнения проверяет свою конфигурацию.
+Результат: первая команда сообщает `0 errors`. Для варианта B используйте `./gideon validate`.
 
-Проверьте HTTP-ловушку по умолчанию и посмотрите её логи:
+### Необязательно: LLM-ловушки и аналитик
 
-```bash
-curl -i http://localhost:8080/
-docker compose logs -f gideon
+Храните ключи и токены в окружении или в файле с правами 0600, таком как `.env` из варианта A. **Никогда не записывайте их в YAML-файл, который попадает в Git.**
+
+**LLM-ловушкам** нужна строка `OPEN_AI_SECRET_KEY=<your-key>` в `.env`. Ключи в файлах примеров — это заглушки.
+
+**Аналитик** объясняет вам записанные сеансы. По умолчанию он выключен (`core.analyst.enabled: false`). Чтобы включить его, добавьте в `.env` эти строки со своими значениями:
+
+```dotenv
+GIDEON_ANALYST_ENABLED=true
+GIDEON_ANALYST_PROVIDER=openai
+GIDEON_ANALYST_HOST=https://llm.example.com/v1/chat/completions
+GIDEON_ANALYST_MODEL=<model-name>
+GIDEON_ANALYST_API_KEY=<your-key>
 ```
 
-Поставляемый в комплекте HTTP-пример на порту 8080 должен вернуть **`401 Unauthorized`**. Это настроенный ответ ловушки, подтверждающий, что слушатель доступен. Если установщик пропустил занятый порт, устраните конфликт перед тестированием. Нажмите `Ctrl+C`, чтобы прекратить просмотр логов.
+Результат после перезапуска: журнал содержит `Analyst enabled with provider openai`.
 
-По завершении остановите лабораторный стенд:
+`GIDEON_ANALYST_PROVIDER` переопределяет `core.analyst.provider`:
 
-```bash
-docker compose down
-```
+- `openai`: любой API, совместимый с OpenAI. Хост, модель и ключ обязательны. Перехваченный ввод отправляется этому провайдеру.
+- `local`, значение по умолчанию: сервер Ollama. В Docker укажите его адрес в `GIDEON_ANALYST_HOST`, потому что `127.0.0.1` — это сам контейнер.
+- `none`: без языковой модели, только статический анализ. Хост, модель и ключ не нужны.
 
-Чтобы запустить единственный сервис или выбрать другой способ развёртывания, следуйте руководству по установке.
+Чат-API аналитика тоже выключен. `GIDEON_ANALYST_CHAT_ENABLED=true` включает его и требует `GIDEON_ANALYST_TOKEN=<random-token>`. Создайте токен командой `openssl rand -hex 32`. См. [руководство по аналитику](../content/docs/operations/analyst.mdx).
+
+### Частые ошибки
+
+| Сообщение или симптом | Причина | Решение |
+| --- | --- | --- |
+| `port is already allocated` или `address already in use` | Порт занят другой программой. | В `docker-compose.yml` измените левое число в пробросе порта, например `"22:22"` на `"10022:22"`. Затем выполните `docker compose up -d`. |
+| `permission denied` для сокета демона Docker | У вашего пользователя нет доступа к Docker. | Выполните `sudo usermod -aG docker "$USER"`, выйдите из системы и войдите снова. Эта группа имеет те же возможности, что и root. |
+| `open ./logs: permission denied` или `open /state/gideon.log: permission denied` | Контейнер не может записать свой файл журнала. | Повторите шаги 2 и 3 варианта A. Затем выполните `docker compose up -d --force-recreate`. |
+| Нет большого баннера в `docker logs` | `core.banner: auto` без терминала выводит только строку версии. | Это не ошибка. Чтобы увидеть баннер, задайте `core.banner: always` и выполните `docker compose restart`. |
+| `The decoys use fallback names` | Имена созданы без языковой модели. | Это предупреждение, ловушки работают. Чтобы получить лучшие имена, включите аналитика с моделью и выполните `docker compose down`, затем `docker compose run --rm --entrypoint /main gideon identity regenerate --llm`, затем `docker compose up -d`. |
+| `runtime configuration validation failed` | Не хватает обязательного значения, например `GIDEON_ANALYST_API_KEY` для `openai` или `GIDEON_ANALYST_TOKEN` при включённом чат-API. | Выполните `docker compose run --rm --entrypoint /main gideon validate`. Задайте переменную, которую называет ошибка. |
 
 ## Ресурсы и сообщество
 

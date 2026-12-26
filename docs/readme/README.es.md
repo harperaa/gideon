@@ -10,7 +10,7 @@ Despliega señuelos realistas. Observa el comportamiento de los atacantes. Convi
 
 Gideon está construido sobre [Beelzebub](https://github.com/beelzebub-labs/beelzebub), un excelente runtime de engaño de código abierto creado por el equipo de Beelzebub Labs. Muchísimas gracias a todo el equipo.
 
-[Inicio rápido](#primeros-pasos)
+[Instalación](#instalación)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
@@ -83,36 +83,166 @@ Las capturas de pantalla muestran datos sintéticos.
 
 ![El analista responde a la pregunta de un operador sobre una sesión registrada](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
 
-## Primeros pasos
+## Instalación
 
-Necesitas **Git, un shell y Docker Engine con Compose v2**. Usa un **host de laboratorio aislado** con autorización para todos los listeners configurados: el instalador inicia un conjunto de servicios de ejemplo que incluye puertos privilegiados. En Linux puede habilitar la **red del host**; en ese modo, Docker no proporciona aislamiento de red.
+Sigue la **Opción A** (Docker) o la **Opción B** (compilación desde el código fuente) y después **Verificación**. Ejecuta los comandos en orden y continúa solo cuando el resultado coincida.
 
-Usa credenciales sintéticas y revisa la guía de seguridad en producción antes de exponer servicios a internet.
+Usa un **host de laboratorio aislado** en el que tengas autorización para ejecutar todos los listeners configurados, y solo credenciales sintéticas. Antes de que un señuelo sea accesible desde internet, completa la [guía de despliegue seguro](../content/docs/operations/security-deployment.mdx).
+
+### Requisitos previos
+
+- **Opción A:** Git, Docker Engine y el plugin Docker Compose **2.24 o posterior**. `docker compose version` muestra la versión. No se necesita Go.
+- **Opción B:** Git, Make y Go **1.26.7 o posterior**, la versión de [go.mod](../../go.mod). `go version` muestra la versión.
+- **Puertos libres para la opción A:** 22, 23, 80, 2222, 3306, 8080 y 8081. Para la opción B: 2222 y 8080.
+
+### Opción A: Docker Compose
+
+1. Clona el repositorio.
+
+   ```bash
+   git clone https://github.com/harperaa/gideon.git
+   cd gideon
+   ```
+
+   Resultado: el directorio actual contiene `docker-compose.yml`.
+
+2. Crea el directorio de estado y un archivo `.env` privado. El contenedor solo puede escribir en `/state`, así que el archivo de registro debe estar ahí.
+
+   ```bash
+   mkdir -p state
+   touch .env
+   chmod 600 .env
+   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
+   ```
+
+   Resultado: `.env` contiene la línea `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log`.
+
+3. Solo en Linux, asigna el directorio de estado al usuario del contenedor, UID 65532. Omite este paso en Docker Desktop.
+
+   ```bash
+   sudo chown 65532:65532 state
+   ```
+
+   Resultado: `ls -ldn state` muestra `65532 65532`.
+
+4. Construye la imagen e inicia el contenedor.
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+   Resultado: el estado de `gideon` empieza por `Up`.
+
+### Opción B: compilar desde el código fuente
+
+1. Clona el repositorio y compila el binario.
+
+   ```bash
+   git clone https://github.com/harperaa/gideon.git
+   cd gideon
+   make build
+   ```
+
+   Resultado: el directorio actual contiene el archivo `gideon`. Sin Make, `go build -o gideon .` crea el mismo archivo.
+
+2. Inicia dos señuelos que no necesitan privilegios de root.
+
+   ```bash
+   mkdir -p my-services
+   cp configurations/services/http-8080.yaml configurations/services/ssh-2222.yaml my-services/
+   ./gideon run --conf-services ./my-services
+   ```
+
+   Resultado: la última línea del arranque contiene `Started 2 of 2 service(s)`. Gideon se ejecuta en este terminal hasta que pulsas `Ctrl+C`. Usa un segundo terminal para **Verificación**.
+
+`./gideon run` sin `--conf-services` inicia todos los servicios. En Linux requiere root, porque algunos usan puertos inferiores al 1024.
+
+### Verificación
+
+1. En la opción A, lee el registro. En la opción B, lee el terminal.
+
+   ```bash
+   docker compose logs gideon
+   ```
+
+   Resultado: la salida contiene `deception runtime framework` en la línea de la versión y, en la opción A, `Started 20 of 20 service(s)`. En un terminal, el banner grande GIDEON aparece antes de la línea de la versión. En los registros de Docker solo aparece la línea de la versión.
+
+2. Prueba el señuelo HTTP.
+
+   ```bash
+   curl -i http://localhost:8080/
+   ```
+
+   Resultado: la primera línea es `HTTP/1.1 401 Unauthorized`. Es la respuesta configurada del señuelo.
+
+3. Prueba el señuelo SSH. Acepta la clave del host e introduce la contraseña `root`.
+
+   ```bash
+   ssh -p 2222 root@localhost
+   ```
+
+   Resultado: un prompt que empieza por `root@`. Escribe `exit` para salir. Este señuelo solo responde a los comandos con una clave de LLM válida.
+
+4. Detén Gideon. En la opción B, pulsa `Ctrl+C` en su lugar.
+
+   ```bash
+   docker compose down
+   ```
+
+   Resultado: el contenedor se elimina. Los archivos de `state/` se conservan.
+
+### Configuración
+
+- **`configurations/gideon.yaml`** contiene los ajustes principales. No es obligatorio cambiar ninguna de sus claves. RabbitMQ, el flujo de eventos en vivo, Prometheus, el envío de informes a Platform, la captura de artefactos, el analista, el enriquecimiento de IP, la detonación y los canarios están desactivados de forma predeterminada.
+- **`configurations/services/`** contiene un archivo YAML por señuelo. Gideon inicia todos los servicios de este directorio.
+- **`.env`** contiene variables de entorno, que sobrescriben `gideon.yaml`. Docker Compose lee este archivo. La opción A requiere `GIDEON_LOGGING_LOGS_PATH`; todo lo demás es opcional. La opción B no lee `.env`: exporta las variables en el shell que inicia Gideon.
+
+Comprueba la configuración y después aplica un cambio en `.env`:
 
 ```bash
-git clone https://github.com/harperaa/gideon.git
-cd gideon
-./install.sh --docker
+docker compose run --rm --entrypoint /main gideon validate
+docker compose up -d --force-recreate
 ```
 
-El envío de informes a Platform es opcional. Deja en blanco el token de Platform cuando se te solicite para ejecutar el framework de forma independiente. El runtime valida su configuración antes de iniciar los listeners.
+Resultado: el primer comando indica `0 errors`. En la opción B, usa `./gideon validate`.
 
-Prueba el señuelo HTTP predeterminado e inspecciona sus registros:
+### Opcional: señuelos LLM y el analista
 
-```bash
-curl -i http://localhost:8080/
-docker compose logs -f gideon
+Guarda las claves y los tokens en el entorno o en un archivo con modo 0600, como el `.env` de la opción A. **Nunca los escribas en un archivo YAML que se incluya en un commit de Git.**
+
+**Los señuelos LLM** necesitan `OPEN_AI_SECRET_KEY=<your-key>` en `.env`. Las claves de los archivos de ejemplo son marcadores de posición.
+
+**El analista** te explica las sesiones registradas. Está desactivado de forma predeterminada (`core.analyst.enabled: false`). Para activarlo, añade estas líneas a `.env` con tus propios valores:
+
+```dotenv
+GIDEON_ANALYST_ENABLED=true
+GIDEON_ANALYST_PROVIDER=openai
+GIDEON_ANALYST_HOST=https://llm.example.com/v1/chat/completions
+GIDEON_ANALYST_MODEL=<model-name>
+GIDEON_ANALYST_API_KEY=<your-key>
 ```
 
-El ejemplo HTTP incluido debería responder **`401 Unauthorized`** en el puerto 8080. Es la respuesta configurada del señuelo y confirma que el listener es accesible. Si el instalador omitió un puerto ocupado, resuelve el conflicto antes de hacer la prueba. Pulsa `Ctrl+C` para dejar de seguir los registros.
+Resultado tras el reinicio: el registro contiene `Analyst enabled with provider openai`.
 
-Detén el laboratorio cuando termines:
+`GIDEON_ANALYST_PROVIDER` sobrescribe `core.analyst.provider`:
 
-```bash
-docker compose down
-```
+- `openai`: cualquier API compatible con OpenAI. El host, el modelo y la clave son obligatorios. La entrada capturada se envía a este proveedor.
+- `local`, el valor predeterminado: un servidor Ollama. En Docker, asigna su dirección a `GIDEON_ANALYST_HOST`, porque `127.0.0.1` es el propio contenedor.
+- `none`: sin modelo de lenguaje, solo análisis estático. No se necesita host, modelo ni clave.
 
-Para una configuración con un único servicio u otro método de despliegue, sigue la guía de instalación.
+La API de chat del analista también está desactivada. `GIDEON_ANALYST_CHAT_ENABLED=true` la activa y requiere `GIDEON_ANALYST_TOKEN=<random-token>`. Crea el token con `openssl rand -hex 32`. Consulta la [guía del analista](../content/docs/operations/analyst.mdx).
+
+### Fallos habituales
+
+| Mensaje o síntoma | Causa | Solución |
+| --- | --- | --- |
+| `port is already allocated` o `address already in use` | Otro programa usa el puerto. | En `docker-compose.yml`, cambia el número de la izquierda de la asignación, por ejemplo `"22:22"` por `"10022:22"`. Después ejecuta `docker compose up -d`. |
+| `permission denied` para el socket del daemon de Docker | Tu usuario no tiene acceso a Docker. | Ejecuta `sudo usermod -aG docker "$USER"`, cierra la sesión y vuelve a iniciarla. Este grupo tiene el mismo poder que root. |
+| `open ./logs: permission denied` o `open /state/gideon.log: permission denied` | El contenedor no puede escribir su archivo de registro. | Repite los pasos 2 y 3 de la opción A. Después ejecuta `docker compose up -d --force-recreate`. |
+| No hay banner grande en `docker logs` | `core.banner: auto` solo muestra la línea de la versión cuando no hay terminal. | No es un error. Para ver el banner, establece `core.banner: always` y ejecuta `docker compose restart`. |
+| `The decoys use fallback names` | Los nombres se crearon sin un modelo de lenguaje. | Es una advertencia, y los señuelos funcionan. Para obtener mejores nombres, activa el analista con un modelo y ejecuta `docker compose down`, después `docker compose run --rm --entrypoint /main gideon identity regenerate --llm` y después `docker compose up -d`. |
+| `runtime configuration validation failed` | Falta un valor obligatorio, como `GIDEON_ANALYST_API_KEY` para `openai`, o `GIDEON_ANALYST_TOKEN` cuando la API de chat está activada. | Ejecuta `docker compose run --rm --entrypoint /main gideon validate`. Define la variable que indica el error. |
 
 ## Recursos y comunidad
 
