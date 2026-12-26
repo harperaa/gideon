@@ -211,7 +211,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	})
 	canaries.Command(origin, sess.RawCommand())
 
-	terminal := term.NewTerminal(sess, buildPrompt(sess.User(), servConf.ServerName))
+	typed := newTypedInput(sess)
+	terminal := term.NewTerminal(typed, buildPrompt(sess.User(), servConf.ServerName))
 	var histories []plugins.Message
 	if sessions.HasKey(sessionKey) {
 		histories = sessions.Query(sessionKey)
@@ -222,6 +223,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		if err != nil {
 			break
 		}
+		receivedAt, keystrokes := time.Now(), typed.take()
 		if commandInput == "exit" {
 			break
 		}
@@ -272,6 +274,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					Severity:      command.Severity,
 					Stage:         command.Stage,
 					ArtifactURLs:  capture.Command(origin, commandInput),
+					ReceivedAt:    receivedAt,
+					Keystrokes:    keystrokes,
 				})
 				break
 			}
@@ -293,6 +297,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 				Protocol:     tracer.SSH.String(),
 				Description:  servConf.Description,
 				ArtifactURLs: urls,
+				ReceivedAt:   receivedAt,
+				Keystrokes:   keystrokes,
 			})
 		}
 	}

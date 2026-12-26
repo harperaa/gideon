@@ -366,6 +366,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		if err != nil {
 			break
 		}
+		receivedAt := time.Now()
 		commandInput = strings.TrimSpace(commandInput)
 
 		if commandInput == "exit" {
@@ -429,6 +430,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 					Severity:      command.Severity,
 					Stage:         command.Stage,
 					ArtifactURLs:  capture.Command(origin, commandInput),
+					ReceivedAt:    receivedAt,
 				})
 				canaries.Command(origin, commandInput)
 
@@ -457,6 +459,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 				Description:   servConf.Description,
 				Handler:       "not_found",
 				ArtifactURLs:  capture.Command(origin, commandInput),
+				ReceivedAt:    receivedAt,
 			})
 			canaries.Command(origin, commandInput)
 		}

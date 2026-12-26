@@ -308,9 +308,8 @@ func TestProviderNone(t *testing.T) {
 	a, err := newAnalyst(config, sink)
 	require.NoError(t, err)
 	defer a.cancel()
-	a.Observe(command("s1", "id"))
-	_, found := a.sessions.find("s1")
-	assert.False(t, found, "sessions are not recorded")
+	a.enqueue(&session{sourceIP: "192.0.2.9", entries: []string{"GET /"}})
+	assert.Empty(t, a.queue, "without a model, there is nothing to say about HTTP requests")
 
 	a.workers.Go(a.run)
 	for range 3 { // no model, so its limit does not matter
