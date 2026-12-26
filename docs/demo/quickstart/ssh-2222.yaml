@@ -1,0 +1,20 @@
+# Static SSH decoy used to record the README demo. See docs/demo/README.md.
+# The fixed server name keeps the recording the same for every installation.
+apiVersion: "v1"
+protocol: "ssh"
+address: ":2222"
+description: "SSH interactive"
+commands:
+  - regex: "^whoami$"
+    handler: "root"
+  - regex: "^uname -a$"
+    handler: "Linux ubuntu 5.15.0-130-generic #140-Ubuntu SMP Wed Dec 18 17:59:53 UTC 2024 x86_64 x86_64 x86_64 GNU/Linux"
+  - regex: "^ls$"
+    handler: "backup  deploy.sh  logs"
+  # $1 is what the first group of the regex matched: the name of the program.
+  - regex: '^\s*(\S+).*$'
+    handler: "bash: $1: command not found"
+serverVersion: "OpenSSH"
+serverName: "ubuntu"
+passwordRegex: "^123456$"
+deadlineTimeoutSeconds: 60
