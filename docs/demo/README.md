@@ -19,7 +19,7 @@ gh run list --workflow demo.yml
 gh run download RUN_ID -n demo -D .tmp/demo
 ```
 
-Look at every scene, copy the file to `docs/public/readme/demo.gif`, and commit it. The main `README.md` and the translations in `docs/readme/` refer to that path. Uncomment the image line there if it is still a comment.
+Look at every scene, copy the file to `docs/public/readme/demo.gif`, and commit it. The main `README.md` and the translations in `docs/readme/` show that path.
 
 To record on your own machine, build the image first. The ports 2222 and 8080 must be free, and no other container may have the name `gideon`:
 

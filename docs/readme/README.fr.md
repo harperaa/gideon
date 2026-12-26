@@ -28,7 +28,7 @@ Gideon offre aux équipes de sécurité un moyen configurable d'étudier l'activ
 
 Démarrez Gideon, puis sondez ses leurres SSH et HTTP. Les handlers statiques répondent sans modèle de langage. Les leurres propulsés par LLM peuvent prolonger une interaction au-delà d'un ensemble figé de handlers de commandes.
 
-<!-- ![Démo de Gideon qui démarre et répond à un sondage SSH et HTTP](../public/readme/demo.gif) -->
+![Démo de Gideon qui démarre et répond à un sondage SSH et HTTP](../public/readme/demo.gif)
 
 ## Fonctionnement
 

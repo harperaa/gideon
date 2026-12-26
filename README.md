@@ -28,7 +28,7 @@ Gideon gives security teams a configurable way to study activity directed at dec
 
 Start Gideon, then probe its SSH and HTTP decoys. Static handlers answer without a language model. LLM-powered decoys can sustain an interaction beyond a fixed set of command handlers.
 
-<!-- ![Demo of Gideon starting and answering an SSH and HTTP probe](docs/public/readme/demo.gif) -->
+![Demo of Gideon starting and answering an SSH and HTTP probe](docs/public/readme/demo.gif)
 
 ## How it works
 
