@@ -14,6 +14,7 @@ import (
 
 const (
 	reportSuffix   = ".json"
+	traceSuffix    = ".trace.ndjson"
 	lockName       = ".lock"
 	startsName     = ".starts.json"
 	maxStoredBytes = 16 << 20
@@ -161,8 +162,32 @@ func (s *store) write(report *Report) error {
 	return nil
 }
 
+// writeTrace keeps the raw trace of a run for the operator and returns its name.
+// Unlike a report, it is neither cleaned nor defanged.
+func (s *store) writeTrace(sha256 string, data []byte) (string, error) {
+	name := sha256 + traceSuffix
+	if s.fullWith(int64(len(data))) {
+		return "", errors.New("the raw trace was not kept: the report directory reached its size limit")
+	}
+	if err := safefile.WriteAtomic(s.root, name, data, 0o600); err != nil {
+		return "", errors.New("the raw trace could not be kept")
+	}
+	return name, nil
+}
+
+// removeTrace removes the raw trace of an earlier run, so that it is never taken
+// for the one of the current report.
+func (s *store) removeTrace(sha256 string) error {
+	if err := s.root.Remove(sha256 + traceSuffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return errors.New("the raw trace of the earlier run could not be removed")
+	}
+	return nil
+}
+
 // full reports whether the directory reached its limit.
-func (s *store) full() bool {
+func (s *store) full() bool { return s.fullWith(0) }
+
+func (s *store) fullWith(more int64) bool {
 	entries, err := fs.ReadDir(s.root.FS(), ".")
 	if err != nil {
 		return true
@@ -173,7 +198,7 @@ func (s *store) full() bool {
 			used += info.Size()
 		}
 	}
-	return used >= s.maxBytes
+	return used+more >= s.maxBytes
 }
 
 // take counts one more detonation. It returns how long to wait when the hourly

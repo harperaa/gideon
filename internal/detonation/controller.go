@@ -76,12 +76,33 @@ type Config struct {
 	MaxReportsBytes int64
 	// NetworkMode is copied to reports. Gideon does not enforce it.
 	NetworkMode string
+	Trace       TraceConfig
 	Auto        AutoConfig
 
 	// grace is what the runner gets on top of Timeout.
 	grace        time.Duration
 	autoInterval time.Duration
 	outputPoll   time.Duration
+}
+
+// Values of TraceConfig.Mode.
+const (
+	TraceOff      = "off"
+	TraceOptional = "optional"
+	TraceRequired = "required"
+)
+
+// TraceConfig controls the use of the trace that a runner may leave next to the
+// report of the agent. The zero value refuses one.
+type TraceConfig struct {
+	Mode string
+	// MaxBytes and MaxEvents limit how much of a trace is read.
+	MaxBytes  int64
+	MaxEvents int
+	// More than MassFileChanges changed files within MassFileWindow are an
+	// alert.
+	MassFileChanges int
+	MassFileWindow  time.Duration
 }
 
 // AutoConfig detonates new artifacts of some types without a request.
@@ -114,6 +135,8 @@ type job struct {
 	requestedAt time.Time
 
 	running bool // guarded by Controller.mu
+	// rawTrace is used only by the worker of the job.
+	rawTrace []byte
 
 	// done is closed when the job ended. report is nil when it left none.
 	done   chan struct{}
@@ -152,6 +175,17 @@ func Start(config Config, runner Runner, tr tracer.Tracer) (*Controller, error) 
 	}
 	if config.Auto.Enabled && (config.Auto.MaxPerHour <= 0 || len(config.Auto.MimeTypes) == 0) {
 		return nil, errors.New("detonation auto mode requires MIME types and an hourly limit")
+	}
+	switch config.Trace.Mode {
+	case "":
+		config.Trace.Mode = TraceOff
+	case TraceOff:
+	case TraceOptional, TraceRequired:
+		if config.Trace.MaxBytes <= 0 || config.Trace.MaxEvents <= 0 || config.Trace.MassFileChanges <= 0 || config.Trace.MassFileWindow <= 0 {
+			return nil, errors.New("detonation trace limits must be greater than zero")
+		}
+	default:
+		return nil, errors.New("detonation trace mode is not valid")
 	}
 	if config.grace <= 0 {
 		config.grace = defaultGrace
@@ -420,6 +454,7 @@ func (c *Controller) process(j *job) {
 		c.finish(j, nil)
 		return
 	}
+	c.keepTrace(j, report)
 	if err := c.store.write(report); err != nil {
 		log.Errorf("detonation %s: %s", j.id, err.Error())
 		c.finish(j, nil)
@@ -427,6 +462,25 @@ func (c *Controller) process(j *job) {
 	}
 	c.tracer.TraceEvent(report.event(j.metadata))
 	c.finish(j, report)
+}
+
+// keepTrace puts the raw trace next to the report that is about to be written,
+// in place of the one of an earlier run.
+func (c *Controller) keepTrace(j *job, report *Report) {
+	raw := j.rawTrace
+	j.rawTrace = nil
+	if err := c.store.removeTrace(j.sha256); err != nil {
+		report.addError(err.Error())
+	}
+	if raw == nil || report.Trace == nil {
+		return
+	}
+	name, err := c.store.writeTrace(j.sha256, raw)
+	if err != nil {
+		report.addError(err.Error())
+		return
+	}
+	report.Trace.RawFile = name
 }
 
 // detonate always returns a report, also after a panic.
@@ -585,11 +639,19 @@ func (c *Controller) ingest(dir string, j *job, report *Report) error {
 		return errors.New("output cannot be read")
 	}
 	defer root.Close()
-	observed, drops, err := readOutput(root, j.sha256)
+	observed, drops, err := readOutput(root, j.sha256, c.config.Trace.Mode)
+	if err != nil {
+		return err
+	}
+	traced, raw, err := readTrace(root, c.config.Trace, report)
 	if err != nil {
 		return err
 	}
 	report.addObservations(observed)
+	if traced != nil {
+		report.addTrace(observed, traced)
+		j.rawTrace = raw
+	}
 	c.captureDrops(root, drops, j, report)
 	return nil
 }

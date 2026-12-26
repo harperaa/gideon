@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 
 	"github.com/harperaa/gideon/v3/internal/safefile"
@@ -22,7 +23,14 @@ const (
 	detonationSchemaVersion  = 1
 	maxDetonationReportBytes = 16 << 20
 	maxJobIDBytes            = 64
+	maxAlerts                = 32
+	maxAlertTitleBytes       = 200
 )
+
+// alertSeverities is in ascending order.
+var alertSeverities = []string{"low", "medium", "high", "critical"}
+
+var alertRulePattern = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
 
 // detonationReport has the fields of a detonation report that are used here. The
 // report is read as a file on purpose: this process must not contain the code
@@ -35,8 +43,32 @@ type detonationReport struct {
 	ConnectionAttempts []struct {
 		Address string `json:"address"`
 	} `json:"connectionAttempts"`
+	Trace struct {
+		Alerts []tracer.Alert `json:"alerts"`
+	} `json:"trace"`
 
 	raw []byte
+}
+
+// alerts returns the alerts of the report and the highest severity. They come
+// from rules and not from the model. What is not as the rules write it is left
+// out.
+func (r *detonationReport) alerts() ([]tracer.Alert, string) {
+	var alerts []tracer.Alert
+	highest := -1
+	for _, alert := range r.Trace.Alerts {
+		severity := slices.Index(alertSeverities, alert.Severity)
+		if severity < 0 || !alertRulePattern.MatchString(alert.Rule) || alert.Count < 1 || len(alerts) >= maxAlerts {
+			continue
+		}
+		alert.Title = safeText(alert.Title, maxAlertTitleBytes)
+		alerts = append(alerts, alert)
+		highest = max(highest, severity)
+	}
+	if highest < 0 {
+		return nil, ""
+	}
+	return alerts, alertSeverities[highest]
 }
 
 // readDetonation returns an error that wraps fs.ErrNotExist when there is no
@@ -93,6 +125,7 @@ func (a *Analyst) analyzeDetonation(sha256 string) (tracer.Event, error) {
 	result := a.newAnalysis()
 	a.explain("detonation", detonationPrompt, evidence, result)
 	a.results.Set(detonationKey(sha256), result)
+	alerts, maxSeverity := report.alerts()
 	return tracer.Event{
 		Msg:    DetonationEventMsg,
 		Status: tracer.Stateless.String(),
@@ -102,7 +135,9 @@ func (a *Analyst) analyzeDetonation(sha256 string) (tracer.Event, error) {
 			MimeType: safeText(report.MimeType, maxEntryBytes),
 			Stored:   true,
 		},
-		Analysis: result,
+		Analysis:    result,
+		Alerts:      alerts,
+		MaxSeverity: maxSeverity,
 	}, nil
 }
 

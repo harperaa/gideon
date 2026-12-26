@@ -137,6 +137,16 @@ core:
     maxPerHour: 10
     maxOutputBytes: 67108864
     maxReportsBytes: 268435456
+    # System call trace of each run, from a collector that you provide: off,
+    # optional or required. Set the same in the configuration of the wrapper.
+    trace: "off"
+    traceMaxBytes: 16777216
+    traceMaxEvents: 200000
+    # Thresholds of the alerts derived from the trace. More changed files than
+    # this within the window look like ransomware.
+    alerts:
+      massFileChanges: 100
+      massFileWindowSeconds: 10
     # Detonate new artifacts of these types without a request.
     auto:
       enabled: false

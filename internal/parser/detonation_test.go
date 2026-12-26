@@ -14,7 +14,7 @@ func clearDetonationEnv(t *testing.T) {
 	for _, name := range []string{
 		"ENABLED", "RUNNER", "WRAPPER_PATH", "REPORTS_DIRECTORY", "OUTPUT_DIRECTORY", "NETWORK_MODE",
 		"TIMEOUT_SECONDS", "MAX_CONCURRENT", "MAX_PER_HOUR", "AUTO_ENABLED", "AUTO_MIME_TYPES", "AUTO_MAX_PER_HOUR",
-		"API_ENABLED", "API_LISTEN_ADDRESS", "TOKEN",
+		"API_ENABLED", "API_LISTEN_ADDRESS", "TOKEN", "TRACE",
 	} {
 		t.Setenv("GIDEON_DETONATION_"+name, "")
 	}
@@ -31,6 +31,7 @@ func TestDetonation_ShippedConfigurationIsOff(t *testing.T) {
 	assert.False(t, core.Core.Detonation.API.Enabled)
 	assert.Empty(t, core.Core.Detonation.API.BearerToken, "an unset variable must not leave its reference")
 	assert.Empty(t, core.Core.Detonation.WrapperPath)
+	assert.Equal(t, DetonationTraceOff, core.Core.Detonation.Trace)
 	assert.Equal(t, core.Core.Detonation.WithDefaults(), core.Core.Detonation, "the file shows the defaults")
 }
 
@@ -41,6 +42,7 @@ func TestDetonation_Environment(t *testing.T) {
 		"OUTPUT_DIRECTORY": "/d/output", "NETWORK_MODE": "simulated", "TIMEOUT_SECONDS": "30", "MAX_CONCURRENT": "2",
 		"MAX_PER_HOUR": "3", "AUTO_ENABLED": "true", "AUTO_MIME_TYPES": "application/x-elf, text/x-shellscript",
 		"AUTO_MAX_PER_HOUR": "1", "API_ENABLED": "true", "API_LISTEN_ADDRESS": "127.0.0.1:9002", "TOKEN": "synthetic-token",
+		"TRACE": "required",
 	} {
 		t.Setenv("GIDEON_DETONATION_"+name, value)
 	}
@@ -48,7 +50,7 @@ func TestDetonation_Environment(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Detonation{
 		Enabled: true, Runner: "fake", WrapperPath: "/opt/wrapper", ReportsDirectory: "/d/reports", OutputDirectory: "/d/output",
-		NetworkMode: "simulated", TimeoutSeconds: 30, MaxConcurrent: 2, MaxPerHour: 3,
+		NetworkMode: "simulated", TimeoutSeconds: 30, MaxConcurrent: 2, MaxPerHour: 3, Trace: "required",
 		Auto: DetonationAuto{Enabled: true, MimeTypes: []string{"application/x-elf", "text/x-shellscript"}, MaxPerHour: 1},
 		API:  DetonationAPI{Enabled: true, ListenAddress: "127.0.0.1:9002", BearerToken: "synthetic-token"},
 	}, core.Core.Detonation)
@@ -99,6 +101,13 @@ func TestValidateDetonation(t *testing.T) {
 		"open directory":            {change: func(d *Detonation) { d.ReportsDirectory = open }, errors: "0750"},
 		"long timeout":              {change: func(d *Detonation) { d.TimeoutSeconds = 601 }, errors: "timeoutSeconds"},
 		"negative limit":            {change: func(d *Detonation) { d.MaxPerHour = -1 }, errors: "maxPerHour"},
+		"trace":                     {change: func(d *Detonation) { d.Trace = "required" }},
+		"trace mode":                {change: func(d *Detonation) { d.Trace = "on" }, errors: "detonation trace \"on\""},
+		"trace size":                {change: func(d *Detonation) { d.TraceMaxBytes = 65 << 20 }, errors: "traceMaxBytes must be from"},
+		"trace fills the output":    {change: func(d *Detonation) { d.Trace, d.MaxOutputBytes = "optional", 16<<20 }, errors: "less than maxOutputBytes"},
+		"trace events":              {change: func(d *Detonation) { d.TraceMaxEvents = -1 }, errors: "traceMaxEvents"},
+		"alert threshold":           {change: func(d *Detonation) { d.Alerts.MassFileChanges = -1 }, errors: "alerts.massFileChanges"},
+		"alert window":              {change: func(d *Detonation) { d.Alerts.MassFileWindowSeconds = 601 }, errors: "alerts.massFileWindowSeconds"},
 		"auto without types":        {change: func(d *Detonation) { d.Auto.Enabled = true }, errors: "mimeTypes is empty"},
 		"auto with a wildcard": {change: func(d *Detonation) {
 			d.Auto = DetonationAuto{Enabled: true, MimeTypes: []string{"*/*"}}

@@ -11,6 +11,7 @@ const names = [
   'runtime-ftp.schema',
   'runtime-mcp.schema',
   'infra-spec.schema',
+  'sandbox-trace.schema',
 ];
 
 export const getStaticPaths: GetStaticPaths = () => names.map((name) => ({ params: { name } }));

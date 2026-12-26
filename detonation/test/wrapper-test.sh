@@ -51,6 +51,7 @@ setup() {
   echo shared-default >"$state/default-runtime"
   echo test-sandbox >"$state/actual-runtime"
   echo report >"$state/agent"
+  echo "$digest" >"$state/id"
   cat >"$config" <<EOF
 # comment
 cli=$dir/cli
@@ -72,6 +73,28 @@ configure() {
   grep -v "^$1=" "$config" >"$dir/new"
   if [ -n "$2" ]; then printf '%s\n' "$2" >>"$dir/new"; fi
   cat "$dir/new" >"$config"
+}
+
+# Prepares a run with a trace in the given mode, of at most 1 MiB. The collector
+# leaves the file $state/trace, which is synthetic.
+setup_trace() {
+  setup "$1"
+  traces=$dir/traces
+  collected=$traces/$digest.ndjson
+  mkdir -m 700 "$traces"
+  configure trace "trace=$2"
+  configure trace_dir "trace_dir=$traces"
+  configure trace_max_mib "trace_max_mib=1"
+  printf '{"class":"synthetic"}\n' >"$state/trace"
+  chmod 600 "$state/trace"
+}
+
+expect_no_trace() {
+  [ ! -e "$output/trace.ndjson" ] || problem "the output has a trace"
+}
+
+expect_removed() {
+  if [ -e "$collected" ] || [ -L "$collected" ]; then problem "the trace of the collector was not removed"; fi
 }
 
 # Calls the wrapper the way Gideon does.
@@ -196,6 +219,126 @@ run
 expect_code 2
 expect_log "the probe did not accept"
 
+# --- Trace -------------------------------------------------------------------
+
+for mode in optional required; do
+  setup_trace "trace: $mode" "$mode"
+  run
+  expect_code 0
+  expect_gone
+  expect_log completed
+  cmp -s "$state/trace" "$output/trace.ndjson" || problem "the trace is not in the output"
+  case $(ls -ldn "$output/trace.ndjson") in
+    -rw-------*) ;;
+    *) problem "the trace is open to others" ;;
+  esac
+  expect_removed
+  # The arguments of create are the same as without a trace: the sandbox does
+  # not know about it.
+  if grep -q -F "$traces" "$state/create.argv"; then problem "the sandbox got the trace directory"; fi
+done
+
+setup_trace "trace: off" off
+mkdir "$traces/other"
+run
+expect_code 0
+expect_no_trace
+[ -e "$collected" ] || problem "a file was touched although trace is off"
+if grep -q -F .Id "$state/calls"; then problem "the ID was asked for although trace is off"; fi
+
+# What makes a required trace fail is only left out or cut when it is optional.
+for mode in optional required; do
+  if [ "$mode" = required ]; then want=1; else want=0; fi
+
+  setup_trace "trace is missing: $mode" "$mode"
+  rm "$state/trace"
+  run
+  expect_code "$want"
+  expect_gone
+  expect_log "the collector left no trace"
+  expect_no_trace
+
+  setup_trace "trace is a link: $mode" "$mode"
+  mv "$state/trace" "$dir/real"
+  ln -s "$dir/real" "$state/trace"
+  run
+  expect_code "$want"
+  expect_gone
+  expect_log "the trace is not a regular file"
+  expect_no_trace
+  expect_removed
+  [ -s "$dir/real" ] || problem "the target of the link was changed"
+
+  setup_trace "trace that others can change: $mode" "$mode"
+  chmod 622 "$state/trace"
+  run
+  expect_code "$want"
+  expect_log "the trace is not a regular file"
+  expect_no_trace
+  expect_removed
+
+  setup_trace "trace is too large: $mode" "$mode"
+  head -c 1048577 /dev/zero >"$state/trace"
+  run
+  expect_code "$want"
+  expect_gone
+  expect_log "the trace is larger than trace_max_mib"
+  expect_removed
+  if [ "$mode" = required ]; then
+    expect_no_trace
+  elif [ "$(wc -c <"$output/trace.ndjson")" -ne 1048576 ]; then
+    problem "the trace was not cut to the limit"
+  fi
+
+  setup_trace "trace from inside the sandbox: $mode" "$mode"
+  echo forged-trace >"$state/agent"
+  run
+  expect_code 1
+  expect_gone
+  expect_log "the output has an unexpected entry"
+  expect_removed
+
+  setup_trace "failed run with a trace: $mode" "$mode"
+  echo exit-3 >"$state/agent"
+  run
+  expect_code 1
+  expect_no_trace
+  expect_removed
+
+  for id in '' 0123456789ab "../$digest" "${digest}0"; do
+    setup_trace "container ID '$id': $mode" "$mode"
+    echo "$id" >"$state/id"
+    run
+    expect_code 1
+    expect_gone
+    expect_log "the ID of the container is not known"
+    [ ! -e "$state/started" ] || problem "the container was started"
+  done
+
+  setup_trace "no trace_dir: $mode" "$mode"
+  configure trace_dir ''
+  expect_refusal "trace needs trace_dir"
+
+  setup_trace "trace_dir is missing: $mode" "$mode"
+  rmdir "$traces"
+  expect_refusal "trace_dir is not a directory that is private"
+
+  setup_trace "trace_dir is open to others: $mode" "$mode"
+  chmod 750 "$traces"
+  expect_refusal "trace_dir is not a directory that is private"
+
+  setup_trace "trace_dir is a link: $mode" "$mode"
+  mv "$traces" "$dir/real"
+  ln -s "$dir/real" "$traces"
+  expect_refusal "trace_dir is not a directory that is private"
+done
+
+setup "trace from inside the sandbox: off"
+echo forged-trace >"$state/agent"
+run
+expect_code 1
+expect_log "the output has an unexpected entry"
+
 # --- Refused before a container exists ---------------------------------------
 
 for value in '' runc RunC io.containerd.runc.v2 '<your-sandbox-runtime>' 'a b' '--privileged' "\$(id)"; do
@@ -231,7 +374,8 @@ done
 
 for line in user=0:0 user=0:5 user=5:0 user=5 user=a:b user=1:2:3 memory=0m memory=512 memory=-1 memory=5mm \
   cpus=0 cpus=0.0 cpus=0.00 cpus=1.234 cpus=. cpus=1. cpus=x pids=0 pids=-1 pids=1e3 tmpfs=0 "tmpfs=1m,mode=0777" \
-  seccomp=unconfined seccomp=/a/../b seccomp=relative.json "seccomp=/a b" cli=docker "cli=/bin/sh -c" socket=tcp://host; do
+  seccomp=unconfined seccomp=/a/../b seccomp=relative.json "seccomp=/a b" cli=docker "cli=/bin/sh -c" socket=tcp://host \
+  trace= trace=on trace=Required "trace=\$(id)" trace_dir=relative trace_dir=/a/../b trace_max_mib=0 trace_max_mib=65 trace_max_mib=1k; do
   setup "value $line"
   configure "${line%%=*}" "$line"
   expect_refusal "the configuration has an invalid value for ${line%%=*}"

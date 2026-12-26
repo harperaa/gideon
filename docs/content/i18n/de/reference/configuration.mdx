@@ -74,6 +74,11 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `detonation.maxPerHour` | Integer | `10` | In beliebigen 60 Minuten gestartete Detonationen |
 | `detonation.maxOutputBytes` | Integer | `67108864` | Ausgabe eines Laufs, ab der er gestoppt wird |
 | `detonation.maxReportsBytes` | Integer | `268435456` | Größe des Berichtsverzeichnisses, ab der keine Detonation startet |
+| `detonation.trace` | String | `off` | `off`, `optional` oder `required`: Nutzung eines [Systemaufruf-Trace](../../operations/dynamic-analysis#system-call-trace), den Ihr Kollektor liefert |
+| `detonation.traceMaxBytes` | Integer | `16777216` | Wie viel von einem Trace gelesen wird, bis zu 64 MiB; muss kleiner als `maxOutputBytes` sein |
+| `detonation.traceMaxEvents` | Integer | `200000` | Wie viele Zeilen eines Trace gelesen werden, höchstens 2000000 |
+| `detonation.alerts.massFileChanges` | Integer | `100` | Mehr geänderte Dateien als hier angegeben innerhalb des Zeitfensters lösen den Alarm `mass_file_change` aus |
+| `detonation.alerts.massFileWindowSeconds` | Integer | `10` | Länge dieses Zeitfensters, von 1 bis 600 |
 | `detonation.auto.enabled` | Boolean | `false` | Neue Artefakte ohne Anfrage detonieren |
 | `detonation.auto.mimeTypes` | String-Array | leer | Erkannte Typen, die der Auto-Modus übernimmt; für ihn erforderlich |
 | `detonation.auto.maxPerHour` | Integer | `5` | Detonationen, die der Auto-Modus in beliebigen 60 Minuten startet |
