@@ -150,6 +150,23 @@ func TestChat_LimitsConcurrentQuestions(t *testing.T) {
 	}
 }
 
+// The prompts that explain something describe an object with many fields, which
+// the model fills in. To a question it often answers with plain text.
+func TestChat_AcceptsPlainTextWhereAnalysesNeedJSON(t *testing.T) {
+	const text = "It downloads a script and runs it."
+	chat, fake := testChat(t, testConfig(), 10)
+	fake.reply = validReply
+	explained := chat.analyst.analyzeSession(testSession("$ id")).Analysis
+	require.Equal(t, tracer.AnalysisOK, explained.Status)
+
+	fake.reply = text
+	w := ask(chat, `{"question":"What does it do?"}`, nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var got askResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	assert.Equal(t, text, got.Answer)
+}
+
 func TestChat_FailsClosed(t *testing.T) {
 	for name, change := range map[string]func(*fakeModel){
 		"model error":   func(m *fakeModel) { m.err = errors.New("secret upstream detail") },
