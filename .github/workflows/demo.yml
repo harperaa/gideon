@@ -27,8 +27,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build Gideon
-        run: docker compose build
+      - name: Build Gideon And Pull The Image Of The Stub
+        run: |
+          docker compose build
+          docker compose pull llm-stub
 
       - name: Record Demo
         uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073 # v3.0.0

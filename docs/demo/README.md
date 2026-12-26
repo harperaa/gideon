@@ -4,7 +4,7 @@ Both recordings are made with [VHS](https://github.com/charmbracelet/vhs) 2.
 
 | Tape | Shows | Needs | Writes |
 | --- | --- | --- | --- |
-| [`quickstart.tape`](quickstart.tape) | Start with Docker Compose, the logs, an SSH and an HTTP decoy with static answers | Docker | `docs/public/readme/demo.gif`, the demo in the main README |
+| [`quickstart.tape`](quickstart.tape) | Build and start, the logs, an attacker session on an SSH decoy, probes of two HTTP decoys, and the captured events. An offline stub takes the place of the language model | Docker | `docs/public/readme/demo.gif`, the demo in the main README |
 | [`demo.tape`](demo.tape) | An attacker session with an LLM-powered SSH decoy | Docker or Go, and an LLM endpoint | `.tmp/demo-llm.gif`, which Git ignores |
 
 Run every command from the repository root.
@@ -21,17 +21,26 @@ gh run download RUN_ID -n demo -D .tmp/demo
 
 Look at every scene, copy the file to `docs/public/readme/demo.gif`, and commit it. The main `README.md` and the translations in `docs/readme/` show that path.
 
-To record on your own machine, build the image first. The ports 2222 and 8080 must be free, and no other container may have the name `gideon`:
+To record on your own machine, build and pull the images first. You also need `make` and `jq`. The ports 2222, 8080 and 8090 must be free, and no other container may have the name `gideon` or `gideon-llm-stub`:
 
 ```bash
 docker compose -f docker-compose.yml -f docs/demo/quickstart/compose.yml build
+docker compose -f docker-compose.yml -f docs/demo/quickstart/compose.yml pull llm-stub
 vhs docs/demo/quickstart.tape
 docker compose -f docker-compose.yml -f docs/demo/quickstart/compose.yml down
 ```
 
-The tape types `docker compose up -d` and sets `COMPOSE_FILE`, so that Compose also reads [`quickstart/compose.yml`](quickstart/compose.yml). That overlay replaces the full bundle with two static decoys, publishes them on `127.0.0.1` only, and keeps the state in memory. Its [`quickstart/gideon.yaml`](quickstart/gideon.yaml) sets `core.banner: always`, because `docker logs` is not a terminal. It also selects the fictional organization in [`quickstart/demo.yaml`](quickstart/demo.yaml), so the log has no warnings about generated names. Never use those names for a real decoy. A plain `docker compose up -d` starts every service in `configurations/services` on all interfaces.
+### The language model is a stub
 
-The prompt is fixed, and `ssh` ignores your own configuration, so nothing from your machine appears in the recording. The tape waits for each expected output and fails when it does not appear.
+The SSH decoy on port 2222 uses the real LLM plugin of Gideon, but no language model answers it. The overlay starts [`quickstart/llm-stub.py`](quickstart/llm-stub.py), a small OpenAI-compatible server with canned replies for exactly the commands in the tape. It runs on an internal network without a route to the outside, and needs no key: `not-a-key` in the decoy file is a placeholder. Only the reply to `history` is not canned: it lists the commands that Gideon sent as the context of the session. When you change a command in the tape, add its reply to the stub.
+
+The other decoys are files from `configurations/services` with static answers. To see replies of a real model, use `demo.tape`.
+
+### The demo overlay
+
+The tape types `make gideon.start` and sets `COMPOSE_FILE`, so that Compose also reads [`quickstart/compose.yml`](quickstart/compose.yml). That overlay replaces the full bundle with six decoys, publishes three of them on `127.0.0.1` only, and keeps the state in memory. Its [`quickstart/gideon.yaml`](quickstart/gideon.yaml) sets `core.banner: always`, because `docker logs` is not a terminal, and turns on artifact capture, so the event of the `wget` command lists its URL. Nothing is downloaded. The overlay also selects the fictional organization in [`quickstart/demo.yaml`](quickstart/demo.yaml), so the log has no warnings about generated names. Never use those names for a real decoy. Without `COMPOSE_FILE`, `make gideon.start` starts every service in `configurations/services` on all interfaces.
+
+The prompt is fixed, and `ssh` ignores your own configuration, so nothing from your machine appears in the recording. The events are filtered with `jq`, because the full ones contain the address of the Docker gateway. The tape waits for each expected output and fails when it does not appear.
 
 ## LLM demo: `demo.tape`
 
