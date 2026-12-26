@@ -103,6 +103,7 @@ For a single-service setup or another deployment method, follow the installation
 ## Resources and community
 
 - **[Documentation](docs/):** configuration, protocols, operations, integrations, and recipes.
+- **[Security deployment guide](docs/content/docs/operations/security-deployment.mdx):** private admin access, host hardening, sandbox isolation, and a checklist to complete before exposure.
 - **Plugin authoring:** build extensions with the public Go SDK. Plugins execute in-process; review their source and pin trusted versions.
 - **[Contributing](CONTRIBUTING.md):** contribute code, examples, or documentation under the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 

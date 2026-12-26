@@ -1,0 +1,467 @@
+---
+title: Security Deployment Guide
+description: Keep the operator side private, contain the honeypot host, and isolate the sandbox before you expose a decoy.
+---
+
+A honeypot invites attackers to a machine that you own. This guide shows how to deploy Gideon so that a compromised decoy stays a small problem: operators reach it over a private network, the host contains it, and malware runs only in a sandbox elsewhere.
+
+It adds to the [production safety](../production-safety) checklist, which covers authorization, privacy, and retention. Most controls here belong to your host, network, or container runtime and not to Gideon. Those parts say **configure this in your host or runtime**.
+
+<Callout type="info" title="Examples use placeholders">
+Replace `203.0.113.10` (public address of the decoys), `198.51.100.20` (an allowed destination), `<tailnet-ip>`, `example.ts.net`, `tag:honeypot`, `tag:operator`, the interface names, and all paths below `/srv/gideon`. Try firewall rules with a second way into the machine, such as a provider console.
+</Callout>
+
+## Threat Model
+
+Assume that attackers control every byte a decoy receives, and that one of them may eventually control the Gideon process or its host.
+
+| Threat | Main controls | What remains |
+| --- | --- | --- |
+| An attacker finds an operator API | Loopback or tailnet listeners, bearer tokens, network policy | Someone who controls an operator device has access |
+| A flaw in Gideon or a plugin gives code execution | Unprivileged user, read-only root file system, no capabilities, resource limits | A container shares the kernel of its host |
+| The host is used to attack others or your network | Egress rules, no route to operators, no production credentials | Traffic to destinations that you allow |
+| Captured malware runs by accident | Quarantine mounted `noexec`, private modes, no execution in `gideon run` | An operator who copies and opens a sample |
+| A sample escapes its sandbox | User-space kernel, no network, separate machine | A flaw in the sandbox runtime |
+| Captured text attacks a dashboard, analyst, or operator | Treat events and reports as untrusted input | Misleading content that looks plausible |
+| Floods fill the disk or run up costs | Size caps, rate limits, separate volumes | Lost evidence once a cap is reached |
+| Someone recognizes the installation as a decoy | Private [install identity](../../recipes/install-identity), encrypted backups | Behavior that a careful visitor notices |
+
+## Private Admin Plane
+
+Decoys belong on the public interface. Everything for operators belongs on loopback or on a private network. This guide uses Tailscale for that network. Any private network with device identity and a default-deny policy works in the same way.
+
+### Operator Listeners
+
+All of these are off by default. The YAML paths are below `core`:
+
+| Listener | Bind address key | Environment variable | Default |
+| --- | --- | --- | --- |
+| Prometheus metrics | `prometheus.port` | `GIDEON_PROMETHEUS_PORT` | `:2112` |
+| [Live event stream](../live-events) | `tracings.liveEvents.listenAddress` | `GIDEON_LIVE_EVENTS_LISTEN_ADDRESS` | `127.0.0.1:2113` |
+| [Analyst chat](../analyst#operator-chat-api) | `analyst.chat.listenAddress` | `GIDEON_ANALYST_CHAT_LISTEN_ADDRESS` | `127.0.0.1:2114` |
+| [Detonation API](../dynamic-analysis#operator-api) | `detonation.api.listenAddress` | `GIDEON_DETONATION_API_LISTEN_ADDRESS` | `127.0.0.1:2115` |
+| [Operator upload](../artifact-capture#operator-upload-api) | `artifacts.upload.listenAddress` | `GIDEON_UPLOAD_LISTEN_ADDRESS` | `127.0.0.1:2116` |
+| [Canary API](../canaries#operator-api) | `canaries.api.listenAddress` | `GIDEON_CANARY_LISTEN_ADDRESS` | `127.0.0.1:2117` |
+
+<Callout type="warn" title="Metrics listen on every interface and have no token">
+The default `:2112` is not limited to loopback. Set `prometheus.port` to `127.0.0.1:2112` when you enable metrics outside of a container with its own network.
+</Callout>
+
+The other five require a bearer token and refuse to start without one. All of them speak plain HTTP. A token does not replace the private address: use both.
+
+An MCP decoy is public by design. An MCP service that declares the operator tool [`gideon:deploy`](../../reference/configuration#runtime-deploy-tool) is not: whoever calls it with the right token can open listeners. Leave `core.mcp-deploy.enabled` at `false` unless you need it, and then set the `address` of that service to loopback, such as `127.0.0.1:8001`, never to a public address.
+
+The backend of a dashboard is not part of Gideon. Configure this in your host: let it listen on loopback or the tailnet only, keep the tokens in the backend, and prefer to run it on an operator machine instead of the honeypot.
+
+### Keep Loopback And Publish To The Tailnet
+
+This is the simplest way. Gideon keeps its loopback defaults, and the tailnet client on the host forwards to them with TLS:
+
+```yaml
+core:
+  analyst:
+    enabled: true
+    chat:
+      enabled: true
+      listenAddress: "127.0.0.1:2114"
+  artifacts:
+    enabled: true
+    upload:
+      enabled: true
+      listenAddress: "127.0.0.1:2116"
+```
+
+```bash
+sudo tailscale serve --bg --https=2114 http://127.0.0.1:2114
+sudo tailscale serve --bg --https=2116 http://127.0.0.1:2116
+tailscale serve status
+```
+
+Operators then use `https://honeypot.example.ts.net:2114`. This needs MagicDNS and HTTPS certificates, which you turn on for the tailnet.
+
+- Never use `tailscale funnel` on this host. It publishes a port to the internet.
+- Certificate names appear in public Certificate Transparency logs. Give the machine a name that does not say what it is.
+
+### Bind To A Tailnet Address
+
+Without the forwarder, bind to the tailnet address of the host. This works when Gideon runs directly on the host or uses host networking:
+
+```yaml
+core:
+  analyst:
+    chat:
+      listenAddress: "<tailnet-ip>:2114"
+  artifacts:
+    upload:
+      listenAddress: "<tailnet-ip>:2116"
+```
+
+- `gideon validate` warns that the address is not loopback, because Gideon sends the token without TLS. The tailnet encrypts the traffic between devices, so the warning is expected here.
+- The address must exist when Gideon starts, otherwise the listener fails. Start Gideon after the tailnet client.
+- Never use `:2114` or `0.0.0.0:2114` on the host. Both include the public interface.
+
+In a container with bridge networking, loopback is the container itself. Set `listenAddress: ":2114"` there, and limit the published port instead, as `127.0.0.1:2114:2114` or `<tailnet-ip>:2114:2114`.
+
+### Network Policy
+
+A new tailnet allows every device to reach every other one. Remove that rule. Afterwards, only what you list is allowed. In this policy, operators reach the admin ports, and the honeypot can start no connection to anyone:
+
+```json
+{
+  "tagOwners": {
+    "tag:honeypot": ["autogroup:admin"],
+    "tag:operator": ["autogroup:admin"]
+  },
+  "grants": [
+    {
+      "src": ["tag:operator"],
+      "dst": ["tag:honeypot"],
+      "ip": ["tcp:22", "tcp:2112-2114", "tcp:2116-2117"]
+    }
+  ],
+  "ssh": [
+    {
+      "action": "accept",
+      "src": ["tag:operator"],
+      "dst": ["tag:honeypot"],
+      "users": ["autogroup:nonroot"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "tag:operator",
+      "accept": ["tag:honeypot:22", "tag:honeypot:2114"]
+    },
+    {
+      "src": "tag:honeypot",
+      "deny": ["tag:operator:22", "tag:operator:443", "tag:honeypot:2114"]
+    }
+  ]
+}
+```
+
+- List only the ports that you use. Port 2115 is missing on purpose: the detonation controller belongs on [another machine](#sandbox), which needs a tag and a rule of its own.
+- Answers to a connection that an operator opened still get through. Let operators pull events and reports, and never let the honeypot push to them.
+- Rules for tagged sources cannot ask for a fresh login. If you want that, use a group of people as `src` and `"action": "check"`.
+- Do not make the honeypot a subnet router or an exit node, and do not let it accept routes from others.
+- Join the honeypot with a one-time key that already carries its tag, and delete the key afterwards. By default, tagged devices do not expire: remove a machine from the tailnet as soon as you suspect it.
+
+### Admin SSH
+
+The decoys own the public side, including port 22. Real administration must not answer there. Configure this in your host, in one of two ways:
+
+- **Tailscale SSH.** It takes port 22 on the tailnet address only, and follows the `ssh` rules above. The decoy keeps port 22 on the public address.
+- **A tailnet-only `sshd`.** Set `ListenAddress <tailnet-ip>` in `sshd_config`, turn off password logins, and start it after the tailnet client.
+
+A decoy on `:22`, or a published port `22:2222`, claims port 22 on every address and collides with that `sshd`. Bind the decoy to the public address instead: `address: "203.0.113.10:22"` in the service YAML, or `203.0.113.10:22:2222` as the published port.
+
+Before you close public SSH, log in over the tailnet from a second session, and check that you have console access.
+
+## Host Policies
+
+Everything in this section except the Gideon settings that it names is up to you: configure this in your host or runtime.
+
+### Inbound Firewall
+
+Deny by default, and open only the decoy ports. This nftables example has a table of its own, so it does not remove the rules of a container runtime or the tailnet client. It covers both a Gideon that runs on the host and one behind the bridge `br-decoys` from the [container example](#container-hardening):
+
+```text
+table inet gideon_host {}
+delete table inet gideon_host
+
+table inet gideon_host {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iif "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+    meta l4proto { icmp, ipv6-icmp } accept
+
+    # Operators, limited further by the policy of the tailnet
+    iifname "tailscale0" tcp dport { 22, 2112-2114, 2116-2117 } accept
+
+    # Decoys that listen on the host itself. Leave this out for containers
+    iifname "eth0" tcp dport { 22, 80 } accept
+  }
+
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    ct state established,related accept
+
+    # Egress: one allowed destination, for example a model provider
+    iifname "br-decoys" ip daddr 198.51.100.20 tcp dport 443 accept
+    iifname "br-decoys" counter drop
+
+    # Ingress: decoy ports as the container sees them
+    iifname "eth0" oifname "br-decoys" tcp dport { 2222, 8080 } accept
+    # Only when you publish operator ports on <tailnet-ip> and not on loopback
+    iifname "tailscale0" oifname "br-decoys" tcp dport { 2114, 2116 } accept
+    oifname "br-decoys" counter drop
+  }
+}
+```
+
+With ufw, for decoys that listen on the host itself:
+
+```bash
+sudo ufw default deny incoming
+sudo ufw allow in on tailscale0 to any port 22,2112:2114,2116:2117 proto tcp
+sudo ufw allow in on eth0 to any port 22,80 proto tcp
+sudo ufw enable
+```
+
+<Callout type="warn" title="Published container ports bypass the input rules">
+Docker redirects published ports before the input chain sees them, and ufw does not filter them. Publish every port with an explicit address, and filter in the forward chain as above or in the `DOCKER-USER` chain of Docker.
+</Callout>
+
+If you run the [FTP decoy](../../protocols/ftp), also open its `passivePorts`. Add the firewall of your provider as a second layer, and scan the public address from outside: only decoy ports may answer.
+
+### Outbound Traffic
+
+A honeypot has few reasons to open connections. The forward chain above drops everything that the container starts, apart from the destinations you list. Allow only what you enabled:
+
+| Feature | Destination |
+| --- | --- |
+| LLM decoys and the `openai` analyst | Your model provider |
+| RabbitMQ and Cloud reporting | Your broker or endpoint |
+| [IP enrichment](../ip-enrichment) | Your resolver, and the reputation services with a key |
+| Artifact capture, static analysis, metrics, and all operator APIs | None |
+
+Block cloud metadata addresses and private networks in every case. DNS is an exit too: container runtimes may resolve names through the host, outside of the forward chain, so check it separately. When Gideon runs directly on the host, filter the output chain by its user instead.
+
+### Container Hardening
+
+The image already runs as the unprivileged user 65532. The rest comes from your runtime. This `docker-compose.override.yml` adds to the [Compose file](../docker) of the repository and needs Compose 2.24 or later:
+
+```yaml
+services:
+  gideon:
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
+    networks: ["decoys"]
+    ports: !override
+      - "203.0.113.10:22:2222"
+      - "203.0.113.10:80:8080"
+      - "127.0.0.1:2114:2114"
+      - "127.0.0.1:2116:2116"
+    volumes:
+      - "/srv/gideon/configurations:/configurations:ro"
+      - "/srv/gideon/state:/state"
+      - "/srv/gideon/quarantine:/quarantine"
+    logging:
+      driver: local
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+networks:
+  decoys:
+    driver_opts:
+      com.docker.network.bridge.name: br-decoys
+```
+
+- Let decoys listen on high ports in the container and publish them on low ones. No capability is needed then.
+- Set `core.logging.logsPath: ""` with a read-only root file system. Gideon then logs only to standard output. Otherwise it opens the file at that path and does not start if it cannot write there.
+- Keep the default seccomp profile of your runtime, and never use `seccomp=unconfined`. The `detonation/seccomp.json` of the repository is made for the sandbox, not for the honeypot.
+- `gideon run --mem-limit-mib` (default `100`) is a target for the Go runtime, not a hard limit. Set the container limit above it.
+- Never mount the socket of the container daemon, and avoid host networking and privileged mode.
+
+On [Kubernetes](../kubernetes), set `podSecurityContext`, `securityContext`, and `resources` in the chart values: they are empty by default. The chart contains no network policy and no volumes for the state or the quarantine. Add both yourself.
+
+### Quarantine Volume
+
+Put the [quarantine](../artifact-capture#mount-a-separate-volume) on a volume of its own, so that it cannot fill the disk of the host and nothing in it can be executed. An entry in `/etc/fstab`:
+
+```text
+/dev/mapper/<quarantine-volume>  /srv/gideon/quarantine  ext4  noexec,nosuid,nodev  0  2
+```
+
+```bash
+sudo mount /srv/gideon/quarantine
+sudo chown 65532:65532 /srv/gideon/quarantine
+sudo chmod 0700 /srv/gideon/quarantine
+findmnt -no OPTIONS /srv/gideon/quarantine
+```
+
+```yaml
+core:
+  artifacts:
+    enabled: true
+    directory: "/quarantine/artifacts"
+```
+
+Gideon creates the inner directory with mode `0700` and stores files with mode `0400`. It refuses a directory that group or others can access. It does not check the mount options: check in the running container that they are still in effect.
+
+```bash
+sudo grep quarantine /proc/$(docker inspect -f '{{.State.Pid}}' gideon)/mounts
+```
+
+### Secrets
+
+Keep secrets in files with mode `0600`, out of the environment, the command line, and Git. Gideon has no setting that names a secret file, and no `*_FILE` variables. What you can do depends on the secret:
+
+| Secret | Where Gideon reads it |
+| --- | --- |
+| Tokens of the operator APIs, `analyst.apiKey`, `tracings.rabbit-mq.uri`, `gideon-cloud.auth-token`, `mcp-deploy.auth-token` | The core YAML file or the environment. The environment wins |
+| Install seed, SSH host key, generated certificates | Files in `./state/identity`, checked for private modes. `GIDEON_INSTALL_SEED` is only for hosts without a writable volume |
+| TLS keys of your own | The file in `tlsKeyPath` of the service |
+| `GIDEON_CANARY_KEY`, `ABUSEIPDB_API_KEY`, `GREYNOISE_API_KEY` | **Only the environment** |
+| `OPEN_AI_SECRET_KEY` and other `*_API_KEY` values of LLM decoys | The environment. Service YAML also accepts a key, but `gideon validate` warns about it: do not use that |
+
+For the first group, treat the core YAML file as the secret file. Replace a reference such as `${GIDEON_ANALYST_TOKEN}` with the value, and keep that copy out of Git:
+
+```bash
+sudo chown 65532:65532 /srv/gideon/configurations/gideon.yaml
+sudo chmod 0600 /srv/gideon/configurations/gideon.yaml
+```
+
+Gideon does not check the mode of this file.
+
+Secrets that can come only from the environment stay visible to root, to processes of the same user, and in `docker inspect`. You cannot avoid that with Gideon alone, but you can keep them off the disk. Let your secrets manager write a file with mode `0600` to a tmpfs such as `/run/gideon/env`, and load it with `EnvironmentFile=` of systemd or `env_file` of Compose. Do not write the values into the unit or Compose file, and do not pass them with `-e NAME=value`.
+
+Clients leak tokens too. `curl -H "Authorization: ..."` shows the token in the process list, so read the header from a private file with `curl -H @/path/to/header-file`. Use a different random token for each API, and give the honeypot only keys with a spending limit that you can revoke.
+
+### Disk Limits
+
+| Data | Limit |
+| --- | --- |
+| Quarantine | `artifacts.maxTotalBytes`, default `1073741824` (1 GiB). Afterwards artifacts are hashed and logged, but not stored. Make the volume larger than this |
+| One artifact | `artifacts.maxArtifactBytes`, default `5242880` (5 MiB) |
+| Detonation reports | `detonation.maxReportsBytes`, default `268435456` (256 MiB). Afterwards no detonation starts |
+| Output of one detonation | `detonation.maxOutputBytes`, default `67108864` (64 MiB) |
+| Static analysis reports | None in Gideon. Use a small volume |
+| Logs | None in Gideon, and no rotation. Use the limits of the log driver, or `logrotate` with `copytruncate` for the file in `logging.logsPath` |
+
+Gideon never deletes artifacts. Remove old ones according to your retention period, and set an alert for free disk space.
+
+### Back Up The Identity
+
+`./state/identity` contains the seed, names, and keys that make your decoys unique. Without it, returning visitors see a different machine. In the wrong hands, it tells everyone which machines are decoys. Encrypt it before it leaves the host, for example with `age` and the public key of an operator:
+
+```bash
+sudo tar -C /srv/gideon/state -cf - identity \
+  | age -r <operator-public-key> -o /srv/gideon/backup/identity.tar.age
+```
+
+- Keep the private key off the honeypot. Let an operator machine fetch the encrypted file.
+- Store it on encrypted media, and practice restoring it: files need mode `0600`, the directory `0700`, and the owner must be the user that runs Gideon.
+- If you use [canaries](../canaries), back up `GIDEON_CANARY_KEY` separately from the registry.
+
+## Sandbox
+
+[Dynamic analysis](../dynamic-analysis) executes live malware. That page describes the setup and the wrapper; this section gives the reasons and the choices.
+
+Prefer [static analysis](../static-analysis), which executes nothing, and leave `detonation.enabled` at `false` until you need more.
+
+### Separate And Disposable
+
+`gideon run` never executes an artifact. `gideon detonate` is a separate command, and the sample runs in yet another place: one disposable container per run. Put the controller and its container daemon on a machine that hosts no decoys. Access to that daemon equals root on its host.
+
+Let that machine or an operator fetch artifacts from the honeypot. The honeypot needs no access to it.
+
+### A User-Space Kernel
+
+An ordinary container shares the kernel of the host, which is not enough for live malware. Use a runtime with a kernel in user space, such as gVisor, whose runtime is called `runsc`. Configure this in your runtime. In the `daemon.json` of the dedicated daemon:
+
+```json
+{
+  "runtimes": {
+    "runsc": {
+      "path": "/usr/local/bin/runsc",
+      "runtimeArgs": ["--network=none", "--oci-seccomp=true"]
+    }
+  }
+}
+```
+
+`--oci-seccomp=true` makes the runtime apply the system call filter that the wrapper passes. The default can differ between versions, so set it explicitly. Then name the runtime in the configuration of the [reference wrapper](../dynamic-analysis#the-reference-wrapper):
+
+```text
+runtime=runsc
+image=ghcr.io/harperaa/gideon-detonation-sandbox@sha256:<digest>
+```
+
+### Fail Closed
+
+If the hardened runtime is missing, the right result is no detonation. The reference wrapper never falls back:
+
+- It refuses a runtime whose name contains `runc`, and the default runtime of the daemon. So do not make `runsc` the default.
+- It checks the runtime of the created container before it starts it.
+- It accepts an image only by digest and passes `--pull never`, so neither a moved tag nor a registry decides what runs. Pull a new digest yourself after you reviewed it.
+
+A name does not prove what a runtime does. Use the `probe` key for a check of your own, and run `detonation/e2e.sh` on the host after each update of the runtime, the daemon, or the kernel.
+
+### Network For Later Stages
+
+Many samples are only stagers: they download the real payload and do little without a network. The default is still none:
+
+| Choice | You learn | Risk and effort |
+| --- | --- | --- |
+| None (`none`) | Attempted connections, dropped files, behavior without the payload | Lowest risk. Later stages stay unseen |
+| Simulated (`simulated`) | More of the protocol, requested names and paths | No contact with the outside, but fake services to maintain. Samples can notice them |
+| Controlled exit (`filtered`) | The real second stage | The sample can attack others, reveal your address, and warn its operator. Needs strict filters, limits, monitoring, and legal review |
+
+`detonation.networkMode` only labels the reports. It does not create or restrict a network. The reference wrapper always uses `--network none`, so the other two need a wrapper of your own.
+
+Often there is a safer way. Artifact capture records download addresses in `ArtifactURLs` and never fetches them. Get the file yourself from an isolated machine that is not linked to the honeypot, submit it through the [upload API](../artifact-capture#operator-upload-api), and detonate each stage alone without a network.
+
+### Manual Trigger And Rate Limits
+
+Start each detonation yourself, with `gideon detonate --sha256 <hash>` or the API. With `detonation.auto.enabled`, attackers decide what runs, so leave it at `false`.
+
+| Setting | Default |
+| --- | --- |
+| `detonation.maxPerHour` | `10` |
+| `detonation.maxConcurrent` | `1` |
+| `detonation.timeoutSeconds` | `90` |
+| `detonation.api.requestsPerMinute` | `30` |
+| `artifacts.upload.requestsPerMinute` | `10` |
+
+### Reports Are Untrusted Input
+
+A sample decides what its report says, and an attacker decides what an event contains. Gideon checks the structure, removes control characters, and defangs addresses. That does not make the content true or safe to render:
+
+- Escape all values. Do not render them as HTML or Markdown, and do not make links of them.
+- Never use them in shell commands, queries, or file paths.
+- Treat the text of the [analyst](../analyst) in the same way. A language model can repeat what a sample tells it.
+- Do not let a verdict trigger an action without a person. `no_indicators` does not mean harmless.
+- Raw traces (`<sha256>.trace.ndjson`) are neither cleaned nor defanged.
+
+## Pre-Exposure Checklist
+
+**Admin plane**
+
+- [ ] Every operator listener is bound to loopback or the tailnet, including `prometheus.port`.
+- [ ] The rule that allows everything is gone from the tailnet policy, and its tests pass.
+- [ ] From the honeypot, a connection to an operator machine fails.
+- [ ] Admin SSH works over the tailnet and does not answer on the public address.
+- [ ] `core.mcp-deploy.enabled` is `false`, or its service listens on loopback.
+- [ ] No port is published with `tailscale funnel`.
+
+**Host**
+
+- [ ] A scan from outside, over IPv4 and IPv6, shows only decoy ports.
+- [ ] The container cannot reach the internet, the metadata service, or private networks, apart from allowed destinations.
+- [ ] The container runs without root, with a read-only root file system, no capabilities, `no-new-privileges`, a seccomp profile, and limits.
+- [ ] The quarantine has its own volume, and `noexec,nosuid,nodev` is in effect in the container.
+- [ ] Files with secrets have mode `0600`, and no secret is in Git or on a command line.
+- [ ] Logs, reports, and the quarantine have size limits, and low disk space raises an alert.
+- [ ] An encrypted backup of `./state/identity` exists off the host, and you have restored it once.
+
+**Sandbox**
+
+- [ ] `detonation.enabled` is `false`, or the controller runs on a machine without decoys.
+- [ ] The wrapper refuses to work when you remove the hardened runtime.
+- [ ] The image is pinned by digest, and `detonation/e2e.sh` passes.
+- [ ] Samples have no network, and auto mode is off.
+- [ ] The dashboard escapes everything from events and reports.
+
+**Operation**
+
+- [ ] `gideon validate` reports no errors, and you can explain each warning.
+- [ ] Authorization, retention, and an incident owner are written down, as in [production safety](../production-safety).
+- [ ] You know how to cut the host off, revoke its tokens and keys, and rebuild it.
