@@ -299,6 +299,31 @@ type Analysis struct {
 	// Timing is set only for SSH and TELNET sessions with a command. It needs no
 	// model.
 	Timing *SessionTiming `json:",omitempty"`
+	// Sophistication estimates how skilled the author of a session is. It is set
+	// only for sessions with a command or request.
+	Sophistication *AnalysisSophistication `json:",omitempty"`
+}
+
+// Values of AnalysisSophistication.Level.
+const (
+	SophisticationLow    = "low"
+	SophisticationMedium = "medium"
+	SophisticationHigh   = "high"
+)
+
+// AnalysisSophistication is an estimate of how skilled and prepared the author
+// of a session is. Fixed rules come first, and a language model can only adjust
+// them within limits.
+type AnalysisSophistication struct {
+	// Level is low, medium or high. It follows from Score.
+	Level string
+	// Score goes from 0 to 1 and has two decimals.
+	Score float64
+	// Reasons holds codes of a fixed vocabulary, never text of the model.
+	Reasons []string `json:",omitempty"`
+	// Heuristic is always true: a skilled client can look simple, and a simple
+	// one can run the tools of others.
+	Heuristic bool
 }
 
 // Values of AnalysisAutomation.Driver.

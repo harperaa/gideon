@@ -3,7 +3,7 @@ title: Operator Analyst
 description: Let a language model of your choice explain sessions and captured files to you, and ask it questions over a private API.
 ---
 
-The analyst sends recorded sessions and [static analysis](../static-analysis) reports to a language model and records what it answers: a summary, the likely intent, a risk level, MITRE ATT&CK and ATLAS techniques, indicators, and an explanation of decoded payloads. For sessions, it also measures the [pauses between commands](#timing) and estimates whether a person, a script, or an AI agent [sent them](#automation).
+The analyst sends recorded sessions and [static analysis](../static-analysis) reports to a language model and records what it answers: a summary, the likely intent, a risk level, MITRE ATT&CK and ATLAS techniques, indicators, and an explanation of decoded payloads. For sessions, it also measures the [pauses between commands](#timing) and estimates whether a person, a script, or an AI agent [sent them](#automation) and [how sophisticated](#sophistication) they are.
 
 It works for you, not for the decoys. The result is traced as separate events and is never sent to a honeypot client. The prompts of your LLM decoys do not change. The feature is off by default.
 
@@ -48,7 +48,7 @@ core:
 
 `none` uses no language model and sends nothing anywhere. Captured files still produce `Artifact analysis` events with their [`Static` object](../static-analysis#the-static-object), and `Analysis.Status` is `unavailable` in them. `POST /analyst/ask` answers `503`.
 
-SSH and Telnet sessions with a command produce `Session analysis` events too, also with the status `unavailable`. They have what needs no model: indicators, decoded payloads, [`Timing`](#timing), and [`Automation`](#automation) from the fixed rules. HTTP sessions produce none.
+SSH and Telnet sessions with a command produce `Session analysis` events too, also with the status `unavailable`. They have what needs no model: indicators, decoded payloads, [`Timing`](#timing), and [`Automation`](#automation) and [`Sophistication`](#sophistication) from the fixed rules. HTTP sessions produce none.
 
 ## What Is Analyzed
 
@@ -92,6 +92,7 @@ Attackers can write text that is meant for the model. Gideon limits what that ca
 - Indicators that the model names are kept only when they occur in the captured data.
 - Techniques are kept only as IDs, and ATLAS IDs only when the pinned release has them.
 - In `Automation`, the model can only choose from fixed codes and adjust what the rules found.
+- In `Sophistication`, the model can only move the score within fixed limits. The techniques it names and its `adaptive_commands` code also count, with [fixed points](#sophistication).
 - All text from the model is shortened, stripped of control characters, and defanged.
 
 An attacker can still influence the wording. Treat a summary as a hint, and check it against the recorded session before you act on it.
@@ -130,6 +131,7 @@ All of them have `Status` set to `Stateless`. A session analysis also carries `P
 | `Truncated` | boolean | when true | The model saw only a part of the input |
 | `Automation` | object | sessions | [What drove the session](#automation), a heuristic estimate |
 | `Timing` | object | SSH and Telnet sessions with a command | [Pauses between the commands](#timing) |
+| `Sophistication` | object | sessions with a command or request | [How skilled the author seems](#sophistication), a heuristic estimate |
 
 ```json
 {
@@ -170,6 +172,12 @@ All of them have `Status` set to `Stateless`. A session analysis also carries `P
       "GapMinMs": 198,
       "GapMaxMs": 220,
       "InputTraces": false
+    },
+    "Sophistication": {
+      "Level": "medium",
+      "Score": 0.4,
+      "Reasons": ["obfuscation", "multi_stage_chain"],
+      "Heuristic": true
     }
   }
 }
@@ -247,6 +255,51 @@ Then the estimate of the model is added, when there is a valid one:
 With the driver `unknown`, the codes tell what was seen. HTTP sessions have no timing, so only the model and prompt bait can classify them.
 
 `prompt_bait_echo` needs [prompt bait](../canaries#prompt-bait), which is off by default. Secrets in bait files have the type `bait` and do not count, because people and scripts use them too.
+
+#### Sophistication
+
+<Callout type="warn" title="A heuristic estimate">
+A skilled client can look simple, and a simple one can run the tools of others. Use `Sophistication` to sort and filter sessions. Do not use it as evidence, and do not block anyone because of it.
+</Callout>
+
+| Field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `Level` | string | always | `low`, `medium`, or `high`; it follows from `Score` |
+| `Score` | number | always | From `0` to `1` with two decimals |
+| `Reasons` | string array | when any | Codes from the table below |
+| `Heuristic` | boolean | always | Always `true` |
+
+| `Level` | `Score` |
+| --- | --- |
+| `low` | below 0.34 |
+| `medium` | from 0.34 to below 0.67 |
+| `high` | from 0.67 |
+
+Fixed rules come first. Each one that applies adds its code and its points. The sum is the score, limited to the range from 0 to 1:
+
+| Code in `Reasons` | Points | Applies when |
+| --- | --- | --- |
+| `evasion` | +0.25 | A command clears the shell history or logs, changes the timestamp of a file, or turns off a security tool |
+| `persistence` | +0.25 | A command writes to cron, `authorized_keys`, systemd units, `rc.local`, or the profile of a shell, or enables a service |
+| `multi_stage_chain` | +0.25 | Reconnaissance, a download, and an execution follow each other in this order |
+| `custom_payload` | +0.20 | A captured file has a `riskScore` of at least 40, and no [detection rule](../static-analysis) matched it |
+| `obfuscation` | +0.15 | A command decodes base64 or hex and runs the result, or PowerShell gets an encoded command |
+| `error_recovery` | +0.15 | A program failed, and one of the next three commands uses another one for the same goal, such as `curl` after `wget` |
+| `many_tactics` | +0.10 | The techniques belong to at least four tactics |
+| `many_techniques` | +0.05 | There are at least five techniques; sub-techniques count once |
+| `adaptive_commands` | +0.05 | [`Automation`](#automation) has this code too |
+| `commodity_payload` | -0.10 | A detection rule matched a captured file, and no other file is custom |
+| `single_command` | -0.15 | The session has only one command or request |
+| `commodity_sequence` | -0.20 | The commands are those of common botnets, such as a loader for many processor types, or one or two commands of which one downloads and runs a file |
+| `model_judgement` | | The model changed the score |
+
+Then the model can raise the score by up to 0.1 or lower it by up to 0.15, toward its own estimate. An estimate whose level does not match its score is ignored.
+
+Three codes depend on what the model said before: `many_techniques` and `many_tactics` count the IDs in `Techniques`, and `adaptive_commands` comes from its estimate of the driver. Without techniques, `many_tactics` counts the stages of the decoy rules that matched, and `many_techniques` does not apply. All other codes come from the recorded data only.
+
+Captured files count only when their report is in `reportsDirectory` before the session is analyzed, and only the first five of a session. Gideon looks up no hashes elsewhere, so `custom_payload` means that the file is unknown to your rules, not that it is new.
+
+SSH commands that match no rule of the decoy are not recorded, so they do not count.
 
 ### Static
 

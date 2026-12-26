@@ -21,10 +21,11 @@ type issued struct {
 	received, answered time.Time
 	keystrokes         bool // the client sent it key by key
 	backspaces         int
+	failed             bool // the decoy replied with an error
 }
 
 func newIssued(event tracer.Event, text string, now time.Time) issued {
-	command := issued{text: text, answered: event.TracedAt}
+	command := issued{text: text, answered: event.TracedAt, failed: failedReply(event.CommandOutput)}
 	if command.answered.IsZero() {
 		command.answered = now
 	}

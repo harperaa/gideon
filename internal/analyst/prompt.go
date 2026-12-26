@@ -35,7 +35,7 @@ Use [] for techniques, iocs and payloads when there are none.
 In techniques, use MITRE ATT&CK IDs. Only for behavior against AI systems or with them, use MITRE ATLAS IDs of release ` + AtlasVersion + `: for example AML.T0051 for prompt injection (AML.T0051.000 when direct), AML.T0054 for jailbreak attempts, AML.T0053 for misuse of the tools of an AI agent, AML.T0040 for access to the API of a model, AML.T0006.002 for probing for AI endpoints, and AML.T0055 for a search for AI keys. Give only IDs, and no ID that you are not sure of.`
 
 const (
-	sessionPrompt = "You are a security analyst. You explain one recorded session on a honeypot to its operator.\n\n" + untrustedRule + "\n\n" + resultRule + "\n" + automationRule
+	sessionPrompt = "You are a security analyst. You explain one recorded session on a honeypot to its operator.\n\n" + untrustedRule + "\n\n" + resultRule + "\n" + automationRule + "\n" + sophisticationRule
 
 	artifactPrompt = "You are a malware analyst. You explain a static analysis report of one captured file to the operator of a honeypot. You see only the report, not the file, and the file was never executed.\n\n" + untrustedRule + "\n\n" + resultRule
 
@@ -43,8 +43,8 @@ const (
 )
 
 // resultSchema validates an explanation before anything of it is used. See
-// parseAnswer for the replies to questions, and automationSchema for the field
-// automation.
+// parseAnswer for the replies to questions, and automationSchema and
+// sophisticationSchema for the fields automation and sophistication.
 const resultSchema = `{
   "type": "object",
   "required": ["summary", "intent", "risk"],
@@ -90,6 +90,8 @@ type modelResult struct {
 	} `json:"payloads"`
 	// Automation is not validated yet: see parseAutomation.
 	Automation json.RawMessage `json:"automation"`
+	// Sophistication is not validated yet: see parseSophistication.
+	Sophistication json.RawMessage `json:"sophistication"`
 }
 
 // safeText prepares model output for display: no control characters, no

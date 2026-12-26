@@ -61,6 +61,12 @@ type session struct {
 	// commands has an entry for each command of an SSH or TELNET session, so at
 	// most MaxInteractions of them.
 	commands []issued
+	// requests holds what entries has of each HTTP request.
+	requests []string
+	// stages holds the distinct stages of the rules that matched.
+	stages []string
+	// artifacts holds the SHA-256 of the first files that were captured.
+	artifacts []string
 
 	last    time.Time
 	expires time.Time
@@ -159,7 +165,14 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 			s.interactions++
 			if event.Protocol != tracer.HTTP.String() {
 				s.commands = append(s.commands, newIssued(event, strings.TrimPrefix(kept, "$ "), now))
+			} else {
+				s.requests = append(s.requests, kept)
 			}
+			if event.Stage != "" && !slices.Contains(s.stages, event.Stage) {
+				s.stages = append(s.stages, event.Stage)
+			}
+		} else if len(s.artifacts) < maxSessionArtifacts && !slices.Contains(s.artifacts, event.Artifact.SHA256) {
+			s.artifacts = append(s.artifacts, event.Artifact.SHA256)
 		}
 	}
 
@@ -340,6 +353,9 @@ func (t *tracker) find(id string) (session, bool) {
 			found.entries = slices.Clone(s.entries)
 			found.related = slices.Clone(s.related)
 			found.commands = slices.Clone(s.commands)
+			found.requests = slices.Clone(s.requests)
+			found.stages = slices.Clone(s.stages)
+			found.artifacts = slices.Clone(s.artifacts)
 			return found, true
 		}
 	}
