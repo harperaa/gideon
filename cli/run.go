@@ -66,14 +66,8 @@ func runGideon(cmd *cobra.Command, _ []string) error {
 		return validationErr
 	}
 
-	fmt.Println(
-		`
-██████  ███████ ███████ ██      ███████ ███████ ██████  ██    ██ ██████  
-██   ██ ██      ██      ██         ███  ██      ██   ██ ██    ██ ██   ██ 
-██████  █████   █████   ██        ███   █████   ██████  ██    ██ ██████  
-██   ██ ██      ██      ██       ███    ██      ██   ██ ██    ██ ██   ██ 
-██████  ███████ ███████ ███████ ███████ ███████ ██████   ██████  ██████  
-Deception runtime framework, happy hacking!`)
+	// For the operator only: no service sends this line to a client.
+	fmt.Printf("gideon %s: deception runtime framework\n", Version)
 
 	gideonBuilder := builder.NewBuilder()
 	director := builder.NewDirector(gideonBuilder)

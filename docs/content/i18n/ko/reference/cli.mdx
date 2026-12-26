@@ -13,7 +13,7 @@ description: Gideon을 실행, 검증, 점검, 확장하기 위한 명령과 플
 
 | 명령 | 인수와 플래그 | 동작 |
 | --- | --- | --- |
-| `gideon run` | `-m, --mem-limit-mib` (기본값 `100`, `-1`은 비활성화) | 설정된 모든 서비스를 검증, 빌드, 시작하고 SIGINT/SIGTERM을 받으면 정상적으로 종료합니다 |
+| `gideon run` | `-m, --mem-limit-mib` (기본값 `100`, `-1`은 비활성화) | 설정된 모든 서비스를 검증, 빌드, 시작하고 SIGINT/SIGTERM을 받으면 정상적으로 종료합니다. 시작할 때 버전을 한 줄로 출력합니다 |
 | `gideon init` | 로컬 플래그 없음 | 이 [설치](../../recipes/install-identity)의 시드, 이름, SSH 호스트 키를 만듭니다. 기존 파일은 바꾸지 않습니다 |
 | `gideon identity show` | 로컬 플래그 없음 | 이 설치의 이름과 그 출처를 출력합니다. 시드나 키는 출력하지 않습니다 |
 | `gideon identity regenerate` | `--llm` | 이름만 분석가의 언어 모델이 만든 새 이름으로 교체합니다. 시드와 키는 유지됩니다. Gideon이 실행 중이면 거부하고, 모델이 실패하면 아무것도 바꾸지 않습니다 |

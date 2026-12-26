@@ -5,15 +5,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const logo = `
-██████  ███████ ███████ ██      ███████ ███████ ██████  ██    ██ ██████
-██   ██ ██      ██      ██         ███  ██      ██   ██ ██    ██ ██   ██
-██████  █████   █████   ██        ███   █████   ██████  ██    ██ ██████
-██   ██ ██      ██      ██       ███    ██      ██   ██ ██    ██ ██   ██
-██████  ███████ ███████ ███████ ███████ ███████ ██████   ██████  ██████
-Deception runtime framework, happy hacking!
-`
-
 var (
 	rootConfCore     string
 	rootConfServices string
@@ -23,7 +14,7 @@ var (
 var rootCmd = &cobra.Command{
 	Use:          "gideon",
 	Short:        "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, FTP, and MCP",
-	Long:         logo + "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, FTP, and MCP.",
+	Long:         "A Deception runtime framework supporting SSH, HTTP, TCP, TELNET, FTP, and MCP.",
 	SilenceUsage: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		level, err := log.ParseLevel(rootLogLevel)
