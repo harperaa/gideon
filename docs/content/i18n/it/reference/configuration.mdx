@@ -98,6 +98,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `canaries.rateLimitRequests` | intero | `30` | Eventi canary di ogni indirizzo di origine per finestra |
 | `canaries.rateLimitWindowSeconds` | intero | `60` | Durata di tale finestra in secondi |
 | `canaries.queueSize` | intero | `1024` | Input dei client che possono attendere il controllo; gli altri non vengono controllati |
+| `canaries.hitLogMaxBytes` | intero | `10485760` | Dimensione in byte del file degli utilizzi accanto al registro, da 65536 a 1073741824; viene conservato un file precedente della stessa dimensione |
 | `canaries.tokens` | array | vuoto | Canary da creare all'avvio se non esistono: `type`, `label` e, facoltativamente, `username` e `placements` |
 | `canaries.api.enabled` | booleano | `false` | Avvia l'[API dei canary](../../operations/canaries#operator-api); richiede un token bearer |
 | `canaries.api.listenAddress` | stringa | `127.0.0.1:2117` | Indirizzo di ascolto dell'API; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |

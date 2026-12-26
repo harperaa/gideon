@@ -175,6 +175,9 @@ core:
     rateLimitRequests: 30
     rateLimitWindowSeconds: 60
     queueSize: 1024
+    # Every use is also kept in a file next to the registry. When the file has
+    # this size, it replaces the one before it.
+    hitLogMaxBytes: 10485760
     # Created at startup when the registry does not have them, for example:
     #   - type: credential # or api_key, or url
     #     label: app-database # used by the bait template "env"

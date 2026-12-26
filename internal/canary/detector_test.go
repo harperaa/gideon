@@ -290,9 +290,17 @@ func TestDetector_RateLimit(t *testing.T) {
 	d.Close(10 * time.Second)
 
 	var got []string
+	var reported int64
 	for _, event := range tr.all() {
+		if event.CanaryDrops != nil {
+			assert.Zero(t, event.CanaryDrops.QueueFull)
+			reported += event.CanaryDrops.RateLimited
+			continue
+		}
 		got = append(got, fmt.Sprint(event.SourceIp, " ", event.Canary.CanaryID, " ", event.Canary.HitCount))
 	}
+	assert.EqualValues(t, 3, reported)
+	assert.Equal(t, Dropped{RateLimited: 3}, r.Stats().Dropped)
 	assert.Equal(t, []string{
 		"192.0.2.10 one 1", "192.0.2.10 one 2",
 		"192.0.2.10 two 1", // a first use is never dropped

@@ -18,6 +18,7 @@ func clearCanaryEnv(t *testing.T) {
 	for _, name := range []string{
 		"GIDEON_CANARIES_ENABLED", "GIDEON_CANARIES_REGISTRY", "GIDEON_CANARIES_RATE_LIMIT_REQUESTS",
 		"GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS", "GIDEON_CANARIES_QUEUE_SIZE", "GIDEON_CANARY_API_ENABLED",
+		"GIDEON_CANARIES_HIT_LOG_MAX_BYTES",
 		"GIDEON_CANARY_LISTEN_ADDRESS", CanaryTokenEnvVar, canary.KeyEnv,
 	} {
 		t.Setenv(name, "")
@@ -62,7 +63,7 @@ core:
 	for name, value := range map[string]string{
 		"GIDEON_CANARIES_ENABLED": "true", "GIDEON_CANARIES_REGISTRY": "/data/registry.json",
 		"GIDEON_CANARIES_RATE_LIMIT_REQUESTS": "5", "GIDEON_CANARIES_RATE_LIMIT_WINDOW_SECONDS": "6",
-		"GIDEON_CANARIES_QUEUE_SIZE": "7", "GIDEON_CANARY_API_ENABLED": "true",
+		"GIDEON_CANARIES_QUEUE_SIZE": "7", "GIDEON_CANARIES_HIT_LOG_MAX_BYTES": "70000", "GIDEON_CANARY_API_ENABLED": "true",
 		"GIDEON_CANARY_LISTEN_ADDRESS": "127.0.0.1:9005", CanaryTokenEnvVar: "synthetic-token",
 	} {
 		t.Setenv(name, value)
@@ -70,7 +71,7 @@ core:
 	core, err = readCoreYAML(t, "core: {}")
 	require.NoError(t, err)
 	assert.Equal(t, Canaries{
-		Enabled: true, Registry: "/data/registry.json", RateLimitRequests: 5, RateLimitWindowSeconds: 6, QueueSize: 7,
+		Enabled: true, Registry: "/data/registry.json", RateLimitRequests: 5, RateLimitWindowSeconds: 6, QueueSize: 7, HitLogMaxBytes: 70000,
 		API: CanaryAPI{Enabled: true, ListenAddress: "127.0.0.1:9005", BearerToken: "synthetic-token"},
 	}, core.Core.Canaries)
 
@@ -119,6 +120,9 @@ func TestValidateCore_Canaries(t *testing.T) {
 		"negative limit": {change: func(c *GideonCoreConfigurations) {
 			c.Core.Canaries.RateLimitRequests = -1
 		}, errors: "rateLimitRequests must be from"},
+		"small hit log": {change: func(c *GideonCoreConfigurations) {
+			c.Core.Canaries.HitLogMaxBytes = 1000
+		}, errors: "hitLogMaxBytes must be from 65536"},
 		"bad token": {change: func(c *GideonCoreConfigurations) {
 			c.Core.Canaries.Tokens = []canary.Request{{Type: "beacon", Label: "a"}}
 		}, errors: "tokens[0]"},

@@ -140,6 +140,25 @@ The check never delays a reply. Inputs wait in a queue of `queueSize` entries. W
 | `gideon_canary_hits_total` | Uses that were traced |
 | `gideon_canary_dropped_total` | Inputs that were not checked, with the `reason` `queue_full` or `shutdown`, and uses that were not traced, with the `reason` `rate_limited` |
 
+### Dropped Hits
+
+When a limit was reached, Gideon also traces an event, at most once a minute and at the end of the process. Without drops there is no event. It belongs to no client, so `ID`, `Protocol`, and `SourceIp` are empty:
+
+```json
+{
+  "Msg": "Canary hits dropped",
+  "Status": "Stateless",
+  "CanaryDrops": { "QueueFull": 12, "RateLimited": 3 }
+}
+```
+
+| Field of `CanaryDrops` | Meaning |
+| --- | --- |
+| `QueueFull` | Inputs that were not checked because the queue was full. Most inputs contain no canary, so this is the highest possible number of missed uses |
+| `RateLimited` | Uses of a canary that were recognized but not traced, and are not in `HitCount` |
+
+Both count since the event before. The [operator API](#operator-api) has the totals since the start. If `RateLimited` grows, one address uses canaries very often; if `QueueFull` grows, raise `queueSize`.
+
 ## Event Contract: Canary
 
 A use adds one event to all event outputs. The value is never part of it.
@@ -258,6 +277,7 @@ Every request needs the header `Authorization: Bearer <token>`.
 | `POST /canaries` | `201` with the metadata and the value |
 | `GET /canaries` | `200` with `{"canaries": […]}`, the metadata of all canaries that were created |
 | `GET /canaries?type=bait` | The same for the [secrets of bait files](#secrets-of-bait-files) |
+| `GET /canaries/stats` | `200` with the [dropped hits](#dropped-hits) since the start |
 | `GET /canaries/{id}` | `200` with the metadata of one canary |
 | `DELETE /canaries/{id}` | `204`; the canary is [revoked](#revoke-a-canary) |
 | `GET /canaries/{id}/hits?limit=` | `200` with `{"hits": […]}`, the latest events of the canary, newest first |
@@ -306,7 +326,18 @@ The answer is the only one that ever contains the value. A `credential` has `use
 
 ### Hits
 
-Hits have the form of the [event](#event-contract-canary). Gideon keeps the last 100 of each canary in memory, so they are gone after a restart; `hitCount` and `lastHitAt` stay. `limit` is 100 if it is absent or higher.
+Hits have the form of the [event](#event-contract-canary). You get at most the last 100 of each canary, also from before a restart if they are still in the [hit log](#hit-log). `limit` is 100 if it is absent or higher.
+
+### Stats
+
+```json
+{
+  "since": "2026-01-15T09:30:00Z",
+  "dropped": { "queueFull": 12, "rateLimited": 3 }
+}
+```
+
+The counts start at zero with the process. Because of this path, no new canary can have the ID `stats`. One that exists already still works, but its metadata is only in `GET /canaries`.
 
 ### Errors
 
@@ -323,6 +354,17 @@ Hits have the form of the [event](#event-contract-canary). Gideon keeps the last
 | `503` | The registry could not be written, holds 500 canaries, or Gideon is stopping |
 
 Except for `401`, errors have a JSON body with an `error` string.
+
+## Hit Log
+
+While canaries are enabled, Gideon appends every hit to a file next to the registry, such as `registry.json.hits.ndjson`. It has one JSON document per line, in the form of the [event](#event-contract-canary), with the ID of the canary and never its value. At the start, Gideon reads the file, so the hits, `hitCount`, and `FirstHit` continue where they were, even after a crash.
+
+- When a hit no longer fits into `hitLogMaxBytes` (10 MiB by default), the file is renamed to `registry.json.hits.ndjson.1` and replaces the one before it. There are never more than these two files.
+- The files have mode `0600`. Gideon refuses to start if they are links or if others can access them.
+- Damaged lines, for example after a power failure, are skipped with a warning.
+- If the file cannot be written, Gideon logs an error and still traces the event.
+
+The files contain the addresses of clients. To delete the history, stop Gideon and delete both files; the registry keeps `hitCount` and `lastHitAt`.
 
 ## Revoke A Canary
 

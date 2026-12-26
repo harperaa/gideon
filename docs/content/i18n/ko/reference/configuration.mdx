@@ -98,6 +98,7 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `canaries.rateLimitRequests` | integer | `30` | 시간 창마다 각 출발지 주소의 카나리아 이벤트 수 |
 | `canaries.rateLimitWindowSeconds` | integer | `60` | 해당 시간 창의 길이(초) |
 | `canaries.queueSize` | integer | `1024` | 검사를 기다릴 수 있는 클라이언트 입력 수. 초과분은 검사하지 않습니다 |
+| `canaries.hitLogMaxBytes` | integer | `10485760` | 레지스트리 옆에 있는 사용 기록 파일의 크기(바이트), 65536부터 1073741824까지. 같은 크기의 이전 파일 하나를 보관합니다 |
 | `canaries.tokens` | 배열 | 비어 있음 | 없을 때 시작 시 생성할 카나리아: `type`, `label`, 선택적으로 `username`과 `placements` |
 | `canaries.api.enabled` | boolean | `false` | [카나리아 API](../../operations/canaries#operator-api)를 시작합니다. Bearer 토큰이 필요합니다 |
 | `canaries.api.listenAddress` | string | `127.0.0.1:2117` | API 수신 주소. 서비스나 다른 운영자 리스너와 겹치면 안 됩니다 |

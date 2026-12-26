@@ -119,6 +119,11 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case len(parts) == 2:
 		id := parts[1]
 		methods[http.MethodGet] = func(w http.ResponseWriter, _ *http.Request) { a.get(w, id) }
+		if id == statsID {
+			methods[http.MethodGet] = func(w http.ResponseWriter, _ *http.Request) {
+				writeJSON(w, http.StatusOK, a.registry.Stats())
+			}
+		}
 		methods[http.MethodDelete] = func(w http.ResponseWriter, _ *http.Request) { a.revoke(w, id) }
 	case parts[2] == "hits":
 		id := parts[1]
