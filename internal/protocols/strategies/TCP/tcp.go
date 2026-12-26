@@ -19,6 +19,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -183,6 +185,15 @@ type TCPStrategy struct {
 	// install has the self-signed certificates. Without it, every start creates
 	// new ones.
 	install *identity.Install
+
+	// canaries is nil unless canaries are enabled.
+	canaries *canary.Detector
+}
+
+// SetCanaries makes the strategy look for canaries. It must be called before
+// the first Init.
+func (tcpStrategy *TCPStrategy) SetCanaries(canaries *canary.Detector) {
+	tcpStrategy.canaries = canaries
 }
 
 // SetInstall makes services started from now on use the certificates of the
@@ -626,7 +637,16 @@ func handleTCPConnectionWithState(conn net.Conn, servConf parser.GideonServiceCo
 
 	// Backward compatibility: if no commands configured, use legacy behavior.
 	if len(servConf.Commands) == 0 {
-		serveStateless(conn, servConf, tr, host, port)
+		id, payload := serveStateless(conn, servConf, tr, host, port)
+		tcpStrategy.canaries.TCP(artifacts.Origin{
+			Protocol:       tracer.TCP.String(),
+			Service:        servConf.Description,
+			ServiceAddress: servConf.Address,
+			SessionID:      id,
+			RemoteAddr:     conn.RemoteAddr().String(),
+			SourceIP:       host,
+			SourcePort:     port,
+		}, payload, nil)
 		return
 	}
 
@@ -647,10 +667,11 @@ func handleTCPConnectionWithState(conn net.Conn, servConf parser.GideonServiceCo
 }
 
 // serveStateless handles the legacy no-commands path: read one buffer, emit a
-// single stateless attempt event, and return.
-func serveStateless(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, host, port string) {
+// single stateless attempt event, and return the ID of the event and what was
+// read.
+func serveStateless(conn net.Conn, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, host, port string) (id, command string) {
 	buffer := make([]byte, 1024)
-	command := ""
+	id = uuid.New().String()
 	commandRaw := ""
 	if n, _ := conn.Read(buffer); n > 0 {
 		command = string(buffer[:n])
@@ -667,9 +688,24 @@ func serveStateless(conn net.Conn, servConf parser.GideonServiceConfiguration, t
 		RemoteAddr:  conn.RemoteAddr().String(),
 		SourceIp:    host,
 		SourcePort:  port,
-		ID:          uuid.New().String(),
+		ID:          id,
 		Description: servConf.Description,
 	})
+	return id, command
+}
+
+// watchCanaries passes one message of the client to canary detection, which
+// never makes the client wait.
+func (s *tcpSession) watchCanaries(commandInput string, metadata map[string]string) {
+	s.strategy.canaries.TCP(artifacts.Origin{
+		Protocol:       tracer.TCP.String(),
+		Service:        s.servConf.Description,
+		ServiceAddress: s.servConf.Address,
+		SessionID:      s.connID,
+		RemoteAddr:     s.remoteAddr,
+		SourceIP:       s.host,
+		SourcePort:     s.port,
+	}, commandInput, metadata)
 }
 
 // serve runs the interactive command loop for one connection.
@@ -721,6 +757,7 @@ func (s *tcpSession) serve(conn net.Conn) {
 		// diagnostics, never a command candidate.
 		if err != nil && reader.framing != nil {
 			log.Debugf("tcp framed read failed with %d buffered bytes: %v", len(rawBuffer), err)
+			s.watchCanaries(commandMatchInput(rawBuffer, s.servConf.WireEncoding), nil)
 			return
 		}
 		if len(rawBuffer) == 0 {
@@ -754,6 +791,7 @@ func (s *tcpSession) serve(conn net.Conn) {
 			if maxHistory := s.maxHistoryEntries(); len(histories) > maxHistory {
 				histories = histories[len(histories)-maxHistory:]
 			}
+			s.watchCanaries(commandInput, ev.Metadata)
 
 			// Write the (possibly wire-plugin-modified) response.
 			if len(outputBytes) > 0 {
@@ -792,6 +830,7 @@ func (s *tcpSession) serve(conn net.Conn) {
 
 		if !matched {
 			s.traceNotFound(commandInput, commandRaw)
+			s.watchCanaries(commandInput, nil)
 		}
 		if terminalReadError {
 			return

@@ -2,8 +2,10 @@ package bait
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"slices"
 	"strings"
@@ -36,8 +38,56 @@ type CanaryShaper interface {
 	CanaryShape(id string) Shape
 }
 
+// SecretSource is implemented by a CanaryResolver that also decides about the
+// secrets of the fake* functions, so that it can recognize their later use. The
+// form of a secret and its marker stay the same. Everything else in a file
+// still comes from the seed of the engine.
+type SecretSource interface {
+	// SecretSeed returns the seed of the secret that a function makes for a
+	// label. It must not change between two starts.
+	SecretSeed(function, label string) [sha256.Size]byte
+	// AddSecret is called for every secret that goes into the file of a
+	// template, each time that the template is rendered.
+	AddSecret(function, label, value, template string)
+}
+
+// secretSource returns the random numbers for a secret. Without a
+// SecretSource, it is source.
+func (e *Engine) secretSource(kind, label string) *rand.ChaCha8 {
+	if secrets, ok := e.canaries.(SecretSource); ok {
+		return rand.NewChaCha8(secrets.SecretSeed(kind, label))
+	}
+	return e.source(kind, label)
+}
+
+// secret gives a generator of secrets its template form, like labeled. It also
+// passes on what the generator made.
+func (r *rendering) secret(function string, generate func(label string) string) func(label ...string) string {
+	return func(label ...string) string {
+		joined := strings.Join(label, "/")
+		value := generate(joined)
+		r.addSecret(function, joined, value)
+		return value
+	}
+}
+
+func (r *rendering) privateKey(kind string, label ...string) (string, error) {
+	value, err := r.engine.fakePrivateKey(kind, label...)
+	if err == nil {
+		r.addSecret("fakePrivateKey", strings.Join(append([]string{kind}, label...), "/"), value)
+	}
+	return value, err
+}
+
+func (r *rendering) addSecret(function, label, value string) {
+	r.usesCanary = true
+	if secrets, ok := r.engine.canaries.(SecretSource); ok {
+		secrets.AddSecret(function, label, value, r.template)
+	}
+}
+
 // UseCanaries sets the resolver, and renders the templates that use canaries
-// again.
+// or have secrets again.
 func (e *Engine) UseCanaries(resolver CanaryResolver) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -63,6 +113,9 @@ func (e *Engine) refresh() error {
 		fresh, err := e.render(e.templates[name])
 		if err != nil {
 			errs = append(errs, fmt.Errorf("bait template %q: %w", name, err))
+			continue
+		}
+		if fresh.Content == file.Content && slices.Equal(fresh.CanaryIDs, file.CanaryIDs) {
 			continue
 		}
 		fresh.latest = file.latest

@@ -76,6 +76,8 @@ The same seed, persona, and templates always give the same files. A value that a
 
 You do not have to set one. Without it, Gideon derives the seed from the [install seed](../../recipes/install-identity), so the files are different on every installation and stay the same across restarts. If you set your own, use a random value and keep it private: with the seed, anyone can calculate your bait files.
 
+While [canaries](#canaries) are enabled, the fake secrets come from `GIDEON_CANARY_KEY` instead, and everything else still from the seed. `gideon bait --render` does not use the key, so it shows other secrets of the same form.
+
 Dates in the files do not depend on the current time, for the same reason.
 
 ## Fake By Construction
@@ -141,6 +143,8 @@ Templates are rendered while the configuration is loaded, and again when a [cana
 
 Without an active canary of that ID, the function writes a placeholder of the same form, which has the markers above and which nothing watches.
 
+The secrets of the `fake…` functions need no ID. While canaries are enabled, [each of them is one](../../operations/canaries#secrets-of-bait-files).
+
 ## Events
 
 Events of clients that read a bait file have these fields in `Metadata`:
@@ -148,6 +152,6 @@ Events of clients that read a bait file have these fields in `Metadata`:
 | Field | Meaning |
 | --- | --- |
 | `bait_template` | Name of the template |
-| `canary_id` | IDs of the canaries in the file, separated by commas. Absent for placeholders |
+| `canary_id` | IDs of the canaries in the file, separated by commas. Absent for placeholders and for secrets of `fake…` functions |
 
 This applies to the `RETR` command of FTP and to HTTP requests. Listings do not count as reading.

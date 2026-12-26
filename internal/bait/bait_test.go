@@ -1,6 +1,7 @@
 package bait
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
@@ -532,6 +533,48 @@ func TestUseCanaries_RendersAgain(t *testing.T) {
 	require.NoError(t, e.UseCanaries(nil))
 	assert.Equal(t, placeholder.Content, active.Current().Content)
 	assert.Empty(t, active.Current().CanaryIDs)
+}
+
+// secretResolver decides about the secrets, and records them.
+type secretResolver struct {
+	fakeResolver
+	added map[string]string
+}
+
+func (*secretResolver) SecretSeed(function, label string) [sha256.Size]byte {
+	return sha256.Sum256([]byte(function + "/" + label))
+}
+
+func (s *secretResolver) AddSecret(function, label, value, template string) {
+	s.added[function] = template + "|" + label + "|" + value
+}
+
+// A function for a new kind of secret must be recognizable too.
+func TestSecretSource_GetsEverySecret(t *testing.T) {
+	e := newEngine(t, Options{Seed: "test"})
+	resolver := &secretResolver{added: map[string]string{}}
+	require.NoError(t, e.UseCanaries(resolver))
+	found := 0
+	for name := range (&rendering{engine: e}).functions() {
+		if !strings.HasPrefix(name, "fake") {
+			continue
+		}
+		found++
+		source, label := `{{`+name+` "RSA" "a"}}`, "RSA/a"
+		file, err := e.render(Template{Name: "test", source: source})
+		require.NoError(t, err, name)
+		assert.Equal(t, "test|"+label+"|"+file.Content, resolver.added[name])
+
+		other, err := newEngine(t, Options{Seed: "other", Canaries: resolver}).render(Template{Name: "test", source: source})
+		require.NoError(t, err)
+		if name != "fakeJWT" { // it names the organization, which comes from the seed
+			assert.Equal(t, file.Content, other.Content, "%s does not depend on the seed", name)
+		}
+		plain, err := newEngine(t, Options{Seed: "test"}).render(Template{Name: "test", source: source})
+		require.NoError(t, err)
+		assert.NotEqual(t, file.Content, plain.Content, name)
+	}
+	assert.Equal(t, 9, found)
 }
 
 func TestMetadata(t *testing.T) {

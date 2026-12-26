@@ -150,9 +150,27 @@ func TestObserve_IgnoresDetonationEvents(t *testing.T) {
 	assert.False(t, found)
 }
 
-func TestObserve_IgnoresCanaryEvents(t *testing.T) {
-	a, _, _ := testAnalyst(t, testConfig(), validReply)
-	a.Observe(tracer.Event{ID: "s1", Status: tracer.Stateless.String(), Command: "id", Canary: &tracer.Canary{CanaryID: "a"}})
-	_, found := a.sessions.find("s1")
-	assert.False(t, found)
+// The use of a canary is explained too, within the same limits as a session.
+func TestObserve_CanaryEvents(t *testing.T) {
+	config := testConfig()
+	c := newClock()
+	a, fake, sink := testAnalyst(t, config, validReply)
+	a.sessions = newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, c.now)
+	a.workers.Go(a.run)
+	a.Observe(canaryUse("c1", "TCP", "192.0.2.10"))
+	c.advance(config.IdleTimeout)
+	for _, s := range a.sessions.sweep() {
+		a.enqueue(s)
+	}
+	event := receive(t, sink)
+	assert.Equal(t, triggerCanary, event.Analysis.Trigger)
+	assert.Equal(t, "c1", event.ID)
+	assert.Equal(t, "TCP", event.Protocol)
+	assert.Contains(t, fake.lastUser(), "id=app-database type=credential where=ssh_login")
+	assert.NotContains(t, fake.lastUser(), "/secret/place")
+
+	none, _, _ := testAnalyst(t, testConfig(), validReply)
+	none.model = nil
+	none.Observe(canaryUse("c2", "TCP", "192.0.2.10"))
+	assert.Empty(t, none.sessions.active, "nothing is kept without a model")
 }

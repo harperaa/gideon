@@ -146,8 +146,17 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	handle(w, r)
 }
 
-func (a *API) list(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.List()})
+// list answers with what was minted, or with the secrets of bait files when the
+// query asks for that type.
+func (a *API) list(w http.ResponseWriter, r *http.Request) {
+	switch r.URL.Query().Get("type") {
+	case "":
+		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.List()})
+	case TypeBait:
+		writeJSON(w, http.StatusOK, map[string]any{"canaries": a.registry.ListBait()})
+	default:
+		writeError(w, http.StatusBadRequest, "type can only be "+TypeBait)
+	}
 }
 
 func (a *API) get(w http.ResponseWriter, id string) {
@@ -231,7 +240,7 @@ func writeFailure(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, ErrDuplicate):
+	case errors.Is(err, ErrDuplicate), errors.Is(err, ErrBait):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrFull):
 		writeError(w, http.StatusServiceUnavailable, err.Error())

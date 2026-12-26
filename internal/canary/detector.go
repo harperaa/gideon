@@ -2,6 +2,8 @@ package canary
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,6 +16,12 @@ import (
 const (
 	// EventMsg is the Msg of the event for a used canary.
 	EventMsg = "Canary triggered"
+	// EventSeverity is the highest severity that an event can have. Nobody has a
+	// reason to use a canary, so there is no lesser one. A repeated use shows in
+	// HitCount.
+	EventSeverity = "high"
+	// EventStage is the attack stage of the event, one of parser.Stages.
+	EventStage = "canary"
 
 	// maxPendingBytes bounds the memory of the queue, whatever its length.
 	maxPendingBytes = 8 << 20
@@ -87,7 +95,28 @@ func (d *Detector) Login(origin artifacts.Origin, where, user, password string) 
 
 // Command checks a command line.
 func (d *Detector) Command(origin artifacts.Origin, command string) {
-	d.observe(origin, input{where: tracer.CanaryCommand, text: command, scan: scanSecrets})
+	d.observe(origin, input{where: tracer.CanaryCommand, text: command, search: true})
+}
+
+// TCP checks one message of a TCP client, and the values that wire plugins
+// decoded from it.
+func (d *Detector) TCP(origin artifacts.Origin, payload string, decoded map[string]string) {
+	if d == nil {
+		return
+	}
+	inputs := []input{{where: tracer.CanaryTCPPayload, text: payload, search: true}}
+	for _, name := range slices.Sorted(maps.Keys(decoded)) {
+		inputs = append(inputs, input{where: tracer.CanaryTCPPayload, text: decoded[name], search: true})
+	}
+	d.observe(origin, inputs...)
+}
+
+// MCP checks a request to an MCP server.
+func (d *Detector) MCP(origin artifacts.Origin, request MCPRequest) {
+	if d == nil {
+		return
+	}
+	d.observe(origin, request.inputs()...)
 }
 
 // HTTP checks a request.
@@ -212,22 +241,30 @@ func (d *Detector) process(o observation) {
 	}()
 	seen := make(map[string]bool)
 	for _, in := range o.inputs {
-		for _, candidate := range in.scan(in.text) {
-			if candidate == "" {
-				continue
-			}
-			found, ok := d.registry.lookup(candidate)
-			if !ok || seen[found.ID] {
-				continue
-			}
+		for _, found := range d.canariesIn(in) {
 			where, ok := place(found.Type, in.where)
-			if !ok {
+			if !ok || seen[found.ID] {
 				continue
 			}
 			seen[found.ID] = true
 			d.hit(o, found, where)
 		}
 	}
+}
+
+func (d *Detector) canariesIn(in input) []Metadata {
+	var all []Metadata
+	if in.scan != nil {
+		for _, candidate := range in.scan(in.text) {
+			if found, ok := d.registry.lookup(candidate); ok {
+				all = append(all, found)
+			}
+		}
+	}
+	if in.search {
+		all = append(all, d.registry.search(in.text)...)
+	}
+	return all
 }
 
 // hit traces a use. The first use of a canary is never lost to the rate limit,
@@ -246,6 +283,8 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		SourcePort:  o.origin.SourcePort,
 		RemoteAddr:  o.origin.RemoteAddr,
 		Description: o.origin.Service,
+		Severity:    EventSeverity,
+		Stage:       EventStage,
 	}, o.at)
 	hitsTotal.Inc()
 	canary := hit.Canary
@@ -259,6 +298,8 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		SourcePort:  hit.SourcePort,
 		RemoteAddr:  hit.RemoteAddr,
 		Description: hit.Description,
+		Severity:    hit.Severity,
+		Stage:       hit.Stage,
 		Canary:      &canary,
 	})
 }

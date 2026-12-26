@@ -2,9 +2,10 @@ package canary
 
 import (
 	"encoding/base64"
+	"encoding/json"
+	"maps"
 	"net/http"
-	"net/url"
-	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
@@ -18,41 +19,26 @@ const (
 	maxHeaderValues = 4
 )
 
-// secretPattern matches the form of our own passwords and keys, see bait.Shape.
-// Go matches it in a time that grows only linearly with the input.
-var secretPattern = regexp.MustCompile(
-	`AKIA[A-Z2-7]{8}0EXAMPLE|ghp_[0-9A-Za-z]{29}EXAMPLE|sk_prod_[0-9A-Za-z]{24}EXAMPLE|[A-Z][a-z]{2,15}-[0-9A-Za-z]{16}-example`)
-
 // keyHeaders are the headers that carry nothing but a key.
 var keyHeaders = []string{"X-Api-Key", "Api-Key"}
 
-// input is one text a client sent. scan returns the possible canaries in it.
+// input is one text a client sent.
 type input struct {
 	where string
 	text  string
-	scan  func(text string) []string
+	// scan returns the parts of the text that can be a canary as a whole.
+	scan func(text string) []string
+	// search looks for canaries anywhere in the text.
+	search bool
 }
 
 func exact(text string) []string { return []string{text} }
-
-func scanSecrets(text string) []string { return secretPattern.FindAllString(text, -1) }
-
-// scanEncoded also finds secrets with characters in percent encoding.
-func scanEncoded(text string) []string {
-	found := scanSecrets(text)
-	if strings.Contains(text, "%") {
-		if decoded, err := url.QueryUnescape(text); err == nil {
-			found = append(found, scanSecrets(decoded)...)
-		}
-	}
-	return found
-}
 
 func scanAuthorization(text string) []string {
 	scheme, credentials, _ := strings.Cut(text, " ")
 	credentials = strings.TrimSpace(credentials)
 	if !strings.EqualFold(scheme, "Basic") {
-		return append(scanSecrets(text), credentials)
+		return []string{credentials}
 	}
 	decoded, err := base64.StdEncoding.DecodeString(credentials)
 	if err != nil {
@@ -88,29 +74,85 @@ type HTTPRequest struct {
 
 func (r HTTPRequest) inputs() []input {
 	inputs := []input{{where: tracer.CanaryHTTPPath, text: r.Path, scan: scanPath}}
-	add := func(where, text string, scan func(string) []string) {
-		inputs = append(inputs, input{where: where, text: text, scan: scan})
-	}
 	for _, value := range first(r.Header.Values("Authorization")) {
-		add(tracer.CanaryHTTPHeader, value, scanAuthorization)
+		inputs = append(inputs, input{where: tracer.CanaryHTTPHeader, text: value, scan: scanAuthorization, search: true})
 	}
 	for _, name := range keyHeaders {
 		for _, value := range first(r.Header.Values(name)) {
-			add(tracer.CanaryHTTPHeader, strings.TrimSpace(value), exact)
+			inputs = append(inputs, input{where: tracer.CanaryHTTPHeader, text: strings.TrimSpace(value), scan: exact})
 		}
 	}
-	add(tracer.CanaryHTTPQuery, r.RawQuery, scanEncoded)
-	add(tracer.CanaryHTTPBody, string(r.Body[:min(len(r.Body), maxInputBytes)]), scanEncoded)
-	return inputs
+	return append(inputs,
+		input{where: tracer.CanaryHTTPQuery, text: r.RawQuery, search: true},
+		input{where: tracer.CanaryHTTPBody, text: start(r.Body), search: true})
 }
 
 func first(values []string) []string { return values[:min(len(values), maxHeaderValues)] }
+
+func start(body []byte) string { return string(body[:min(len(body), maxInputBytes)]) }
+
+// MCPRequest is the part of a request to an MCP server that can carry a canary.
+type MCPRequest struct {
+	Header http.Header
+	// Body is the start of the JSON-RPC message, as far as the decoy read it.
+	Body []byte
+}
+
+func (r MCPRequest) inputs() []input {
+	var headers strings.Builder
+	for _, name := range slices.Sorted(maps.Keys(r.Header)) {
+		for _, value := range first(r.Header[name]) {
+			headers.WriteString(value)
+			headers.WriteByte('\n')
+		}
+	}
+	method, params := "", start(r.Body)
+	var message struct {
+		Method string `json:"method"`
+		Params any    `json:"params"`
+	}
+	// A message that is damaged, cut off or of another form is searched as it is.
+	if json.Unmarshal(r.Body, &message) == nil {
+		var texts strings.Builder
+		collect(message.Params, &texts)
+		method, params = message.Method, texts.String()
+	}
+	return []input{
+		{where: tracer.CanaryMCPHeader, text: headers.String(), search: true},
+		{where: tracer.CanaryMCPMethod, text: method, search: true},
+		{where: tracer.CanaryMCPParams, text: params, search: true},
+	}
+}
+
+// collect writes every text in a JSON value to out, without the escapes of the
+// format. That includes the names of fields.
+func collect(value any, out *strings.Builder) {
+	switch value := value.(type) {
+	case string:
+		out.WriteString(value)
+		out.WriteByte('\n')
+	case []any:
+		for _, item := range value {
+			collect(item, out)
+		}
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(value)) {
+			collect(name, out)
+			collect(value[name], out)
+		}
+	}
+}
 
 // place tells how a canary of a type was used when it was found somewhere. A
 // type that has no meaning there does not count. A credential in an HTTP
 // request is a login, whatever part of the request carries it.
 func place(canaryType, where string) (string, bool) {
+	if canaryType == TypeBait {
+		return where, true
+	}
 	switch where {
+	case tracer.CanaryTCPPayload, tracer.CanaryMCPHeader, tracer.CanaryMCPMethod, tracer.CanaryMCPParams:
+		return where, true
 	case tracer.CanaryHTTPPath:
 		return where, canaryType == TypeURL
 	case tracer.CanaryCommand:

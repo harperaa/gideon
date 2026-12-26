@@ -9,12 +9,15 @@ Canaries are off by default.
 
 | Type | Value | Recognized in |
 | --- | --- | --- |
-| `credential` | A username and a password | Logins over SSH, Telnet, FTP, and HTTP |
-| `api_key` | A key in the form of a provider: `AKIA…`, `ghp_…`, or `sk_prod_…` | HTTP headers, query strings, and bodies; SSH and Telnet commands |
-| `url` | A unique path, `/share/…` | The path of an HTTP request |
+| `credential` | A username and a password | Logins over SSH, Telnet, FTP, and HTTP; TCP payloads; MCP requests |
+| `api_key` | A key in the form of a provider: `AKIA…`, `ghp_…`, or `sk_prod_…` | HTTP headers, query strings, and bodies; SSH and Telnet commands; TCP payloads; MCP requests |
+| `url` | A unique path, `/share/…` | The path of an HTTP request; TCP payloads; MCP requests |
+| `bait` | A secret that a `fake…` function wrote into a [bait file](#secrets-of-bait-files) | Logins, commands, TCP payloads, and MCP requests; HTTP query strings, bodies, and the headers that carry credentials |
+
+You create the first three. The secrets of bait files become canaries on their own.
 
 <Callout type="info" title="Only your own decoys can see a canary">
-Detection is passive. No canary makes a program contact you, and Gideon opens no listener to receive them. If someone uses a canary anywhere else, for example at the real provider of an API key, Gideon cannot know.
+Detection is passive. No canary makes a program contact you, and Gideon opens no listener to receive them. If someone uses a canary anywhere else, for example at the real provider of an API key, Gideon cannot know. A [design proposal](https://github.com/harperaa/gideon/blob/main/docs/design/canary-out-of-band.md) compares ways to change that.
 </Callout>
 
 ## Enable Canaries
@@ -88,13 +91,28 @@ The built-in templates use these IDs:
 
 When a client reads such a file with `RETR` over FTP or with an HTTP request, the event of that read has the IDs in `Metadata.canary_id`, separated by commas.
 
+## Secrets Of Bait Files
+
+While canaries are enabled, every secret that a `fake…` function writes into a bait file is a canary of the type `bait`. This covers `fakeAWSKey`, `fakeAWSSecret`, `fakePassword`, `fakePasswordHash`, `fakeToken`, `fakeGitHubToken`, `fakeJWT`, `fakePrivateKey`, and `fakeCertificate`, in the built-in templates and in your own. You do not have to mint anything.
+
+- The values are derived from `GIDEON_CANARY_KEY`, the function, and its label, so they stay the same across restarts. All other content of the files still comes from the [bait seed](../../recipes/bait-templates#seed). When you enable canaries for the first time, or change the key, these secrets change once.
+- The ID has the function, the label, and a short hash, such as `bait-password-redis-3f9a1c07de`. `PlacedIn` has the service `bait` and the names of the templates.
+- One line of a private key or certificate is enough to recognize it.
+- They are not in `GET /canaries`, but in `GET /canaries?type=bait`. You cannot revoke one: change its label in the template instead.
+- Gideon recognizes the secrets of the built-in templates that a service uses and of all your own templates, up to 2,000.
+
+Names of users, hosts, and addresses in bait files are not secrets and trigger nothing.
+
 ## Detection
 
-Every login, command, and HTTP request that a decoy receives is checked after the decoy has handled it, in a separate worker:
+Every login, command, TCP message, and HTTP or MCP request that a decoy receives is checked in a separate worker:
 
 - A login triggers a canary if its password is the password of a `credential`, whatever the username is.
-- Gideon looks at the complete `Authorization`, `X-API-Key`, and `Api-Key` headers and at the request path.
-- In commands, query strings, and bodies, it searches for text that has the form of its own values. It looks at the first 64 KiB of each input, and at no more of an HTTP body than the decoy reads.
+- Of the headers of an HTTP request, Gideon looks at `Authorization`, `X-API-Key`, and `Api-Key`. It also looks at the request path.
+- For TCP, it looks at the text of each message after framing and `wireEncoding`, and at the values that [wire plugins](../../plugins/authoring) decode.
+- For MCP, it looks at all headers, the method, and all names and values in the parameters, which include the arguments of a tool.
+- In commands, query strings, bodies, and TCP and MCP input, it searches for its values anywhere in the text, also in percent encoding or base64.
+- It looks at the first 64 KiB of each input, and at no more of a body than the decoy reads.
 - One input triggers the same canary at most once.
 
 The check never delays a reply. Inputs wait in a queue of `queueSize` entries. When it is full, new inputs are not checked. `rateLimitRequests` limits the events of one source address in each window of `rateLimitWindowSeconds`; the first use of each canary is always traced. Two Prometheus counters show what happened:
@@ -118,6 +136,8 @@ A use adds one event to all event outputs. The value is never part of it.
   "SourcePort": "51544",
   "RemoteAddr": "192.0.2.10:51544",
   "Description": "SSH bastion",
+  "Severity": "high",
+  "Stage": "canary",
   "Canary": {
     "CanaryID": "app-database",
     "Type": "credential",
@@ -130,10 +150,12 @@ A use adds one event to all event outputs. The value is never part of it.
 }
 ```
 
+`Severity` is always `high` and `Stage` always `canary`. `high` is the most severe value that an event can have; `critical` exists only for the [alerts of a detonation](../dynamic-analysis#alerts-in-events). To find a canary that is used again, or from several addresses, compare `HitCount`, `FirstHit`, and `SourceIp`.
+
 | Field of `Canary` | Type | Meaning |
 | --- | --- | --- |
 | `CanaryID` | string | ID of the canary |
-| `Type` | string | `credential`, `api_key`, or `url` |
+| `Type` | string | `credential`, `api_key`, `url`, or `bait` |
 | `Label` | string | Label you gave it |
 | `PlacedIn` | array | Your placements, each with `Service` and `Location` |
 | `Where` | string | Where it was found, see below |
@@ -145,11 +167,33 @@ A use adds one event to all event outputs. The value is never part of it.
 | --- | --- |
 | `ssh_login`, `telnet_login`, `ftp_login` | Password of a login |
 | `http_login` | Password of a `credential` in any part of an HTTP request, such as a login form or Basic authentication |
-| `http_header`, `http_query`, `http_body` | An `api_key` in that part of a request |
+| `http_header`, `http_query`, `http_body` | An `api_key` or a secret of a bait file in that part of a request |
 | `http_path` | A `url` was requested |
-| `command` | An `api_key` in an SSH or Telnet command |
+| `command` | An `api_key` or a secret of a bait file in an SSH or Telnet command |
+| `tcp_payload` | Any canary in what a TCP client sent |
+| `mcp_header`, `mcp_method`, `mcp_params` | Any canary in that part of an MCP request |
 
-`ID` is the ID of the session or request, so you can find the other events of the same client. Those events still record what the client sent, which includes the canary: treat them as before. The [operator analyst](../analyst) does not use canary events.
+`ID` is the ID of the session or request, so you can find the other events of the same client.
+
+If the [operator analyst](../analyst) is enabled, it explains the session that used a canary.
+
+## Redaction
+
+Ordinary events do not contain the values either. While canaries are enabled, Gideon replaces each value with a reference before an event reaches any output: logs, RabbitMQ, the live event stream, Cloud reporting, and the analyst.
+
+```json
+{
+  "Msg": "New SSH Login Attempt",
+  "User": "svc-app",
+  "Password": "[canary:app-database]"
+}
+```
+
+This applies to all fields that hold what a client sent or received, such as `Command`, `CommandOutput`, `Body`, `Headers`, `HeadersMap`, `RequestURI`, `User`, and `Password`, and to the log messages of Gideon itself. Values in percent encoding or base64 are replaced as well, together with the rest of the encoded text. Revoked canaries stay recognized.
+
+Only the record changes. A client still receives the complete bait file, and no reply depends on the redaction.
+
+Usernames are not replaced. A value that a client changed, split, or encoded in another way is not recognized, and is recorded as it was sent.
 
 ## Operator API
 
@@ -177,7 +221,8 @@ Every request needs the header `Authorization: Bearer <token>`.
 | Request | Answer |
 | --- | --- |
 | `POST /canaries` | `201` with the metadata and the value |
-| `GET /canaries` | `200` with `{"canaries": […]}`, the metadata of all canaries |
+| `GET /canaries` | `200` with `{"canaries": […]}`, the metadata of all canaries that were created |
+| `GET /canaries?type=bait` | The same for the [secrets of bait files](#secrets-of-bait-files) |
 | `GET /canaries/{id}` | `200` with the metadata of one canary |
 | `DELETE /canaries/{id}` | `204`; the canary is [revoked](#revoke-a-canary) |
 | `GET /canaries/{id}/hits?limit=` | `200` with `{"hits": […]}`, the latest events of the canary, newest first |
@@ -236,7 +281,7 @@ Hits have the form of the [event](#event-contract-canary). Gideon keeps the last
 | `401` | The token is missing or wrong |
 | `404` | The path is wrong, or no canary has this ID |
 | `405` | The method is not possible for this path |
-| `409` | A canary with this label or ID exists |
+| `409` | A canary with this label or ID exists, or the secret of a bait file was to be revoked |
 | `413` | The request is larger than 16 KiB |
 | `415` | The content type is not `application/json`, or there is a `Content-Encoding` |
 | `429` | `requestsPerMinute` is reached; retry after the `Retry-After` seconds |
@@ -255,8 +300,13 @@ Gideon keeps the fingerprint. If someone who copied the value earlier still uses
 - **Values are not stored.** A value is derived with HMAC-SHA256 from the key, the ID, the type, and a random nonce. The registry has the nonce and a keyed hash, the fingerprint. Without the key, neither gives the value.
 - **The key exists only in the environment.** It is not accepted in the configuration or as a flag, and never written to logs, events, or answers.
 - **The value is shown once.** Only `POST /canaries` and `gideon canary mint` return it. The output of the command can stay in a terminal or a log of yours, so handle it with care.
-- **Ordinary events can contain a value.** Raw login, command and request events record attacker input verbatim, so a canary value an attacker uses can appear in those ordinary events; only the `Canary triggered` event, the registry and the operator API, apart from the one `POST /canaries` response that creates it, are guaranteed to never contain it.
+- **Events have references, not values.** The `Canary triggered` event never contains a value. In all other events and in logs, recognized values are [replaced](#redaction). Events that an older version recorded can still contain them. Captured files in the [quarantine](../artifact-capture) stay unchanged.
+- **Values are in memory.** To find them, the running process holds the active values, which are never written to disk.
 - **The registry is private.** The file has mode `0600`, in a directory with mode `0700`. Gideon refuses symbolic links, wider permissions, and a location inside the quarantine or a report directory. A chosen username is stored only in encrypted form.
 - **One process at a time.** A lock file next to the registry keeps two processes from overwriting each other's changes.
 
-Whoever has both the key and the registry can compute the active values. Back them up separately.
+Whoever has both the key and the registry can compute the active values. The secrets of bait files need only the key and the templates. Back the key up separately.
+
+<Callout type="warn" title="Going back to an older version">
+After the first use of a secret of a bait file, the registry has a field that versions without this feature refuse. Stop Gideon and remove the field `bait` from the registry before you go back.
+</Callout>

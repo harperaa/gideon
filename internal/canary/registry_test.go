@@ -103,7 +103,7 @@ func TestMint_Values(t *testing.T) {
 	} {
 		minted := mint(t, r, Request{Type: TypeAPIKey, Label: label})
 		assert.Regexp(t, want, minted.Value, label)
-		assert.Equal(t, []string{minted.Value}, scanSecrets("x="+minted.Value+";"), "the scan knows the shape")
+		assert.Equal(t, []string{minted.Value}, mintedPattern.FindAllString("x="+minted.Value+";", -1), "the pattern knows the shape")
 		assert.Empty(t, minted.Password)
 	}
 	url := mint(t, r, Request{Type: TypeURL, Label: "Shared report (2026)!"})
@@ -113,7 +113,7 @@ func TestMint_Values(t *testing.T) {
 	generated := mint(t, r, Request{Type: TypeCredential, Label: "app-database"})
 	assert.Regexp(t, `^svc-[a-z]+-example$`, generated.Username)
 	assert.Regexp(t, `^[A-Z][a-z]+-[0-9A-Za-z]{16}-example$`, generated.Password)
-	assert.Equal(t, []string{generated.Password}, scanSecrets("pass:"+generated.Password+"\n"))
+	assert.Equal(t, []string{generated.Password}, mintedPattern.FindAllString("pass:"+generated.Password+"\n", -1))
 	assert.Empty(t, generated.Value)
 	assert.NotContains(t, fmt.Sprintf("%v %+v %#v %s", generated, generated, generated, generated), generated.Password)
 

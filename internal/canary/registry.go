@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/bait"
@@ -52,6 +53,8 @@ type entry struct {
 type registryFile struct {
 	Version  int      `json:"version"`
 	Canaries []*entry `json:"canaries"`
+	// Bait has the uses of the secrets in bait files, by ID.
+	Bait map[string]*baitHits `json:"bait,omitempty"`
 }
 
 // Hit is the event of one use of a canary.
@@ -65,6 +68,8 @@ type Hit struct {
 	SourcePort  string
 	RemoteAddr  string
 	Description string
+	Severity    string
+	Stage       string
 	Canary      tracer.Canary
 }
 
@@ -84,6 +89,15 @@ type Registry struct {
 	byFingerprint map[string]*entry
 	hits          map[string][]Hit
 	onChange      func()
+	// index is nil until the first search after a change.
+	index *index
+
+	// The secrets of bait files are in byID and byFingerprint too, but not in
+	// order, which has what was minted.
+	baitOrder   []*entry
+	baitValues  map[string]string
+	baitHits    map[string]*baitHits
+	baitWarning atomic.Int64
 }
 
 // Open reads the registry, or creates an empty one. It refuses links, files and
@@ -111,6 +125,8 @@ func Open(path string, key Key) (*Registry, error) {
 		byID:          make(map[string]*entry),
 		byFingerprint: make(map[string]*entry),
 		hits:          make(map[string][]Hit),
+		baitValues:    make(map[string]string),
+		baitHits:      make(map[string]*baitHits),
 	}
 	if err := r.open(); err != nil {
 		return nil, errors.Join(fmt.Errorf("canary registry: %w", err), r.release())
@@ -167,6 +183,12 @@ func (r *Registry) load(data []byte) error {
 		}
 		r.add(e)
 	}
+	for id, hits := range file.Bait {
+		if err := checkBaitHits(id, hits); err != nil {
+			return err
+		}
+		r.baitHits[id] = hits
+	}
 	return nil
 }
 
@@ -205,11 +227,12 @@ func (r *Registry) add(e *entry) {
 	r.order = append(r.order, e)
 	r.byID[e.ID] = e
 	r.byFingerprint[e.Fingerprint] = e
+	r.index = nil
 }
 
 // save must be called with mu held, except while the registry opens.
 func (r *Registry) save() error {
-	file := registryFile{Version: registryVersion, Canaries: r.order}
+	file := registryFile{Version: registryVersion, Canaries: r.order, Bait: r.baitHits}
 	if file.Canaries == nil {
 		file.Canaries = []*entry{}
 	}
@@ -294,6 +317,7 @@ func (r *Registry) mint(request Request) (Minted, error) {
 		r.order = r.order[:len(r.order)-1]
 		delete(r.byID, e.ID)
 		delete(r.byFingerprint, e.Fingerprint)
+		r.index = nil
 		return Minted{}, err
 	}
 	return minted, nil
@@ -339,6 +363,9 @@ func (r *Registry) revoke(id string) (changed bool, err error) {
 	if e == nil {
 		return false, ErrNotFound
 	}
+	if e.Type == TypeBait {
+		return false, ErrBait
+	}
 	if e.RevokedAt != nil {
 		return false, nil
 	}
@@ -348,10 +375,11 @@ func (r *Registry) revoke(id string) (changed bool, err error) {
 		e.RevokedAt, e.Nonce = nil, nonce
 		return false, err
 	}
+	r.index = nil
 	return true, nil
 }
 
-// List returns all canaries, the oldest first.
+// List returns all minted canaries, the oldest first.
 func (r *Registry) List() []Metadata {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -402,6 +430,51 @@ func (r *Registry) lookup(value string) (Metadata, bool) {
 	return e.metadata(), true
 }
 
+// searchIndex returns the index of everything that is recognized now.
+func (r *Registry) searchIndex() *index {
+	r.mu.RLock()
+	current := r.index
+	r.mu.RUnlock()
+	if current != nil {
+		return current
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.index == nil {
+		r.index = newIndex(r.key.fingerprint)
+		for _, e := range r.order {
+			if e.RevokedAt != nil {
+				r.index.revoked[e.Fingerprint] = e.ID
+			} else {
+				r.index.add(e.ID, r.key.value(e.ID, e.Type, e.Nonce))
+			}
+		}
+		for id, value := range r.baitValues {
+			r.index.add(id, value)
+		}
+	}
+	return r.index
+}
+
+// search recognizes the canaries anywhere in a text. Each is returned once.
+func (r *Registry) search(text string) []Metadata {
+	spans := r.searchIndex().find(text)
+	if len(spans) == 0 {
+		return nil
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	seen := make(map[string]bool)
+	var found []Metadata
+	for _, s := range spans {
+		if e := r.byID[s.id]; e != nil && !seen[s.id] {
+			seen[s.id] = true
+			found = append(found, e.metadata())
+		}
+	}
+	return found
+}
+
 // record counts a use and completes the hit with the canary.
 func (r *Registry) record(id, where string, hit Hit, at time.Time) Hit {
 	r.mu.Lock()
@@ -410,6 +483,9 @@ func (r *Registry) record(id, where string, hit Hit, at time.Time) Hit {
 	at = at.UTC().Truncate(time.Second)
 	e.HitCount++
 	e.LastHitAt = &at
+	if e.Type == TypeBait {
+		r.baitHits[id] = &baitHits{HitCount: e.HitCount, LastHitAt: at}
+	}
 	r.changed = true
 
 	placed := make([]tracer.CanaryPlacement, 0, len(e.Placements))
@@ -474,7 +550,7 @@ func (r *Registry) ResolveCanary(id string, field bait.CanaryField) (string, boo
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	e := r.byID[id]
-	if e == nil || e.RevokedAt != nil {
+	if e == nil || e.RevokedAt != nil || e.Type == TypeBait {
 		return "", false, nil
 	}
 	switch {
@@ -492,7 +568,7 @@ func (r *Registry) CanaryShape(id string) bait.Shape {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	e := r.byID[id]
-	if e == nil {
+	if e == nil || e.Type == TypeBait {
 		return ""
 	}
 	return shapeOf(e.ID, e.Type)
