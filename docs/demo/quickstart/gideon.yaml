@@ -4,3 +4,7 @@ core:
     logDisableTimestamp: true
   # `docker logs` is not a terminal, so the default would leave out the letters.
   banner: always
+  # Lists the download targets of a command in its event. Nothing is downloaded.
+  artifacts:
+    enabled: true
+    directory: /state/quarantine
