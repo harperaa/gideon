@@ -45,7 +45,7 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_ANALYSIS_REPORTS_DIRECTORY` | string | Report directory of `gideon analyze` (default `./reports`); also overrides `core.analyst.reportsDirectory` |
 | `GIDEON_ANALYST_DETONATION_REPORTS_DIRECTORY` | string | Overrides `core.analyst.detonationReportsDirectory` |
 | `GIDEON_ANALYST_ENABLED` | boolean | Enable the [operator analyst](../../operations/analyst); overrides `core.analyst.enabled` |
-| `GIDEON_ANALYST_PROVIDER` | string | `local` or `openai`; overrides `core.analyst.provider` |
+| `GIDEON_ANALYST_PROVIDER` | string | `local`, `openai`, or `none`; overrides `core.analyst.provider` |
 | `GIDEON_ANALYST_HOST` | string | Full request URL of the model; overrides `core.analyst.host` |
 | `GIDEON_ANALYST_MODEL` | string | Model name; overrides `core.analyst.model` |
 | `GIDEON_ANALYST_API_KEY` | secret string | Key for the `openai` provider of the analyst |

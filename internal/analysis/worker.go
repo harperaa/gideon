@@ -2,17 +2,21 @@ package analysis
 
 import (
 	"context"
+	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/safefile"
 	"github.com/harperaa/gideon/v3/internal/textscan"
 	log "github.com/sirupsen/logrus"
 )
@@ -30,6 +34,7 @@ const (
 	sidecarSchemaVersion = 1
 	maxSidecarBytes      = 4 << 20
 	maxErrorBytes        = 300
+	maxSSDeepBytes       = 200
 )
 
 // sidecar is the part of the quarantine metadata that this package needs. It is
@@ -39,6 +44,7 @@ type sidecar struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	SHA256        string `json:"sha256"`
 	MD5           string `json:"md5"`
+	SSDeep        string `json:"ssdeep"`
 	MimeType      string `json:"mimeType"`
 	Truncated     bool   `json:"truncated"`
 	Observations  []struct {
@@ -175,8 +181,12 @@ func contains(parent, child string) bool {
 	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
-// Run analyzes new artifacts until ctx is done.
+// Run analyzes new and requested artifacts until ctx is done.
 func (w *Worker) Run(ctx context.Context) error {
+	var heartbeat sync.WaitGroup
+	heartbeat.Go(func() { w.reports.heartbeat(ctx) })
+	defer heartbeat.Wait()
+
 	ticker := time.NewTicker(w.config.Interval)
 	defer ticker.Stop()
 	for {
@@ -191,15 +201,32 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 }
 
-// RunOnce analyzes every artifact that has no report yet and returns how many
-// reports it wrote.
+// RunOnce analyzes every artifact that was requested or has no report yet,
+// whatever its source is, and returns how many reports it wrote.
 func (w *Worker) RunOnce(ctx context.Context) (int, error) {
+	written := 0
+	requested, err := w.reports.Requested()
+	if err != nil {
+		return 0, err
+	}
+	for _, name := range requested {
+		if ctx.Err() != nil {
+			return written, ctx.Err()
+		}
+		wrote, err := w.process(ctx, name, true)
+		if err != nil {
+			return written, err
+		}
+		if wrote {
+			written++
+		}
+	}
+
 	// An artifact is complete once its metadata file exists.
 	names, err := listJSON(w.quarantine)
 	if err != nil {
-		return 0, fmt.Errorf("quarantine: %w", err)
+		return written, fmt.Errorf("quarantine: %w", err)
 	}
-	written := 0
 	for _, name := range names {
 		if ctx.Err() != nil {
 			return written, ctx.Err()
@@ -207,37 +234,70 @@ func (w *Worker) RunOnce(ctx context.Context) (int, error) {
 		if w.failed[name] || w.reports.has(name) {
 			continue
 		}
-		if err := w.reports.begin(name); err != nil {
-			return written, err
-		}
-		report, err := w.analyzeOne(ctx, name)
-		w.reports.end(name)
-		if errors.Is(err, errReplaced) {
-			// The quarantine replaces the metadata when the same content arrives
-			// again. The next look reads the new file.
-			continue
-		}
+		wrote, err := w.process(ctx, name, false)
 		if err != nil {
-			w.failed[name] = true
-			log.Warnf("analysis: skipping artifact %s: %s", name, err.Error())
-			continue
-		}
-		if ctx.Err() != nil {
-			// The report is partial only because of the shutdown.
-			return written, ctx.Err()
-		}
-		if err := w.reports.write(report); err != nil {
 			return written, err
 		}
-		written++
-		log.WithFields(log.Fields{
-			"sha256": name,
-			"type":   report.FileType.Type,
-			"rules":  len(report.Rules),
-			"status": report.Status,
-		}).Info("Artifact analyzed")
+		if wrote {
+			written++
+		}
 	}
 	return written, nil
+}
+
+// process analyzes one artifact and reports whether it wrote a report. An
+// artifact that cannot be read is logged and is not an error.
+func (w *Worker) process(ctx context.Context, name string, requested bool) (bool, error) {
+	if err := w.reports.begin(name); err != nil {
+		return false, err
+	}
+	// The mark stays until the report is written, so that others can tell a new
+	// report from the one it replaces.
+	defer w.reports.end(name)
+	if requested {
+		// Taken away before the analysis: an artifact that ends the process must
+		// not do so again after the restart.
+		if err := w.reports.root.Remove(requestPrefix + name); err != nil {
+			return false, fmt.Errorf("taking request: %w", err)
+		}
+		delete(w.failed, name)
+	}
+	again := func() {
+		if !requested {
+			return
+		}
+		if err := w.reports.addRequest(name); err != nil && !errors.Is(err, ErrPending) {
+			log.Warnf("analysis: %s", err.Error())
+		}
+	}
+
+	report, err := w.analyzeOne(ctx, name)
+	switch {
+	case ctx.Err() != nil:
+		// A report would be partial only because of the shutdown.
+		again()
+		return false, ctx.Err()
+	case errors.Is(err, errReplaced):
+		// The quarantine replaces the metadata when the same content arrives
+		// again. The next look reads the new file.
+		again()
+		return false, nil
+	case err != nil:
+		w.failed[name] = true
+		log.Warnf("analysis: skipping artifact %s: %s", name, err.Error())
+		return false, nil
+	}
+	if err := w.reports.write(report); err != nil {
+		return false, err
+	}
+	log.WithFields(log.Fields{
+		"sha256": name,
+		"type":   report.FileType.Type,
+		"rules":  len(report.Rules),
+		"status": report.Status,
+		"score":  report.Static.RiskScore,
+	}).Info("Artifact analyzed")
+	return true, nil
 }
 
 func (w *Worker) analyzeOne(ctx context.Context, name string) (*Report, error) {
@@ -259,6 +319,10 @@ func (w *Worker) analyzeOne(ctx context.Context, name string) (*Report, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading artifact: %w", err)
 	}
+	sha1Hex, err := w.sha1(name)
+	if err != nil {
+		return nil, fmt.Errorf("hashing artifact: %w", err)
+	}
 
 	newReport := func() *Report {
 		report := &Report{
@@ -270,6 +334,8 @@ func (w *Worker) analyzeOne(ctx context.Context, name string) (*Report, error) {
 			Truncated:     metadata.Truncated,
 			AnalyzedAt:    w.now().UTC(),
 			BytesAnalyzed: int64(len(data)),
+			SHA1:          sha1Hex,
+			SSDeep:        textscan.Clean(metadata.SSDeep, maxSSDeepBytes),
 		}
 		if len(metadata.Observations) > 0 {
 			report.Source = textscan.Clean(metadata.Observations[0].Source, maxNameBytes)
@@ -305,6 +371,22 @@ func (w *Worker) analyzeOne(ctx context.Context, name string) (*Report, error) {
 		report := newReport()
 		report.Status = StatusPartial
 		report.Errors = []string{"analysis stopped: out of time"}
+		report.Static = newStatic(report, newCollector())
 		return report, nil
 	}
+}
+
+// sha1 hashes the whole artifact, also the part beyond MaxBytes. Like MD5, it is
+// an identifier for looking samples up elsewhere, not a protection.
+func (w *Worker) sha1(name string) (string, error) {
+	file, _, err := safefile.OpenRegular(w.quarantine, name)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	sum := sha1.New()
+	if _, err := io.Copy(sum, io.LimitReader(file, MaxBytesCeiling)); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }

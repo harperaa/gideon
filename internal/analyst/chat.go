@@ -19,7 +19,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// AskPath is the only path the chat listener serves.
+// AskPath is the path of the chat. The listener also serves ArtifactsPath.
 const AskPath = "/analyst/ask"
 
 const (
@@ -37,6 +37,9 @@ type ChatConfig struct {
 	ListenAddress     string
 	BearerToken       string
 	RequestsPerMinute int
+	// ReanalyzesPerMinute limits the requests to analyze an artifact again. Zero
+	// means DefaultReanalyzesPerMinute.
+	ReanalyzesPerMinute int
 }
 
 type chatServer struct {
@@ -44,9 +47,11 @@ type chatServer struct {
 	analyst  *Analyst
 	listener net.Listener
 	http     *http.Server
-	// limiter belongs to the one token there is.
-	limiter *rate.Limiter
-	slots   chan struct{}
+	// The limiters belong to the one token there is.
+	limiter    *rate.Limiter
+	reanalyzes *rate.Limiter
+	reads      *rate.Limiter
+	slots      chan struct{}
 }
 
 // newChat fails without a token.
@@ -58,12 +63,24 @@ func newChat(config ChatConfig, analyst *Analyst) (*chatServer, error) {
 	if config.RequestsPerMinute <= 0 {
 		return nil, errors.New("analyst chat requests per minute must be greater than zero")
 	}
+	if config.ReanalyzesPerMinute <= 0 {
+		config.ReanalyzesPerMinute = DefaultReanalyzesPerMinute
+	}
 	return &chatServer{
-		config:  config,
-		analyst: analyst,
-		limiter: rate.NewLimiter(rate.Limit(float64(config.RequestsPerMinute)/60), config.RequestsPerMinute),
-		slots:   make(chan struct{}, maxChatsAtOnce),
+		config:     config,
+		analyst:    analyst,
+		limiter:    perMinute(config.RequestsPerMinute),
+		reanalyzes: perMinute(config.ReanalyzesPerMinute),
+		reads:      perMinute(analysisReadsPerMinute),
+		slots:      make(chan struct{}, maxChatsAtOnce),
 	}, nil
+}
+
+func (s *chatServer) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc(AskPath, s.handleAsk)
+	mux.HandleFunc(ArtifactsPath, s.handleArtifact)
+	return mux
 }
 
 func startChat(config ChatConfig, analyst *Analyst) (*chatServer, error) {
@@ -74,10 +91,8 @@ func startChat(config ChatConfig, analyst *Analyst) (*chatServer, error) {
 	if s.listener, err = net.Listen("tcp", config.ListenAddress); err != nil {
 		return nil, fmt.Errorf("error init analyst chat: %w", err)
 	}
-	mux := http.NewServeMux()
-	mux.HandleFunc(AskPath, s.handleAsk)
 	s.http = &http.Server{
-		Handler:           mux,
+		Handler:           s.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      chatWriteTimeout,
@@ -182,6 +197,11 @@ func (s *chatServer) handleAsk(w http.ResponseWriter, r *http.Request) {
 		return
 	case ask.SHA256 != "" && !analysis.IsSHA256(ask.SHA256):
 		writeError(w, http.StatusBadRequest, "sha256 must be 64 lowercase hex digits")
+		return
+	}
+
+	if s.analyst.model == nil {
+		writeError(w, http.StatusServiceUnavailable, "no language model is configured")
 		return
 	}
 

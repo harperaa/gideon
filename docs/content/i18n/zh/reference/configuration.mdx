@@ -40,7 +40,7 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `artifacts.upload.bearerToken` | 字符串 | `${GIDEON_UPLOAD_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
 | `artifacts.upload.requestsPerMinute` | 整数 | `10` | 每分钟接受的上传数 |
 | `analyst.enabled` | 布尔值 | `false` | 由语言模型向运维人员解释会话和报告；参见[运维分析助手](../../operations/analyst) |
-| `analyst.provider` | 字符串 | `local` | `local`（Ollama）或 `openai`（任何兼容 OpenAI 的 API） |
+| `analyst.provider` | 字符串 | `local` | `local`（Ollama）、`openai`（任何兼容 OpenAI 的 API）或 `none`（不使用语言模型） |
 | `analyst.host` | 字符串 | `${GIDEON_ANALYST_HOST}` | 完整的请求 URL；`openai` 必填。`local` 留空时为 `http://127.0.0.1:11434` |
 | `analyst.model` | 字符串 | `${GIDEON_ANALYST_MODEL}` | 模型名称；`openai` 必填。`local` 留空时为 `llama3` |
 | `analyst.apiKey` | 字符串 | `${GIDEON_ANALYST_API_KEY}` | 提供商密钥；`openai` 必填。此处不会展开其他变量 |
@@ -57,6 +57,7 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `analyst.chat.listenAddress` | 字符串 | `127.0.0.1:2114` | 聊天的监听地址；不得与服务或其他运维监听器重叠 |
 | `analyst.chat.bearerToken` | 字符串 | `${GIDEON_ANALYST_TOKEN}` | 每个请求都必须发送的令牌；此处不会展开其他变量 |
 | `analyst.chat.requestsPerMinute` | 整数 | `10` | 每分钟接受的问题数 |
+| `analyst.chat.reanalyzesPerMinute` | 整数 | `6` | 每分钟接受的[重新静态分析请求](../../operations/analyst#re-run-a-static-analysis)数 |
 | `enrichment.enabled` | 布尔值 | `false` | 被动查询源地址信息；参见 [IP 信息补充](../../operations/ip-enrichment) |
 | `enrichment.asnDatabase` | 字符串 | 空 | MaxMind DB 格式的 ASN 数据库路径 |
 | `enrichment.reverseDNS` | 布尔值 | `false` | 查询每个地址的反向 DNS 名称 |

@@ -206,6 +206,9 @@ func artifactMaterial(report *analysis.Report) (material, error) {
 		Strings []string `json:"strings,omitempty"`
 	}{Strings: report.Strings[:min(len(report.Strings), maxPromptStrings)]}
 	short.Strings = nil
+	// These repeat what the rest of the report says. The model does not get them,
+	// so they cost no tokens.
+	short.Static, short.SHA1, short.SSDeep = nil, "", ""
 	if report.Binary != nil {
 		binary := *report.Binary
 		lists.Imports = binary.Imports[:min(len(binary.Imports), maxPromptStrings)]

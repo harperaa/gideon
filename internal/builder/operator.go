@@ -104,9 +104,10 @@ func (b *Builder) startAnalyst(trace tracer.Tracer) error {
 			return fmt.Errorf("core.analyst.chat.enabled requires a bearer token: set %s", parser.AnalystTokenEnvVar)
 		}
 		chat = analyst.ChatConfig{
-			ListenAddress:     config.Chat.ListenAddress,
-			BearerToken:       config.Chat.BearerToken,
-			RequestsPerMinute: config.Chat.RequestsPerMinute,
+			ListenAddress:       config.Chat.ListenAddress,
+			BearerToken:         config.Chat.BearerToken,
+			RequestsPerMinute:   config.Chat.RequestsPerMinute,
+			ReanalyzesPerMinute: config.Chat.ReanalyzesPerMinute,
 		}
 		if err := b.checkOperatorAddress(analystChatName, chat.ListenAddress); err != nil {
 			return err
@@ -127,6 +128,7 @@ func (b *Builder) startAnalyst(trace tracer.Tracer) error {
 		ReportsDirectory: config.ReportsDirectory,
 
 		DetonationReportsDirectory: config.DetonationReportsDirectory,
+		QuarantineDirectory:        b.gideonCoreConfigurations.Core.Artifacts.WithDefaults().Directory,
 
 		MaxInteractions:   config.MaxInteractions,
 		IdleTimeout:       time.Duration(config.IdleTimeoutSeconds) * time.Second,
@@ -183,6 +185,9 @@ func (b *Builder) startSampleUpload() error {
 // localModelAddress returns the address of a model on this machine, or "". A
 // decoy on that port would answer in place of the model.
 func localModelAddress(config parser.Analyst) string {
+	if config.Provider == parser.AnalystProviderNone {
+		return ""
+	}
 	host := config.Host
 	if host == "" && config.Provider == parser.AnalystProviderLocal {
 		host = analyst.DefaultLocalHost

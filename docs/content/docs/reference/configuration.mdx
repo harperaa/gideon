@@ -40,7 +40,7 @@ All core settings are nested below `core`.
 | `artifacts.upload.bearerToken` | string | `${GIDEON_UPLOAD_TOKEN}` | Token every request must send; no other variable is expanded here |
 | `artifacts.upload.requestsPerMinute` | integer | `10` | Uploads accepted per minute |
 | `analyst.enabled` | boolean | `false` | Let a language model explain sessions and reports to the operator; see [operator analyst](../../operations/analyst) |
-| `analyst.provider` | string | `local` | `local` (Ollama) or `openai` (any OpenAI-compatible API) |
+| `analyst.provider` | string | `local` | `local` (Ollama), `openai` (any OpenAI-compatible API), or `none` (no language model) |
 | `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | Full request URL; required for `openai`. Empty with `local`: `http://127.0.0.1:11434` |
 | `analyst.model` | string | `${GIDEON_ANALYST_MODEL}` | Model name; required for `openai`. Empty with `local`: `llama3` |
 | `analyst.apiKey` | string | `${GIDEON_ANALYST_API_KEY}` | Provider key; required for `openai`. No other variable is expanded here |
@@ -57,6 +57,7 @@ All core settings are nested below `core`.
 | `analyst.chat.listenAddress` | string | `127.0.0.1:2114` | Chat listen address; must not overlap a service or another operator listener |
 | `analyst.chat.bearerToken` | string | `${GIDEON_ANALYST_TOKEN}` | Token every request must send; no other variable is expanded here |
 | `analyst.chat.requestsPerMinute` | integer | `10` | Questions accepted per minute |
+| `analyst.chat.reanalyzesPerMinute` | integer | `6` | [Requests for a new static analysis](../../operations/analyst#re-run-a-static-analysis) accepted per minute |
 | `enrichment.enabled` | boolean | `false` | Look up source addresses passively; see [IP enrichment](../../operations/ip-enrichment) |
 | `enrichment.asnDatabase` | string | empty | Path of an ASN database in MaxMind DB format |
 | `enrichment.reverseDNS` | boolean | `false` | Look up the reverse DNS name of each address |

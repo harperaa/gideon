@@ -117,6 +117,26 @@ func TestLocalModelAddress(t *testing.T) {
 		assert.Equal(t, want, localModelAddress(parser.Analyst{Provider: "local", Host: host}), "host %q", host)
 	}
 	assert.Empty(t, localModelAddress(parser.Analyst{Provider: "openai"}))
+	assert.Empty(t, localModelAddress(parser.Analyst{Provider: "none", Host: "http://localhost:8000"}))
+}
+
+func TestBuilder_AnalystWithoutModel(t *testing.T) {
+	b := analystBuilder(t, "127.0.0.1:0", "token")
+	b.gideonCoreConfigurations.Core.Analyst.Provider = "none"
+	require.NoError(t, b.Run())
+	defer b.Close()
+	assert.Empty(t, b.analystModelAddress)
+
+	path := "/analyst/artifacts/" + strings.Repeat("a", 64) + "/reanalyze"
+	for token, want := range map[string]int{"token": http.StatusServiceUnavailable, "other": http.StatusUnauthorized} {
+		request, err := http.NewRequest(http.MethodPost, "http://"+b.analyst.ChatAddr()+path, nil)
+		require.NoError(t, err)
+		request.Header.Set("Authorization", "Bearer "+token)
+		response, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
+		response.Body.Close()
+		assert.Equal(t, want, response.StatusCode, "no report directory is configured")
+	}
 }
 
 func TestBuilder_Enrichment(t *testing.T) {

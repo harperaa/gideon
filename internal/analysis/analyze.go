@@ -35,6 +35,7 @@ func analyze(ctx context.Context, data []byte, rules *Rules, report *Report) {
 	}
 
 	var text string
+	collected := newCollector()
 	for _, check := range []struct {
 		name string
 		run  func() error
@@ -54,6 +55,7 @@ func analyze(ctx context.Context, data []byte, rules *Rules, report *Report) {
 		}},
 		{"strings", func() error {
 			found, truncated := textscan.Strings(data, minStringBytes, maxTextBytes)
+			collected.addStrings(found)
 			report.StringsTruncated = truncated || len(found) > maxReportedStrings
 			for _, s := range found[:min(len(found), maxReportedStrings)] {
 				if len(s) > maxReportedStringBytes {
@@ -76,10 +78,11 @@ func analyze(ctx context.Context, data []byte, rules *Rules, report *Report) {
 		}},
 		{"indicators", func() error {
 			report.IOCs = textscan.Extract(text, maxReportedIOCs)
+			collected.addText(text)
 			return nil
 		}},
 		{"layers", func() error {
-			return analyzeLayers(ctx, text, rules, report)
+			return analyzeLayers(ctx, text, rules, report, collected)
 		}},
 	} {
 		if ctx.Err() != nil {
@@ -90,10 +93,11 @@ func analyze(ctx context.Context, data []byte, rules *Rules, report *Report) {
 			fail(errors.New(check.name + ": " + err.Error()))
 		}
 	}
+	report.Static = newStatic(report, collected)
 }
 
 // analyzeLayers decodes content hidden in text and checks it like the artifact.
-func analyzeLayers(ctx context.Context, text string, rules *Rules, report *Report) error {
+func analyzeLayers(ctx context.Context, text string, rules *Rules, report *Report, collected *collector) error {
 	known := make(map[textscan.IOC]bool)
 	for _, ioc := range report.IOCs {
 		known[ioc] = true
@@ -111,6 +115,7 @@ func analyzeLayers(ctx context.Context, text string, rules *Rules, report *Repor
 			result.Excerpt = display(string(layer.Data), maxLayerExcerptBytes)
 		}
 		report.Layers = append(report.Layers, result)
+		collected.addText(string(layer.Data))
 
 		for _, ioc := range textscan.Extract(string(layer.Data), maxReportedIOCs) {
 			if !known[ioc] && len(report.IOCs) < maxReportedIOCs {

@@ -40,7 +40,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `artifacts.upload.bearerToken` | stringa | `${GIDEON_UPLOAD_TOKEN}` | Token che ogni richiesta deve inviare; qui non viene espansa nessun'altra variabile |
 | `artifacts.upload.requestsPerMinute` | intero | `10` | Caricamenti accettati al minuto |
 | `analyst.enabled` | booleano | `false` | Fa spiegare sessioni e report all'operatore da un modello linguistico; vedi [analista dell'operatore](../../operations/analyst) |
-| `analyst.provider` | stringa | `local` | `local` (Ollama) o `openai` (qualsiasi API compatibile con OpenAI) |
+| `analyst.provider` | stringa | `local` | `local` (Ollama), `openai` (qualsiasi API compatibile con OpenAI) o `none` (nessun modello linguistico) |
 | `analyst.host` | stringa | `${GIDEON_ANALYST_HOST}` | URL completo della richiesta; obbligatorio per `openai`. Vuoto con `local`: `http://127.0.0.1:11434` |
 | `analyst.model` | stringa | `${GIDEON_ANALYST_MODEL}` | Nome del modello; obbligatorio per `openai`. Vuoto con `local`: `llama3` |
 | `analyst.apiKey` | stringa | `${GIDEON_ANALYST_API_KEY}` | Chiave del provider; obbligatoria per `openai`. Qui non viene espansa nessun'altra variabile |
@@ -57,6 +57,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `analyst.chat.listenAddress` | stringa | `127.0.0.1:2114` | Indirizzo di ascolto della chat; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |
 | `analyst.chat.bearerToken` | stringa | `${GIDEON_ANALYST_TOKEN}` | Token che ogni richiesta deve inviare; qui non viene espansa nessun'altra variabile |
 | `analyst.chat.requestsPerMinute` | intero | `10` | Domande accettate al minuto |
+| `analyst.chat.reanalyzesPerMinute` | intero | `6` | [Richieste di una nuova analisi statica](../../operations/analyst#re-run-a-static-analysis) accettate al minuto |
 | `enrichment.enabled` | booleano | `false` | Cerca informazioni sugli indirizzi di origine in modo passivo; vedi [arricchimento IP](../../operations/ip-enrichment) |
 | `enrichment.asnDatabase` | stringa | vuoto | Percorso di un database ASN in formato MaxMind DB |
 | `enrichment.reverseDNS` | booleano | `false` | Cerca il nome DNS inverso di ogni indirizzo |

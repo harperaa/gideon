@@ -17,6 +17,7 @@ const (
 	KindIP     = "ip"
 	KindDomain = "domain"
 	KindWallet = "wallet"
+	KindEmail  = "email"
 )
 
 // IOC is an indicator found in text. Value is defanged.
@@ -31,6 +32,7 @@ var (
 	ipv4Pattern   = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
 	ipv6Pattern   = regexp.MustCompile(`(?i)\b[23][0-9a-f]{3}:[0-9a-f:]{2,34}[0-9a-f:]`)
 	domainPattern = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b`)
+	emailPattern  = regexp.MustCompile(`(?i)\b[a-z0-9][a-z0-9._%+-]{0,63}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b`)
 
 	walletPatterns = []*regexp.Regexp{
 		regexp.MustCompile(`\b0x[0-9a-fA-F]{40}\b`),
@@ -74,7 +76,54 @@ func Extract(text string, limit int) []IOC {
 		}
 		return true
 	}
+	extract(text, add)
+	return found
+}
 
+// Groups collects distinct indicators by kind. Each kind has a limit of its own,
+// so that many of one kind cannot push out the others.
+type Groups struct {
+	limit  int
+	seen   map[IOC]bool
+	values map[string][]string
+}
+
+// NewGroups returns an empty collection that keeps at most limit values of each
+// kind.
+func NewGroups(limit int) *Groups {
+	return &Groups{limit: limit, seen: make(map[IOC]bool), values: make(map[string][]string)}
+}
+
+// Add collects the indicators in text, and also e-mail addresses, which Extract
+// leaves out.
+func (g *Groups) Add(text string) {
+	add := func(kind, value string) bool {
+		ioc := IOC{Type: kind, Value: value}
+		if len(g.values[kind]) < g.limit && !g.seen[ioc] {
+			g.seen[ioc] = true
+			g.values[kind] = append(g.values[kind], value)
+		}
+		// Text full of one kind can still contain another one.
+		return true
+	}
+	extract(text, add)
+	scan(text, emailPattern, func(match string) bool {
+		if !isDomain(match) {
+			return true
+		}
+		name, host, _ := strings.Cut(match, "@")
+		return add(KindEmail, name+"@"+defangHost(strings.ToLower(host)))
+	})
+}
+
+// Values returns what was collected of one kind, in the order it was found.
+func (g *Groups) Values(kind string) []string {
+	return g.values[kind]
+}
+
+// extract calls add for each indicator in text. The scan for a kind of
+// indicator ends when add returns false.
+func extract(text string, add func(kind, value string) bool) {
 	scan(text, urlPattern, func(match string) bool {
 		match = trimURL(match)
 		if !add(KindURL, defangURL(match)) {
@@ -100,7 +149,6 @@ func Extract(text string, limit int) []IOC {
 	scan(text, domainPattern, func(match string) bool {
 		return !isDomain(match) || add(KindDomain, defangHost(strings.ToLower(match)))
 	})
-	return found
 }
 
 // scan calls yield for each match, one at a time so that text full of matches

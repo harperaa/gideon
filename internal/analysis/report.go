@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/harperaa/gideon/v3/internal/staticreport"
 	"github.com/harperaa/gideon/v3/internal/textscan"
 	log "github.com/sirupsen/logrus"
 )
@@ -75,6 +76,13 @@ type Report struct {
 	Rules  []RuleMatch `json:"rules,omitempty"`
 	// Excerpt is the start of a text artifact.
 	Excerpt string `json:"excerpt,omitempty"`
+
+	// SHA1 and SSDeep are empty when they are not known.
+	SHA1   string `json:"sha1,omitempty"`
+	SSDeep string `json:"ssdeep,omitempty"`
+	// Static is the structured summary that events carry. Reports of earlier
+	// versions have none.
+	Static *staticreport.Report `json:"Static,omitempty"`
 }
 
 // FileType is what the content of an artifact looks like.
@@ -289,14 +297,16 @@ func (r *Reports) recoverInterrupted(now time.Time) error {
 			continue
 		}
 		if running && IsSHA256(sha256) && !r.has(sha256) {
-			if err := r.write(&Report{
+			report := &Report{
 				SchemaVersion: ReportSchemaVersion,
 				SHA256:        sha256,
 				AnalyzedAt:    now,
 				Status:        StatusPartial,
 				Errors:        []string{"an earlier analysis of this artifact did not finish"},
 				FileType:      FileType{Type: "unknown", Description: "not analyzed"},
-			}); err != nil {
+			}
+			report.Static = newStatic(report, newCollector())
+			if err := r.write(report); err != nil {
 				return err
 			}
 		}

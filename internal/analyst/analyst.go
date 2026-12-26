@@ -17,6 +17,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/analysis"
 	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/staticreport"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/internal/ttlcache"
 	"github.com/prometheus/client_golang/prometheus"
@@ -35,6 +36,9 @@ const (
 const (
 	ProviderLocal  = "local"
 	ProviderOpenAI = "openai"
+	// ProviderNone uses no language model. Sessions are then not analyzed, and
+	// artifacts have only their static analysis.
+	ProviderNone = "none"
 )
 
 // Defaults of the local provider.
@@ -78,7 +82,7 @@ var (
 
 // Config configures an Analyst.
 type Config struct {
-	// Provider is ProviderLocal or ProviderOpenAI.
+	// Provider is ProviderLocal, ProviderOpenAI or ProviderNone.
 	Provider string
 	// Host is the full request URL. For the local provider, the address of the
 	// server is enough.
@@ -89,6 +93,9 @@ type Config struct {
 	// ReportsDirectory holds the reports of the static analyzer. Artifacts are
 	// not explained when it is empty.
 	ReportsDirectory string
+	// QuarantineDirectory is only used to look up whether an artifact exists.
+	// Artifacts cannot be analyzed again when it is empty.
+	QuarantineDirectory string
 	// DetonationReportsDirectory holds the reports of `gideon detonate`. They
 	// are not explained when it is empty.
 	DetonationReportsDirectory string
@@ -120,8 +127,9 @@ type job struct {
 
 // Analyst analyzes sessions and reports in the background.
 type Analyst struct {
-	config  Config
-	trace   tracer.Tracer
+	config Config
+	trace  tracer.Tracer
+	// model is nil when the provider is ProviderNone.
 	model   model
 	schemas schemas
 	limiter *rate.Limiter
@@ -135,6 +143,11 @@ type Analyst struct {
 	queue   chan job
 	chat    *chatServer
 
+	// reanalyses holds the requested analyses by SHA-256, until they are
+	// explained.
+	reanalysesLock sync.Mutex
+	reanalyses     map[string]*reanalysis
+
 	ctx     context.Context
 	cancel  context.CancelFunc
 	workers sync.WaitGroup
@@ -146,6 +159,9 @@ func New(config Config, trace tracer.Tracer) (*Analyst, error) {
 	if err != nil {
 		return nil, err
 	}
+	if config.ReportsDirectory != "" {
+		a.restoreReanalyses()
+	}
 	if config.Chat.ListenAddress != "" {
 		if a.chat, err = startChat(config.Chat, a); err != nil {
 			a.cancel()
@@ -155,18 +171,27 @@ func New(config Config, trace tracer.Tracer) (*Analyst, error) {
 	a.workers.Go(a.run)
 	a.workers.Go(a.sweepSessions)
 	if config.ReportsDirectory != "" {
-		a.workers.Go(func() { a.watchReports(config.ReportsDirectory, a.queueReport) })
+		a.workers.Go(func() { a.watchReports(config.ReportsDirectory, a.pollReports) })
 	}
 	if config.DetonationReportsDirectory != "" {
-		a.workers.Go(func() { a.watchReports(config.DetonationReportsDirectory, a.queueDetonation) })
+		a.workers.Go(func() {
+			a.watchReports(config.DetonationReportsDirectory, func(w *reportWatcher) { w.poll(a.queueDetonation) })
+		})
 	}
 	return a, nil
 }
 
 func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
-	client, err := newModel(&config)
-	if err != nil {
-		return nil, err
+	// A nil *plugins.ChatClient in the interface would not be nil.
+	var client model
+	if config.Provider == ProviderNone {
+		config.Host, config.Model, config.APIKey = "", "", ""
+	} else {
+		configured, err := newModel(&config)
+		if err != nil {
+			return nil, err
+		}
+		client = configured
 	}
 	if config.MaxInteractions <= 0 || config.IdleTimeout <= 0 || config.MaxPerMinute <= 0 || config.SourceCooldown <= 0 ||
 		config.QueueSize <= 0 || config.MaxPromptBytes <= 0 || config.MaxResponseTokens <= 0 {
@@ -187,6 +212,8 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		cooldown: ttlcache.New[string, struct{}](10_000, config.SourceCooldown, time.Now),
 		results:  ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
 		queue:    make(chan job, config.QueueSize),
+
+		reanalyses: make(map[string]*reanalysis),
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	return a, nil
@@ -232,7 +259,7 @@ func modelSettings(config *Config) (plugins.ChatConfig, error) {
 			return none, errors.New("analyst provider openai requires a host, a model and an API key")
 		}
 	default:
-		return none, fmt.Errorf("invalid analyst provider %q, valid: %s, %s", config.Provider, ProviderLocal, ProviderOpenAI)
+		return none, fmt.Errorf("invalid analyst provider %q, valid: %s, %s, %s", config.Provider, ProviderLocal, ProviderOpenAI, ProviderNone)
 	}
 	parsed, err := url.Parse(config.Host)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
@@ -292,6 +319,9 @@ func (a *Analyst) Wrap(next tracer.Strategy) tracer.Strategy {
 
 // Observe adds event to its session. It never blocks.
 func (a *Analyst) Observe(event tracer.Event) {
+	if a.model == nil {
+		return // there is nothing to explain a session with
+	}
 	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || event.Canary != nil || a.ctx.Err() != nil {
 		return
 	}
@@ -337,8 +367,9 @@ func (a *Analyst) sweepSessions() {
 }
 
 // watchReports queues the reports that appear after the start. Older ones are
-// not explained again; the operator chat can still use them.
-func (a *Analyst) watchReports(directory string, queue func(sha256 string) bool) {
+// not explained again, unless the operator requests it; the operator chat can
+// still use them.
+func (a *Analyst) watchReports(directory string, poll func(*reportWatcher)) {
 	watcher := reportWatcher{directory: directory}
 	watcher.start()
 	ticker := time.NewTicker(reportPollInterval)
@@ -348,9 +379,19 @@ func (a *Analyst) watchReports(directory string, queue func(sha256 string) bool)
 		case <-a.ctx.Done():
 			return
 		case <-ticker.C:
-			watcher.poll(queue)
+			poll(&watcher)
 		}
 	}
+}
+
+// pollReports queues every new report once, also when it was requested.
+func (a *Analyst) pollReports(w *reportWatcher) {
+	for _, sha256 := range a.queueReanalyses() {
+		w.known[sha256] = true
+	}
+	w.poll(func(sha256 string) bool {
+		return a.reanalyzing(sha256) || a.queueReport(sha256)
+	})
 }
 
 func (a *Analyst) queueReport(sha256 string) bool {
@@ -425,11 +466,15 @@ func (a *Analyst) run() {
 			droppedTotal.WithLabelValues(dropShutdown).Add(float64(len(a.queue)))
 			return
 		case next := <-a.queue:
-			// Waiting here lets a burst queue up instead of losing it.
-			if a.limiter.Wait(a.ctx) != nil {
+			// Waiting here lets a burst queue up instead of losing it. The limit is
+			// for the model, so nothing waits when there is none.
+			if a.model != nil && a.limiter.Wait(a.ctx) != nil {
 				continue // shutting down
 			}
 			event, err := a.process(next)
+			if next.session == nil && !next.detonation {
+				a.finishReanalysis(next.sha256)
+			}
 			if err != nil {
 				log.Warnf("analyst: %s", err.Error())
 				continue
@@ -492,6 +537,11 @@ func (a *Analyst) analyzeArtifact(sha256 string) (tracer.Event, error) {
 	result := a.newAnalysis()
 	a.explain("artifact", artifactPrompt, evidence, result)
 	a.results.Set(sha256, result)
+	var static *staticreport.Report
+	if report.Static != nil {
+		clean := report.Static.Clean()
+		static = &clean
+	}
 	return tracer.Event{
 		Msg:    ArtifactEventMsg,
 		Status: tracer.Stateless.String(),
@@ -505,6 +555,7 @@ func (a *Analyst) analyzeArtifact(sha256 string) (tracer.Event, error) {
 			Stored:    true,
 		},
 		Analysis: result,
+		Static:   static,
 	}, nil
 }
 
@@ -522,6 +573,9 @@ func (a *Analyst) readReport(sha256 string) (*analysis.Report, error) {
 func (a *Analyst) explain(kind, system string, evidence material, result *tracer.Analysis) {
 	result.IOCs = slices.Clone(evidence.iocs)
 	result.Payloads = slices.Clone(evidence.payloads)
+	if a.model == nil {
+		return
+	}
 
 	content := evidence.content
 	if len(content) > a.config.MaxPromptBytes {

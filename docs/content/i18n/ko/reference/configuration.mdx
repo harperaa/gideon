@@ -40,7 +40,7 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `artifacts.upload.bearerToken` | string | `${GIDEON_UPLOAD_TOKEN}` | 모든 요청이 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
 | `artifacts.upload.requestsPerMinute` | integer | `10` | 분당 받는 업로드 수 |
 | `analyst.enabled` | boolean | `false` | 언어 모델이 세션과 보고서를 운영자에게 설명합니다. [운영자 분석가](../../operations/analyst)를 참조하세요 |
-| `analyst.provider` | string | `local` | `local`(Ollama) 또는 `openai`(OpenAI 호환 API) |
+| `analyst.provider` | string | `local` | `local`(Ollama), `openai`(OpenAI 호환 API) 또는 `none`(언어 모델 없음) |
 | `analyst.host` | string | `${GIDEON_ANALYST_HOST}` | 전체 요청 URL. `openai`에 필수입니다. `local`에서 비어 있으면 `http://127.0.0.1:11434` |
 | `analyst.model` | string | `${GIDEON_ANALYST_MODEL}` | 모델 이름. `openai`에 필수입니다. `local`에서 비어 있으면 `llama3` |
 | `analyst.apiKey` | string | `${GIDEON_ANALYST_API_KEY}` | 공급자 키. `openai`에 필수입니다. 여기서는 다른 변수가 확장되지 않습니다 |
@@ -57,6 +57,7 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `analyst.chat.listenAddress` | string | `127.0.0.1:2114` | 채팅 수신 주소. 서비스나 다른 운영자 리스너와 겹치면 안 됩니다 |
 | `analyst.chat.bearerToken` | string | `${GIDEON_ANALYST_TOKEN}` | 모든 요청이 보내야 하는 토큰. 여기서는 다른 변수가 확장되지 않습니다 |
 | `analyst.chat.requestsPerMinute` | integer | `10` | 분당 받는 질문 수 |
+| `analyst.chat.reanalyzesPerMinute` | integer | `6` | 분당 받는 [새 정적 분석 요청](../../operations/analyst#re-run-a-static-analysis) 수 |
 | `enrichment.enabled` | boolean | `false` | 출발지 주소 정보를 수동적으로 조회합니다. [IP 보강](../../operations/ip-enrichment)을 참조하세요 |
 | `enrichment.asnDatabase` | string | 비어 있음 | MaxMind DB 형식의 ASN 데이터베이스 경로 |
 | `enrichment.reverseDNS` | boolean | `false` | 각 주소의 역방향 DNS 이름을 조회합니다 |
