@@ -75,13 +75,13 @@ Les profils sont `web-stack`, `database`, `devops` et `enterprise`. Consultez [P
 
 Les captures d'écran montrent des données synthétiques.
 
-![Vue d'ensemble de Gideon Dashboard avec le nombre total d'événements, une chronologie des attaques par protocole et les principales adresses sources](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![Page de vue d'ensemble avec le nombre total d'événements, une chronologie des attaques par protocole, une carte mondiale de l'origine des attaques et les événements en direct](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![Vue d'une session listant dans l'ordre les commandes exécutées par un attaquant sur un leurre](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![Page des sessions avec une chronologie des actions d'un attaquant sur sept services leurres](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![Page des artefacts avec le hash, la taille, le type et la source de chaque fichier capturé](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![Page des artefacts avec l'analyse statique d'un fichier capturé : hashes, score de risque, type de fichier et adresses trouvées dans le fichier](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![L'analyste répond à la question d'un opérateur sur une session enregistrée](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![Page de documentation avec un schéma du flux de données depuis un attaquant, à travers un leurre, jusqu'au tableau de bord](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## Installation
 

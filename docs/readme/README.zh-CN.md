@@ -75,13 +75,13 @@ gideon run --conf-services ./my-decoys
 
 截图中显示的均为虚构数据。
 
-![Gideon Dashboard 概览页面，显示事件总数、按协议划分的攻击时间线和主要来源地址](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![概览页面，显示事件总数、按协议划分的攻击时间线、攻击来源世界地图和实时事件](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![会话页面，按顺序列出攻击者在诱饵上执行的命令](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![会话页面，以时间线显示一名攻击者在七个诱饵服务上的活动](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![样本文件页面，显示每个捕获文件的哈希值、大小、类型和来源](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![样本文件页面，显示一个捕获文件的静态分析：哈希值、风险评分、文件类型以及文件中发现的地址](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![分析师回答运维人员关于某个已记录会话的问题](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![文档页面，以图表展示数据从攻击者经由诱饵流向仪表板的过程](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## 安装
 

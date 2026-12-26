@@ -75,13 +75,13 @@ I profili sono `web-stack`, `database`, `devops` ed `enterprise`. Consulta [Prof
 
 Gli screenshot mostrano dati sintetici.
 
-![Panoramica di Gideon Dashboard con i totali degli eventi, una cronologia degli attacchi per protocollo e i principali indirizzi di origine](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![Pagina panoramica con i totali degli eventi, una cronologia degli attacchi per protocollo, una mappa mondiale dell'origine degli attacchi e gli eventi in tempo reale](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![Vista di una sessione con i comandi eseguiti da un attaccante su un decoy, in ordine](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![Pagina delle sessioni con una cronologia delle azioni di un attaccante su sette servizi decoy](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![Pagina degli artefatti con hash, dimensione, tipo e origine di ogni file acquisito](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![Pagina degli artefatti con l'analisi statica di un file acquisito: hash, punteggio di rischio, tipo di file e gli indirizzi trovati al suo interno](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![L'analista risponde alla domanda di un operatore su una sessione registrata](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![Pagina della documentazione con un diagramma del flusso dei dati da un attaccante, attraverso un decoy, fino alla dashboard](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## Installazione
 

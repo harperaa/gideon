@@ -75,13 +75,13 @@ The profiles are `web-stack`, `database`, `devops`, and `enterprise`. See [Decoy
 
 The screenshots show synthetic data.
 
-![Gideon Dashboard overview with event totals, an attack timeline by protocol, and top source addresses](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![Overview page with event totals, an attack timeline by protocol, a world map of attack origins, and live events](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![Session view listing the commands an attacker ran on a decoy, in order](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![Sessions page with a timeline of what one attacker did on seven decoy services](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![Artifacts page with the hash, size, type, and source of each captured file](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![Artifacts page with the static analysis of a captured file: hashes, risk score, file type, and the addresses found in it](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![Analyst answering an operator's question about a recorded session](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![Documentation page with a diagram of how data flows from an attacker through a decoy to the dashboard](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## Install
 

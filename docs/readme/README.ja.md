@@ -75,13 +75,13 @@ gideon run --conf-services ./my-decoys
 
 スクリーンショットに表示されているのは架空のデータです。
 
-![イベントの合計、プロトコル別の攻撃タイムライン、上位の送信元アドレスを表示する Gideon Dashboard の概要画面](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![イベントの合計、プロトコル別の攻撃タイムライン、攻撃元の世界地図、ライブイベントを表示する概要ページ](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![攻撃者がデコイで実行したコマンドを順番に表示するセッション画面](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![7 つのデコイサービスに対する 1 人の攻撃者の行動をタイムラインで表示するセッションページ](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![取得した各ファイルのハッシュ、サイズ、種類、取得元を表示するアーティファクト画面](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![取得したファイルの静的解析として、ハッシュ、リスクスコア、ファイルの種類、ファイル内で見つかったアドレスを表示するアーティファクトページ](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![記録されたセッションに関する運用者の質問に回答するアナリスト](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![攻撃者からデコイを経てダッシュボードに至るデータの流れを図で示すドキュメントページ](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## インストール
 

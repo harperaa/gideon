@@ -75,13 +75,13 @@ gideon run --conf-services ./my-decoys
 
 На снимках экрана показаны синтетические данные.
 
-![Обзорная страница Gideon Dashboard с общим числом событий, временной шкалой атак по протоколам и основными адресами источников](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![Обзорная страница с общим числом событий, временной шкалой атак по протоколам, картой мира с источниками атак и событиями в реальном времени](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![Страница сеанса с командами, которые злоумышленник выполнил в ловушке, по порядку](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![Страница сеансов с временной шкалой действий одного злоумышленника в семи сервисах-ловушках](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![Страница артефактов с хешем, размером, типом и источником каждого собранного файла](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![Страница артефактов со статическим анализом собранного файла: хеши, оценка риска, тип файла и найденные в нём адреса](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![Аналитик отвечает на вопрос оператора о записанном сеансе](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![Страница документации со схемой потока данных от злоумышленника через ловушку к панели](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## Установка
 

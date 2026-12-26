@@ -75,13 +75,13 @@ Los perfiles son `web-stack`, `database`, `devops` y `enterprise`. Consulta [Per
 
 Las capturas de pantalla muestran datos sintéticos.
 
-![Vista general de Gideon Dashboard con los totales de eventos, una cronología de ataques por protocolo y las principales direcciones de origen](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![Página de vista general con los totales de eventos, una cronología de ataques por protocolo, un mapa mundial del origen de los ataques y los eventos en vivo](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![Vista de sesión con los comandos que un atacante ejecutó en un señuelo, en orden](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![Página de sesiones con una cronología de lo que hizo un atacante en siete servicios señuelo](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![Página de artefactos con el hash, el tamaño, el tipo y el origen de cada archivo capturado](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![Página de artefactos con el análisis estático de un archivo capturado: hashes, puntuación de riesgo, tipo de archivo y las direcciones encontradas en él](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![El analista responde a la pregunta de un operador sobre una sesión registrada](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![Página de documentación con un diagrama del flujo de datos desde un atacante, a través de un señuelo, hasta el panel](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## Instalación
 

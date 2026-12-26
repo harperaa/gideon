@@ -75,13 +75,13 @@ gideon run --conf-services ./my-decoys
 
 스크린샷의 데이터는 모두 가상의 데이터입니다.
 
-![이벤트 합계, 프로토콜별 공격 타임라인, 상위 소스 주소를 보여 주는 Gideon Dashboard 개요 화면](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![이벤트 합계, 프로토콜별 공격 타임라인, 공격 출발지 세계 지도, 실시간 이벤트를 보여 주는 개요 페이지](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![공격자가 디코이에서 실행한 명령을 순서대로 보여 주는 세션 화면](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![한 공격자가 일곱 개의 디코이 서비스에서 한 활동을 타임라인으로 보여 주는 세션 페이지](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![수집된 각 파일의 해시, 크기, 유형, 출처를 보여 주는 아티팩트 페이지](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![수집된 파일의 정적 분석 결과인 해시, 위험 점수, 파일 유형, 파일에서 발견된 주소를 보여 주는 아티팩트 페이지](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![기록된 세션에 대한 운영자의 질문에 답하는 분석가](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![공격자에서 디코이를 거쳐 대시보드로 이어지는 데이터 흐름을 다이어그램으로 보여 주는 문서 페이지](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## 설치
 

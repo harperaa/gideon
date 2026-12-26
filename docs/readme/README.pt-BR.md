@@ -75,13 +75,13 @@ O [Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) é uma interf
 
 As capturas de tela mostram dados sintéticos.
 
-![Visão geral do Gideon Dashboard com os totais de eventos, uma linha do tempo de ataques por protocolo e os principais endereços de origem](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_1.png)
+![Página de visão geral com os totais de eventos, uma linha do tempo de ataques por protocolo, um mapa-múndi da origem dos ataques e os eventos ao vivo](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
 
-![Tela de sessão com os comandos que um atacante executou em um decoy, em ordem](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_2.png)
+![Página de sessões com uma linha do tempo do que um atacante fez em sete serviços decoy](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
 
-![Página de artefatos com o hash, o tamanho, o tipo e a origem de cada arquivo capturado](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_3.png)
+![Página de artefatos com a análise estática de um arquivo capturado: hashes, pontuação de risco, tipo de arquivo e os endereços encontrados nele](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
 
-![O analista responde à pergunta de um operador sobre uma sessão registrada](https://raw.githubusercontent.com/harperaa/gideon-dashboard/REPLACE_SHA/docs/images/REPLACE_FILE_4.png)
+![Página de documentação com um diagrama do fluxo de dados de um atacante, passando por um decoy, até o painel](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
 
 ## Instalação
 
