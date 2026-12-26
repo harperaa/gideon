@@ -24,17 +24,24 @@ WORKDIR /dist
 
 RUN cp /build/main .
 
+# Scratch has no shell to create directories, so /state comes from here
+RUN mkdir -m 0700 state
+
 # Use scratch image as finally tiny container
 FROM scratch
 
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /dist/main /
 
+# Log file and install identity. A new named volume mounted here takes this
+# owner and mode, so nobody has to run chown.
+COPY --from=builder --chown=65532:65532 /dist/state /state
+
 # Run as a numeric non-root user (scratch has no /etc/passwd). A non-root
 # process gets no effective capabilities, so cap_add NET_BIND_SERVICE does not
 # let it bind ports below 1024: listen on high ports in the container and
-# publish them on the low host ports. Bind-mounted
-# directories it writes (logs, state) must be writable by this uid.
+# publish them on the low host ports. Host directories that are mounted for
+# writing must be writable by this uid.
 USER 65532:65532
 
 ENTRYPOINT ["/main", "run"]

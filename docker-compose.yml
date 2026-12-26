@@ -30,6 +30,16 @@ services:
       GIDEON_CLOUD_ENABLED: ${GIDEON_CLOUD_ENABLED:-false}
       GIDEON_CLOUD_URI: ${GIDEON_CLOUD_URI:-}
       GIDEON_CLOUD_AUTH_TOKEN: ${GIDEON_CLOUD_AUTH_TOKEN:-}
+      # The container cannot write to its root directory, so ./logs does not work
+      GIDEON_LOGGING_LOGS_PATH: ${GIDEON_LOGGING_LOGS_PATH:-/state/gideon.log}
     volumes:
+      # Writable, because `run` updates lockfile.yaml in it when it can
       - "./configurations:/configurations"
-      - "./state:/state"
+      # A new volume takes the owner and mode of /state in the image. To use a
+      # directory of the host instead, which uid 65532 must own, set for example
+      # GIDEON_STATE_VOLUME=./state in .env
+      - "${GIDEON_STATE_VOLUME:-state}:/state"
+
+volumes:
+  # Log file and install identity
+  state:

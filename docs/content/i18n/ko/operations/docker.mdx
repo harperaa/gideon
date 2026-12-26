@@ -3,7 +3,7 @@ title: Docker와 Compose
 description: 재현 가능한 컨테이너 기반 배포로 Gideon을 운영합니다.
 ---
 
-이미지는 두 단계로 빌드되며 최소한의 scratch 이미지에서 실행됩니다. 빌더는 선언된 plugin을 설치하고 하나의 바이너리로 컴파일합니다. Compose는 `configurations/`와 `state/`를 마운트하고 설정된 포트를 게시합니다.
+이미지는 두 단계로 빌드되며 최소한의 scratch 이미지에서 실행됩니다. 빌더는 선언된 plugin을 설치하고 하나의 바이너리로 컴파일합니다. Compose는 `configurations/`와 볼륨 `state`를 마운트하고 설정된 포트를 게시합니다.
 
 ```bash
 docker compose up -d --build
@@ -13,3 +13,29 @@ docker compose down
 ```
 
 비공개 plugin에 접근하려면 빌드 인수 또는 환경 변수를 사용하세요. 프로덕션에서 사용하기 전에 포트 게시, 재시작 정책, 볼륨, 호스트 네트워킹을 검토하세요. 컨테이너 엔트리포인트는 `main run`입니다.
+
+## 상태와 로그 [#state-and-logs]
+
+Gideon은 컨테이너에서 권한이 없는 사용자 65532로 실행되며, 로그 파일 `gideon.log`와 [설치 ID](../../recipes/install-identity)를 `/state`에 저장합니다. Compose는 그곳에 이름 있는 볼륨 `state`를 마운트합니다. 새 볼륨은 소유자와 모드 `0700`을 이미지에서 이어받으므로 `chown`이나 `.env` 파일이 필요하지 않습니다.
+
+```bash
+docker compose logs -f gideon
+docker compose cp gideon:/state/gideon.log ./gideon.log
+docker volume inspect gideon_state
+```
+
+로그 파일의 내용은 `docker compose logs`와 같습니다. 이미지에는 셸도 `cat`도 없으므로 `docker compose exec`로 읽지 말고 파일을 복사하세요. 볼륨 이름은 Compose 프로젝트 이름으로 시작하며, 기본값은 체크아웃한 디렉터리의 이름입니다.
+
+`docker compose down`은 볼륨을 유지합니다. `docker compose down --volumes`는 로그와 ID가 있는 볼륨을 삭제하며, 그 후 디코이는 새 이름과 키를 받습니다.
+
+`.env`의 `GIDEON_LOGGING_LOGS_PATH`로 로그 파일의 경로를 변경합니다. Compose 파일이 항상 이 변수를 설정하므로 컨테이너에서는 `core.logging.logsPath`가 적용되지 않습니다. 표준 출력에만 로그를 남기려면 `core.logging.logsPath: ""`를 설정하고 `docker-compose.override.yml`의 `environment` 아래에 `GIDEON_LOGGING_LOGS_PATH: ""`를 추가하세요.
+
+## 기존 상태 디렉터리 유지 [#keep-an-existing-state-directory]
+
+이전 버전의 Compose 파일은 호스트 디렉터리 `./state`를 마운트했습니다. 이 디렉터리에 디코이의 ID가 있다면 새 버전을 시작하기 전에 다음 줄을 `.env`에 추가하세요.
+
+```dotenv
+GIDEON_STATE_VOLUME=./state
+```
+
+디렉터리의 소유자는 사용자 65532여야 합니다. 이 줄이 없으면 Gideon은 볼륨에 새 ID를 만들고 `./state`는 그대로 둡니다.

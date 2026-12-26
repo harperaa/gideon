@@ -265,7 +265,8 @@ networks:
 ```
 
 - Let decoys listen on high ports in the container and publish them on low ones. No capability is needed then.
-- Set `core.logging.logsPath: ""` with a read-only root file system. Gideon then logs only to standard output. Otherwise it opens the file at that path and does not start if it cannot write there.
+- The Compose file writes the log to `/state/gideon.log`, which also works with a read-only root file system. To log only to standard output, set `core.logging.logsPath: ""` and add `GIDEON_LOGGING_LOGS_PATH: ""` under `environment` in the override. Gideon does not start if it cannot write to the path of the log file.
+- `/srv/gideon/state` replaces the [named volume](../docker#state-and-logs) of the Compose file. Give it to user 65532 with mode `0700`, like the quarantine below.
 - Keep the default seccomp profile of your runtime, and never use `seccomp=unconfined`. The `detonation/seccomp.json` of the repository is made for the sandbox, not for the honeypot.
 - `gideon run --mem-limit-mib` (default `100`) is a target for the Go runtime, not a hard limit. Set the container limit above it.
 - Never mount the socket of the container daemon, and avoid host networking and privileged mode.

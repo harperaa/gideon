@@ -106,26 +106,7 @@ gideon run --conf-services ./my-decoys
 
    Результат: в текущем каталоге есть `docker-compose.yml`.
 
-2. Создайте каталог состояния и закрытый файл `.env`. Контейнер может писать только в `/state`, поэтому файл журнала должен находиться там.
-
-   ```bash
-   mkdir -p state
-   touch .env
-   chmod 600 .env
-   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
-   ```
-
-   Результат: `.env` содержит строку `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log`.
-
-3. Только в Linux: передайте каталог состояния пользователю контейнера, UID 65532. В Docker Desktop пропустите этот шаг.
-
-   ```bash
-   sudo chown 65532:65532 state
-   ```
-
-   Результат: `ls -ldn state` показывает `65532 65532`.
-
-4. Соберите образ и запустите контейнер.
+2. Соберите образ и запустите контейнер.
 
    ```bash
    docker compose up -d --build
@@ -133,6 +114,8 @@ gideon run --conf-services ./my-decoys
    ```
 
    Результат: статус `gideon` начинается с `Up`.
+
+Gideon работает в контейнере от имени непривилегированного пользователя 65532. Файл журнала `/state/gideon.log` и идентичность ваших ловушек хранятся в томе Docker `gideon_state`. Если предыдущая версия сохранила их в каталоге `./state`, перед запуском прочитайте, [как его сохранить](../content/docs/operations/docker.mdx).
 
 ### Вариант B: сборка из исходного кода
 
@@ -166,7 +149,7 @@ gideon run --conf-services ./my-decoys
    docker compose logs gideon
    ```
 
-   Результат: вывод содержит `deception runtime framework` в строке версии и, для варианта A, `Started 20 of 20 service(s)`. В терминале перед строкой версии выводится большой баннер GIDEON. В логах Docker есть только строка версии.
+   Результат: вывод содержит `deception runtime framework` в строке версии и, для варианта A, `Started 20 of 20 service(s)`. В терминале перед строкой версии выводится большой баннер GIDEON. В логах Docker есть только строка версии. Чтобы скопировать файл журнала в текущий каталог, выполните `docker compose cp gideon:/state/gideon.log .`. В образе нет оболочки, поэтому прочитать файл через `docker compose exec` нельзя.
 
 2. Проверьте HTTP-ловушку.
 
@@ -190,13 +173,13 @@ gideon run --conf-services ./my-decoys
    docker compose down
    ```
 
-   Результат: контейнер удалён. Файлы в `state/` сохраняются.
+   Результат: контейнер удалён. Том с журналом и идентичностью сохраняется. `docker compose down --volumes` удаляет и его.
 
 ### Конфигурация
 
 - **`configurations/gideon.yaml`** содержит основные настройки. Ни один ключ в нём менять не обязательно. RabbitMQ, поток событий в реальном времени, Prometheus, отправка отчётов в Platform, сбор артефактов, аналитик, обогащение данных об IP, детонация и канарейки по умолчанию выключены.
 - **`configurations/services/`** содержит по одному YAML-файлу на ловушку. Gideon запускает все сервисы из этого каталога.
-- **`.env`** содержит переменные окружения, которые переопределяют `gideon.yaml`. Этот файл читает Docker Compose. Для варианта A обязательна `GIDEON_LOGGING_LOGS_PATH`; всё остальное необязательно. Вариант B не читает `.env`: экспортируйте переменные в оболочке, из которой запускаете Gideon.
+- **`.env`** содержит переменные окружения, которые переопределяют `gideon.yaml`. Этот файл читает Docker Compose. Он необязателен: при необходимости создайте его командой `touch .env && chmod 600 .env`. Вариант B не читает `.env`: экспортируйте переменные в оболочке, из которой запускаете Gideon.
 
 Проверьте конфигурацию, затем примените изменение в `.env`:
 
@@ -209,7 +192,7 @@ docker compose up -d --force-recreate
 
 ### Необязательно: LLM-ловушки и аналитик
 
-Храните ключи и токены в окружении или в файле с правами 0600, таком как `.env` из варианта A. **Никогда не записывайте их в YAML-файл, который попадает в Git.**
+Храните ключи и токены в окружении или в файле с правами 0600, таком как `.env`. **Никогда не записывайте их в YAML-файл, который попадает в Git.**
 
 **LLM-ловушкам** нужна строка `OPEN_AI_SECRET_KEY=<your-key>` в `.env`. Ключи в файлах примеров — это заглушки.
 
@@ -239,7 +222,7 @@ GIDEON_ANALYST_API_KEY=<your-key>
 | --- | --- | --- |
 | `port is already allocated` или `address already in use` | Порт занят другой программой. | В `docker-compose.yml` измените левое число в пробросе порта, например `"22:22"` на `"10022:22"`. Затем выполните `docker compose up -d`. |
 | `permission denied` для сокета демона Docker | У вашего пользователя нет доступа к Docker. | Выполните `sudo usermod -aG docker "$USER"`, выйдите из системы и войдите снова. Эта группа имеет те же возможности, что и root. |
-| `open ./logs: permission denied` или `open /state/gideon.log: permission denied` | Контейнер не может записать свой файл журнала. | Повторите шаги 2 и 3 варианта A. Затем выполните `docker compose up -d --force-recreate`. |
+| `open ./logs: permission denied` или `open /state/gideon.log: permission denied` | Образ старше, чем `docker-compose.yml`, или `GIDEON_STATE_VOLUME` указывает на каталог хоста, который не принадлежит UID 65532. | Выполните `docker compose up -d --build`. Для каталога хоста сначала выполните `sudo chown 65532:65532 <directory>`. |
 | Нет большого баннера в `docker logs` | `core.banner: auto` без терминала выводит только строку версии. | Это не ошибка. Чтобы увидеть баннер, задайте `core.banner: always` и выполните `docker compose restart`. |
 | `The decoys use fallback names` | Имена созданы без языковой модели. | Это предупреждение, ловушки работают. Чтобы получить лучшие имена, включите аналитика с моделью и выполните `docker compose down`, затем `docker compose run --rm --entrypoint /main gideon identity regenerate --llm`, затем `docker compose up -d`. |
 | `runtime configuration validation failed` | Не хватает обязательного значения, например `GIDEON_ANALYST_API_KEY` для `openai` или `GIDEON_ANALYST_TOKEN` при включённом чат-API. | Выполните `docker compose run --rm --entrypoint /main gideon validate`. Задайте переменную, которую называет ошибка. |

@@ -3,7 +3,7 @@ title: Docker と Compose
 description: 再現性のあるコンテナ化されたデプロイで Gideon を運用します。
 ---
 
-イメージは 2 段階でビルドされ、最小構成の scratch イメージから実行されます。ビルダーは宣言されたプラグインをインストールして 1 つのバイナリをコンパイルし、Compose は `configurations/` と `state/` をマウントして、設定されたポートを公開します。
+イメージは 2 段階でビルドされ、最小構成の scratch イメージから実行されます。ビルダーは宣言されたプラグインをインストールして 1 つのバイナリをコンパイルし、Compose は `configurations/` とボリューム `state` をマウントして、設定されたポートを公開します。
 
 ```bash
 docker compose up -d --build
@@ -13,3 +13,29 @@ docker compose down
 ```
 
 プライベートなプラグインへのアクセスには、ビルド引数または環境変数を使用します。本番環境で使用する前に、ポートの公開、再起動ポリシー、ボリューム、ホストネットワークを確認してください。コンテナのエントリーポイントは `main run` です。
+
+## 状態とログ [#state-and-logs]
+
+Gideon はコンテナ内で非特権ユーザー 65532 として動作し、ログファイル `gideon.log` と[インストール ID](../../recipes/install-identity) を `/state` に保存します。Compose はそこに名前付きボリューム `state` をマウントします。新しいボリュームは所有者とモード `0700` をイメージから引き継ぐため、`chown` も `.env` ファイルも必要ありません。
+
+```bash
+docker compose logs -f gideon
+docker compose cp gideon:/state/gideon.log ./gideon.log
+docker volume inspect gideon_state
+```
+
+ログファイルの内容は `docker compose logs` と同じです。イメージにはシェルも `cat` もないため、`docker compose exec` で読み取るのではなく、ファイルをコピーしてください。ボリューム名は Compose プロジェクト名で始まります。デフォルトのプロジェクト名は、チェックアウトしたディレクトリの名前です。
+
+`docker compose down` ではボリュームが残ります。`docker compose down --volumes` を実行すると、ログと ID を含むボリュームが削除され、その後デコイには新しい名前と鍵が割り当てられます。
+
+`.env` の `GIDEON_LOGGING_LOGS_PATH` で、ログファイルのパスを変更できます。Compose ファイルは常にこの変数を設定するため、コンテナ内では `core.logging.logsPath` は効果がありません。標準出力にのみログを出力するには、`core.logging.logsPath: ""` を設定し、`docker-compose.override.yml` の `environment` に `GIDEON_LOGGING_LOGS_PATH: ""` を追加します。
+
+## 既存の状態ディレクトリを引き続き使用する [#keep-an-existing-state-directory]
+
+以前のバージョンの Compose ファイルは、ホストのディレクトリ `./state` をマウントしていました。このディレクトリにデコイの ID がある場合は、新しいバージョンを起動する前に、次の行を `.env` に追加します。
+
+```dotenv
+GIDEON_STATE_VOLUME=./state
+```
+
+ディレクトリの所有者はユーザー 65532 である必要があります。この行がない場合、Gideon はボリュームに新しい ID を作成し、`./state` はそのまま残します。

@@ -106,26 +106,7 @@ gideon run --conf-services ./my-decoys
 
    結果: カレントディレクトリに `docker-compose.yml` があります。
 
-2. state ディレクトリと非公開の `.env` ファイルを作成します。コンテナは `/state` にのみ書き込めるため、ログファイルはそこに置く必要があります。
-
-   ```bash
-   mkdir -p state
-   touch .env
-   chmod 600 .env
-   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
-   ```
-
-   結果: `.env` に `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log` の行があります。
-
-3. Linux の場合のみ、state ディレクトリの所有者をコンテナのユーザー (UID 65532) に変更します。Docker Desktop ではこの手順を省略します。
-
-   ```bash
-   sudo chown 65532:65532 state
-   ```
-
-   結果: `ls -ldn state` に `65532 65532` と表示されます。
-
-4. イメージをビルドし、コンテナを起動します。
+2. イメージをビルドし、コンテナを起動します。
 
    ```bash
    docker compose up -d --build
@@ -133,6 +114,8 @@ gideon run --conf-services ./my-decoys
    ```
 
    結果: `gideon` のステータスが `Up` で始まります。
+
+Gideon はコンテナ内で非特権ユーザー 65532 として動作します。ログファイル `/state/gideon.log` とデコイの ID は、Docker ボリューム `gideon_state` に保存されます。以前のバージョンがこれらを `./state` ディレクトリに保存していた場合は、起動する前に[引き続き使用する方法](../content/docs/operations/docker.mdx)を読んでください。
 
 ### オプション B: ソースからビルド
 
@@ -166,7 +149,7 @@ gideon run --conf-services ./my-decoys
    docker compose logs gideon
    ```
 
-   結果: 出力のバージョン行に `deception runtime framework` が含まれ、オプション A では `Started 20 of 20 service(s)` も含まれます。端末では、バージョン行の前に大きな GIDEON バナーが表示されます。Docker のログにはバージョン行だけが表示されます。
+   結果: 出力のバージョン行に `deception runtime framework` が含まれ、オプション A では `Started 20 of 20 service(s)` も含まれます。端末では、バージョン行の前に大きな GIDEON バナーが表示されます。Docker のログにはバージョン行だけが表示されます。ログファイルをカレントディレクトリにコピーするには、`docker compose cp gideon:/state/gideon.log .` を実行します。イメージにはシェルがないため、`docker compose exec` では読み取れません。
 
 2. HTTP デコイをテストします。
 
@@ -190,13 +173,13 @@ gideon run --conf-services ./my-decoys
    docker compose down
    ```
 
-   結果: コンテナが削除されます。`state/` 内のファイルは残ります。
+   結果: コンテナが削除されます。ログと ID を保存したボリュームは残ります。`docker compose down --volumes` を実行すると、ボリュームも削除されます。
 
 ### 設定
 
 - **`configurations/gideon.yaml`** にはコア設定があります。変更が必須のキーはありません。RabbitMQ、ライブイベントストリーム、Prometheus、Platform へのレポート、アーティファクトの取得、アナリスト、IP エンリッチメント、デトネーション、カナリアは、デフォルトで無効です。
 - **`configurations/services/`** には、デコイごとに 1 つの YAML ファイルがあります。Gideon はこのディレクトリ内のすべてのサービスを起動します。
-- **`.env`** には環境変数があり、`gideon.yaml` の値を上書きします。このファイルは Docker Compose が読み込みます。オプション A では `GIDEON_LOGGING_LOGS_PATH` が必須で、それ以外はすべて任意です。オプション B は `.env` を読み込みません。Gideon を起動するシェルで変数をエクスポートしてください。
+- **`.env`** には環境変数があり、`gideon.yaml` の値を上書きします。このファイルは Docker Compose が読み込みます。このファイルは任意です。必要になったら `touch .env && chmod 600 .env` で作成します。オプション B は `.env` を読み込みません。Gideon を起動するシェルで変数をエクスポートしてください。
 
 設定を検証してから、`.env` の変更を適用します。
 
@@ -209,7 +192,7 @@ docker compose up -d --force-recreate
 
 ### 任意: LLM デコイとアナリスト
 
-キーとトークンは、環境変数か、オプション A の `.env` のようなモード 0600 のファイルに保管してください。**Git にコミットする YAML ファイルには決して書き込まないでください。**
+キーとトークンは、環境変数か、`.env` のようなモード 0600 のファイルに保管してください。**Git にコミットする YAML ファイルには決して書き込まないでください。**
 
 **LLM デコイ**には、`.env` に `OPEN_AI_SECRET_KEY=<your-key>` が必要です。サンプルファイル内のキーはプレースホルダーです。
 
@@ -239,7 +222,7 @@ GIDEON_ANALYST_API_KEY=<your-key>
 | --- | --- | --- |
 | `port is already allocated` または `address already in use` | 別のプログラムがそのポートを使用しています。 | `docker-compose.yml` でマッピングの左側の番号を変更します。例: `"22:22"` を `"10022:22"` に変更。その後 `docker compose up -d` を実行します。 |
 | Docker デーモンのソケットに対する `permission denied` | 現在のユーザーに Docker へのアクセス権がありません。 | `sudo usermod -aG docker "$USER"` を実行し、ログアウトしてから再度ログインします。このグループは root と同等の権限を持ちます。 |
-| `open ./logs: permission denied` または `open /state/gideon.log: permission denied` | コンテナがログファイルに書き込めません。 | オプション A の手順 2 と 3 をやり直します。その後 `docker compose up -d --force-recreate` を実行します。 |
+| `open ./logs: permission denied` または `open /state/gideon.log: permission denied` | イメージが `docker-compose.yml` より古いか、`GIDEON_STATE_VOLUME` に指定したホストのディレクトリの所有者が UID 65532 ではありません。 | `docker compose up -d --build` を実行します。ホストのディレクトリの場合は、先に `sudo chown 65532:65532 <directory>` を実行します。 |
 | `docker logs` に大きなバナーがない | `core.banner: auto` は、端末がない場合にバージョン行だけを出力します。 | これはエラーではありません。バナーを表示するには、`core.banner: always` を設定して `docker compose restart` を実行します。 |
 | `The decoys use fallback names` | 名前が言語モデルなしで作成されました。 | これは警告であり、デコイは動作します。より良い名前にするには、モデルを指定してアナリストを有効にし、`docker compose down`、`docker compose run --rm --entrypoint /main gideon identity regenerate --llm`、`docker compose up -d` の順に実行します。 |
 | `runtime configuration validation failed` | 必須の値がありません。例: `openai` の場合の `GIDEON_ANALYST_API_KEY`、チャット API が有効な場合の `GIDEON_ANALYST_TOKEN`。 | `docker compose run --rm --entrypoint /main gideon validate` を実行します。エラーに示された変数を設定します。 |

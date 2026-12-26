@@ -30,7 +30,7 @@ docker compose up -d --build
 docker compose logs -f gideon
 ```
 
-Compose는 선언된 plugin을 이미지 내부에서 빌드하고 `configurations/`와 `state/`를 마운트합니다. 비공개 plugin 소스를 사용하려면 빌드 환경을 통해 `GIDEON_GITHUB_TOKEN`을 전달하세요.
+Compose는 선언된 plugin을 이미지 내부에서 빌드하고 `configurations/`와 볼륨 `state`를 마운트합니다. 비공개 plugin 소스를 사용하려면 빌드 환경을 통해 `GIDEON_GITHUB_TOKEN`을 전달하세요.
 
 ## Helm [#helm]
 

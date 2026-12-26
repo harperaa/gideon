@@ -106,26 +106,7 @@ Verwenden Sie einen **isolierten Lab-Host**, auf dem Sie alle konfigurierten Lis
 
    Ergebnis: Das aktuelle Verzeichnis enthält `docker-compose.yml`.
 
-2. Legen Sie das State-Verzeichnis und eine private Datei `.env` an. Der Container kann nur in `/state` schreiben, daher muss die Logdatei dort liegen.
-
-   ```bash
-   mkdir -p state
-   touch .env
-   chmod 600 .env
-   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
-   ```
-
-   Ergebnis: `.env` enthält die Zeile `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log`.
-
-3. Nur unter Linux: Übergeben Sie das State-Verzeichnis dem Benutzer des Containers, UID 65532. Überspringen Sie diesen Schritt mit Docker Desktop.
-
-   ```bash
-   sudo chown 65532:65532 state
-   ```
-
-   Ergebnis: `ls -ldn state` zeigt `65532 65532`.
-
-4. Bauen Sie das Image und starten Sie den Container.
+2. Bauen Sie das Image und starten Sie den Container.
 
    ```bash
    docker compose up -d --build
@@ -133,6 +114,8 @@ Verwenden Sie einen **isolierten Lab-Host**, auf dem Sie alle konfigurierten Lis
    ```
 
    Ergebnis: Der Status von `gideon` beginnt mit `Up`.
+
+Gideon läuft im Container als unprivilegierter Benutzer 65532. Die Logdatei `/state/gideon.log` und die Identität Ihrer Decoys liegen im Docker-Volume `gideon_state`. Wenn eine frühere Version sie im Verzeichnis `./state` gespeichert hat, lesen Sie vor dem Start, [wie Sie es behalten](../content/docs/operations/docker.mdx).
 
 ### Option B: Build aus dem Quellcode
 
@@ -166,7 +149,7 @@ Verwenden Sie einen **isolierten Lab-Host**, auf dem Sie alle konfigurierten Lis
    docker compose logs gideon
    ```
 
-   Ergebnis: Die Ausgabe enthält `deception runtime framework` in der Versionszeile und bei Option A `Started 20 of 20 service(s)`. In einem Terminal steht das große GIDEON-Banner vor der Versionszeile. In Docker-Logs erscheint nur die Versionszeile.
+   Ergebnis: Die Ausgabe enthält `deception runtime framework` in der Versionszeile und bei Option A `Started 20 of 20 service(s)`. In einem Terminal steht das große GIDEON-Banner vor der Versionszeile. In Docker-Logs erscheint nur die Versionszeile. Um die Logdatei in das aktuelle Verzeichnis zu kopieren, führen Sie `docker compose cp gideon:/state/gideon.log .` aus. Das Image hat keine Shell, daher kann `docker compose exec` sie nicht lesen.
 
 2. Testen Sie den HTTP-Decoy.
 
@@ -190,13 +173,13 @@ Verwenden Sie einen **isolierten Lab-Host**, auf dem Sie alle konfigurierten Lis
    docker compose down
    ```
 
-   Ergebnis: Der Container ist entfernt. Die Dateien in `state/` bleiben erhalten.
+   Ergebnis: Der Container ist entfernt. Das Volume mit dem Log und der Identität bleibt erhalten. `docker compose down --volumes` löscht es ebenfalls.
 
 ### Konfiguration
 
 - **`configurations/gideon.yaml`** enthält die Kerneinstellungen. Kein Schlüssel darin muss geändert werden. RabbitMQ, der Live-Event-Stream, Prometheus, das Platform-Reporting, die Artefakterfassung, der Analyst, die IP-Anreicherung, die Detonation und Canaries sind standardmäßig ausgeschaltet.
 - **`configurations/services/`** enthält eine YAML-Datei pro Decoy. Gideon startet jeden Dienst in diesem Verzeichnis.
-- **`.env`** enthält Umgebungsvariablen, die `gideon.yaml` überschreiben. Docker Compose liest diese Datei. Option A erfordert `GIDEON_LOGGING_LOGS_PATH`; alles andere ist optional. Option B liest `.env` nicht: Exportieren Sie die Variablen in der Shell, die Gideon startet.
+- **`.env`** enthält Umgebungsvariablen, die `gideon.yaml` überschreiben. Docker Compose liest diese Datei. Sie ist optional: Legen Sie sie bei Bedarf mit `touch .env && chmod 600 .env` an. Option B liest `.env` nicht: Exportieren Sie die Variablen in der Shell, die Gideon startet.
 
 Prüfen Sie die Konfiguration und wenden Sie danach eine Änderung in `.env` an:
 
@@ -209,7 +192,7 @@ Ergebnis: Der erste Befehl meldet `0 errors`. Verwenden Sie bei Option B `./gide
 
 ### Optional: LLM-Decoys und der Analyst
 
-Bewahren Sie Schlüssel und Tokens in der Umgebung oder in einer Datei mit dem Modus 0600 auf, etwa in der `.env` aus Option A. **Schreiben Sie sie niemals in eine YAML-Datei, die in Git committet wird.**
+Bewahren Sie Schlüssel und Tokens in der Umgebung oder in einer Datei mit dem Modus 0600 auf, etwa in `.env`. **Schreiben Sie sie niemals in eine YAML-Datei, die in Git committet wird.**
 
 **LLM-Decoys** benötigen `OPEN_AI_SECRET_KEY=<your-key>` in `.env`. Die Schlüssel in den Beispieldateien sind Platzhalter.
 
@@ -239,7 +222,7 @@ Die Chat-API des Analysten ist ebenfalls ausgeschaltet. `GIDEON_ANALYST_CHAT_ENA
 | --- | --- | --- |
 | `port is already allocated` oder `address already in use` | Ein anderes Programm verwendet den Port. | Ändern Sie in `docker-compose.yml` die linke Zahl der Zuordnung, etwa `"22:22"` in `"10022:22"`. Führen Sie dann `docker compose up -d` aus. |
 | `permission denied` für den Socket des Docker-Daemons | Ihr Benutzer hat keinen Zugriff auf Docker. | Führen Sie `sudo usermod -aG docker "$USER"` aus, melden Sie sich ab und wieder an. Diese Gruppe hat dieselben Rechte wie root. |
-| `open ./logs: permission denied` oder `open /state/gideon.log: permission denied` | Der Container kann seine Logdatei nicht schreiben. | Wiederholen Sie die Schritte 2 und 3 von Option A. Führen Sie dann `docker compose up -d --force-recreate` aus. |
+| `open ./logs: permission denied` oder `open /state/gideon.log: permission denied` | Das Image ist älter als `docker-compose.yml`, oder `GIDEON_STATE_VOLUME` nennt ein Host-Verzeichnis, das nicht der UID 65532 gehört. | Führen Sie `docker compose up -d --build` aus. Bei einem Host-Verzeichnis führen Sie vorher `sudo chown 65532:65532 <directory>` aus. |
 | Kein großes Banner in `docker logs` | `core.banner: auto` gibt ohne Terminal nur die Versionszeile aus. | Das ist kein Fehler. Setzen Sie für das Banner `core.banner: always` und führen Sie `docker compose restart` aus. |
 | `The decoys use fallback names` | Die Namen wurden ohne Sprachmodell erzeugt. | Das ist eine Warnung, und die Decoys funktionieren. Für bessere Namen schalten Sie den Analysten mit einem Modell ein und führen Sie `docker compose down` aus, dann `docker compose run --rm --entrypoint /main gideon identity regenerate --llm`, dann `docker compose up -d`. |
 | `runtime configuration validation failed` | Ein erforderlicher Wert fehlt, etwa `GIDEON_ANALYST_API_KEY` für `openai` oder `GIDEON_ANALYST_TOKEN` bei eingeschalteter Chat-API. | Führen Sie `docker compose run --rm --entrypoint /main gideon validate` aus. Setzen Sie die Variable, die der Fehler nennt. |
