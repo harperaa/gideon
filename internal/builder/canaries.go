@@ -56,6 +56,7 @@ func (b *Builder) startCanaries() error {
 		return fmt.Errorf("core.canaries.tokens: %w", err)
 	}
 	if engine := core.Core.Bait.Engine; engine != nil {
+		registry.SetBaseURL(engine.BaseURL())
 		if err := engine.UseCanaries(registry); err != nil {
 			return fmt.Errorf("placing canaries in bait: %w", err)
 		}

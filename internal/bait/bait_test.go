@@ -479,6 +479,24 @@ func TestCanary(t *testing.T) {
 	}
 }
 
+func TestCanary_CompleteURL(t *testing.T) {
+	const source = `{{canary "one" "url"}} {{canary "unused" "url"}}`
+	resolver := &fakeResolver{value: "/share/resolved"}
+	e := newEngine(t, Options{Seed: "test", Canaries: resolver})
+	file, err := e.render(Template{Name: "test", source: source})
+	require.NoError(t, err)
+	base := "https://www." + e.persona.Domain
+	assert.Equal(t, base, e.BaseURL())
+	active, placeholder, _ := strings.Cut(file.Content, " ")
+	assert.Equal(t, base+"/share/resolved", active)
+	assert.Regexp(t, `^/share/[a-z0-9]{24}$`, strings.TrimPrefix(placeholder, base))
+	assert.Equal(t, []string{"one/url", "unused/url"}, resolver.asked)
+	assert.Equal(t, []string{"one"}, file.CanaryIDs)
+
+	e.persona.Placeholder = true
+	assert.Empty(t, e.BaseURL())
+}
+
 // shapingResolver has no value for a canary, and still knows its shape.
 type shapingResolver struct {
 	fakeResolver

@@ -86,7 +86,7 @@ The payload is the same JSON that RabbitMQ receives. Every field is a string unl
 | `SessionID` | Optional: ID shared by all events of one client session, also over HTTP and MCP, where each request has its own `ID`; see [the values for each protocol](../../concepts/events-and-observability) |
 | `Description` | The `description` of the service that recorded the event |
 | `Handler` | Name of the matching rule; empty or `not_found` when none matched |
-| `Severity` | Optional: `low`, `medium`, or `high`, when the matching rule sets it; always `high` for `Canary triggered` |
+| `Severity` | Optional: `low`, `medium`, or `high`, when the matching rule sets it; `high` or [`critical`](../canaries#severity) for `Canary triggered` |
 | `Stage` | Optional: `connect`, `scan`, `enumeration`, `credential`, `command`, `download`, `upload`, or `canary`, when the matching rule sets it; always `canary` for `Canary triggered` |
 | `SourceIp`, `SourcePort`, `RemoteAddr` | Client address. `End` events may leave these empty: use the `ID` to find the session |
 | `User`, `Password` | Credentials of SSH, Telnet, and FTP login attempts |

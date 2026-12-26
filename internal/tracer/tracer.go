@@ -54,7 +54,8 @@ type Event struct {
 	// Severity is the severity of the command that matched the interaction
 	// (low, medium or high). Empty, and omitted from JSON, when nothing matched
 	// or the matching command has none, leaving existing events unchanged. It is
-	// always high on the "Canary triggered" event.
+	// high on the "Canary triggered" event, or critical when the canary was used
+	// from more than one session or address.
 	Severity string `json:",omitempty"`
 	// Stage is the attack stage of the command that matched the interaction, one
 	// of parser.Stages. It is empty, and omitted from JSON, in the same cases as

@@ -1,6 +1,7 @@
 package canary
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -16,10 +17,12 @@ import (
 const (
 	// EventMsg is the Msg of the event for a used canary.
 	EventMsg = "Canary triggered"
-	// EventSeverity is the highest severity that an event can have. Nobody has a
-	// reason to use a canary, so there is no lesser one. A repeated use shows in
-	// HitCount.
+	// EventSeverity is the highest severity that a rule can set. Nobody has a
+	// reason to use a canary, so there is no lesser one.
 	EventSeverity = "high"
+	// EventSeverityReused is for a canary that was used from more than one
+	// session or address. No rule can set it.
+	EventSeverityReused = "critical"
 	// EventStage is the attack stage of the event, one of parser.Stages.
 	EventStage = "canary"
 
@@ -274,7 +277,9 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		d.drop(dropRateLimited)
 		return
 	}
-	hit := d.registry.record(found.ID, where, Hit{
+	// Over HTTP and MCP, SessionID is the ID of the request only.
+	session := cmp.Or(o.origin.ClientSession, o.origin.SessionID)
+	hit := d.registry.record(found.ID, where, session, Hit{
 		Msg:         EventMsg,
 		Status:      tracer.Stateless.String(),
 		ID:          o.origin.SessionID,
@@ -283,7 +288,6 @@ func (d *Detector) hit(o observation, found Metadata, where string) {
 		SourcePort:  o.origin.SourcePort,
 		RemoteAddr:  o.origin.RemoteAddr,
 		Description: o.origin.Service,
-		Severity:    EventSeverity,
 		Stage:       EventStage,
 	}, o.at)
 	hitsTotal.Inc()

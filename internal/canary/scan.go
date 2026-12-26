@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 )
 
@@ -48,13 +47,6 @@ func scanAuthorization(text string) []string {
 	return []string{password, user}
 }
 
-func scanPath(path string) []string {
-	if !strings.HasPrefix(path, bait.PathPrefix) {
-		return nil
-	}
-	return []string{strings.TrimSuffix(path, "/")}
-}
-
 // limited cuts an input. The copy lets go of the rest of a larger one.
 func limited(text string) string {
 	if len(text) <= maxInputBytes {
@@ -73,7 +65,7 @@ type HTTPRequest struct {
 }
 
 func (r HTTPRequest) inputs() []input {
-	inputs := []input{{where: tracer.CanaryHTTPPath, text: r.Path, scan: scanPath}}
+	inputs := []input{{where: tracer.CanaryHTTPPath, text: r.Path, search: true}}
 	for _, value := range first(r.Header.Values("Authorization")) {
 		inputs = append(inputs, input{where: tracer.CanaryHTTPHeader, text: value, scan: scanAuthorization, search: true})
 	}
@@ -81,6 +73,10 @@ func (r HTTPRequest) inputs() []input {
 		for _, value := range first(r.Header.Values(name)) {
 			inputs = append(inputs, input{where: tracer.CanaryHTTPHeader, text: strings.TrimSpace(value), scan: exact})
 		}
+	}
+	// A page that was opened from a url canary sends it along.
+	for _, value := range first(r.Header.Values("Referer")) {
+		inputs = append(inputs, input{where: tracer.CanaryHTTPHeader, text: value, search: true})
 	}
 	return append(inputs,
 		input{where: tracer.CanaryHTTPQuery, text: r.RawQuery, search: true},
@@ -161,7 +157,7 @@ func place(canaryType, where string) (string, bool) {
 		if canaryType == TypeCredential {
 			return tracer.CanaryHTTPLogin, true
 		}
-		return where, canaryType == TypeAPIKey
+		return where, true
 	}
 	return where, canaryType == TypeCredential
 }

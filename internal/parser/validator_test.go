@@ -278,7 +278,8 @@ func TestValidateFallbackCommandSeverity(t *testing.T) {
 // The canary package cannot import this one, so it has constants of its own.
 func TestCanaryEvents_UseValidValues(t *testing.T) {
 	assert.Equal(t, SeverityHigh, canary.EventSeverity)
-	assert.Equal(t, Severities[len(Severities)-1], canary.EventSeverity, "nothing is more severe")
+	assert.Equal(t, Severities[len(Severities)-1], canary.EventSeverity, "no rule can set more")
+	assert.NotContains(t, Severities, canary.EventSeverityReused, "reserved for canaries")
 	assert.Equal(t, StageCanary, canary.EventStage)
 }
 

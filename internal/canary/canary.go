@@ -90,6 +90,9 @@ type Minted struct {
 	Metadata
 	// Value is set for every type but a credential.
 	Value string `json:"value,omitempty"`
+	// URL is the complete address for the path in Value. It is set for a url
+	// canary when the domain of the organization is known.
+	URL string `json:"url,omitempty"`
 	// Username and Password are set for a credential.
 	Username string `json:"username,omitempty"`
 	Password string `json:"password,omitempty"`

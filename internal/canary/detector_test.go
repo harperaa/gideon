@@ -128,6 +128,12 @@ func TestDetector_EveryPlace(t *testing.T) {
 		"ordinary mcp message":   {mcp(MCPRequest{Body: []byte(`{"method":"tools/list"}`)}), ""},
 		"path":                   {request(HTTPRequest{Path: url.Value}), "report http_path"},
 		"path with a slash":      {request(HTTPRequest{Path: url.Value + "/"}), "report http_path"},
+		"below the path":         {request(HTTPRequest{Path: "/files" + url.Value + "/report.pdf"}), "report http_path"},
+		"url in the query":       {request(HTTPRequest{RawQuery: "next=https%3A%2F%2Fwww.labs.example" + strings.ReplaceAll(url.Value, "/", "%2F")}), "report http_query"},
+		"url in the referer":     {request(header("Referer", "https://www.labs.example"+url.Value)), "report http_header"},
+		"url in the body":        {request(HTTPRequest{Body: []byte("u=https://www.labs.example" + url.Value)}), "report http_body"},
+		"url in another header":  {request(header("User-Agent", url.Value)), ""},
+		"key in the path":        {request(HTTPRequest{Path: "/" + secret.Value}), ""},
 		"other shared path":      {request(HTTPRequest{Path: "/share/" + strings.Repeat("a", 24)}), ""},
 		"start of a long body":   {request(HTTPRequest{Body: []byte(secret.Value + strings.Repeat(" ", 1<<20))}), "internal-api http_body"},
 		"beyond the body limit":  {request(HTTPRequest{Body: []byte(strings.Repeat(" ", maxInputBytes) + secret.Value)}), ""},
@@ -202,6 +208,57 @@ func TestDetector_Event(t *testing.T) {
 	require.NoError(t, r.Close())
 	assert.Contains(t, readFile(t, path), `"hitCount": 3`)
 	assert.NotContains(t, readFile(t, path), minted.Value)
+}
+
+// A canary that comes from more than one session or address was passed on, or
+// its thief came back.
+func TestDetector_SeverityOfReuse(t *testing.T) {
+	r, path := newRegistry(t)
+	minted := map[string]Minted{}
+	for _, label := range []string{"session", "address", "request", "restart"} {
+		minted[label] = mint(t, r, Request{Type: TypeAPIKey, Label: label})
+	}
+	from := func(session, clientSession, ip string) artifacts.Origin {
+		origin := testOrigin
+		origin.SessionID, origin.ClientSession, origin.SourceIP = session, clientSession, ip
+		return origin
+	}
+	tr := &recorder{}
+	d := newDetector(t, r, roomy, tr)
+	use := func(d *Detector, label string, origins ...artifacts.Origin) {
+		for _, origin := range origins {
+			d.Command(origin, "echo "+minted[label].Value)
+		}
+	}
+	first := from("a", "", "192.0.2.10")
+	use(d, "session", first, first, from("b", "", "192.0.2.10"), first)
+	use(d, "address", first, from("a", "", "192.0.2.11"))
+	use(d, "request", from("a", "client", "192.0.2.10"), from("b", "client", "192.0.2.10"), from("c", "other", "192.0.2.10"))
+	use(d, "restart", first)
+	d.Close(10 * time.Second)
+
+	got := map[string][]string{}
+	for _, event := range tr.all() {
+		got[event.Canary.CanaryID] = append(got[event.Canary.CanaryID], event.Severity)
+	}
+	assert.Equal(t, map[string][]string{
+		"session": {"high", "high", "critical", "critical"},
+		"address": {"high", "critical"},
+		"request": {"high", "high", "critical"},
+		"restart": {"high"},
+	}, got)
+	hits, err := r.Hits("address", 1)
+	require.NoError(t, err)
+	assert.Equal(t, "critical", hits[0].Severity)
+
+	require.NoError(t, r.Close())
+	again := openRegistry(t, path)
+	tr = &recorder{}
+	d = newDetector(t, again, roomy, tr)
+	use(d, "restart", first)
+	d.Close(10 * time.Second)
+	require.Len(t, tr.all(), 1)
+	assert.Equal(t, "critical", tr.all()[0].Severity, "no session outlives a restart")
 }
 
 func TestDetector_SavesCountsWhileRunning(t *testing.T) {

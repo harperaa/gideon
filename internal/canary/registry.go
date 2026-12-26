@@ -48,6 +48,23 @@ type entry struct {
 	Placements  []Placement `json:"placements"`
 	HitCount    int         `json:"hitCount"`
 	LastHitAt   *time.Time  `json:"lastHitAt,omitempty"`
+
+	// The session and address of the first use since the start, and whether
+	// another one used the canary too. They are not stored.
+	session, sourceIP string
+	reused            bool
+}
+
+// use must be called before the use is counted. It reports whether the canary
+// was used from more than one session or address. No session outlives a restart,
+// so a canary that was used before the start counts as used by another one.
+func (e *entry) use(session, sourceIP string) (reused bool) {
+	if e.HitCount == 0 {
+		e.session, e.sourceIP = session, sourceIP
+	} else if e.session != session || e.sourceIP != sourceIP {
+		e.reused = true
+	}
+	return e.reused
 }
 
 type registryFile struct {
@@ -89,6 +106,7 @@ type Registry struct {
 	byFingerprint map[string]*entry
 	hits          map[string][]Hit
 	onChange      func()
+	baseURL       string
 	// index is nil until the first search after a change.
 	index *index
 
@@ -251,6 +269,10 @@ func (r *Registry) save() error {
 // must be called before the registry is shared.
 func (r *Registry) OnChange(f func()) { r.onChange = f }
 
+// SetBaseURL sets the start of the complete URL that Mint returns for a url
+// canary. It must be called before the registry is shared.
+func (r *Registry) SetBaseURL(base string) { r.baseURL = base }
+
 func (r *Registry) notify() {
 	if r.onChange != nil {
 		r.onChange()
@@ -310,6 +332,9 @@ func (r *Registry) mint(request Request) (Minted, error) {
 		minted.Username, minted.Password = username, value
 	} else {
 		minted.Value = value
+		if e.Type == TypeURL && r.baseURL != "" {
+			minted.URL = r.baseURL + value
+		}
 	}
 
 	r.add(e)
@@ -475,11 +500,15 @@ func (r *Registry) search(text string) []Metadata {
 	return found
 }
 
-// record counts a use and completes the hit with the canary.
-func (r *Registry) record(id, where string, hit Hit, at time.Time) Hit {
+// record counts a use, and completes the hit with the canary and the severity.
+func (r *Registry) record(id, where, session string, hit Hit, at time.Time) Hit {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	e := r.byID[id]
+	hit.Severity = EventSeverity
+	if e.use(session, hit.SourceIp) {
+		hit.Severity = EventSeverityReused
+	}
 	at = at.UTC().Truncate(time.Second)
 	e.HitCount++
 	e.LastHitAt = &at
@@ -557,7 +586,7 @@ func (r *Registry) ResolveCanary(id string, field bait.CanaryField) (string, boo
 	case field == bait.CanaryUser && e.Type == TypeCredential:
 		username, err := r.key.username(e.ID, e.Nonce)
 		return username, err == nil, err
-	case field == bait.CanaryToken, field == bait.CanaryPassword && e.Type == TypeCredential:
+	case field == bait.CanaryToken, field == bait.CanaryPassword && e.Type == TypeCredential, field == bait.CanaryURL && e.Type == TypeURL:
 		return r.key.value(e.ID, e.Type, e.Nonce), true, nil
 	}
 	return "", false, nil

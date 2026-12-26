@@ -20,7 +20,21 @@ const (
 	CanaryToken    CanaryField = "token"
 	CanaryUser     CanaryField = "user"
 	CanaryPassword CanaryField = "password"
+	// CanaryURL asks for the path of a url canary. The template gets the
+	// complete URL.
+	CanaryURL CanaryField = "url"
 )
+
+// BaseURL is the start of the URLs in bait files: the website of the
+// organization. It is empty when there are only placeholders for the names.
+func (e *Engine) BaseURL() string {
+	if e.persona.Placeholder {
+		return ""
+	}
+	return e.baseURL()
+}
+
+func (e *Engine) baseURL() string { return "https://www." + e.persona.Domain }
 
 // CanaryResolver provides values whose later use can be recognized. The engine
 // calls it only while it renders a template, and at most once per use in the
@@ -131,16 +145,24 @@ var canaryIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 // canary is the template function {{canary "id"}} or {{canary "id" "user"}}.
 func (r *rendering) canary(id string, fields ...string) (string, error) {
+	value, err := r.canaryValue(id, fields...)
+	if err == nil && len(fields) == 1 && fields[0] == string(CanaryURL) {
+		value = r.engine.baseURL() + value
+	}
+	return value, err
+}
+
+func (r *rendering) canaryValue(id string, fields ...string) (string, error) {
 	if !canaryIDPattern.MatchString(id) {
 		return "", fmt.Errorf("invalid canary ID %q: use lowercase letters, digits and hyphens", id)
 	}
 	field := CanaryToken
 	switch {
 	case len(fields) == 0:
-	case len(fields) == 1 && (fields[0] == string(CanaryUser) || fields[0] == string(CanaryPassword)):
+	case len(fields) == 1 && slices.Contains([]CanaryField{CanaryUser, CanaryPassword, CanaryURL}, CanaryField(fields[0])):
 		field = CanaryField(fields[0])
 	default:
-		return "", fmt.Errorf(`canary %q: the only optional argument is "user" or "password"`, id)
+		return "", fmt.Errorf(`canary %q: the only optional argument is "user", "password" or "url"`, id)
 	}
 
 	r.usesCanary = true
@@ -166,6 +188,8 @@ func (r *rendering) canary(id string, fields ...string) (string, error) {
 		return r.engine.fakeUser(label), nil
 	case CanaryPassword:
 		return r.engine.placeholder(ShapePassword, label), nil
+	case CanaryURL:
+		return r.engine.placeholder(ShapePath, label), nil
 	}
 	shape := ShapeToken
 	if shaper, ok := r.engine.canaries.(CanaryShaper); ok {

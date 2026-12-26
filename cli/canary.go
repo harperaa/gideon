@@ -59,6 +59,9 @@ func newCanaryMintCmd() *cobra.Command {
 				return err
 			}
 			defer func() { err = errors.Join(err, registry.Close()) }()
+			if engine := core.Core.Bait.Engine; engine != nil {
+				registry.SetBaseURL(engine.BaseURL())
+			}
 			minted, err := registry.Mint(request)
 			if err != nil {
 				return err
