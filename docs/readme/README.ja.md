@@ -8,13 +8,13 @@
 
 リアルなデコイを展開し、攻撃者の挙動を観測し、そのやり取りをセキュリティ上の証跡に変えます。
 
+Gideon は、Beelzebub Labs チームによる優れたオープンソースのデセプションランタイム [Beelzebub](https://github.com/beelzebub-labs/beelzebub) を基盤としています。チームの皆さんに心から感謝します。
+
 [クイックスタート](#はじめに)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 Gideon は、デコイサービスに向けられたアクティビティを調査するための、柔軟に構成できる手段をセキュリティチームに提供します。攻撃者が遭遇する環境を定義し、その応答方法を選び、やり取りを記録して調査に役立てることができます。フレームワーク単体で運用することも、Gideon Platform に接続することも可能です。
 
 ## Gideon を選ぶ理由
@@ -22,6 +22,7 @@ Gideon は、デコイサービスに向けられたアクティビティを調�
 - **環境に合ったデコイを展開。** サービス、ルート、応答ルールを YAML で定義します。予測可能な挙動には静的ハンドラーを、適応的なやり取りには LLM による応答を利用できます。独自の挙動が必要な場合は、信頼できる Go プラグインでランタイムを拡張できます。
 - **接触後に何が起きたかを観測。** プロトコルに応じて、コマンド、HTTP リクエストの詳細、セッションのコンテキストなど、デコイとのやり取りから証跡を取得します。サービスに向けられたアクティビティの記録をアナリストに提供し、調査を支援します。
 - **証跡をワークフローに取り込む。** ログをローカルで確認する、構造化イベントを RabbitMQ に発行する、あるいは Gideon Platform へのレポートを有効にすることができます。`core.prometheus.enabled: true` で Prometheus メトリクスを有効にすると、ランタイムのアクティビティを監視できます。デフォルトではメトリクスのリスナーは無効で、ポートをバインドしません。
+- **イベントをライブで確認。** オプションの[ライブイベントストリーム](../content/docs/operations/live-events.mdx)を有効にすると、すべてのイベントを Server-Sent Events で独自のダッシュボードに送信できます。ベアラートークンが必要で、デフォルトではループバックで待ち受けます。
 
 ## 動作を見る
 
@@ -54,7 +55,17 @@ Gideon を起動し、SSH と HTTP のデコイにアクセスしてみてくだ
 
 サンプルは、バナーや特定の応答を返すだけのものから、対話的なやり取りを行うものまでさまざまです。**LLM** のサンプルにはプロバイダーの設定が必要で、WordPress ではキャッチオールルートに LLM を使用します。サンプルを追加で有効にする場合は、デプロイ環境のポートマッピングを確認してください。
 
-[コンテンツパック](../../configurations/services/decoys)は、管理画面のログインや公開されたファイルなど、スキャナーがよく探索するパス向けの静的なデコイを追加します。含まれるシークレットはすべて架空のものです。`gideon scaffold --list` で[デコイプロファイル](../content/docs/recipes/decoy-profiles.mdx)(`web-stack`、`database`、`devops`、`enterprise`)を一覧表示し、`gideon scaffold --profile web-stack --out ./my-decoys` でディレクトリに書き出せます。オプションの[ライブイベントストリーム](../content/docs/operations/live-events.mdx)は、すべてのイベントを Server-Sent Events で独自のダッシュボードに送信します。
+### デコイのコンテンツパックとプロファイル
+
+[コンテンツパック](../../configurations/services/decoys)は、スキャナーが探索するパス向けの静的なデコイを追加します。対象は、phpMyAdmin、Jenkins、Grafana、Tomcat Manager、ルーターと管理画面のログイン、Docker と Kubernetes の API、Actuator のエンドポイント、そして `.env` や `.git/config` などの露出したファイルです。含まれるシークレットはすべて架空のものです。これらのデコイは、選択した場合にのみ起動します。
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+プロファイルは `web-stack`、`database`、`devops`、`enterprise` です。ポート、パス、取得した認証情報が記録される場所については、[デコイプロファイル](../content/docs/recipes/decoy-profiles.mdx)を参照してください。
 
 ## はじめに
 
@@ -90,6 +101,7 @@ docker compose down
 ## リソースとコミュニティ
 
 - **[ドキュメント](../):** 設定、プロトコル、運用、インテグレーション、レシピ。
+- **[セキュアなデプロイガイド](../content/docs/operations/security-deployment.mdx):** 管理用アクセスの非公開化、ホストの堅牢化、サンドボックスの分離、公開前に完了すべきチェックリスト。
 - **プラグイン開発:** 公開されている Go SDK で拡張機能を作成できます。プラグインはインプロセスで実行されるため、ソースを確認し、信頼できるバージョンに固定してください。
 - **[コントリビューション](../../CONTRIBUTING.md):** [行動規範](../../CODE_OF_CONDUCT.md)に従って、コード、サンプル、ドキュメントで貢献できます。脆弱性は [SECURITY.md](../../SECURITY.md) を通じて非公開で報告してください。
 
@@ -98,3 +110,5 @@ docker compose down
 オープンソース支援プログラムを通じてツールを提供し、開発を支えてくださっている [JetBrains](https://jb.gg/OpenSourceSupport) に感謝します。
 
 [GNU General Public License v3.0](../../LICENSE) の下でライセンスされています。
+
+Gideon は、Mario Candela による GPL-3.0 プログラムの改変版です。帰属表示と改変に関する告知は [NOTICE](../../NOTICE) を参照してください。

@@ -8,13 +8,13 @@
 
 Despliega señuelos realistas. Observa el comportamiento de los atacantes. Convierte las interacciones en evidencia de seguridad.
 
+Gideon está construido sobre [Beelzebub](https://github.com/beelzebub-labs/beelzebub), un excelente runtime de engaño de código abierto creado por el equipo de Beelzebub Labs. Muchísimas gracias a todo el equipo.
+
 [Inicio rápido](#primeros-pasos)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 Gideon ofrece a los equipos de seguridad una forma configurable de estudiar la actividad dirigida a servicios señuelo. Define el entorno que encuentra el atacante, elige cómo responde y captura la interacción para su investigación. Ejecuta el framework de forma independiente o conéctalo a Gideon Platform.
 
 ## Por qué Gideon
@@ -22,6 +22,7 @@ Gideon ofrece a los equipos de seguridad una forma configurable de estudiar la a
 - **Despliega señuelos que encajen en tu entorno.** Define servicios, rutas y reglas de respuesta en YAML. Usa handlers estáticos para un comportamiento predecible o respuestas generadas por LLM para interacciones adaptativas. Amplía el runtime con plugins de Go de confianza cuando necesites un comportamiento personalizado.
 - **Observa lo que ocurre después del contacto.** Captura evidencia de las interacciones con los señuelos, incluidos comandos, detalles de las solicitudes HTTP y contexto de sesión, según el protocolo. Proporciona a los analistas un registro de la actividad dirigida al servicio para respaldar la investigación.
 - **Lleva la evidencia a tu flujo de trabajo.** Inspecciona los registros en local, publica eventos estructurados en RabbitMQ o habilita el envío de informes a Gideon Platform. Habilita las métricas de Prometheus con `core.prometheus.enabled: true` para monitorizar la actividad del runtime; de forma predeterminada, el listener de métricas está deshabilitado y no abre ningún puerto.
+- **Sigue los eventos en vivo.** Activa el [flujo de eventos en vivo](../content/docs/operations/live-events.mdx), que es opcional, para enviar cada evento a tu propio panel mediante Server-Sent Events. Requiere un token bearer y, de forma predeterminada, escucha en la interfaz de loopback.
 
 ## Míralo en acción
 
@@ -54,7 +55,17 @@ Empieza con una de las **20 configuraciones de ejemplo** de [configurations/serv
 
 Los ejemplos abarcan desde banners y respuestas seleccionadas hasta intercambios interactivos. Los ejemplos marcados con **LLM** requieren un proveedor configurado; WordPress lo usa para su ruta comodín. Revisa las asignaciones de puertos de tu despliegue al habilitar ejemplos adicionales.
 
-El [paquete de contenido](../../configurations/services/decoys) añade señuelos estáticos para rutas que los escáneres suelen sondear, como inicios de sesión de administración y archivos expuestos; todos sus secretos son sintéticos. `gideon scaffold --list` muestra los [perfiles de señuelos](../content/docs/recipes/decoy-profiles.mdx) (`web-stack`, `database`, `devops`, `enterprise`) y `gideon scaffold --profile web-stack --out ./my-decoys` escribe uno en un directorio. El [flujo de eventos en vivo](../content/docs/operations/live-events.mdx), opcional, envía cada evento a tu propio panel mediante Server-Sent Events.
+### Paquete de contenido y perfiles de señuelos
+
+El [paquete de contenido](../../configurations/services/decoys) añade señuelos estáticos para rutas que sondean los escáneres: phpMyAdmin, Jenkins, Grafana, Tomcat Manager, inicios de sesión de routers y de administración, las API de Docker y Kubernetes, endpoints de Actuator y archivos expuestos como `.env` y `.git/config`. Todos los secretos que contiene son sintéticos. Estos señuelos solo se inician cuando los seleccionas:
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+Los perfiles son `web-stack`, `database`, `devops` y `enterprise`. Consulta [Perfiles de señuelos](../content/docs/recipes/decoy-profiles.mdx) para conocer los puertos, las rutas y dónde aparecen las credenciales capturadas.
 
 ## Primeros pasos
 
@@ -90,6 +101,7 @@ Para una configuración con un único servicio u otro método de despliegue, sig
 ## Recursos y comunidad
 
 - **[Documentación](../):** configuración, protocolos, operaciones, integraciones y recetas.
+- **[Guía de despliegue seguro](../content/docs/operations/security-deployment.mdx):** acceso de administración privado, refuerzo de la seguridad del host, aislamiento del sandbox y una lista de verificación que debes completar antes de la exposición.
 - **Desarrollo de plugins:** crea extensiones con el SDK público de Go. Los plugins se ejecutan dentro del mismo proceso; revisa su código fuente y fija versiones de confianza.
 - **[Contribuir](../../CONTRIBUTING.md):** aporta código, ejemplos o documentación conforme al [Código de conducta](../../CODE_OF_CONDUCT.md). Informa de las vulnerabilidades de forma privada a través de [SECURITY.md](../../SECURITY.md).
 
@@ -98,3 +110,5 @@ Para el desarrollo, usa la versión de Go declarada en [go.mod](../../go.mod), G
 Gracias a [JetBrains](https://jb.gg/OpenSourceSupport) por apoyar el desarrollo con herramientas a través de su programa de apoyo al código abierto.
 
 Distribuido bajo la [GNU General Public License v3.0](../../LICENSE).
+
+Gideon es una versión modificada de un programa con licencia GPL-3.0 de Mario Candela. Consulta [NOTICE](../../NOTICE) para ver la atribución y el aviso de modificación.

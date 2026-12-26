@@ -8,13 +8,13 @@
 
 Realistische Decoys bereitstellen. Angreiferverhalten beobachten. Interaktionen in Sicherheitsnachweise verwandeln.
 
+Gideon baut auf [Beelzebub](https://github.com/beelzebub-labs/beelzebub) auf, einer hervorragenden Open-Source-Deception-Runtime des Teams von Beelzebub Labs. Ein riesiges Dankeschön an das Team.
+
 [Schnellstart](#erste-schritte)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 Gideon bietet Sicherheitsteams eine konfigurierbare Möglichkeit, Aktivitäten zu untersuchen, die sich gegen Decoy-Dienste richten. Sie legen fest, welche Umgebung ein Angreifer vorfindet, wie sie reagiert, und zeichnen die Interaktion für die Untersuchung auf. Das Framework lässt sich eigenständig betreiben oder an Gideon Platform anbinden.
 
 ## Warum Gideon
@@ -22,6 +22,7 @@ Gideon bietet Sicherheitsteams eine konfigurierbare Möglichkeit, Aktivitäten z
 - **Decoys bereitstellen, die zu Ihrer Umgebung passen.** Definieren Sie Dienste, Routen und Antwortregeln in YAML. Nutzen Sie statische Handler für vorhersagbares Verhalten oder LLM-gestützte Antworten für adaptive Interaktionen. Erweitern Sie die Runtime mit vertrauenswürdigen Go-Plugins, wenn Sie eigenes Verhalten benötigen.
 - **Beobachten, was nach dem Erstkontakt geschieht.** Erfassen Sie Nachweise aus Decoy-Interaktionen, je nach Protokoll einschließlich Befehlen, Details der HTTP-Anfragen und Sitzungskontext. Analysten erhalten so eine Aufzeichnung der gegen den Dienst gerichteten Aktivität als Grundlage für ihre Untersuchung.
 - **Nachweise in Ihren Workflow einbinden.** Werten Sie Logs lokal aus, veröffentlichen Sie strukturierte Events an RabbitMQ oder aktivieren Sie das Reporting an Gideon Platform. Aktivieren Sie Prometheus-Metriken mit `core.prometheus.enabled: true`, um die Aktivität der Runtime zu überwachen; standardmäßig ist der Metrik-Listener deaktiviert und bindet keinen Port.
+- **Events live verfolgen.** Aktivieren Sie den optionalen [Live-Event-Stream](../content/docs/operations/live-events.mdx), um jedes Event per Server-Sent Events an Ihr eigenes Dashboard zu übertragen. Er erfordert ein Bearer-Token und lauscht standardmäßig auf der Loopback-Schnittstelle.
 
 ## In Aktion erleben
 
@@ -52,13 +53,23 @@ Beginnen Sie mit einer der **20 Beispielkonfigurationen** in [configurations/ser
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | KI-Agenten | [MCP-Köder-Tools](../../configurations/services/mcp-8000.yaml) |
 
-Die Beispiele reichen von Bannern und ausgewählten Antworten bis hin zu interaktiven Dialogen. **LLM**-Beispiele setzen einen konfigurierten Provider voraus; WordPress nutzt ihn für seine Catch-all-Route. Prüfen Sie die Port-Mappings Ihrer Bereitstellung, wenn Sie weitere Beispiele aktivieren.
+Die Beispiele reichen von Bannern und ausgewählten Antworten bis hin zu interaktiven Dialogen. **LLM**-Beispiele setzen einen konfigurierten Provider voraus; WordPress nutzt ihn für seine Auffangroute. Prüfen Sie die Port-Mappings Ihrer Bereitstellung, wenn Sie weitere Beispiele aktivieren.
 
-Das [Content-Pack](../../configurations/services/decoys) ergänzt statische Decoys für häufig gescannte Pfade, etwa Admin-Logins und offengelegte Dateien; alle enthaltenen Secrets sind synthetisch. `gideon scaffold --list` zeigt die [Decoy-Profile](../content/docs/recipes/decoy-profiles.mdx) (`web-stack`, `database`, `devops`, `enterprise`), und `gideon scaffold --profile web-stack --out ./my-decoys` schreibt eines in ein Verzeichnis. Der optionale [Live-Event-Stream](../content/docs/operations/live-events.mdx) überträgt jedes Event per Server-Sent Events an Ihr eigenes Dashboard.
+### Decoy-Inhaltspaket und Profile
+
+Das [Inhaltspaket](../../configurations/services/decoys) ergänzt statische Decoys für Pfade, die Scanner abfragen: phpMyAdmin, Jenkins, Grafana, Tomcat Manager, Router- und Admin-Logins, Docker- und Kubernetes-APIs, Actuator-Endpunkte sowie offengelegte Dateien wie `.env` und `.git/config`. Alle enthaltenen Secrets sind synthetisch. Diese Decoys starten nur, wenn Sie sie auswählen:
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+Die Profile sind `web-stack`, `database`, `devops` und `enterprise`. Unter [Decoy-Profile](../content/docs/recipes/decoy-profiles.mdx) finden Sie die Ports und Pfade und erfahren, wo erfasste Zugangsdaten erscheinen.
 
 ## Erste Schritte
 
-Sie benötigen **Git, eine Shell und Docker Engine mit Compose v2**. Verwenden Sie einen **isolierten Lab-Host**, auf dem alle konfigurierten Listener autorisiert sind: Der Installer startet ein Bündel von Beispieldiensten, darunter auch solche auf privilegierten Ports. Unter Linux kann er **Host-Networking** aktivieren; in diesem Modus bietet Docker keine Netzwerkisolation.
+Sie benötigen **Git, eine Shell und Docker Engine mit Compose v2**. Verwenden Sie einen **isolierten Lab-Host**, auf dem alle konfigurierten Listener autorisiert sind: Der Installer startet ein Bündel von Beispieldiensten, darunter auch solche auf privilegierten Ports. Unter Linux kann er den **Host-Netzwerkmodus** aktivieren; in diesem Modus bietet Docker keine Netzwerkisolation.
 
 Verwenden Sie synthetische Zugangsdaten und lesen Sie den Leitfaden zur Produktionssicherheit, bevor Sie Dienste im Internet exponieren.
 
@@ -90,6 +101,7 @@ Für ein Setup mit nur einem Dienst oder eine andere Bereitstellungsmethode folg
 ## Ressourcen und Community
 
 - **[Dokumentation](../):** Konfiguration, Protokolle, Betrieb, Integrationen und Rezepte.
+- **[Leitfaden zur sicheren Bereitstellung](../content/docs/operations/security-deployment.mdx):** privater Admin-Zugang, Host-Härtung, Sandbox-Isolierung und eine Checkliste, die Sie vor der Exponierung abarbeiten.
 - **Plugin-Entwicklung:** Erstellen Sie Erweiterungen mit dem öffentlichen Go-SDK. Plugins laufen im selben Prozess; prüfen Sie ihren Quellcode und pinnen Sie vertrauenswürdige Versionen.
 - **[Mitwirken](../../CONTRIBUTING.md):** Tragen Sie Code, Beispiele oder Dokumentation gemäß dem [Verhaltenskodex](../../CODE_OF_CONDUCT.md) bei. Melden Sie Schwachstellen vertraulich über [SECURITY.md](../../SECURITY.md).
 
@@ -98,3 +110,5 @@ Für die Entwicklung benötigen Sie die in [go.mod](../../go.mod) deklarierte Go
 Vielen Dank an [JetBrains](https://jb.gg/OpenSourceSupport) für die Unterstützung der Entwicklung mit Tools im Rahmen des Open-Source-Förderprogramms.
 
 Lizenziert unter der [GNU General Public License v3.0](../../LICENSE).
+
+Gideon ist eine modifizierte Version eines GPL-3.0-Programms von Mario Candela. Die Urheberangaben und den Hinweis auf die Änderungen finden Sie in [NOTICE](../../NOTICE).

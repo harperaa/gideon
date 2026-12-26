@@ -8,6 +8,14 @@ The `Verify / Project Name Check` CI job fails if the upstream project name
 appears in any tracked file other than `LICENSE`, or in any tracked file name.
 It also finds the misspelling that the Helm chart once used. A sync PR must pass
 it like any other PR. Run it yourself with `./scripts/check-project-name.sh`.
+
+The check has one exception, for the credit to the upstream project. `README.md`
+and each `docs/readme/README.*.md` may have a single line with the exact link to
+the upstream repository. That line may also name the upstream team once. A
+second mention fails, on the same line or on another one, and so do the
+misspelling, another link target and a credit in any other file.
+`scripts/check_project_name_test.go` tests these cases.
+
 The same job fails if `LICENSE` is not the verbatim GPL-3.0 text, so keep
 Gideon's `LICENSE` and `NOTICE` when you merge.
 
@@ -48,13 +56,14 @@ OLD_TITLE="$(printf '%s' "${OLD:0:1}" | tr '[:lower:]' '[:upper:]')${OLD:1}"
 OLD_UPPER=$(printf '%s' "$OLD" | tr '[:lower:]' '[:upper:]')
 ```
 
-Then, outside `LICENSE` and `NOTICE`:
+Then, outside `LICENSE`, `NOTICE` and the READMEs. Keep Gideon's `README.md` and
+`docs/readme/` in the merge: the mapping would rewrite their credit link.
 
 1. Module path: replace the upstream module path with
    `github.com/harperaa/gideon/v3`.
 
    ```sh
-   git grep -l -F "$OLD_MODULE" -- . ':!LICENSE' ':!NOTICE' \
+   git grep -l -F "$OLD_MODULE" -- . ':!LICENSE' ':!NOTICE' ':!README.md' ':!docs/readme' \
      | xargs -r sed -i "s|$OLD_MODULE|github.com/harperaa/gideon/v3|g"
    ```
 
@@ -63,7 +72,7 @@ Then, outside `LICENSE` and `NOTICE`:
    prefixes to `GIDEON_`).
 
    ```sh
-   git grep -l -i -e "$OLD" -- . ':!LICENSE' ':!NOTICE' \
+   git grep -l -i -e "$OLD" -- . ':!LICENSE' ':!NOTICE' ':!README.md' ':!docs/readme' \
      | xargs -r sed -i -e "s/$OLD/gideon/g" -e "s/$OLD_TITLE/Gideon/g" -e "s/$OLD_UPPER/GIDEON/g"
    ```
 
@@ -79,14 +88,13 @@ Then, outside `LICENSE` and `NOTICE`:
 
 4. Review what the mapping produced. Links to upstream's own websites,
    organisation or product pages should be removed rather than renamed.
-   Check for anything left over with the same commands CI runs:
+   Check for anything left over with the script that CI runs:
 
    ```sh
-   git grep -n -i -e "$OLD" -- . ':!LICENSE' ':!NOTICE'
-   git ls-files | grep -i -e "$OLD"
+   ./scripts/check-project-name.sh
    ```
 
-   Both must print nothing.
+   It must print nothing.
 
 ## 4. Test
 

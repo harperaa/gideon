@@ -8,13 +8,13 @@
 
 部署逼真的诱饵，观察攻击者行为，将交互转化为安全证据。
 
+Gideon 基于 [Beelzebub](https://github.com/beelzebub-labs/beelzebub) 构建，这是由 Beelzebub Labs 团队打造的一款出色的开源欺骗防御运行时。非常感谢他们。
+
 [快速开始](#快速开始)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱饵服务的活动。你可以定义攻击者所面对的环境，选择其响应方式，并捕获交互过程以供调查。该框架既可独立运行，也可接入 Gideon Platform。
 
 ## 为什么选择 Gideon
@@ -22,6 +22,7 @@ Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱�
 - **部署贴合自身环境的诱饵。** 使用 YAML 定义服务、路由和响应规则。需要可预测的行为时使用静态处理器，需要自适应交互时使用由 LLM 驱动的响应。需要自定义行为时，可通过受信任的 Go 插件扩展运行时。
 - **观察接触之后发生的一切。** 从诱饵交互中捕获证据，根据协议不同，包括命令、HTTP 请求详情和会话上下文。为分析人员提供针对该服务的活动记录，以支持调查工作。
 - **将证据纳入你的工作流。** 在本地查看日志，将结构化事件发布到 RabbitMQ，或启用 Gideon Platform 上报。通过 `core.prometheus.enabled: true` 启用 Prometheus 指标以监控运行时活动；默认情况下，指标监听器处于禁用状态，不绑定任何端口。
+- **实时查看事件。** 开启可选的[实时事件流](../content/docs/operations/live-events.mdx)，通过 Server-Sent Events 将每个事件推送到你自己的仪表板。它需要 bearer 令牌，默认在回环地址上监听。
 
 ## 实际效果演示
 
@@ -52,9 +53,19 @@ Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱�
 | 物联网 | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | AI 智能体 | [MCP 诱饵工具](../../configurations/services/mcp-8000.yaml) |
 
-示例涵盖从 banner 和特定响应到交互式会话的各种场景。带 **LLM** 标记的示例需要配置提供商；WordPress 示例将其用于兜底路由。启用更多示例时，请检查你的部署中的端口映射。
+示例涵盖从横幅信息和特定响应到交互式会话的各种场景。带 **LLM** 标记的示例需要配置提供商；WordPress 示例将其用于兜底路由。启用更多示例时，请检查你的部署中的端口映射。
 
-[内容包](../../configurations/services/decoys)为扫描器经常探测的路径（例如管理后台登录页和暴露的文件）添加静态诱饵；其中的所有密钥均为虚构。`gideon scaffold --list` 会列出[诱饵配置集](../content/docs/recipes/decoy-profiles.mdx)（`web-stack`、`database`、`devops`、`enterprise`），`gideon scaffold --profile web-stack --out ./my-decoys` 会将其中一个写入目录。可选的[实时事件流](../content/docs/operations/live-events.mdx)通过 Server-Sent Events 将每个事件推送到你自己的仪表板。
+### 诱饵内容包与配置集
+
+[内容包](../../configurations/services/decoys)为扫描器探测的路径添加静态诱饵：phpMyAdmin、Jenkins、Grafana、Tomcat Manager、路由器和管理后台登录页、Docker 和 Kubernetes API、Actuator 端点，以及 `.env` 和 `.git/config` 等暴露的文件。其中的所有密钥均为虚构。只有在你选择后，这些诱饵才会启动：
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+可用的配置集有 `web-stack`、`database`、`devops` 和 `enterprise`。有关端口、路径以及捕获的凭据出现在何处，请参阅[诱饵配置集](../content/docs/recipes/decoy-profiles.mdx)。
 
 ## 快速开始
 
@@ -90,6 +101,7 @@ docker compose down
 ## 资源与社区
 
 - **[文档](../)：** 配置、协议、运维、集成和实践示例。
+- **[安全部署指南](../content/docs/operations/security-deployment.mdx)：** 私有管理访问、主机加固、沙箱隔离，以及对外暴露前需完成的检查清单。
 - **插件开发：** 使用公开的 Go SDK 构建扩展。插件在进程内执行；请审查其源码并锁定受信任的版本。
 - **[参与贡献](../../CONTRIBUTING.md)：** 在遵守[行为准则](../../CODE_OF_CONDUCT.md)的前提下贡献代码、示例或文档。请通过 [SECURITY.md](../../SECURITY.md) 私下报告漏洞。
 
@@ -98,3 +110,5 @@ docker compose down
 感谢 [JetBrains](https://jb.gg/OpenSourceSupport) 通过其开源支持计划提供工具，支持本项目的开发。
 
 基于 [GNU General Public License v3.0](../../LICENSE) 许可发布。
+
+Gideon 是 Mario Candela 编写的一款 GPL-3.0 程序的修改版本。有关署名和修改声明，请参阅 [NOTICE](../../NOTICE)。

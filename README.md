@@ -8,13 +8,13 @@
 
 Deploy realistic decoys. Observe attacker behavior. Turn interactions into security evidence.
 
+Gideon is built on [Beelzebub](https://github.com/beelzebub-labs/beelzebub), an excellent open-source deception runtime by the Beelzebub Labs team. Huge thanks to them.
+
 [Quick start](#get-started)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 Gideon gives security teams a configurable way to study activity directed at decoy services. Define the environment an attacker encounters, choose how it responds, and capture the interaction for investigation. Run the framework independently or connect it to Gideon Platform.
 
 ## Why Gideon

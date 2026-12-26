@@ -6,26 +6,27 @@
 
 **Framework de déception open source.**
 
-Déployez des decoys réalistes. Observez le comportement des attaquants. Transformez les interactions en preuves de sécurité.
+Déployez des leurres réalistes. Observez le comportement des attaquants. Transformez les interactions en preuves de sécurité.
+
+Gideon est construit sur [Beelzebub](https://github.com/beelzebub-labs/beelzebub), un excellent runtime de déception open source créé par l'équipe de Beelzebub Labs. Un immense merci à toute l'équipe.
 
 [Démarrage rapide](#prise-en-main)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/harperaa/gideon/v3.svg)](https://pkg.go.dev/github.com/harperaa/gideon/v3)
-[![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-
 Gideon offre aux équipes de sécurité un moyen configurable d'étudier l'activité dirigée contre des services leurres. Définissez l'environnement auquel l'attaquant est confronté, choisissez la manière dont il répond et capturez l'interaction à des fins d'investigation. Exécutez le framework de façon autonome ou connectez-le à Gideon Platform.
 
 ## Pourquoi Gideon
 
-- **Déployez des decoys adaptés à votre environnement.** Définissez les services, les routes et les règles de réponse en YAML. Utilisez des handlers statiques pour un comportement prévisible ou des réponses générées par LLM pour des interactions adaptatives. Étendez le runtime avec des plugins Go de confiance lorsque vous avez besoin d'un comportement sur mesure.
-- **Observez ce qui se passe après le premier contact.** Capturez les preuves issues des interactions avec les decoys, notamment les commandes, le détail des requêtes HTTP et le contexte de session, selon le protocole. Fournissez aux analystes une trace de l'activité dirigée contre le service pour étayer l'investigation.
+- **Déployez des leurres adaptés à votre environnement.** Définissez les services, les routes et les règles de réponse en YAML. Utilisez des handlers statiques pour un comportement prévisible ou des réponses générées par LLM pour des interactions adaptatives. Étendez le runtime avec des plugins Go de confiance lorsque vous avez besoin d'un comportement sur mesure.
+- **Observez ce qui se passe après le premier contact.** Capturez les preuves issues des interactions avec les leurres, notamment les commandes, le détail des requêtes HTTP et le contexte de session, selon le protocole. Fournissez aux analystes une trace de l'activité dirigée contre le service pour étayer l'investigation.
 - **Intégrez les preuves à votre workflow.** Inspectez les logs en local, publiez des événements structurés vers RabbitMQ ou activez la remontée vers Gideon Platform. Activez les métriques Prometheus avec `core.prometheus.enabled: true` pour surveiller l'activité du runtime ; par défaut, le listener de métriques est désactivé et n'ouvre aucun port.
+- **Suivez les événements en direct.** Activez le [flux d'événements en direct](../content/docs/operations/live-events.mdx), facultatif, pour envoyer chaque événement à votre propre tableau de bord via Server-Sent Events. Il exige un jeton bearer et écoute par défaut sur l'interface de loopback.
 
 ## Voyez-le en action
 
-Démarrez Gideon, puis sondez ses decoys SSH et HTTP. Les handlers statiques répondent sans modèle de langage. Les decoys propulsés par LLM peuvent prolonger une interaction au-delà d'un ensemble figé de handlers de commandes.
+Démarrez Gideon, puis sondez ses leurres SSH et HTTP. Les handlers statiques répondent sans modèle de langage. Les leurres propulsés par LLM peuvent prolonger une interaction au-delà d'un ensemble figé de handlers de commandes.
 
 <!-- ![Démo de Gideon qui démarre et répond à un sondage SSH et HTTP](../public/readme/demo.gif) -->
 
@@ -35,15 +36,15 @@ Démarrez Gideon, puis sondez ses decoys SSH et HTTP. Les handlers statiques ré
 
 Définissez les services et les règles en YAML, validez la configuration, puis démarrez le runtime. Les plugins Go de confiance sont compilés dans le runtime pour étendre les services et les réponses. Chaque service traite les interactions entrantes et émet des preuves via la sortie d'événements configurée. Les réponses LLM nécessitent un fournisseur configuré ; les handlers statiques peuvent fonctionner sans.
 
-Le framework prend en charge **SSH, HTTP, TCP, TELNET, FTP et MCP**. Les decoys MCP exposent des outils appâts qui rendent observables les invocations suspectes lors de tests d'agents en environnement contrôlé. Ils peuvent fournir des preuves de tentatives d'injection de prompt ; ils ne garantissent pas la détection de chaque tentative.
+Le framework prend en charge **SSH, HTTP, TCP, TELNET, FTP et MCP**. Les leurres MCP exposent des outils appâts qui rendent observables les invocations suspectes lors de tests d'agents en environnement contrôlé. Ils peuvent fournir des preuves de tentatives d'injection de prompt ; ils ne garantissent pas la détection de chaque tentative.
 
 Les options de déploiement comprennent un binaire Go local, Docker Compose et Kubernetes avec Helm. Consultez le guide d'architecture pour le comportement du runtime et les limites d'extension.
 
-## Explorez les decoys
+## Explorez les leurres
 
 Commencez par l'une des **20 configurations d'exemple** de [configurations/services](../../configurations/services). Ouvrez un fichier YAML pour examiner ses règles et l'adapter à votre environnement.
 
-| Catégorie | Exemples de decoys |
+| Catégorie | Exemples de leurres |
 | --- | --- |
 | Accès distant | [SSH](../../configurations/services/ssh-22.yaml) · [SSH (LLM)](../../configurations/services/ssh-2222.yaml) · [TELNET](../../configurations/services/telnet-23.yaml) · [RDP](../../configurations/services/tcp-3389-rdp.yaml) · [VNC](../../configurations/services/tcp-5900-vnc.yaml) |
 | Web | [WordPress (repli LLM)](../../configurations/services/http-80.yaml) · [HTTP 401](../../configurations/services/http-8080.yaml) · [Méthodes HTTP](../../configurations/services/http-methods-8081.yaml) · [Labyrinthe de répertoires Apache](../../configurations/services/http-maze-8888.yaml) |
@@ -52,13 +53,23 @@ Commencez par l'une des **20 configurations d'exemple** de [configurations/servi
 | IoT | [MQTT](../../configurations/services/tcp-1883-mqtt.yaml) |
 | Agents IA | [Outils appâts MCP](../../configurations/services/mcp-8000.yaml) |
 
-Les exemples vont de simples bannières et réponses ciblées à des échanges interactifs. Les exemples **LLM** nécessitent un fournisseur configuré ; WordPress l'utilise pour sa route catch-all. Vérifiez les mappages de ports de votre déploiement avant d'activer des exemples supplémentaires.
+Les exemples vont de simples bannières et réponses ciblées à des échanges interactifs. Les exemples **LLM** nécessitent un fournisseur configuré ; WordPress l'utilise pour sa route par défaut. Vérifiez les mappages de ports de votre déploiement avant d'activer des exemples supplémentaires.
 
-Le [pack de contenu](../../configurations/services/decoys) ajoute des leurres statiques pour les chemins souvent sondés par les scanners, comme les connexions d'administration et les fichiers exposés ; tous ses secrets sont synthétiques. `gideon scaffold --list` affiche les [profils de leurres](../content/docs/recipes/decoy-profiles.mdx) (`web-stack`, `database`, `devops`, `enterprise`) et `gideon scaffold --profile web-stack --out ./my-decoys` en écrit un dans un répertoire. Le [flux d'événements en direct](../content/docs/operations/live-events.mdx), facultatif, envoie chaque événement à votre propre tableau de bord via Server-Sent Events.
+### Pack de contenu et profils de leurres
+
+Le [pack de contenu](../../configurations/services/decoys) ajoute des leurres statiques pour les chemins que sondent les scanners : phpMyAdmin, Jenkins, Grafana, Tomcat Manager, pages de connexion de routeurs et d'administration, API Docker et Kubernetes, endpoints Actuator et fichiers exposés tels que `.env` et `.git/config`. Tous les secrets qu'il contient sont synthétiques. Ces leurres ne démarrent que si vous les sélectionnez :
+
+```bash
+gideon scaffold --list
+gideon scaffold --profile web-stack --out ./my-decoys
+gideon run --conf-services ./my-decoys
+```
+
+Les profils sont `web-stack`, `database`, `devops` et `enterprise`. Consultez [Profils de leurres](../content/docs/recipes/decoy-profiles.mdx) pour connaître les ports, les chemins et l'endroit où apparaissent les identifiants capturés.
 
 ## Prise en main
 
-Il vous faut **Git, un shell et Docker Engine avec Compose v2**. Utilisez un **hôte de laboratoire isolé** sur lequel tous les listeners configurés sont autorisés : l'installateur démarre un lot de services d'exemple, y compris sur des ports privilégiés. Sous Linux, il peut activer le **mode réseau host** ; dans ce mode, Docker n'assure aucune isolation réseau.
+Il vous faut **Git, un shell et Docker Engine avec Compose v2**. Utilisez un **hôte de laboratoire isolé** sur lequel tous les listeners configurés sont autorisés : l'installateur démarre un lot de services d'exemple, y compris sur des ports privilégiés. Sous Linux, il peut activer le **mode réseau de l'hôte** ; dans ce mode, Docker n'assure aucune isolation réseau.
 
 Utilisez des identifiants synthétiques et lisez le guide de sécurité en production avant d'exposer des services sur Internet.
 
@@ -70,14 +81,14 @@ cd gideon
 
 La remontée vers Platform est facultative. Laissez le token Platform vide lorsqu'il vous est demandé pour fonctionner de façon autonome. Le runtime valide sa configuration avant de démarrer les listeners.
 
-Testez le decoy HTTP par défaut et consultez ses logs :
+Testez le leurre HTTP par défaut et consultez ses logs :
 
 ```bash
 curl -i http://localhost:8080/
 docker compose logs -f gideon
 ```
 
-Vous devez obtenir **`401 Unauthorized`** de la part de l'exemple HTTP fourni sur le port 8080. Il s'agit de la réponse configurée du decoy, qui confirme que le listener est joignable. Si l'installateur a ignoré un port déjà occupé, résolvez le conflit avant de tester. Appuyez sur `Ctrl+C` pour arrêter le suivi des logs.
+Vous devez obtenir **`401 Unauthorized`** de la part de l'exemple HTTP fourni sur le port 8080. Il s'agit de la réponse configurée du leurre, qui confirme que le listener est joignable. Si l'installateur a ignoré un port déjà occupé, résolvez le conflit avant de tester. Appuyez sur `Ctrl+C` pour arrêter le suivi des logs.
 
 Arrêtez le laboratoire une fois terminé :
 
@@ -90,6 +101,7 @@ Pour une installation à service unique ou une autre méthode de déploiement, s
 ## Ressources et communauté
 
 - **[Documentation](../) :** configuration, protocoles, exploitation, intégrations et recettes.
+- **[Guide de déploiement sécurisé](../content/docs/operations/security-deployment.mdx) :** accès d'administration privé, durcissement de l'hôte, isolation de la sandbox et liste de contrôle à compléter avant toute exposition.
 - **Développement de plugins :** créez des extensions avec le SDK Go public. Les plugins s'exécutent dans le même processus ; relisez leur code source et épinglez des versions de confiance.
 - **[Contribuer](../../CONTRIBUTING.md) :** contribuez au code, aux exemples ou à la documentation dans le respect du [Code de conduite](../../CODE_OF_CONDUCT.md). Signalez les vulnérabilités en privé via [SECURITY.md](../../SECURITY.md).
 
@@ -98,3 +110,5 @@ Pour le développement, utilisez la version de Go déclarée dans [go.mod](../..
 Merci à [JetBrains](https://jb.gg/OpenSourceSupport) de soutenir le développement en fournissant des outils dans le cadre de son programme de soutien à l'open source.
 
 Distribué sous licence [GNU General Public License v3.0](../../LICENSE).
+
+Gideon est une version modifiée d'un programme sous GPL-3.0 de Mario Candela. Consultez [NOTICE](../../NOTICE) pour l'attribution et l'avis de modification.
