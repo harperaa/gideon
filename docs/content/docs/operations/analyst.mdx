@@ -296,7 +296,7 @@ A new analysis needs all of the following. When something is missing, the API an
 
 1. [Artifact capture](../artifact-capture) has a quarantine, and `core.artifacts.directory` points to it.
 2. [`gideon analyze`](../static-analysis) keeps running as its own process, without `--once`. It reads that quarantine and writes to a report directory.
-3. `core.analyst.reportsDirectory` is that same report directory. The honeypot must be able to write to it, because it leaves its requests there. Run both processes with the same UID, and do not mount the directory read-only.
+3. `core.analyst.reportsDirectory` is that same report directory. The honeypot process needs write access to it for its request markers, empty files named `.request-<sha256>` with mode `0600`. Run both processes with the same UID, and do not mount the directory read-only. The quarantine stays read-only for these endpoints and for the worker: only artifact capture writes to it.
 4. The analyst and its chat listener are enabled, with a token.
 
 ```yaml
