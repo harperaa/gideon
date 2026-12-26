@@ -1,16 +1,49 @@
-# Recording the README demo
+# Recording the demos
 
-The demo in the main README is recorded with [VHS](https://github.com/charmbracelet/vhs) from [`demo.tape`](demo.tape). The tape connects to a local LLM-powered SSH decoy, types a short attacker session, and writes `docs/public/readme/demo.gif`.
+Both recordings are made with [VHS](https://github.com/charmbracelet/vhs) 2.
+
+| Tape | Shows | Needs | Writes |
+| --- | --- | --- | --- |
+| [`quickstart.tape`](quickstart.tape) | Start with Docker Compose, the logs, an SSH and an HTTP decoy with static answers | Docker | `docs/public/readme/demo.gif`, the demo in the main README |
+| [`demo.tape`](demo.tape) | An attacker session with an LLM-powered SSH decoy | Docker or Go, and an LLM endpoint | `.tmp/demo-llm.gif`, which Git ignores |
 
 Run every command from the repository root.
 
-## Prerequisites
+## README demo: `quickstart.tape`
+
+The [Demo workflow](../../.github/workflows/demo.yml) builds the image from the checkout, plays the tape, and uploads the GIF as the artifact `demo`. It uses no secrets and pushes nothing. Start it for your branch, then download the result of the run:
+
+```bash
+gh workflow run demo.yml --ref your-branch
+gh run list --workflow demo.yml
+gh run download RUN_ID -n demo -D .tmp/demo
+```
+
+Look at every scene, copy the file to `docs/public/readme/demo.gif`, and commit it. The main `README.md` and the translations in `docs/readme/` refer to that path. Uncomment the image line there if it is still a comment.
+
+To record on your own machine, build the image first. The ports 2222 and 8080 must be free, and no other container may have the name `gideon`:
+
+```bash
+docker compose -f docker-compose.yml -f docs/demo/quickstart/compose.yml build
+vhs docs/demo/quickstart.tape
+docker compose -f docker-compose.yml -f docs/demo/quickstart/compose.yml down
+```
+
+The tape types `docker compose up -d` and sets `COMPOSE_FILE`, so that Compose also reads [`quickstart/compose.yml`](quickstart/compose.yml). That overlay replaces the full bundle with two static decoys, publishes them on `127.0.0.1` only, and keeps the state in memory. A plain `docker compose up -d` starts every service in `configurations/services` on all interfaces.
+
+The prompt is fixed, and `ssh` ignores your own configuration, so nothing from your machine appears in the recording. The tape waits for each expected output and fails when it does not appear.
+
+## LLM demo: `demo.tape`
+
+The tape connects to a local LLM-powered SSH decoy and types a short attacker session.
+
+### Prerequisites
 
 - VHS: `brew install vhs`
 - Docker, or Go to run the decoy from source
 - An OpenAI-compatible chat completions endpoint
 
-## 1. Set the LLM variables
+### 1. Set the LLM variables
 
 Export these in the shell that starts the decoy. `GIDEON_LLM_HOST` is the full request URL.
 
@@ -24,7 +57,7 @@ read -rs GIDEON_LLM_API_KEY && export GIDEON_LLM_API_KEY
 
 A local Ollama works too. Its URL is `http://localhost:11434/v1/chat/completions` when the decoy runs from source, and `http://host.docker.internal:11434/v1/chat/completions` when it runs in Docker Desktop, because `localhost` inside a container is the container itself. Ollama ignores the key, but the runtime needs one: set it to any non-empty value.
 
-## 2. Start the decoy
+### 2. Start the decoy
 
 With Docker:
 
@@ -46,11 +79,12 @@ go run . validate --conf-services docs/demo/services/
 go run . run --conf-services docs/demo/services/
 ```
 
-## 3. Record
+### 3. Record
 
 In a second terminal:
 
 ```bash
+mkdir -p .tmp
 vhs docs/demo/demo.tape
 ```
 
@@ -58,23 +92,16 @@ The recording takes about 30 to 40 seconds with a responsive model. If a reply t
 
 Restart the decoy before each new take. It remembers earlier commands from the same address and user, so they would show up in the next recording.
 
-## 4. Check and commit
+### 4. Check
 
 ```bash
-open docs/public/readme/demo.gif
+open .tmp/demo-llm.gif
 ```
 
 Check that every command got a believable reply. `command not found` after every command means the LLM request failed: read the decoy's log. Replies are generated, so record again if one looks wrong.
 
-Then make the main `README.md` show `docs/public/readme/demo.gif`: remove the old video line and uncomment the image line below it, if that has not been done yet. The translations in `docs/readme/` embed the same video and use the path `../public/readme/demo.gif`.
-
-```bash
-git add docs/public/readme/demo.gif README.md docs/readme
-git commit -m "docs: update README demo recording"
-```
-
 Stop the decoy with Ctrl+C.
 
-## Keep secrets out of the recording
+### Keep secrets out of the recording
 
 The recording shows only the SSH session, never the key or the endpoint. Keep it that way: set them only in the shell that runs the decoy, and never write them in `demo.tape` or in the service file.

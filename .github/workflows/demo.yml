@@ -1,0 +1,60 @@
+name: Demo
+
+# Records docs/public/readme/demo.gif from this checkout and uploads it as an
+# artifact. It pushes nothing. See docs/demo/README.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    name: Record
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+
+    env:
+      COMPOSE_FILE: docker-compose.yml:docs/demo/quickstart/compose.yml
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build Gideon
+        run: docker compose build
+
+      - name: Record Demo
+        uses: charmbracelet/vhs-action@0aaf74bab0f8f2acdeb31659800925cce8923073 # v3.0.0
+        with:
+          version: v2.0.1
+          path: docs/demo/quickstart.tape
+
+      - name: Check Container And Network Names
+        run: |
+          test "$(docker inspect --format '{{.State.Running}}' gideon)" = true
+          docker network inspect gideon_default --format '{{.Name}}'
+          ls -l docs/public/readme/demo.gif
+
+      - name: Show Container State
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs
+
+      - name: Upload Demo
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo
+          path: docs/public/readme/demo.gif
+          if-no-files-found: error
+
+      - name: Stop Gideon
+        if: always()
+        run: docker compose down

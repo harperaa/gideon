@@ -25,9 +25,9 @@ Gideon 为安全团队提供了一种可配置的方式，用于研究针对诱�
 
 ## 实际效果演示
 
-观看由 LLM 驱动的诱饵如何响应攻击者的输入。该演示展示了生成式响应如何让交互持续下去，而不局限于一组固定的命令处理器。
+启动 Gideon，然后探测它的 SSH 和 HTTP 诱饵。静态处理器无需语言模型即可响应。由 LLM 驱动的诱饵能让交互持续下去，而不局限于一组固定的命令处理器。
 
-![由 LLM 驱动的 Gideon 诱饵响应攻击者输入的演示](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
+<!-- ![Gideon 启动并响应 SSH 和 HTTP 探测的演示](../public/readme/demo.gif) -->
 
 ## 工作原理
 

@@ -25,9 +25,9 @@ Gideon ofrece a los equipos de seguridad una forma configurable de estudiar la a
 
 ## Míralo en acción
 
-Observa cómo un señuelo basado en LLM responde a la entrada de un atacante. La demostración ilustra cómo las respuestas generadas pueden sostener una interacción más allá de un conjunto fijo de handlers de comandos.
+Inicia Gideon y prueba después sus señuelos SSH y HTTP. Los handlers estáticos responden sin un modelo de lenguaje. Los señuelos basados en LLM pueden sostener una interacción más allá de un conjunto fijo de handlers de comandos.
 
-![Demostración de un señuelo de Gideon basado en LLM que responde a la entrada de un atacante](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
+<!-- ![Demostración de Gideon iniciándose y respondiendo a un sondeo SSH y HTTP](../public/readme/demo.gif) -->
 
 ## Cómo funciona
 

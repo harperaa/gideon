@@ -26,11 +26,9 @@ Gideon gives security teams a configurable way to study activity directed at dec
 
 ## See it in action
 
-Watch an LLM-powered decoy respond to attacker input. The demo illustrates how generated responses can sustain an interaction beyond a fixed set of command handlers.
+Start Gideon, then probe its SSH and HTTP decoys. Static handlers answer without a language model. LLM-powered decoys can sustain an interaction beyond a fixed set of command handlers.
 
-![Demo of an LLM-powered Gideon decoy responding to attacker input](https://github.com/user-attachments/assets/4dbb9a67-6c12-49c5-82ac-9b3e340406ca)
-<!-- To re-record this demo, see docs/demo/README.md. Then replace the line above with the line below. -->
-<!-- ![Demo of an LLM-powered Gideon decoy responding to attacker input](docs/public/readme/demo.gif) -->
+<!-- ![Demo of Gideon starting and answering an SSH and HTTP probe](docs/public/readme/demo.gif) -->
 
 ## How it works
 

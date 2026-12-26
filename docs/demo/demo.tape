@@ -1,11 +1,12 @@
-# Records the README demo. Run from the repository root:
+# Records a session with an LLM decoy. The README demo comes from
+# quickstart.tape instead. Run from the repository root:
 #
 #   vhs docs/demo/demo.tape
 #
 # Start the decoy first: see docs/demo/README.md.
 # Never put an API key, endpoint or model name in this file.
 
-Output docs/public/readme/demo.gif
+Output .tmp/demo-llm.gif
 
 Require ssh
 

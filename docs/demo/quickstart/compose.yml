@@ -1,0 +1,23 @@
+# Overlay for docker-compose.yml, used to record docs/demo/quickstart.tape.
+# See docs/demo/README.md. Paths are relative to the repository root.
+#
+# It starts two decoys with static answers, publishes them on loopback only and
+# keeps the state in memory. No language model, key or .env file is involved.
+name: gideon
+
+services:
+  gideon:
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:2222:2222"
+      - "127.0.0.1:8080:8080"
+    env_file: !reset []
+    environment:
+      # The container runs as uid 65532, which can write only to /state.
+      GIDEON_LOGGING_LOGS_PATH: /state/gideon.log
+    volumes: !override
+      - "./configurations/gideon.yaml:/configurations/gideon.yaml:ro"
+      - "./configurations/services/http-8080.yaml:/configurations/services/http-8080.yaml:ro"
+      - "./docs/demo/quickstart/ssh-2222.yaml:/configurations/services/ssh-2222.yaml:ro"
+    tmpfs:
+      - "/state:uid=65532,gid=65532,mode=0700"
