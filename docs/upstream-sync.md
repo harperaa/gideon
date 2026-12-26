@@ -1,13 +1,15 @@
 # Syncing with upstream
 
-Gideon is derived from an upstream open-source project (credited in
-`LICENSE`). This page describes how to bring upstream changes into Gideon
+Gideon is derived from an upstream open-source project (its author is credited
+in `NOTICE`). This page describes how to bring upstream changes into Gideon
 while keeping Gideon's name and module path.
 
 The `Verify / Project Name Check` CI job fails if the upstream project name
 appears in any tracked file other than `LICENSE`, or in any tracked file name.
 It also finds the misspelling that the Helm chart once used. A sync PR must pass
 it like any other PR. Run it yourself with `./scripts/check-project-name.sh`.
+The same job fails if `LICENSE` is not the verbatim GPL-3.0 text, so keep
+Gideon's `LICENSE` and `NOTICE` when you merge.
 
 The commands below use bash and GNU sed (on macOS, use `gsed` or run them in
 a Linux container).
