@@ -326,7 +326,7 @@ func (a *Analyst) answer(ctx context.Context, ask askRequest) (string, error) {
 			return "", errNoSession
 		}
 		previous(s.id)
-		parts = append(parts, sessionMaterial(&s).content)
+		parts = append(parts, sessionMaterial(&s, timingOf(s.commands)).content)
 	}
 	if ask.SHA256 != "" {
 		static, err := a.staticEvidence(ask.SHA256)

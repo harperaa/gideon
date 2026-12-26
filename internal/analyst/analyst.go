@@ -37,8 +37,8 @@ const (
 const (
 	ProviderLocal  = "local"
 	ProviderOpenAI = "openai"
-	// ProviderNone uses no language model. Sessions are then not analyzed, and
-	// artifacts have only their static analysis.
+	// ProviderNone uses no language model. Sessions then have only what needs
+	// none, such as their timing, and artifacts only their static analysis.
 	ProviderNone = "none"
 )
 
@@ -133,8 +133,10 @@ type Analyst struct {
 	// model is nil when the provider is ProviderNone.
 	model        model
 	resultSchema *jsonschema.Schema
-	limiter      *rate.Limiter
-	now          func() time.Time
+	// automationSchema is for a part of the reply about a session.
+	automationSchema *jsonschema.Schema
+	limiter          *rate.Limiter
+	now              func() time.Time
 
 	sessions *tracker
 	// cooldown holds the sources whose session was analyzed recently.
@@ -198,9 +200,13 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		config.QueueSize <= 0 || config.MaxPromptBytes <= 0 || config.MaxResponseTokens <= 0 {
 		return nil, errors.New("analyst limits must be greater than zero")
 	}
-	compiled, err := compileResultSchema()
+	compiled, err := compileSchema("result", resultSchema)
 	if err != nil {
 		return nil, fmt.Errorf("compiling analyst schema: %w", err)
+	}
+	automation, err := compileSchema("automation", automationSchema)
+	if err != nil {
+		return nil, fmt.Errorf("compiling automation schema: %w", err)
 	}
 	a := &Analyst{
 		config:   config,
@@ -213,8 +219,9 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		results:  ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
 		queue:    make(chan job, config.QueueSize),
 
-		resultSchema: compiled,
-		reanalyses:   make(map[string]*reanalysis),
+		resultSchema:     compiled,
+		automationSchema: automation,
+		reanalyses:       make(map[string]*reanalysis),
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	return a, nil
@@ -318,11 +325,11 @@ func (a *Analyst) Wrap(next tracer.Strategy) tracer.Strategy {
 
 // Observe adds event to its session. It never blocks.
 func (a *Analyst) Observe(event tracer.Event) {
-	if a.model == nil {
-		return // there is nothing to explain a session with
-	}
 	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
 		return
+	}
+	if a.model == nil && event.Canary == nil && event.Protocol == tracer.HTTP.String() {
+		return // see enqueue: it must not take the place of other sessions
 	}
 	closed, evicted := a.sessions.observe(event)
 	if evicted {
@@ -337,6 +344,9 @@ func (a *Analyst) Observe(event tracer.Event) {
 func (a *Analyst) enqueue(s *session) {
 	if len(s.entries) == 0 {
 		return // connected, but did nothing
+	}
+	if a.model == nil && len(s.commands) == 0 && !s.promptBait {
+		return // nothing can be said about it without a model
 	}
 	if !a.cooldown.Add(s.sourceIP, struct{}{}) {
 		droppedTotal.WithLabelValues(dropCooldown).Inc()
@@ -510,7 +520,10 @@ func (a *Analyst) analyzeSession(s *session) tracer.Event {
 	result.Interactions = s.interactions
 	result.RelatedIDs = s.related
 	result.Truncated = s.truncated
-	a.explain("session", sessionPrompt, sessionMaterial(s), result)
+	result.Timing = timingOf(s.commands)
+	result.Automation = ruleAutomation(result.Timing, s.commands, s.promptBait)
+	reply := a.explain("session", sessionPrompt, sessionMaterial(s, result.Timing), result)
+	combineAutomation(result.Automation, parseAutomation(a.automationSchema, reply.Automation))
 	a.results.Set(s.id, result)
 	return tracer.Event{
 		Msg:         SessionEventMsg,
@@ -568,12 +581,13 @@ func (a *Analyst) readReport(sha256 string) (*analysis.Report, error) {
 }
 
 // explain asks the model about evidence. When that fails in any way, result
-// stays unavailable and keeps only what was found without the model.
-func (a *Analyst) explain(kind, system string, evidence material, result *tracer.Analysis) {
+// stays unavailable and keeps only what was found without the model. It returns
+// the validated reply, which is empty then.
+func (a *Analyst) explain(kind, system string, evidence material, result *tracer.Analysis) modelResult {
 	result.IOCs = slices.Clone(evidence.iocs)
 	result.Payloads = slices.Clone(evidence.payloads)
 	if a.model == nil {
-		return
+		return modelResult{}
 	}
 
 	content := evidence.content
@@ -586,6 +600,7 @@ func (a *Analyst) explain(kind, system string, evidence material, result *tracer
 		err = decodeReply(a.resultSchema, text, &reply)
 	}
 	if err != nil {
+		reply = modelResult{}
 		if a.ctx.Err() == nil {
 			log.Warnf("analyst: %s analysis unavailable: %s", kind, err.Error())
 		}
@@ -594,4 +609,5 @@ func (a *Analyst) explain(kind, system string, evidence material, result *tracer
 		result.Status = tracer.AnalysisOK
 	}
 	analysesTotal.WithLabelValues(kind, result.Status).Inc()
+	return reply
 }

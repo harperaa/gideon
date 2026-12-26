@@ -125,7 +125,7 @@ func TestChat_UnreadableReport(t *testing.T) {
 }
 
 func TestDecodeReply(t *testing.T) {
-	schema, err := compileResultSchema()
+	schema, err := compileSchema("result", resultSchema)
 	require.NoError(t, err)
 	const object = `{"summary":"Synthetic","intent":"i","risk":"low"}`
 	for name, tc := range map[string]struct{ reply, reason string }{

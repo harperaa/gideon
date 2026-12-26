@@ -57,6 +57,10 @@ type session struct {
 	truncated    bool
 	trigger      string
 	canary       bool // it used a canary
+	promptBait   bool // it repeated prompt bait
+	// commands has an entry for each command of an SSH or TELNET session, so at
+	// most MaxInteractions of them.
+	commands []issued
 
 	last    time.Time
 	expires time.Time
@@ -141,6 +145,7 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 		if used := t.active[canaryKeyPrefix+event.SourceIp]; used != nil {
 			delete(t.active, canaryKeyPrefix+event.SourceIp)
 			s.canary, s.entries, s.bytes, s.truncated = true, used.entries, used.bytes, used.truncated
+			s.promptBait = used.promptBait
 			s.relate(used.id)
 			for _, id := range used.related {
 				s.relate(id)
@@ -149,9 +154,12 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	}
 	s.update(event, now)
 	if entry != "" {
-		s.add(entry, t.maxBytes)
+		kept := s.add(entry, t.maxBytes)
 		if event.Artifact == nil {
 			s.interactions++
+			if event.Protocol != tracer.HTTP.String() {
+				s.commands = append(s.commands, newIssued(event, strings.TrimPrefix(kept, "$ "), now))
+			}
 		}
 	}
 
@@ -188,6 +196,7 @@ func (t *tracker) observeCanary(event tracer.Event) (evicted bool) {
 		s, evicted = t.open(canaryKeyPrefix+event.SourceIp, event, now.Add(min(singleCommandIdle, t.idle)))
 	}
 	s.canary = true
+	s.promptBait = s.promptBait || event.Canary.IsPromptBait()
 	s.update(event, now)
 	s.add(describeCanary(event), t.maxBytes)
 	return evicted
@@ -261,7 +270,8 @@ func (s *session) relate(id string) {
 	}
 }
 
-func (s *session) add(entry string, maxBytes int) {
+// add returns what it kept of entry.
+func (s *session) add(entry string, maxBytes int) string {
 	if s.bytes+len(entry) > maxBytes {
 		entry = strings.ToValidUTF8(entry[:max(maxBytes-s.bytes, 0)], "")
 		s.truncated = true
@@ -270,6 +280,7 @@ func (s *session) add(entry string, maxBytes int) {
 		s.entries = append(s.entries, entry)
 		s.bytes += len(entry) + 1
 	}
+	return entry
 }
 
 // close must be called with mu held.
@@ -323,6 +334,7 @@ func (t *tracker) find(id string) (session, bool) {
 			found := *s
 			found.entries = slices.Clone(s.entries)
 			found.related = slices.Clone(s.related)
+			found.commands = slices.Clone(s.commands)
 			return found, true
 		}
 	}

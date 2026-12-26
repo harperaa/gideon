@@ -98,6 +98,22 @@ type Event struct {
 	// CanaryDrops is set only on the separate "Canary hits dropped" event, which
 	// belongs to no client.
 	CanaryDrops *CanaryDrops `json:",omitempty"`
+
+	// The fields below are for consumers in this process and never part of the
+	// JSON. DateTime has a resolution of one second only.
+
+	// ReceivedAt is when Command was complete, before the decoy replied to it.
+	// It is zero when the protocol does not tell.
+	ReceivedAt time.Time `json:"-"`
+	// TracedAt is when the event was traced. TraceEvent fills it in.
+	TracedAt time.Time `json:"-"`
+	// Keystrokes is set when the client sent Command key by key.
+	Keystrokes *Keystrokes `json:"-"`
+}
+
+// Keystrokes counts what the editing of a line leaves out of Command.
+type Keystrokes struct {
+	Backspaces int
 }
 
 // CanaryDrops counts what canary detection skipped since the last event of this
@@ -141,6 +157,18 @@ type Canary struct {
 	HitCount int
 	// Revoked is set when the canary was revoked before this use.
 	Revoked bool `json:",omitempty"`
+}
+
+// CanaryTypePromptBait is the Canary.Type of text that only a language model
+// would repeat, such as an instruction hidden in a decoy file. It differs from
+// the type bait, which is a secret in a bait file that a person can use too.
+// Nothing creates such canaries yet.
+const CanaryTypePromptBait = "prompt_bait"
+
+// IsPromptBait reports whether the client repeated prompt bait, so that a
+// language model drives it.
+func (c *Canary) IsPromptBait() bool {
+	return c != nil && c.Type == CanaryTypePromptBait
 }
 
 // CanaryPlacement is a place where the operator put a canary.
@@ -239,7 +267,8 @@ type Analysis struct {
 	Intent  string `json:",omitempty"`
 	// Risk is low, medium or high.
 	Risk string `json:",omitempty"`
-	// Techniques holds MITRE ATT&CK technique IDs.
+	// Techniques holds MITRE ATT&CK technique IDs, such as T1059.004, and MITRE
+	// ATLAS technique IDs, such as AML.T0051.000.
 	Techniques []string          `json:",omitempty"`
 	IOCs       []string          `json:",omitempty"`
 	Payloads   []AnalysisPayload `json:",omitempty"`
@@ -253,6 +282,54 @@ type Analysis struct {
 	RelatedIDs []string `json:",omitempty"`
 	// Truncated is set when the model saw only a part of the input.
 	Truncated bool `json:",omitempty"`
+	// AtlasVersion is the ATLAS release that the ATLAS IDs in Techniques come
+	// from. It is set only when there are any.
+	AtlasVersion string `json:",omitempty"`
+	// Automation estimates what drove a session. It is set only for sessions.
+	Automation *AnalysisAutomation `json:",omitempty"`
+	// Timing is set only for SSH and TELNET sessions with a command. It needs no
+	// model.
+	Timing *SessionTiming `json:",omitempty"`
+}
+
+// Values of AnalysisAutomation.Driver.
+const (
+	DriverHuman    = "human"
+	DriverScript   = "script"
+	DriverLLMAgent = "llm_agent"
+	DriverUnknown  = "unknown"
+)
+
+// AnalysisAutomation is an estimate of what drove a session. Fixed rules come
+// first, and a language model can only adjust them within limits.
+type AnalysisAutomation struct {
+	// Driver is human, script, llm_agent or unknown.
+	Driver string
+	// Confidence goes from 0 to 1 and has two decimals.
+	Confidence float64
+	// Reasons holds codes of a fixed vocabulary, never text of the model.
+	Reasons []string `json:",omitempty"`
+	// Heuristic is always true: a client can imitate any driver.
+	Heuristic bool
+}
+
+// SessionTiming holds the pauses between the commands of a session. A pause
+// starts when the decoy has replied and ends when the next command is complete.
+// All of them are 0 when there are fewer than two commands.
+type SessionTiming struct {
+	Commands    int
+	GapMedianMs int64
+	GapP90Ms    int64
+	GapStdDevMs int64
+	GapMinMs    int64
+	GapMaxMs    int64
+	// Backspaces is known only when InputTraces is set.
+	Backspaces int `json:",omitempty"`
+	// Corrections counts commands that repeat the one before with one typo
+	// changed.
+	Corrections int `json:",omitempty"`
+	// InputTraces is set when the client sent its input key by key.
+	InputTraces bool
 }
 
 // AnalysisPayload is content that was encoded in the input. Encoding and
@@ -444,7 +521,8 @@ func (tracer *tracer) GetStrategy() Strategy {
 }
 
 func (tracer *tracer) TraceEvent(event Event) {
-	event.DateTime = time.Now().UTC().Format(time.RFC3339)
+	event.TracedAt = time.Now()
+	event.DateTime = event.TracedAt.UTC().Format(time.RFC3339)
 	event.SessionID = sessionID(event)
 
 	tracer.eventsChan <- event

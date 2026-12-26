@@ -51,7 +51,8 @@ type Analyst struct {
 	Enabled bool `yaml:"enabled"`
 	// Provider is "local" (an Ollama server, the default), "openai" (any service
 	// with an OpenAI-compatible chat completions API) or "none" (no language
-	// model: artifacts have only their static analysis).
+	// model: artifacts have only their static analysis, and sessions their
+	// timing).
 	Provider string `yaml:"provider"`
 	// Host, Model and APIKey are required for "openai". For "local", they
 	// default to an Ollama server on this machine.

@@ -3,7 +3,7 @@ title: Operator Analyst
 description: Let a language model of your choice explain sessions and captured files to you, and ask it questions over a private API.
 ---
 
-The analyst sends recorded sessions and [static analysis](../static-analysis) reports to a language model and records what it answers: a summary, the likely intent, a risk level, MITRE ATT&CK techniques, indicators, and an explanation of decoded payloads.
+The analyst sends recorded sessions and [static analysis](../static-analysis) reports to a language model and records what it answers: a summary, the likely intent, a risk level, MITRE ATT&CK and ATLAS techniques, indicators, and an explanation of decoded payloads. For sessions, it also measures the [pauses between commands](#timing) and estimates whether a person, a script, or an AI agent [sent them](#automation).
 
 It works for you, not for the decoys. The result is traced as separate events and is never sent to a honeypot client. The prompts of your LLM decoys do not change. The feature is off by default.
 
@@ -46,7 +46,9 @@ core:
 
 ### No Model
 
-`none` uses no language model and sends nothing anywhere. Captured files still produce `Artifact analysis` events with their [`Static` object](../static-analysis#the-static-object), and `Analysis.Status` is `unavailable` in them. Sessions are not analyzed, and `POST /analyst/ask` answers `503`.
+`none` uses no language model and sends nothing anywhere. Captured files still produce `Artifact analysis` events with their [`Static` object](../static-analysis#the-static-object), and `Analysis.Status` is `unavailable` in them. `POST /analyst/ask` answers `503`.
+
+SSH and Telnet sessions with a command produce `Session analysis` events too, also with the status `unavailable`. They have what needs no model: indicators, decoded payloads, [`Timing`](#timing), and [`Automation`](#automation) from the fixed rules. HTTP sessions produce none.
 
 ## What Is Analyzed
 
@@ -88,6 +90,8 @@ Attackers can write text that is meant for the model. Gideon limits what that ca
 - The model has no tools, and nothing acts on its answer.
 - An explanation must match a strict JSON schema. Otherwise the event says `analysis unavailable`. Only the [chat](#operator-chat-api) accepts plain text.
 - Indicators that the model names are kept only when they occur in the captured data.
+- Techniques are kept only as IDs, and ATLAS IDs only when the pinned release has them.
+- In `Automation`, the model can only choose from fixed codes and adjust what the rules found.
 - All text from the model is shortened, stripped of control characters, and defanged.
 
 An attacker can still influence the wording. Treat a summary as a hint, and check it against the recorded session before you act on it.
@@ -115,7 +119,8 @@ All of them have `Status` set to `Stateless`. A session analysis also carries `P
 | `Summary` | string | always | What happened; `analysis unavailable` when `Status` is `unavailable` |
 | `Intent` | string | when `ok` | The likely goal |
 | `Risk` | string | when `ok` | `low`, `medium`, or `high` |
-| `Techniques` | string array | when any | MITRE ATT&CK technique IDs, such as `T1105` or `T1059.004` |
+| `Techniques` | string array | when any | MITRE ATT&CK technique IDs, such as `T1105` or `T1059.004`, and [MITRE ATLAS](#atlas-techniques) technique IDs, such as `AML.T0051` or `AML.T0051.000` |
+| `AtlasVersion` | string | when `Techniques` has an ATLAS ID | The ATLAS release of the IDs, `2026.12` |
 | `IOCs` | string array | when any | Defanged URLs, IP addresses, domains, and wallets; at most 50. Also filled in when `Status` is `unavailable` |
 | `Payloads` | object array | when any | Decoded payloads: `Encoding` (`base64` or `hex`), `Excerpt`, and `Explanation` |
 | `Provider`, `Model` | string | always | What produced the analysis |
@@ -123,6 +128,8 @@ All of them have `Status` set to `Stateless`. A session analysis also carries `P
 | `Interactions` | integer | sessions | Number of commands or requests |
 | `RelatedIDs` | string array | HTTP, when any | Up to 20 further request IDs |
 | `Truncated` | boolean | when true | The model saw only a part of the input |
+| `Automation` | object | sessions | [What drove the session](#automation), a heuristic estimate |
+| `Timing` | object | SSH and Telnet sessions with a command | [Pauses between the commands](#timing) |
 
 ```json
 {
@@ -148,10 +155,98 @@ All of them have `Status` set to `Stateless`. A session analysis also carries `P
     "Provider": "local",
     "Model": "llama3",
     "Trigger": "end",
-    "Interactions": 4
+    "Interactions": 6,
+    "Automation": {
+      "Driver": "script",
+      "Confidence": 0.88,
+      "Reasons": ["regular_timing", "rapid_input", "scripted_sequence", "model_judgement"],
+      "Heuristic": true
+    },
+    "Timing": {
+      "Commands": 6,
+      "GapMedianMs": 205,
+      "GapP90Ms": 220,
+      "GapStdDevMs": 7,
+      "GapMinMs": 198,
+      "GapMaxMs": 220,
+      "InputTraces": false
+    }
   }
 }
 ```
+
+#### ATLAS Techniques
+
+[MITRE ATLAS](https://atlas.mitre.org) describes attacks on AI systems. The model is told to use its IDs for prompt injection, jailbreak attempts, misuse of models or agents, and probing for AI endpoints or keys, and ATT&CK for everything else.
+
+Gideon knows the techniques of ATLAS release `2026.12` and drops every other ID that starts with `AML.`. `AtlasVersion` names that release. ATT&CK IDs are checked for their form only.
+
+#### Timing
+
+`Timing` is measured and does not depend on the model. A gap starts when the decoy has replied to a command and ends when the next one is complete, so a slow decoy does not make it longer. All gaps are in milliseconds, and `0` when there are fewer than two commands.
+
+| Field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `Commands` | integer | always | Number of recorded commands |
+| `GapMedianMs`, `GapP90Ms` | integer | always | Median and 90th percentile |
+| `GapStdDevMs` | integer | always | Standard deviation |
+| `GapMinMs`, `GapMaxMs` | integer | always | Shortest and longest gap |
+| `Backspaces` | integer | when any | How often the client pressed backspace |
+| `Corrections` | integer | when any | Commands that repeat the one before with one typo changed; a changed digit does not count |
+| `InputTraces` | boolean | always | `true` when the client sent every key at once, so that `Backspaces` is known. This needs an SSH session with a terminal |
+
+SSH commands that match no rule of the decoy are not recorded, so the gap around them is longer.
+
+#### Automation
+
+<Callout type="warn" title="A heuristic estimate">
+A client can imitate any driver, for example by waiting between commands. Do not use `Automation` as evidence, and do not block anyone because of it.
+</Callout>
+
+| Field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `Driver` | string | always | `human`, `script`, `llm_agent`, or `unknown` |
+| `Confidence` | number | always | From `0` to `1` with two decimals; `0` when the driver is `unknown` |
+| `Reasons` | string array | when any | Codes from the table below |
+| `Heuristic` | boolean | always | Always `true` |
+
+Fixed rules come first. The first one that applies decides:
+
+| Rule | Driver | Confidence |
+| --- | --- | --- |
+| The client repeated prompt bait | `llm_agent` | 0.98 |
+| It pressed backspace | `human` | 0.7, or 0.85 with varied gaps or a corrected typo |
+| At least five commands with regular gaps below one second | `script` | 0.8, or 0.9 from nine commands |
+| At least five commands with a median gap below half a second | `script` | 0.6 |
+| At least four commands with a median gap of two seconds or more, and most of them are long and combined, or one has a sentence in it | `llm_agent` | 0.6 for the first, 0.75 for the second, 0.85 for both |
+| At least five commands with varied gaps, and a corrected typo | `human` | 0.65 |
+| None of these | `unknown` | 0 |
+
+Then the estimate of the model is added, when there is a valid one:
+
+- It agrees with the rule: the confidence rises by up to 0.1, to at most 0.95.
+- It names another driver: the confidence falls by up to 0.2. The driver stays.
+- The rules found `unknown`: the driver of the model is used, with a confidence of at most 0.6. An estimate below 0.3 is ignored.
+- The client repeated prompt bait: the model changes nothing.
+
+| Code in `Reasons` | Meaning | From |
+| --- | --- | --- |
+| `regular_timing` | The gaps are short and almost equal | rules |
+| `rapid_input` | The gaps are too short to type a command | rules |
+| `human_variance` | The gaps vary as those of a person | rules |
+| `corrections` | A typo was corrected in the next command | rules |
+| `backspaces` | The client pressed backspace | rules |
+| `deliberation_gaps` | The client paused for seconds before its commands | rules |
+| `prompt_bait_echo` | The client repeated text that only a language model would repeat | rules |
+| `natural_language_input` | A command has a sentence in it | rules or model |
+| `verbose_commands` | Most commands are long and combined | rules or model |
+| `adaptive_commands` | The commands react to earlier output | model |
+| `scripted_sequence` | The commands look like a fixed list | model |
+| `model_judgement` | The model changed the estimate | |
+
+With the driver `unknown`, the codes tell what was seen. HTTP sessions have no timing, so only the model and prompt bait can classify them.
+
+`prompt_bait_echo` is reserved: it needs a canary of the type `prompt_bait`, which Gideon does not create yet. Secrets in bait files have the type `bait` and do not count, because people and scripts use them too.
 
 ### Static
 
