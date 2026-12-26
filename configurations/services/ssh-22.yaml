@@ -24,7 +24,6 @@ commands:
     handler: "    PID TTY          TIME CMD\n   {{.Install.Digits4.shell}} pts/0    00:00:00 bash\n  1{{.Install.Digits4.ps}} pts/0    00:00:00 ps"
   # $1 is what the first group of the regex matched: the name of the program.
   - regex: '^\s*(\S+).*$'
-    stage: "command"
     handler: "bash: $1: command not found"
 serverVersion: "{{.Persona.Versions.SSH}}"
 serverName: "{{.Persona.Hostname}}"

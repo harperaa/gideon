@@ -51,7 +51,6 @@ commands:
     handler: "$1"
   # $1 is what the first group of the regex matched: the name of the program.
   - regex: '^\s*(\S+).*$'
-    stage: "command"
     handler: "bash: $1: command not found"
 serverVersion: "Linux telnetd"
 serverName: "{{.Persona.Hostname}}"
