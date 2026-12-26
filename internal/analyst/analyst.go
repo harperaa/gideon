@@ -133,10 +133,11 @@ type Analyst struct {
 	// model is nil when the provider is ProviderNone.
 	model        model
 	resultSchema *jsonschema.Schema
-	// automationSchema is for a part of the reply about a session.
-	automationSchema *jsonschema.Schema
-	limiter          *rate.Limiter
-	now              func() time.Time
+	// These are for parts of the reply about a session.
+	automationSchema     *jsonschema.Schema
+	sophisticationSchema *jsonschema.Schema
+	limiter              *rate.Limiter
+	now                  func() time.Time
 
 	sessions *tracker
 	// cooldown holds the sources whose session was analyzed recently.
@@ -208,6 +209,10 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 	if err != nil {
 		return nil, fmt.Errorf("compiling automation schema: %w", err)
 	}
+	sophistication, err := compileSchema("sophistication", sophisticationSchema)
+	if err != nil {
+		return nil, fmt.Errorf("compiling sophistication schema: %w", err)
+	}
 	a := &Analyst{
 		config:   config,
 		trace:    trace,
@@ -219,9 +224,10 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		results:  ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
 		queue:    make(chan job, config.QueueSize),
 
-		resultSchema:     compiled,
-		automationSchema: automation,
-		reanalyses:       make(map[string]*reanalysis),
+		resultSchema:         compiled,
+		automationSchema:     automation,
+		sophisticationSchema: sophistication,
+		reanalyses:           make(map[string]*reanalysis),
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	return a, nil
@@ -524,6 +530,8 @@ func (a *Analyst) analyzeSession(s *session) tracer.Event {
 	result.Automation = ruleAutomation(result.Timing, s.commands, s.promptBait)
 	reply := a.explain("session", sessionPrompt, sessionMaterial(s, result.Timing), result)
 	combineAutomation(result.Automation, parseAutomation(a.automationSchema, reply.Automation))
+	result.Sophistication = ruleSophistication(s, result, a.sessionReports(s))
+	combineSophistication(result.Sophistication, parseSophistication(a.sophisticationSchema, reply.Sophistication))
 	a.results.Set(s.id, result)
 	return tracer.Event{
 		Msg:         SessionEventMsg,
