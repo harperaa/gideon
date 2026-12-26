@@ -10,7 +10,7 @@
 
 Gideon 基于 [Beelzebub](https://github.com/beelzebub-labs/beelzebub) 构建，这是由 Beelzebub Labs 团队打造的一款出色的开源欺骗防御运行时。非常感谢他们。
 
-[快速开始](#快速开始)
+[安装](#安装)
 
 [![CI](https://github.com/harperaa/gideon/actions/workflows/main.yml/badge.svg)](https://github.com/harperaa/gideon/actions/workflows/main.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
@@ -67,36 +67,182 @@ gideon run --conf-services ./my-decoys
 
 可用的配置集有 `web-stack`、`database`、`devops` 和 `enterprise`。有关端口、路径以及捕获的凭据出现在何处，请参阅[诱饵配置集](../content/docs/recipes/decoy-profiles.mdx)。
 
-## 快速开始
+## Gideon Dashboard
 
-你需要 **Git、shell，以及带有 Compose v2 的 Docker Engine**。请使用一台**隔离的实验主机**，并确保所有已配置的监听器均已获得授权：安装脚本会启动一组示例服务，其中包括特权端口。在 Linux 上，它可能会启用**主机网络模式**；在该模式下 Docker 不提供网络隔离。
+[Gideon Dashboard](https://github.com/harperaa/gideon-dashboard) 是一个 Web 界面，用于查看 Gideon 的事件、会话和样本文件，并使用其分析师功能。你可以搜索事件、从头到尾跟踪一个会话、检查捕获的样本文件，并就相关活动向分析师提问。它是一个独立的项目，由你自己在本地或专用网络中运行。
 
-在将服务暴露到互联网之前，请使用虚构的凭据，并阅读生产安全指南。
+**切勿将仪表板暴露给攻击者或互联网。** 它是供运维人员使用的工具，可以更改 Gideon 的配置。部署之前，请先阅读仪表板的[安全部署指南](https://github.com/harperaa/gideon-dashboard/blob/main/docs/SECURITY-DEPLOYMENT.md)。
+
+截图中显示的均为虚构数据。
+
+![概览页面，显示事件总数、按协议划分的攻击时间线、攻击来源世界地图和实时事件](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-overview.png)
+
+![会话页面，以时间线显示一名攻击者在七个诱饵服务上的活动](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-sessions.png)
+
+![样本文件页面，显示一个捕获文件的静态分析：哈希值、风险评分、文件类型以及文件中发现的地址](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-artifacts.png)
+
+![文档页面，以图表展示数据从攻击者经由诱饵流向仪表板的过程](https://raw.githubusercontent.com/harperaa/gideon-dashboard/423ef26e2622cc1a537892a02686ce2d74c59854/docs/images/dashboard-documentation.png)
+
+## 安装
+
+按照**方案 A**（Docker）或**方案 B**（源码构建）操作，然后进行**验证**。请按顺序运行命令，仅在结果一致时才继续。
+
+请使用一台**隔离的实验主机**，确保你有权在其上运行所有已配置的监听器，并且只使用虚构的凭据。在任何诱饵可从互联网访问之前，请先完成[安全部署指南](../content/docs/operations/security-deployment.mdx)中的全部步骤。
+
+### 前提条件
+
+- **方案 A：** Git、Docker Engine，以及 Docker Compose 插件 **2.24 或更高版本**。`docker compose version` 可显示版本。不需要 Go。
+- **方案 B：** Git、Make，以及 Go **1.26.7 或更高版本**，即 [go.mod](../../go.mod) 中的版本。`go version` 可显示版本。
+- **方案 A 需要空闲的端口：** 22、23、80、2222、3306、8080 和 8081。方案 B 需要 2222 和 8080。
+
+### 方案 A：Docker Compose
+
+1. 克隆仓库。
+
+   ```bash
+   git clone https://github.com/harperaa/gideon.git
+   cd gideon
+   ```
+
+   结果：当前目录包含 `docker-compose.yml`。
+
+2. 创建状态目录和私有的 `.env` 文件。容器只能写入 `/state`，因此日志文件必须位于该目录。
+
+   ```bash
+   mkdir -p state
+   touch .env
+   chmod 600 .env
+   echo 'GIDEON_LOGGING_LOGS_PATH=/state/gideon.log' >> .env
+   ```
+
+   结果：`.env` 包含一行 `GIDEON_LOGGING_LOGS_PATH=/state/gideon.log`。
+
+3. 仅在 Linux 上，将状态目录的所有者改为容器的用户（UID 65532）。使用 Docker Desktop 时跳过此步骤。
+
+   ```bash
+   sudo chown 65532:65532 state
+   ```
+
+   结果：`ls -ldn state` 显示 `65532 65532`。
+
+4. 构建镜像并启动容器。
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+   结果：`gideon` 的状态以 `Up` 开头。
+
+### 方案 B：从源码构建
+
+1. 克隆仓库并构建二进制文件。
+
+   ```bash
+   git clone https://github.com/harperaa/gideon.git
+   cd gideon
+   make build
+   ```
+
+   结果：当前目录包含文件 `gideon`。如果没有 Make，`go build -o gideon .` 会生成相同的文件。
+
+2. 启动两个不需要 root 权限的诱饵。
+
+   ```bash
+   mkdir -p my-services
+   cp configurations/services/http-8080.yaml configurations/services/ssh-2222.yaml my-services/
+   ./gideon run --conf-services ./my-services
+   ```
+
+   结果：启动输出的最后一行包含 `Started 2 of 2 service(s)`。Gideon 会在此终端中运行，直到你按下 `Ctrl+C`。请使用第二个终端进行**验证**。
+
+不带 `--conf-services` 的 `./gideon run` 会启动所有服务。在 Linux 上这需要 root 权限，因为其中一些服务使用 1024 以下的端口。
+
+### 验证
+
+1. 方案 A 请查看日志，方案 B 请查看终端。
+
+   ```bash
+   docker compose logs gideon
+   ```
+
+   结果：输出的版本行包含 `deception runtime framework`；方案 A 的输出还包含 `Started 20 of 20 service(s)`。在终端中，版本行之前会显示大号 GIDEON 横幅。在 Docker 日志中只显示版本行。
+
+2. 测试 HTTP 诱饵。
+
+   ```bash
+   curl -i http://localhost:8080/
+   ```
+
+   结果：第一行是 `HTTP/1.1 401 Unauthorized`。这是该诱饵配置的响应。
+
+3. 测试 SSH 诱饵。接受主机密钥并输入密码 `root`。
+
+   ```bash
+   ssh -p 2222 root@localhost
+   ```
+
+   结果：出现以 `root@` 开头的提示符。输入 `exit` 退出。只有配置了有效的 LLM 密钥，此诱饵才会响应命令。
+
+4. 停止 Gideon。方案 B 请改为按 `Ctrl+C`。
+
+   ```bash
+   docker compose down
+   ```
+
+   结果：容器被移除。`state/` 中的文件会保留。
+
+### 配置
+
+- **`configurations/gideon.yaml`** 包含核心设置，其中没有必须修改的键。RabbitMQ、实时事件流、Prometheus、Platform 上报、样本捕获、分析师、IP 信息补充、引爆分析和金丝雀默认均为关闭。
+- **`configurations/services/`** 中每个诱饵对应一个 YAML 文件。Gideon 会启动此目录中的所有服务。
+- **`.env`** 包含环境变量，它们会覆盖 `gideon.yaml`。Docker Compose 会读取此文件。方案 A 必须设置 `GIDEON_LOGGING_LOGS_PATH`，其他均为可选。方案 B 不读取 `.env`：请在启动 Gideon 的 shell 中导出这些变量。
+
+检查配置，然后应用 `.env` 中的更改：
 
 ```bash
-git clone https://github.com/harperaa/gideon.git
-cd gideon
-./install.sh --docker
+docker compose run --rm --entrypoint /main gideon validate
+docker compose up -d --force-recreate
 ```
 
-Platform 上报是可选的。若要独立运行，请在提示输入 Platform 令牌时留空。运行时会在启动监听器之前校验其配置。
+结果：第一条命令报告 `0 errors`。方案 B 请使用 `./gideon validate`。
 
-测试默认的 HTTP 诱饵并查看其日志：
+### 可选：LLM 诱饵和分析师
 
-```bash
-curl -i http://localhost:8080/
-docker compose logs -f gideon
+请将密钥和令牌保存在环境变量中，或保存在权限为 0600 的文件中，例如方案 A 的 `.env`。**切勿将它们写入会提交到 Git 的 YAML 文件。**
+
+**LLM 诱饵**需要在 `.env` 中设置 `OPEN_AI_SECRET_KEY=<your-key>`。示例文件中的密钥只是占位符。
+
+**分析师**为你解读已记录的会话。它默认关闭（`core.analyst.enabled: false`）。若要开启，请将以下各行换成你自己的值并添加到 `.env`：
+
+```dotenv
+GIDEON_ANALYST_ENABLED=true
+GIDEON_ANALYST_PROVIDER=openai
+GIDEON_ANALYST_HOST=https://llm.example.com/v1/chat/completions
+GIDEON_ANALYST_MODEL=<model-name>
+GIDEON_ANALYST_API_KEY=<your-key>
 ```
 
-内置的 HTTP 示例会在 8080 端口返回 **`401 Unauthorized`**。这是该诱饵配置的响应，表明监听器可以访问。如果安装脚本跳过了某个被占用的端口，请先解决冲突再进行测试。按 `Ctrl+C` 停止跟踪日志。
+重启后的结果：日志包含 `Analyst enabled with provider openai`。
 
-完成后停止实验环境：
+`GIDEON_ANALYST_PROVIDER` 会覆盖 `core.analyst.provider`：
 
-```bash
-docker compose down
-```
+- `openai`：任何兼容 OpenAI 的 API。主机、模型和密钥均为必填。捕获的输入会发送给该提供商。
+- `local`（默认值）：Ollama 服务器。在 Docker 中，请将 `GIDEON_ANALYST_HOST` 设为该服务器的地址，因为 `127.0.0.1` 指的是容器自身。
+- `none`：不使用语言模型，仅进行静态分析。不需要主机、模型或密钥。
 
-如需单服务部署或其他部署方式，请参照安装指南。
+分析师的聊天 API 同样默认关闭。`GIDEON_ANALYST_CHAT_ENABLED=true` 会将其开启，并且必须设置 `GIDEON_ANALYST_TOKEN=<random-token>`。使用 `openssl rand -hex 32` 生成令牌。请参阅[分析师指南](../content/docs/operations/analyst.mdx)。
+
+### 常见故障
+
+| 消息或现象 | 原因 | 解决方法 |
+| --- | --- | --- |
+| `port is already allocated` 或 `address already in use` | 端口被其他程序占用。 | 在 `docker-compose.yml` 中修改映射左侧的端口号，例如将 `"22:22"` 改为 `"10022:22"`。然后运行 `docker compose up -d`。 |
+| 访问 Docker 守护进程套接字时出现 `permission denied` | 你的用户无权访问 Docker。 | 运行 `sudo usermod -aG docker "$USER"`，注销后重新登录。该组拥有与 root 相同的权限。 |
+| `open ./logs: permission denied` 或 `open /state/gideon.log: permission denied` | 容器无法写入其日志文件。 | 重复方案 A 的步骤 2 和 3。然后运行 `docker compose up -d --force-recreate`。 |
+| `docker logs` 中没有大号横幅 | `core.banner: auto` 在没有终端时只输出版本行。 | 这不是错误。若要显示横幅，请设置 `core.banner: always` 并运行 `docker compose restart`。 |
+| `The decoys use fallback names` | 名称是在没有语言模型的情况下生成的。 | 这是一条警告，诱饵可以正常工作。若要使用更好的名称，请开启分析师并配置模型，然后依次运行 `docker compose down`、`docker compose run --rm --entrypoint /main gideon identity regenerate --llm` 和 `docker compose up -d`。 |
+| `runtime configuration validation failed` | 缺少必填值，例如使用 `openai` 时的 `GIDEON_ANALYST_API_KEY`，或聊天 API 开启时的 `GIDEON_ANALYST_TOKEN`。 | 运行 `docker compose run --rm --entrypoint /main gideon validate`。设置错误信息中指出的变量。 |
 
 ## 资源与社区
 
