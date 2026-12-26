@@ -22,6 +22,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/ttlcache"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 	log "github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 )
@@ -130,10 +131,10 @@ type Analyst struct {
 	config Config
 	trace  tracer.Tracer
 	// model is nil when the provider is ProviderNone.
-	model   model
-	schemas schemas
-	limiter *rate.Limiter
-	now     func() time.Time
+	model        model
+	resultSchema *jsonschema.Schema
+	limiter      *rate.Limiter
+	now          func() time.Time
 
 	sessions *tracker
 	// cooldown holds the sources whose session was analyzed recently.
@@ -197,15 +198,14 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		config.QueueSize <= 0 || config.MaxPromptBytes <= 0 || config.MaxResponseTokens <= 0 {
 		return nil, errors.New("analyst limits must be greater than zero")
 	}
-	compiled, err := compileSchemas()
+	compiled, err := compileResultSchema()
 	if err != nil {
-		return nil, fmt.Errorf("compiling analyst schemas: %w", err)
+		return nil, fmt.Errorf("compiling analyst schema: %w", err)
 	}
 	a := &Analyst{
 		config:   config,
 		trace:    trace,
 		model:    client,
-		schemas:  compiled,
 		limiter:  rate.NewLimiter(rate.Limit(float64(config.MaxPerMinute)/60), 1),
 		now:      time.Now,
 		sessions: newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, time.Now),
@@ -213,24 +213,21 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		results:  ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
 		queue:    make(chan job, config.QueueSize),
 
-		reanalyses: make(map[string]*reanalysis),
+		resultSchema: compiled,
+		reanalyses:   make(map[string]*reanalysis),
 	}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	return a, nil
 }
 
 // NewModel returns a client for the language model of the operator, for other
-// operator features than the analyst. It asks for a JSON object, and never logs
-// the messages or the reply.
+// operator features than the analyst.
 func NewModel(config Config) (*plugins.ChatClient, error) {
-	settings, err := modelSettings(&config)
-	if err != nil {
-		return nil, err
-	}
-	settings.JSONObject, settings.Private = true, true
-	return plugins.NewChatClient(settings), nil
+	return newModel(&config)
 }
 
+// newModel returns a client that asks for a JSON object, and never logs the
+// messages or the reply.
 func newModel(config *Config) (*plugins.ChatClient, error) {
 	settings, err := modelSettings(config)
 	if err != nil {
@@ -276,6 +273,8 @@ func modelSettings(config *Config) (plugins.ChatConfig, error) {
 		APIKey:           config.APIKey,
 		MaxTokens:        config.MaxResponseTokens,
 		MaxResponseBytes: maxResponseBytes,
+		JSONObject:       true,
+		Private:          true,
 	}, nil
 }
 
@@ -584,7 +583,7 @@ func (a *Analyst) explain(kind, system string, evidence material, result *tracer
 	var reply modelResult
 	text, err := a.model.Complete(a.ctx, messages(system, dataBlock(content, a.config.MaxPromptBytes)))
 	if err == nil {
-		err = decodeReply(a.schemas.result, text, &reply)
+		err = decodeReply(a.resultSchema, text, &reply)
 	}
 	if err != nil {
 		if a.ctx.Err() == nil {

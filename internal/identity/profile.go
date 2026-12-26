@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/harperaa/gideon/v3/internal/jsonreply"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/safefile"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -219,14 +220,14 @@ func parseReply(reply string, template persona.Template) (*persona.Profile, erro
 	}
 	document, err := jsonschema.UnmarshalJSON(strings.NewReader(object))
 	if err != nil {
-		return nil, errInvalidObject
+		return nil, jsonreply.ErrInvalid
 	}
 	if err := checkSchema(document); err != nil {
 		return nil, err
 	}
 	profile := &persona.Profile{}
 	if err := json.Unmarshal([]byte(object), profile); err != nil {
-		return nil, errInvalidObject
+		return nil, jsonreply.ErrInvalid
 	}
 	profile.Template = template.Name
 	if err := checkProfile(profile); err != nil {

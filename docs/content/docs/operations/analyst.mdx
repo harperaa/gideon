@@ -86,7 +86,7 @@ Attackers can write text that is meant for the model. Gideon limits what that ca
 
 - Captured content goes into a block with random markers, and the instructions say that it is data.
 - The model has no tools, and nothing acts on its answer.
-- An answer must match a strict JSON schema. Otherwise the event says `analysis unavailable`.
+- An explanation must match a strict JSON schema. Otherwise the event says `analysis unavailable`. Only the [chat](#operator-chat-api) accepts plain text.
 - Indicators that the model names are kept only when they occur in the captured data.
 - All text from the model is shortened, stripped of control characters, and defanged.
 
@@ -274,20 +274,27 @@ curl -s http://127.0.0.1:2114/analyst/ask \
 
 `sessionId` and `sha256` repeat the request and are omitted when it had none. The answer is plain text; escape it before display. The API keeps no conversation: send the context you need with each question.
 
-| Status | Meaning |
-| --- | --- |
-| `200` | The model answered |
-| `400` | Invalid JSON, an unknown field, or a field that is not valid |
-| `401` | The token is missing or wrong |
-| `404` | The session or report is not known |
-| `405` | The method is not `POST` |
-| `413` | The body is larger than 16 KiB |
-| `415` | The content type is not `application/json` |
-| `429` | More than `chat.requestsPerMinute` requests; retry after the `Retry-After` seconds |
-| `502` | The model could not be reached or its answer was not valid |
-| `503` | Two questions are already being answered; retry after the `Retry-After` seconds. Also when the provider is `none` |
+Gideon asks the model for a JSON object with the answer. A model that replies with text instead is accepted: its text becomes the answer, with the same limits and cleaning.
 
-Except for `401`, errors have a JSON body with one `error` string. A request to the model may take up to 20 seconds.
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| `200` | | The model answered |
+| `400` | a sentence | Invalid JSON, an unknown field, or a field that is not valid |
+| `401` | | The token is missing or wrong |
+| `404` | a sentence | The session or report is not known |
+| `405` | a sentence | The method is not `POST` |
+| `413` | a sentence | The body is larger than 16 KiB |
+| `415` | a sentence | The content type is not `application/json` |
+| `429` | a sentence | More than `chat.requestsPerMinute` requests; retry after the `Retry-After` seconds |
+| `502` | `model_unavailable` | The model could not be reached, or its server refused the request or sent an invalid response |
+| `502` | `model_timeout` | The model did not reply in time |
+| `502` | `model_rate_limited` | The server of the model answered `429` |
+| `502` | `model_empty_reply` | The model replied without an answer |
+| `502` | `model_reply_too_large` | The answer has more than 12000 characters, or the response more than 256 KiB |
+| `503` | `analysis_unavailable` | A report of the file cannot be read |
+| `503` | a sentence | Two questions are already being answered; retry after the `Retry-After` seconds. Also when the provider is `none` |
+
+Except for `401`, errors have a JSON body with one `error` string. For `502`, the log has the reason. It never has text of the reply, only its length and the names of its fields. A request to the model may take up to 20 seconds. The first one can take twice as long, when the server does not accept the request for JSON output and is asked again without it.
 
 ## Re-Run A Static Analysis
 
