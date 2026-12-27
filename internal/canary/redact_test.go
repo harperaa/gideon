@@ -93,9 +93,11 @@ func TestRedactEvent(t *testing.T) {
 		Headers: key, Cookies: key, UserAgent: key, HostHTTPRequest: key, Body: key, HTTPMethod: key, RequestURI: "/?k=" + key,
 		TLSServerName: key, SessionID: key,
 		HeadersMap: headers, Metadata: metadata, ArtifactURLs: urls, Analysis: analysis,
+		MCP: &tracer.MCPDetails{ClientName: key, ClientVersion: "1"},
 	}
 	clean := r.RedactEvent(event)
 	assert.NotContains(t, fmt.Sprintf("%+v %+v", clean, *clean.Analysis), key)
+	assert.Equal(t, &tracer.MCPDetails{ClientName: reference, ClientVersion: "1"}, clean.MCP)
 	assert.Equal(t, reference, clean.Command)
 	assert.Equal(t, `\x00`+reference, clean.CommandRaw)
 	assert.Equal(t, "/?k="+reference, clean.RequestURI)

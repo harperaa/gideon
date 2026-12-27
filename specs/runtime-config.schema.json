@@ -101,6 +101,9 @@
       "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$",
       "description": "Name of the HTTP session cookie that groups the requests of one client. Omit it for a name that fits the advertised server; none sends no cookie."
     },
+    "mounts": {
+      "$ref": "#/definitions/Mounts"
+    },
     "tlsCertPath": {
       "type": "string",
       "description": "Path to TLS certificate file. Must be paired with tlsKeyPath. File existence checked by Go at runtime."
@@ -705,6 +708,38 @@
           }
         }
       ]
+    },
+    "Mounts": {
+      "type": "object",
+      "description": "Other products that an HTTP service serves on its port, before its commands. Each is off unless it is set.",
+      "properties": {
+        "mcp": {
+          "$ref": "#/definitions/MCPMount"
+        }
+      },
+      "additionalProperties": false
+    },
+    "MCPMount": {
+      "type": "object",
+      "description": "An MCP server on /mcp, /mcp/, /api/mcp and /sse.",
+      "properties": {
+        "serverName": {
+          "type": "string",
+          "description": "Name that MCP clients see. Defaults to internal-tools."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Tool"
+          },
+          "minItems": 1,
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "tools"
+      ],
+      "additionalProperties": false
     },
     "Tool": {
       "type": "object",

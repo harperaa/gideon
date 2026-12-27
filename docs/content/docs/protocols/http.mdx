@@ -31,4 +31,6 @@ Over TLS, the cookie is also marked `Secure`. The name fits the software in your
 - Only cookies that the same service issued are accepted. Any other value gets a new session and never appears in `SessionID`.
 - The server stores no sessions. The key of the cookies changes when Gideon restarts, so clients get a new session then.
 
+With `mounts.mcp`, a service also answers [MCP clients](../mcp-web-services) on `/mcp` and three similar paths. It is off unless you add it.
+
 Try the [first service](../../getting-started/first-service) and the [HTTP recipe](../../recipes/http-decoy).

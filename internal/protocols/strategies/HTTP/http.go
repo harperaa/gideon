@@ -84,7 +84,8 @@ func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfigu
 	}
 	handler := serveAgentFiles(newHandlerWith(servConf, tr, gated.responder()), servConf, tr, files)
 	handler = captureUploads(handler, servConf, httpStrategy.capture)
-	serverMux.HandleFunc("/", gated.limitBody(newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries))))
+	sessions := newSessionTracker(servConf)
+	serverMux.HandleFunc("/", gated.limitBody(sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries))))
 
 	srv := &http.Server{
 		Addr:        servConf.Address,
@@ -92,6 +93,7 @@ func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfigu
 		ConnContext: withConnectionID,
 	}
 	gated.limitServer(srv)
+	addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries)
 	return srv, nil
 }
 

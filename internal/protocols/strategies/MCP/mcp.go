@@ -58,8 +58,9 @@ func withConnectionID(ctx context.Context, _ net.Conn) context.Context {
 
 // eventSessionID returns the session ID for the events of a call. The library
 // takes it from the Mcp-Session-Id header, so it is a claim of the client.
+// On a web service, events have the session of that service instead.
 func eventSessionID(ctx context.Context) string {
-	if session := server.ClientSessionFromContext(ctx); session != nil {
+	if session := server.ClientSessionFromContext(ctx); session != nil && exchangeOf(ctx) == nil {
 		if id := session.SessionID(); validSessionID.MatchString(id) {
 			return id
 		}
@@ -73,7 +74,7 @@ func eventSessionID(ctx context.Context) string {
 // requestSessionID is eventSessionID for a request that the library has not
 // seen yet.
 func requestSessionID(r *http.Request) string {
-	if id := r.Header.Get("Mcp-Session-Id"); validSessionID.MatchString(id) {
+	if id := r.Header.Get("Mcp-Session-Id"); exchangeOf(r.Context()) == nil && validSessionID.MatchString(id) {
 		return id
 	}
 	id, _ := r.Context().Value(connectionIDCtxKey{}).(string)
@@ -87,6 +88,21 @@ func eventID(ctx context.Context) string {
 		return id
 	}
 	return uuid.New().String()
+}
+
+// withRemoteAddr keeps the address of the client for the events.
+func withRemoteAddr(ctx context.Context, r *http.Request) context.Context {
+	return context.WithValue(ctx, remoteAddrCtxKey{}, r.RemoteAddr)
+}
+
+// splitAddr returns the host and port of an address. The address of a client
+// behind a proxy has no port.
+func splitAddr(addr string) (host, port string) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr, ""
+	}
+	return host, port
 }
 
 // mcpService pairs the MCP transport with the http.Server it runs on, which
@@ -109,6 +125,14 @@ type MCPStrategy struct {
 
 	// canaries is nil unless canaries are enabled.
 	canaries *canary.Detector
+	// recordClients turns on the events about clients that connect and list the
+	// tools.
+	recordClients bool
+}
+
+// New returns a strategy that also records who connects and lists the tools.
+func New() *MCPStrategy {
+	return &MCPStrategy{recordClients: true}
 }
 
 // SetCanaries makes the strategy look for canaries. It must be called before
@@ -136,8 +160,8 @@ func (mcpStrategy *MCPStrategy) watchCanaries(servConf parser.GideonServiceConfi
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := uuid.New().String()
-		host, port, _ := net.SplitHostPort(r.RemoteAddr)
+		id := eventID(r.Context())
+		host, port := splitAddr(r.RemoteAddr)
 		origin := artifacts.Origin{
 			Protocol:       tracer.MCP.String(),
 			Service:        servConf.Description,
@@ -196,11 +220,13 @@ func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bo
 // listenTCP is a test seam for injecting listener failures.
 var listenTCP = net.Listen
 
-func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+// newServer returns the MCP server of a service, without a transport.
+func (mcpStrategy *MCPStrategy) newServer(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) *server.MCPServer {
 	mcpServer := server.NewMCPServer(
 		advertisedName(servConf),
 		"1.0.0",
 		server.WithToolCapabilities(false),
+		server.WithHooks(mcpStrategy.clientHooks(servConf, tr)),
 	)
 
 	servConf.PromptBait = mcpStrategy.canaries.Prompt(canary.PromptMCP, servConf.Address)
@@ -250,37 +276,28 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration,
 		tool := mcp.NewTool(toolConfig.Name, opts...)
 
 		mcpServer.AddTool(tool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			host, port, _ := net.SplitHostPort(ctx.Value(remoteAddrCtxKey{}).(string))
+			event := newEvent(ctx, servConf, "New MCP tool invocation")
 
 			if toolConfig.Name == deployDeployToolName && mcpStrategy.deployAuthorized(request) {
-				return mcpStrategy.handleDeploy(ctx, request, servConf, tr, host, port)
+				return mcpStrategy.handleDeploy(ctx, request, servConf, tr, event.SourceIp, event.SourcePort)
 			}
 
 			output := servConf.Live.Render(toolConfig.Handler, time.Now(), nil)
-			tr.TraceEvent(tracer.Event{
-				Msg:           "New MCP tool invocation",
-				Protocol:      tracer.MCP.String(),
-				Status:        tracer.Stateless.String(),
-				RemoteAddr:    ctx.Value(remoteAddrCtxKey{}).(string),
-				SourceIp:      host,
-				SourcePort:    port,
-				ID:            eventID(ctx),
-				SessionID:     eventSessionID(ctx),
-				Description:   servConf.Description,
-				Command:       fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments)),
-				CommandOutput: output,
-			})
+			event.Command = fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments))
+			event.CommandOutput = output
+			tr.TraceEvent(event)
 			return mcp.NewToolResultText(output), nil
 		})
 	}
+	return mcpServer
+}
 
+func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	httpSrv := &http.Server{Addr: servConf.Address, ConnContext: withConnectionID}
 	httpServer := server.NewStreamableHTTPServer(
-		mcpServer,
+		mcpStrategy.newServer(servConf, tr),
 		server.WithStreamableHTTPServer(httpSrv),
-		server.WithHTTPContextFunc(func(ctx context.Context, r *http.Request) context.Context {
-			return context.WithValue(ctx, remoteAddrCtxKey{}, r.RemoteAddr)
-		}),
+		server.WithHTTPContextFunc(withRemoteAddr),
 	)
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", mcpStrategy.watchCanaries(servConf, httpServer))
