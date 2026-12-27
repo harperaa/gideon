@@ -102,6 +102,8 @@ type Event struct {
 	// CanaryDrops is set only on the separate "Canary hits dropped" event, which
 	// belongs to no client.
 	CanaryDrops *CanaryDrops `json:",omitempty"`
+	// MCP is set only on the "New MCP client" and "MCP tools listed" events.
+	MCP *MCPDetails `json:",omitempty"`
 	// Gate is set only on the separate "Reasoning gate" event, which has the ID
 	// of the request that it is about.
 	Gate *Gate `json:",omitempty"`
@@ -116,6 +118,19 @@ type Event struct {
 	TracedAt time.Time `json:"-"`
 	// Keystrokes is set when the client sent Command key by key.
 	Keystrokes *Keystrokes `json:"-"`
+}
+
+// MCPDetails is what an MCP client did before it called a tool. The names and
+// versions are claims of the client, which can say anything. They support other
+// findings and prove nothing.
+type MCPDetails struct {
+	ClientName    string `json:",omitempty"`
+	ClientVersion string `json:",omitempty"`
+	// ProtocolVersion is the one that the client asked for.
+	ProtocolVersion string `json:",omitempty"`
+	// ToolsListed is set when the client listed the tools, which every ordinary
+	// client does.
+	ToolsListed bool `json:",omitempty"`
 }
 
 // Values of Event.ReplySource.

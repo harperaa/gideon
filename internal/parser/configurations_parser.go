@@ -243,6 +243,8 @@ type GideonServiceConfiguration struct {
 	SessionCookie string `yaml:"sessionCookie,omitempty" json:"sessionCookie,omitempty"`
 	// FTP holds the FTP-only settings and the fake file tree.
 	FTP *FTP `yaml:"ftp,omitempty" json:"ftp,omitempty"`
+	// Mounts holds the other products that an HTTP service serves on its port.
+	Mounts *Mounts `yaml:"mounts,omitempty" json:"mounts,omitempty"`
 	// RawConfig is the original parsed document (from YAML or the
 	// GIDEON_SERVICES_CONFIG JSON) before unmarshalling into this struct.
 	// Schema validation prefers it over the struct round-trip so that unknown
@@ -270,6 +272,18 @@ type GideonServiceConfiguration struct {
 
 // SessionCookieNone is the SessionCookie value that turns the cookie off.
 const SessionCookieNone = "none"
+
+// Mounts are products that answer on fixed paths of an HTTP service, before its
+// commands. Each has a key of its own, and is off without it.
+type Mounts struct {
+	MCP *MCPMount `yaml:"mcp,omitempty" json:"mcp,omitempty"`
+}
+
+// MCPMount is an MCP server on a web service.
+type MCPMount struct {
+	ServerName string `yaml:"serverName,omitempty" json:"serverName,omitempty"`
+	Tools      []Tool `yaml:"tools" json:"tools,omitempty"`
+}
 
 // redactedForLog returns a copy that is safe to log at any level: an inline
 // plugin key and the LLM host (the gateway URL) are replaced. An env reference
@@ -890,15 +904,37 @@ func validateRawStringFields(raw any) error {
 		}
 	}
 	if tools, present := object["tools"]; present {
-		if err := validateObjectArray(tools, "tools"); err != nil {
+		if err := validateTools(tools, "tools"); err != nil {
 			return err
 		}
-		for i, item := range tools.([]any) {
-			tool := item.(map[string]any)
-			if params, present := tool["params"]; present {
-				if err := validateObjectArray(params, fmt.Sprintf("tools[%d].params", i)); err != nil {
-					return err
-				}
+	}
+	if value, present := object["mounts"]; present {
+		mounts, ok := value.(map[string]any)
+		if !ok {
+			return errors.New("mounts must be an object")
+		}
+		if value, present := mounts["mcp"]; present {
+			mount, ok := value.(map[string]any)
+			if !ok {
+				return errors.New("mounts.mcp must be an object")
+			}
+			if tools, present := mount["tools"]; present {
+				return validateTools(tools, "mounts.mcp.tools")
+			}
+		}
+	}
+	return nil
+}
+
+func validateTools(value any, field string) error {
+	if err := validateObjectArray(value, field); err != nil {
+		return err
+	}
+	for i, item := range value.([]any) {
+		tool := item.(map[string]any)
+		if params, present := tool["params"]; present {
+			if err := validateObjectArray(params, fmt.Sprintf("%s[%d].params", field, i)); err != nil {
+				return err
 			}
 		}
 	}

@@ -19,6 +19,7 @@
         "wirePlugins": false,
         "ftp": false,
         "sessionCookie": false,
+        "mounts": false,
         "passwordRegex": {
           "minLength": 1
         },
