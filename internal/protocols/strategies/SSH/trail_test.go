@@ -14,6 +14,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/internal/trail"
@@ -196,7 +197,9 @@ func TestTrail_LLMServiceOfTheOperator(t *testing.T) {
 	defer model.Close()
 	s := newTrailShell(t, parser.GideonServiceConfiguration{
 		PasswordRegex: "^root$", Commands: []parser.Command{{RegexStr: "^(.+)$", Plugin: plugins.LLMPluginName}},
-		Plugin: parser.Plugin{LLMProvider: "ollama", LLMModel: "synthetic", Host: model.URL + "/api/chat"},
+		Plugin: parser.Plugin{
+			LLMProvider: "ollama", LLMModel: "synthetic", Host: model.URL + "/api/chat", StaticAnswers: parser.StaticAnswersAlways,
+		},
 	})
 	client, err := s.login(s.user, s.password)
 	require.NoError(t, err)
@@ -204,9 +207,51 @@ func TestTrail_LLMServiceOfTheOperator(t *testing.T) {
 	assert.Equal(t, s.trail.Pages()[0].Path, trailtest.Page(t, output(t, client, "cat "+trail.NoteName)))
 	assert.Equal(t, "synthetic answer\n", output(t, client, "ls /srv/trail"))
 
+	// The same user from the same address shares the history and the cache of
+	// answers, but logged in without the trail.
+	other, err := s.login(s.user, "root")
+	require.NoError(t, err)
+	defer other.Close()
+	assert.Equal(t, "synthetic answer\n", output(t, other, "cat "+trail.NoteName), "the note is not in the cache")
+
 	mu.Lock()
 	defer mu.Unlock()
-	require.Len(t, asked, 1, "the note needs no call")
-	assert.NotContains(t, asked[0], "This shift")
+	require.Len(t, asked, 2, "the note needs no call")
 	assert.NotContains(t, asked[0], trail.NoteName)
+	for _, request := range asked {
+		assert.NotContains(t, request, "This shift")
+	}
+	_, events := s.lab.Tracer.Events()
+	var sources []string
+	for _, event := range events {
+		if event.Command != "" {
+			sources = append(sources, event.Handler+" "+event.ReplySource)
+		}
+	}
+	assert.Equal(t, []string{trail.NoteHandler + " ", " " + tracer.ReplyModel, " " + tracer.ReplyModel}, sources)
+}
+
+// A service with hostRole has another name than the web decoys. Everything that
+// the visitor reads still fits.
+func TestTrail_OnAnotherHost(t *testing.T) {
+	organization, err := persona.ImplicitFor(nil)
+	require.NoError(t, err)
+	conf := parser.GideonServiceConfiguration{
+		Protocol: "ssh", Address: "127.0.0.1:0", HostRole: "bastion", PasswordRegex: "^root$",
+		Commands: []parser.Command{{RegexStr: "^date$", Handler: "own answer"}},
+	}
+	require.NoError(t, conf.ApplyPersona(organization))
+	require.NotEmpty(t, conf.ServerName)
+	require.NotEqual(t, organization.Hostname, conf.ServerName)
+	s := newTrailShell(t, conf)
+	client, err := s.login(s.user, s.password)
+	require.NoError(t, err)
+	defer client.Close()
+	assert.Equal(t, conf.ServerName+"\n", output(t, client, "hostname"))
+	note := output(t, client, "cat "+trail.NoteName)
+	assert.Equal(t, s.trail.Pages()[0].Path, trailtest.Page(t, note))
+	assert.Contains(t, note, "The build server at this address")
+	assert.NotContains(t, note, "this host", "the build server has another name")
+	assert.NotContains(t, note, organization.Hostname)
+	assert.Equal(t, []string{tracer.TrailSSHLogin, tracer.TrailSSHNote}, s.steps())
 }

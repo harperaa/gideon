@@ -233,7 +233,7 @@ func TestTrail_MissingDecoys(t *testing.T) {
 	assert.Len(t, l.recorder.steps(), 1)
 
 	l.Started("build", Web, Build)
-	assert.Contains(t, l.Note().File.Content, "The build server on this host")
+	assert.Contains(t, l.Note().File.Content, "The build server at this address")
 	l.Stopped("web")
 	assert.Contains(t, l.texts(), user, "the developer server has the clues too")
 	l.Stopped("build")

@@ -1,12 +1,13 @@
 package trail
 
 // The texts of the trail. They are statements only, name no address, and link to
-// nothing outside of the service that shows them.
+// nothing outside of the service that shows them. They say "at this address" and
+// not "on this host", because a service with hostRole has another host name.
 const (
 	accountText = `
 ## Shell account
 
-The shell service on this host knows the release account ` + "`%s`" + `. How its password is formed is part of the [developer notes](%s). The facts behind it are in the [overview](%s). The account has one file of its own, ` + "`%s`" + `.
+The shell service at this address knows the release account ` + "`%s`" + `. How its password is formed is part of the [developer notes](%s). The facts behind it are in the [overview](%s). The account has one file of its own, ` + "`%s`" + `.
 `
 
 	ruleText = `
@@ -23,7 +24,7 @@ The train has the codename %s. The freeze is on every %s. Its artifacts are in t
 
 	openNoteText = `Notes of the release account
 
-The build server on this host has a handover page for each shift.
+The build server at this address has a handover page for each shift.
 This shift is called %s, and its ticket has the number %d.
 The page is in the folder handover. Its name is the name of the shift,
 spelled backwards in lower case, then a hyphen, then twice the number

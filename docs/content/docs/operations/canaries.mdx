@@ -218,7 +218,7 @@ Nothing has to be added to a service file, and no port, name, or description mat
 - Only a session with that login has the note. `cat build-notes.txt` gets a fixed text before all rules of the service, also if its only rule is `^(.+)$` with the plugin `LLMHoneypot`. The language model never gets the text, and nothing is executed.
 - A rule of an HTTP service that means the path of a page wins, as for all agent files. The clue of that page is then missing on this service.
 - The clues appear only while at least one HTTP and one SSH service run. Without a developer decoy, the trail ends with the note, which then says that nothing is open. This also follows a reload.
-- The texts say "this host" and never name an address or link to another server. They ask nobody to do anything.
+- The texts say "at this address", so they also fit an SSH service with [`hostRole`](../../recipes/install-identity#several-hosts-behind-one-address). They never name an address or link to another server, and ask nobody to do anything.
 
 ### Values Of The Trail
 
