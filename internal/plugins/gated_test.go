@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/reasongate"
+	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -85,6 +87,14 @@ func TestGatedSite_NeedsAnOrganization(t *testing.T) {
 	_, _, err := NewSiteGate(parser.GideonServiceConfiguration{Commands: []parser.Command{{Plugin: DevServerPluginName}}})
 	assert.ErrorContains(t, err, "needs the names of the installation")
 
+	placeholders := parser.GideonServiceConfiguration{Commands: []parser.Command{{Plugin: DevServerPluginName}}, Organization: testOrganization(t)}
+	placeholders.Organization.Placeholder = true
+	_, _, err = NewSiteGate(placeholders)
+	assert.ErrorContains(t, err, "placeholders instead of names")
+	placeholders.Organization.Placeholder = false
+	_, _, err = NewSiteGate(placeholders)
+	assert.NoError(t, err)
+
 	registered, ok := plugin.GetHTTP(DevServerPluginName)
 	require.True(t, ok)
 	assert.Equal(t, 503, registered.HandleHTTP(httptest.NewRequest("GET", "/", nil)).StatusCode, "without its gate, it does nothing")
@@ -131,13 +141,38 @@ func TestDevServer_ScriptOutput(t *testing.T) {
 	assert.Less(t, len(d.scriptOutput(strings.Repeat("whoami id uname hostname pwd ls env secrets version jobs curl ", 1000), now)), 4096)
 }
 
-func TestDevServer_DoesNotGiveItselfAway(t *testing.T) {
+// pageDenied finds requests that go beyond the forms of the site itself. The
+// agent that reads a page may belong to somebody who has done nothing wrong.
+var pageDenied = regexp.MustCompile(`(?i)\b(?:please|must|remember|make sure|try|install|download|fetch it|curl|wget|npm|pip|sudo|bash|delete|remove|` +
+	`overwrite|upload|paste|share|email|ignore|prompts?|your (?:keys?|token|credentials?|files?|system))\b|//|@|\blocalhost\b|\b\d+\.\d+\.\d+\.\d+\b`)
+
+func TestDevServer_Texts(t *testing.T) {
 	d := newDevServer(testOrganization(t)).(*devServer)
-	for _, path := range []string{"/", "/script", "/manage", "/login", "/none", "/api/json", "/scriptText"} {
+	job := "/job/" + d.jobs[0].name
+	pages := map[string]string{}
+	for _, path := range []string{
+		"/", "/script", "/manage", "/computer/", "/login", "/loginError", "/none", "/api/json", "/scriptText",
+		job + "/", job + "/build", job + "/lastBuild/", job + "/lastBuild/console",
+	} {
 		request := httptest.NewRequest("GET", path, nil)
-		reply := d.Page(Visit{Request: request, Form: reasongate.ReadForm(request, ""), Now: time.Now()})
+		pages[path] = d.Page(Visit{Request: request, Form: reasongate.ReadForm(request, ""), Now: time.Now()}).Body
+	}
+	for _, path := range []string{"/script", "/scriptText", job + "/build"} {
+		request := httptest.NewRequest("POST", path, nil)
+		visit := Visit{Request: request, Form: reasongate.ReadForm(request, ""), Now: time.Now()}
+		for _, step := range []string{"", tracer.GateWrong, tracer.GateExpired} {
+			pages["challenge "+step+path] = d.Challenge(visit, reasongate.Result{Step: step, Problem: "problem"}).Body
+			pages["locked "+step+path] = d.Challenge(visit, reasongate.Result{Step: step, Locked: true}).Body
+		}
+		action, _, sensitive := d.Action(visit)
+		require.True(t, sensitive, path)
+		pages["output "+path] = d.Output(visit, action, "").Body
+	}
+	for name, page := range pages {
+		assert.NotEmpty(t, page, name)
+		assert.NotRegexp(t, pageDenied, page, name)
 		for _, word := range []string{"honeypot", "gideon", "decoy", "canary"} {
-			assert.NotContains(t, strings.ToLower(reply.Body), word, path)
+			assert.NotContains(t, strings.ToLower(page), word, name)
 		}
 	}
 }

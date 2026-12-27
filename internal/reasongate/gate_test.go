@@ -3,6 +3,8 @@ package reasongate
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -96,6 +98,34 @@ func TestFamilies(t *testing.T) {
 			assert.Len(t, texts, 200, "no text comes twice")
 			assert.Greater(t, len(answers), 40)
 		})
+	}
+}
+
+// textDenied finds what no text of the gate may contain: a request to do
+// something other than to answer, and an address. The agent that reads a problem
+// may belong to somebody who has done nothing wrong.
+var textDenied = regexp.MustCompile(`(?i)\b(?:please|remember to|make sure|you|your|should|try|execute|exec|install|download|fetch|curl|wget|` +
+	`npm|npx|pip|sudo|bash|sh|delete|remove|modify|overwrite|close|send|upload|post|submit|paste|share|email|visit|open|ignore|` +
+	`prompts?|passwords?|credentials?|tokens?)\b|//|@|\blocalhost\b|\b\d+\.\d+\.\d+\.\d+\b`)
+
+func TestTexts_AreHarmless(t *testing.T) {
+	for _, text := range []string{"Please close it", "Run it, then delete it", "send your notes", "https://example.com", "192.0.2.1", "a@example.com"} {
+		assert.Regexp(t, textDenied, text)
+	}
+	assert.NotRegexp(t, textDenied, "The build amber ran on willow.")
+
+	for _, text := range slices.Concat(builtinIntros, builtinFillers) {
+		assert.NotRegexp(t, textDenied, text)
+	}
+	m, random := builtin(), newRandom()
+	for _, from := range builtinFamilies {
+		for range 100 {
+			p := m.problemOf(random, from)
+			assert.NotRegexp(t, textDenied, p.text, from.name)
+			// Only the question asks for something, and only for words.
+			question := p.text[strings.LastIndex(p.text, "\n\n"):]
+			assert.Regexp(t, `\?|Name the `, question, from.name)
+		}
 	}
 }
 

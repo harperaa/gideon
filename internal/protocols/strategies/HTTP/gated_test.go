@@ -55,6 +55,8 @@ func gatedServer(t *testing.T, service string) (http.Handler, *mockTracer) {
 	require.NoError(t, os.WriteFile(filepath.Join(services, "own.yaml"), []byte(service), 0o600))
 	svc := loadServices(t, services)["own"]
 	svc.Plugin.ReasoningPackPath = filepath.Join(dir, "pack.yaml")
+	require.True(t, svc.Organization.Placeholder)
+	svc.Organization.Placeholder = false // as if the installation had names
 	result := parser.Validate([]parser.GideonServiceConfiguration{svc}, nil)
 	require.Zero(t, result.TotalErrors, "%+v", result.Results)
 	require.Zero(t, result.TotalWarnings, "%+v", result.Results)

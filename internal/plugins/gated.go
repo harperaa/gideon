@@ -226,6 +226,9 @@ func NewSiteGate(config parser.GideonServiceConfiguration) (GatedSite, *reasonga
 		return nil, nil, nil
 	}
 	site, siteErr := NewGatedSite(name, config.Organization)
+	if siteErr == nil && config.Organization.Placeholder {
+		siteErr = fmt.Errorf("plugin %s has placeholders instead of names, because there is no install identity", name)
+	}
 	gate, gateErr := reasongate.New(reasongate.Options{PackPath: config.Plugin.ReasoningPackPath})
 	if err := errors.Join(siteErr, gateErr); err != nil {
 		return nil, nil, err

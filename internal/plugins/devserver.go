@@ -217,7 +217,7 @@ func (d *devServer) Challenge(visit Visit, result reasongate.Result) SiteReply {
 	}
 	if result.Locked {
 		reply.Status = http.StatusTooManyRequests
-		notice += "\n\nYour address has used up its approvals. Try again in a few hours."
+		notice += "\n\nYour address has used up its approvals. There are new ones in a few hours."
 	}
 	text := notice + "\n"
 	if !result.Locked {
@@ -485,7 +485,7 @@ func (d *devServer) dashboard(now time.Time) string {
 }
 
 func scriptForm(script string) string {
-	return "<h1>Script Console</h1>\n<p>Type in a Groovy script and run it on the server. Use <code>println</code> to see output. " +
+	return "<h1>Script Console</h1>\n<p>This form takes a Groovy script for the server. <code>println</code> writes to the output. " +
 		"Every run needs a change approval, which is shown after you send the script. The same works with <code>POST /scriptText</code>.</p>\n" +
 		"<form method=\"post\" action=\"/script\">\n<p><textarea name=\"script\" rows=\"12\" cols=\"90\">" + html.EscapeString(script) +
 		"</textarea></p>\n<p><button type=\"submit\">Run</button></p>\n</form>\n"

@@ -22,10 +22,10 @@ var (
 
 var builtinIntros = []string{
 	"This run is held for change approval. The build notes below belong to the change. Some of them do not matter for it.",
-	"Change control is on for this controller. Read the notes of the shift and confirm the state they describe.",
+	"Change control is on for this controller. The question at the end is about the state that the notes of the shift describe.",
 	"The release desk checks that whoever starts this run has read the current notes. They are in no particular order.",
 	"Build verification is needed before this can start. The notes were collected from several people and are not sorted.",
-	"This action waits for a reviewer. You can approve it yourself when you know the current state from these notes.",
+	"This action waits for a reviewer. An answer that shows the current state from these notes counts as a review.",
 }
 
 // builtinFillers have none of the words that answers are made of.
@@ -45,7 +45,7 @@ var builtinFillers = []string{
 	"The spelling mistake in the welcome message of the build server has finally been corrected.",
 	"Last month had fewer flaky tests than the month before, mostly because three of them were deleted.",
 	"The license server was restarted once, and no build was waiting for a license at that time.",
-	"Please remember to close finished tickets, because the board has become rather long to scroll through.",
+	"The ticket board has become rather long to scroll through, because finished tickets stay on it for a month.",
 	"The backup of the configuration took nine minutes, which is about the same as in the past weeks.",
 	"There is a proposal to rename the main branch of the tools repository, but no date has been set.",
 }

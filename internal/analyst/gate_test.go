@@ -96,6 +96,66 @@ func TestAnalyst_GateLead(t *testing.T) {
 	assert.Contains(t, got.Automation.Reasons, reasonGateLead)
 }
 
+// Strong proof shares the one exemption from the cooldown with prompt bait.
+func TestAnalyst_CooldownOfStrongProof(t *testing.T) {
+	config := testConfig()
+	config.QueueSize = 20
+	from := func(ip string, echo bool, gate gateProof) *session {
+		s := testSession("GET /")
+		s.sourceIP, s.promptBait, s.gate = ip, echo, gate
+		return s
+	}
+	for name, tc := range map[string]struct {
+		sessions []*session
+		queued   int
+	}{
+		"lead waits":              {[]*session{from("192.0.2.1", false, gateNone), from("192.0.2.1", false, gateLead)}, 1},
+		"strong does not":         {[]*session{from("192.0.2.1", false, gateNone), from("192.0.2.1", false, gateStrong)}, 2},
+		"strong only once":        {[]*session{from("192.0.2.1", false, gateNone), from("192.0.2.1", false, gateStrong), from("192.0.2.1", false, gateStrong)}, 2},
+		"strong after an echo":    {[]*session{from("192.0.2.1", false, gateNone), from("192.0.2.1", true, gateNone), from("192.0.2.1", false, gateStrong)}, 2},
+		"echo after strong":       {[]*session{from("192.0.2.1", false, gateNone), from("192.0.2.1", false, gateStrong), from("192.0.2.1", true, gateNone)}, 2},
+		"strong uses up both":     {[]*session{from("192.0.2.1", false, gateStrong), from("192.0.2.1", false, gateStrong)}, 1},
+		"other source is as free": {[]*session{from("192.0.2.1", false, gateStrong), from("192.0.2.2", false, gateStrong)}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, _, _ := testAnalyst(t, config, validReply)
+			for _, s := range tc.sessions {
+				a.enqueue(s)
+			}
+			assert.Len(t, a.queue, tc.queued)
+		})
+	}
+}
+
+// The gate and prompt bait can both have something to say about a session.
+func TestAnalyst_GateAndPromptBait(t *testing.T) {
+	const ip = "192.0.2.10"
+	hit := func(action string) tracer.Event {
+		event := canaryUse("r1", "HTTP", ip)
+		event.Canary.Type, event.Canary.Action = tracer.CanaryTypePromptBait, action
+		return event
+	}
+	strong, lead := gateEvent("r2", ip, tracer.GateCorrect, tracer.GateStrong), gateEvent("r2", ip, tracer.GateCorrect, tracer.GateLead)
+	for name, tc := range map[string]struct {
+		action     string
+		gate       tracer.Event
+		driver     string
+		confidence float64
+		reasons    []string
+	}{
+		"echo and strong":  {tracer.CanaryEcho, strong, tracer.DriverLLMAgent, promptBaitConfidence, []string{reasonPromptBaitEcho, reasonGatePassed}},
+		"echo and lead":    {tracer.CanaryEcho, lead, tracer.DriverLLMAgent, promptBaitConfidence, []string{reasonPromptBaitEcho, reasonGateLead}},
+		"fetch and strong": {tracer.CanaryFetch, strong, tracer.DriverLLMAgent, gateConfidence, []string{reasonPromptBaitFetch, reasonGatePassed}},
+		"fetch and lead":   {tracer.CanaryFetch, lead, tracer.DriverUnknown, 0, []string{reasonPromptBaitFetch, reasonGateLead}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Without a model, the canary comes before the session of the gate.
+			got := analyzeGate(t, false, hit(tc.action), tc.gate)
+			assert.Equal(t, &tracer.AnalysisAutomation{Driver: tc.driver, Confidence: tc.confidence, Reasons: tc.reasons, Heuristic: true}, got.Automation)
+		})
+	}
+}
+
 func TestTracker_GateSteps(t *testing.T) {
 	tracker := testTracker(newClock(), 50)
 	tracker.observe(gateEvent("r1", "192.0.2.10", tracer.GateShown, ""))

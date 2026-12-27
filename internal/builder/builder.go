@@ -223,7 +223,9 @@ func (b *Builder) Close() error {
 // while a configuration is only validated.
 func refusePlaceholders(services []parser.GideonServiceConfiguration) error {
 	for _, svc := range services {
-		if svc.Placeholders {
+		// The pages of a gated site have names although its file has no variables.
+		gated := plugins.GatedPlugin(svc) != "" && svc.Organization != nil && svc.Organization.Placeholder
+		if svc.Placeholders || gated {
 			return fmt.Errorf("service %s has placeholders instead of names, because there is no install identity", svc.Address)
 		}
 	}

@@ -63,6 +63,7 @@ func (t *tracker) observeGate(event tracer.Event) (evicted bool) {
 			return false
 		}
 		s, evicted = t.open(key, event, now.Add(t.idle))
+		t.takeCanaries(s, event.SourceIp)
 	}
 	s.gate = max(s.gate, proof)
 	s.update(event, now)
