@@ -144,6 +144,7 @@ A call without the right `auth_token` gets the tool's `handler` like any decoy t
 | `fallbackCommand` | command | no | Response for unmatched input |
 | `tools` | tool array | MCP only | MCP tool definitions; maximum 1,000 |
 | `serverName` | string | no | Hostname or product name exposed to clients; for MCP the server name, `internal-tools` when empty |
+| `hostRole` | string | SSH only | Makes the service [another host](../../recipes/install-identity#several-hosts-behind-one-address) of the same company, with its own name and host key; empty is the default host |
 | `serverVersion` | string | no | Protocol banner/version string |
 | `banner` | string | no | Initial TCP data or HTTP greeting content |
 | `deadlineTimeoutSeconds` | integer | no | Connection deadline for SSH, TCP, Telnet, and FTP; zero semantics differ by protocol |
