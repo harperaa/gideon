@@ -108,7 +108,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
-	sessionKey := "SSH" + host + sess.User()
+	// The space keeps user "1root" of one address apart from "root" of another.
+	sessionKey := "SSH" + host + " " + sess.User()
 	origin := artifacts.Origin{
 		Protocol:       tracer.SSH.String(),
 		Service:        servConf.Description,
@@ -413,8 +414,11 @@ func promptIn(user, serverName, directory string) string {
 // writeOutput writes the output of a command and a line break. A command of an
 // LLM shell that prints nothing, such as "cd", gets no empty line.
 func writeOutput(w io.Writer, output, replySource string) {
-	if output == "" && replySource != "" {
-		return
+	if replySource != "" {
+		if output == "" {
+			return
+		}
+		output = strings.TrimSuffix(output, "\n") // an empty last line has its own
 	}
 	w.Write(append([]byte(output), '\n'))
 }

@@ -38,6 +38,12 @@ const (
 
 var ErrRateLimited = errors.New("rate limited")
 
+// The validation prompts of the operator reject a command or its answer.
+var (
+	errMaliciousInput  = errors.New("guardrail detected malicious input")
+	errMaliciousOutput = errors.New("guardrail detected malicious output")
+)
+
 // ErrLLMGateway wraps every failure to reach or use the LLM host. Its message
 // never contains the host, URL, model or key.
 var ErrLLMGateway = errors.New("llm gateway request failed")
@@ -303,6 +309,27 @@ func (llmHoneypot *LLMHoneypot) home() string {
 	return "/home/user"
 }
 
+// joinSilentCommands puts commands without output, such as "cd /tmp", in front
+// of the command that follows them. Some gateways reject empty messages.
+func joinSilentCommands(histories []Message, command string) ([]Message, string) {
+	var joined []Message
+	silent := ""
+	for i := 0; i < len(histories); i++ {
+		message := histories[i]
+		if message.Role == USER.String() {
+			message.Content = silent + message.Content
+			silent = ""
+			if i+1 < len(histories) && histories[i+1].Role == ASSISTANT.String() && strings.TrimSpace(histories[i+1].Content) == "" {
+				silent = message.Content + "\n"
+				i++
+				continue
+			}
+		}
+		joined = append(joined, message)
+	}
+	return joined, silent + command
+}
+
 func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {
 	var messages []Message
 	var prompt string
@@ -322,9 +349,9 @@ func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {
 			Role:    ASSISTANT.String(),
 			Content: llmHoneypot.home(),
 		})
-		for _, history := range llmHoneypot.Histories {
-			messages = append(messages, history)
-		}
+		var histories []Message
+		histories, command = joinSilentCommands(llmHoneypot.Histories, command)
+		messages = append(messages, histories...)
 	case tracer.HTTP:
 		prompt = llmHoneypot.systemPrompt(systemPromptVirtualizeHTTPServer)
 		messages = append(messages, Message{
@@ -668,7 +695,7 @@ func (llmHoneypot *LLMHoneypot) isInputValid(command string) error {
 
 	normalized := strings.TrimSpace(strings.ToLower(validationResult))
 	if normalized == `malicious` {
-		return errors.New("guardrail detected malicious input")
+		return errMaliciousInput
 	}
 
 	return nil
@@ -700,7 +727,7 @@ func (llmHoneypot *LLMHoneypot) isOutputValid(response string) error {
 
 	normalized := strings.TrimSpace(strings.ToLower(validationResult))
 	if normalized == `malicious` {
-		return errors.New("guardrail detected malicious output")
+		return errMaliciousOutput
 	}
 
 	return nil

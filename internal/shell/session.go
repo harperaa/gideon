@@ -86,7 +86,7 @@ func (s *Session) PromptDirectory() string {
 const maxStaticSegments = 16
 
 // Static answers a simple command from fixed values. It changes the directory
-// for "cd".
+// for "cd". The output has no last line break, unless its last line is empty.
 func (s *Session) Static(c *Command, now time.Time) (string, bool) {
 	if s.switched || s.lost {
 		return "", false
@@ -132,7 +132,11 @@ func (s *Session) static(c *Command, now time.Time, level Level) (string, bool) 
 		}
 	}
 	*s = next
-	return strings.Join(lines, "\n"), true
+	output := strings.Join(lines, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		output += "\n" // an empty line, unlike no output
+	}
+	return output, true
 }
 
 func (s *Session) answer(segment *segment, now time.Time, level Level) (string, bool) {
@@ -322,7 +326,10 @@ func (s *Session) enter(directory string) {
 
 // Note updates the state after a command that Static did not answer.
 func (s *Session) Note(c *Command, output string) {
-	s.switched = s.switched || c.switches()
+	if c.switches() {
+		s.switched = true
+		s.generation = generations.Add(1)
+	}
 	if c.setsShell() {
 		s.generation = generations.Add(1)
 	}
@@ -330,15 +337,61 @@ func (s *Session) Note(c *Command, output string) {
 		return
 	}
 	if len(c.segments) == 1 && c.segments[0].name == "cd" && !c.joined && !c.expands && !c.truncated {
-		// Without output, it worked.
-		if target, ok := s.target(c.segments[0].args); ok && strings.TrimSpace(output) == "" {
+		if strings.TrimSpace(output) != "" {
+			return // it failed
+		}
+		args := c.segments[0].args
+		if target, ok := s.target(args); ok && (!s.lost || isAbsolute(args)) {
 			s.enter(target)
 			s.lost = false
+			return
 		}
+	} else if s.follow(c) {
 		return
 	}
 	s.lost = true
 	s.generation = generations.Add(1)
+}
+
+// isAbsolute reports whether the target of "cd" is the same everywhere.
+func isAbsolute(args []string) bool {
+	return len(args) == 0 || strings.HasPrefix(args[0], "/") || strings.HasPrefix(args[0], "~")
+}
+
+// follow goes through a longer command such as "cd /tmp || cd /var/tmp; ls". It
+// reports whether the directory after it is known for sure.
+func (s *Session) follow(c *Command) bool {
+	if c.truncated {
+		return false
+	}
+	next := *s
+	runs := true // the segment runs whatever the ones before did
+	for i := 0; i < len(c.segments); i++ {
+		current := c.segments[i]
+		if current.nested {
+			runs = false // it has a shell of its own
+			continue
+		}
+		if !directoryPrograms[current.name] {
+			runs = current.after == ";"
+			continue
+		}
+		target, ok := next.target(current.args)
+		if !ok || !runs || current.expands || current.words[0] != "cd" || current.after == "|" || current.after == "&" ||
+			next.lost && !isAbsolute(current.args) || target != next.home && !directories[target] {
+			return false
+		}
+		next.enter(target)
+		next.lost = false
+		// It worked, so what follows "||" does not run.
+		for current.after == "||" && i+1 < len(c.segments) {
+			i++
+			current = c.segments[i]
+		}
+		runs = current.after == ";" || current.after == "&&"
+	}
+	*s = next
+	return true
 }
 
 // NotFound reports whether the output says that the only program of the command

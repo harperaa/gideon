@@ -83,10 +83,11 @@ func TestSSH_ConsistentReplies(t *testing.T) {
 	assert.Equal(t, "cat: /etc/shadow: Permission denied\n", sshExec(t, addr, "cat /etc/shadow"))
 	assert.Equal(t, "answer-3\n", sshExec(t, addr, "ls /opt"))
 	assert.Empty(t, sshExec(t, addr, "cd /tmp"))
+	assert.Equal(t, "\n", sshExec(t, addr, "echo"))
 
 	assertNoRefusal(t, model)
-	require.Eventually(t, func() bool { return len(sources(tr.all())) == 7 }, 5*time.Second, 10*time.Millisecond)
-	assert.ElementsMatch(t, []string{"static", "model", "cache", "cache", "refusal", "model", "static"}, sources(tr.all()))
+	require.Eventually(t, func() bool { return len(sources(tr.all())) == 8 }, 5*time.Second, 10*time.Millisecond)
+	assert.ElementsMatch(t, []string{"static", "model", "cache", "cache", "refusal", "model", "static", "static"}, sources(tr.all()))
 	for _, event := range tr.all() {
 		assert.NotContains(t, event.CommandOutput, "sorry")
 	}

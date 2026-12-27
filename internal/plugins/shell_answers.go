@@ -163,7 +163,8 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 	switch {
 	case err == nil:
 		output, replySource = strings.TrimRight(output, "\r\n"), tracer.ReplyModel
-	case errors.Is(err, ErrRateLimited), errors.Is(err, ErrLLMGateway):
+	case !errors.Is(err, ErrOutOfCharacter) && !errors.Is(err, errMaliciousInput) && !errors.Is(err, errMaliciousOutput):
+		// A limit, the gateway or the configuration: nothing about the command.
 		output, ok := a.session.LastResort(command, a.now())
 		if ok {
 			return output, tracer.ReplyFallback
@@ -183,7 +184,9 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 		if output, ok = a.session.LastResort(command, a.now()); ok {
 			return output, replySource
 		}
-		output = shell.Denied(command, a.user)
+		if output = shell.Denied(command, a.user); output == shell.ForkError {
+			return output, replySource
+		}
 	}
 	return a.record(command, scope, output, changes, repeats), replySource
 }

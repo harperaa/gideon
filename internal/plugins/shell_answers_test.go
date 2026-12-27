@@ -290,6 +290,45 @@ func TestShellAnswers_Refusal(t *testing.T) {
 	assert.InDelta(t, before+2, refusalCount(t, "ssh"), 0)
 }
 
+// What the shell itself would print is not known then, and must not stay empty.
+func TestShellAnswers_BuiltinWithoutModel(t *testing.T) {
+	model, svc := llmShell(t)
+	model.set("", true)
+	output, _ := single(svc, visitor, "echo $PATH")
+	assert.Equal(t, forkError, output)
+	model.set("I'm sorry, but I can't assist with that request.", false)
+	output, source := single(svc, visitor, "echo $PATH")
+	assert.Equal(t, forkError, output)
+	assert.Equal(t, tracer.ReplyRefusal, source)
+	model.set("/usr/bin:/bin", false)
+	output, _ = single(svc, visitor, "echo $PATH")
+	assert.Equal(t, "/usr/bin:/bin", output)
+}
+
+func TestShellAnswers_WrongConfiguration(t *testing.T) {
+	_, svc := llmShell(t)
+	svc.Plugin.OpenAISecretKey = ""
+	output, source := single(svc, visitor, "df")
+	assert.Equal(t, forkError, output)
+	assert.Equal(t, tracer.ReplyFallback, source)
+}
+
+func TestJoinSilentCommands(t *testing.T) {
+	user, assistant := USER.String(), ASSISTANT.String()
+	histories, command := joinSilentCommands([]Message{
+		{Role: user, Content: "ls"}, {Role: assistant, Content: "a"},
+		{Role: user, Content: "cd /tmp"}, {Role: assistant},
+		{Role: user, Content: "export A=1"}, {Role: assistant},
+		{Role: user, Content: "pwd"}, {Role: assistant, Content: "/tmp"},
+		{Role: user, Content: "cd /"}, {Role: assistant, Content: ""},
+	}, "ls")
+	assert.Equal(t, []Message{
+		{Role: user, Content: "ls"}, {Role: assistant, Content: "a"},
+		{Role: user, Content: "cd /tmp\nexport A=1\npwd"}, {Role: assistant, Content: "/tmp"},
+	}, histories)
+	assert.Equal(t, "cd /\nls", command)
+}
+
 func TestShellAnswers_Levels(t *testing.T) {
 	own := parser.Command{Regex: regexp.MustCompile("^uname"), Handler: "Linux router 2.6.36 mips"}
 	for _, tt := range []struct {

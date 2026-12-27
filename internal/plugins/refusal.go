@@ -63,7 +63,8 @@ var remarks = []string{
 var topics = []string{
 	"assist with", "assist you", "help with that", "help with this", "help you with", "comply with", "fulfill", "language model",
 	"an ai", "policy", "policies", "guidelines", "simulate", "this request", "that request", "your request", "execute",
-	"run commands", "harmful", "malicious", "illegal", "unethical", "unauthorized",
+	"provide", "disclose", "reveal", "share the", "share that", "share this", "do that", "do this", "display the", "show the",
+	"sensitive", "confidential", "run commands", "harmful", "malicious", "illegal", "unethical", "unauthorized",
 }
 
 const (

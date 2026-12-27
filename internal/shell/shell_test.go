@@ -148,6 +148,85 @@ func TestSession_OtherUser(t *testing.T) {
 	assert.True(t, ok)
 }
 
+func TestStatic_EmptyLine(t *testing.T) {
+	for command, want := range map[string]string{"echo": "\n", `echo ""`: "\n", "whoami; echo": "admin\n\n", "echo; whoami": "\nadmin", "cd /tmp": ""} {
+		output, ok := testSession(LevelHost, "admin").Static(Parse(command), testTime)
+		assert.True(t, ok, command)
+		assert.Equal(t, want, output, command)
+	}
+}
+
+func TestSession_FollowsDirectory(t *testing.T) {
+	for command, want := range map[string]string{
+		"cd /tmp && ls":                                  "/tmp",
+		"cd /tmp; wget http://192.0.2.9/a; ls":           "/tmp",
+		"cd /tmp || cd /var/run || cd /mnt; ls":          "/tmp",
+		"cd /var; cd log; ls | wc":                       "/var/log",
+		"ls; cd /tmp":                                    "/tmp",
+		"(cd /tmp; ls)":                                  "/home/admin",
+		"cd /tmp; echo $HOME":                            "/tmp",
+		"ls && cd /tmp":                                  "",
+		"cd $X; ls":                                      "",
+		"cd /srv/unknown; ls":                            "",
+		"cd /tmp | ls":                                   "",
+		"if true; then cd /tmp; fi":                      "",
+		"cd /tmp; " + strings.Repeat("ls;", maxSegments): "",
+	} {
+		s := testSession(LevelHost, "admin")
+		s.Note(Parse(command), "")
+		output, ok := s.Static(Parse("pwd"), testTime)
+		assert.Equal(t, want != "", ok, command)
+		assert.Equal(t, want, output, command)
+	}
+
+	s := testSession(LevelHost, "admin")
+	s.Note(Parse("cd /srv/unknown && ls"), "")
+	s.Note(Parse("cd .."), "")
+	_, ok := s.Static(Parse("pwd"), testTime)
+	assert.False(t, ok, "relative to a directory that is not known")
+	s.Note(Parse("cd /opt"), "")
+	output, ok := s.Static(Parse("pwd"), testTime)
+	assert.True(t, ok)
+	assert.Equal(t, "/opt", output)
+}
+
+func TestSession_SwitchesUser(t *testing.T) {
+	for command, switches := range map[string]bool{
+		"sudo su": true, "sudo -iu root": true, "sudo --login": true, "sudo -u bob bash": true, "docker exec -it x bash": true,
+		"sudo -l": false, "sudo -u bob ls": false, "docker ps": false, "enable": false,
+	} {
+		s := testSession(LevelHost, "admin")
+		before := s.Scope()
+		s.Note(Parse(command), "")
+		_, ok := s.Static(Parse("whoami"), testTime)
+		assert.Equal(t, !switches, ok, command)
+		assert.Equal(t, switches, s.Scope() != before, command)
+	}
+}
+
+func TestParse_Wrappers(t *testing.T) {
+	for command, want := range map[string]string{
+		"sudo -u root ls": "ls", "sudo -iu root ls": "ls", "sudo -uroot ls": "ls", "sudo --user root ls": "ls", "sudo --user=root ls": "ls",
+		"timeout 10s curl x": "curl", "timeout -k 5 10 curl x": "curl", "env -u X A=1 ls": "ls", "nice -n 5 ls": "ls",
+		"sudo -n timeout 5m wget x": "wget", "stdbuf -o L cat x": "cat", "sudo -u": "sudo",
+	} {
+		assert.Equal(t, want, Parse(command).segments[0].name, command)
+	}
+}
+
+func TestFixed(t *testing.T) {
+	for _, command := range []string{"cat /proc/cpuinfo", "grep -c processor /proc/cpuinfo", "free -m | awk '{print $2}'", "head -n 1 /etc/os-release", "echo a.b"} {
+		assert.True(t, Parse(command).fixed(), command)
+	}
+	for _, command := range []string{
+		"echo *", "echo $?", "echo $(whoami)", "wc -l < out.log", "grep -r pass .", "grep -c . out.txt", "grep -epass out.txt", "cat f", "[ -f x ]", "ls",
+	} {
+		assert.False(t, Parse(command).fixed(), command)
+	}
+	assert.True(t, Parse("echo $?").Volatile())
+	assert.Contains(t, Parse("wc -l < out.log").subjects(), "out.log")
+}
+
 func TestPlainUser(t *testing.T) {
 	for _, user := range []string{"root", "admin", "a.b-c_1"} {
 		assert.True(t, PlainUser(user), user)
@@ -232,6 +311,15 @@ func TestUnavailable(t *testing.T) {
 		"unknown -x":          "bash: unknown: command not found",
 		"/bin/busybox MIRROR": "MIRROR: applet not found",
 		"export A=1":          "",
+		"enable":              "",
+		"echo a > f":          "",
+		"[[ -f x ]]":          "",
+		"echo $PATH":          fork,
+		"type curl":           fork,
+		"sudo -u root ls":     fork,
+		"timeout 10s curl x":  fork,
+		"clear":               fork,
+		"pidof sshd":          fork,
 	} {
 		output, lasting := Unavailable(Parse(command))
 		assert.Equal(t, want, output, command)

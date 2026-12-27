@@ -22,6 +22,9 @@ var readers = setOf(
 	"sha256sum", "sha512sum", "shuf", "sleep", "sort", "ss", "stat", "strings", "tac", "tail", "test", "top", "tr",
 	"traceroute", "tree", "true", ":", "tty", "type", "uname", "uniq", "uptime", "users", "uuidgen", "vmstat", "w",
 	"wc", "whatis", "whereis", "which", "who", "whoami", "xxd", "zcat", "zgrep",
+	"apropos", "b2sum", "base32", "blkid", "clear", "dir", "dpkg-query", "expand", "factor", "findmnt", "fmt", "fold", "hostid",
+	"join", "logname", "look", "lsns", "mountpoint", "namei", "numfmt", "paste", "pidof", "pmap", "pr", "pwdx", "runlevel",
+	"sha224sum", "sha384sum", "slabtop", "sum", "tput", "tsort", "unexpand", "vdir", "yes", "zless", "zmore",
 )
 
 // readerArguments tell which first arguments of a program change nothing.
@@ -93,7 +96,7 @@ var volatilePrograms = setOf("date", "uptime", "w", "ps", "pstree", "top", "htop
 
 var volatileTexts = []string{
 	"/dev/urandom", "/dev/random", "/proc/uptime", "/proc/loadavg", "/proc/stat", "/random/",
-	"$RANDOM", "$SRANDOM", "$SECONDS", "$EPOCH", "$$", "openssl rand", "${RANDOM", "${SECONDS", "${EPOCH",
+	"$?", "$!", "$_", "$RANDOM", "$SRANDOM", "$SECONDS", "$EPOCH", "$$", "openssl rand", "${RANDOM", "${SECONDS", "${EPOCH",
 }
 
 // Volatile reports whether the output should differ from one moment to the next.
@@ -107,29 +110,36 @@ func (c *Command) Volatile() bool {
 var (
 	fixedPrograms = setOf("arch", "awk", "cat", "cut", "dmidecode", "echo", "egrep", "fgrep", "free", "gawk", "getconf",
 		"grep", "head", "hostname", "id", "less", "lsb_release", "lscpu", "lspci", "lsusb", "more", "nproc", "printf",
-		"sed", "sort", "tail", "test", "[", "tr", "true", "uname", "uniq", "wc", "whoami")
+		"sed", "sort", "tail", "tr", "true", "uname", "uniq", "wc", "whoami")
 	fixedPaths = []string{"/proc/", "/sys/", "/etc/os-release", "/etc/lsb-release", "/etc/issue", "/etc/debian_version",
 		"/etc/redhat-release", "/etc/centos-release"}
-	pagers = setOf("cat", "head", "tail", "less", "more")
+	// expressionPrograms have an expression before the files.
+	expressionPrograms = setOf("awk", "gawk", "sed", "grep", "egrep", "fgrep")
 )
 
 // fixed reports whether no change to files can make the answer wrong.
 func (c *Command) fixed() bool {
-	if c.Changes() {
+	return !c.expands && !c.Changes() && !slices.ContainsFunc(c.segments, func(s *segment) bool { return !s.fixed() })
+}
+
+func (s *segment) fixed() bool {
+	if !fixedPrograms[s.name] || len(s.read) > 0 {
 		return false
 	}
-	for _, s := range c.segments {
-		if !fixedPrograms[s.name] {
+	operands := s.operands()
+	switch {
+	case s.name == "echo", s.name == "printf", s.name == "tr":
+		return true
+	case expressionPrograms[s.name]:
+		// These can read other files, or move the expression to an option.
+		if slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-") && strings.ContainsAny(arg, "rRfe") }) {
 			return false
 		}
-		for _, operand := range s.operands() {
-			isFile := strings.Contains(operand, "/") || pagers[s.name] && !isNumber(operand)
-			if isFile && !slices.ContainsFunc(fixedPaths, func(path string) bool { return strings.HasPrefix(operand, path) }) {
-				return false
-			}
-		}
+		operands = operands[min(1, len(operands)):]
 	}
-	return true
+	return !slices.ContainsFunc(operands, func(operand string) bool {
+		return !isNumber(operand) && !slices.ContainsFunc(fixedPaths, func(path string) bool { return strings.HasPrefix(operand, path) })
+	})
 }
 
 const maxSubjects = 32
@@ -149,7 +159,7 @@ func (c *Command) subjects() []string {
 		}
 	}
 	for _, s := range c.segments {
-		words := slices.Concat(s.written, s.operands())
+		words := slices.Concat(s.written, s.read, s.operands())
 		if strings.Contains(s.name, "/") {
 			words = append(words, s.name)
 		}
@@ -180,7 +190,8 @@ var (
 	// switchers start a shell as another user or on another system, or change
 	// what a name means.
 	switchers = setOf("su", "login", "newgrp", "chroot", "nsenter", "unshare", "ssh", "telnet", "alias", "unalias",
-		"function", "eval", "source", ".", "hostnamectl", "enable")
+		"function", "eval", "source", ".", "hostnamectl")
+	containers = setOf("docker", "podman", "nerdctl", "kubectl", "lxc")
 )
 
 // switches reports whether the fixed values may be wrong for what follows in the
@@ -198,9 +209,13 @@ func (c *Command) switches() bool {
 		case shells[s.name]:
 			return len(s.operands()) == 0
 		case s.wrapper == "sudo" || s.wrapper == "doas":
-			return s.name == s.wrapper || slices.ContainsFunc(s.wrapperOptions, func(option string) bool {
-				return option == "-i" || option == "-s" || option == "-u"
+			// With a program, only that one runs as another user.
+			return s.name == s.wrapper && slices.ContainsFunc(s.wrapperOptions, func(option string) bool {
+				isShort := strings.HasPrefix(option, "-") && !strings.HasPrefix(option, "--")
+				return option == "--login" || option == "--shell" || isShort && strings.ContainsAny(option, "is")
 			})
+		case containers[s.name]:
+			return len(s.args) > 0 && slices.Contains([]string{"exec", "run", "attach", "shell"}, s.args[0])
 		}
 		return false
 	})

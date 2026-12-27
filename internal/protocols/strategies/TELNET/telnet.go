@@ -335,7 +335,8 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 	}
 
 	uuidSession := uuid.New()
-	sessionKey := "TELNET" + host + username
+	// The space keeps user "1root" of one address apart from "root" of another.
+	sessionKey := "TELNET" + host + " " + username
 	origin.SessionID = uuidSession.String()
 
 	tr.TraceEvent(tracer.Event{
@@ -397,7 +398,11 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 
 				// A command of an LLM shell that prints nothing gets no empty line.
 				if commandOutput != "" || replySource == "" {
-					if _, err := conn.Write([]byte(commandOutput + "\r\n")); err != nil {
+					shown := commandOutput
+					if replySource != "" {
+						shown = strings.TrimSuffix(shown, "\n") // an empty last line has its own
+					}
+					if _, err := conn.Write([]byte(shown + "\r\n")); err != nil {
 						break
 					}
 				}

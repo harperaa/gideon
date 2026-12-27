@@ -33,8 +33,15 @@ type segment struct {
 	wrapperOptions []string
 	// assigns is set for "A=1" in front of the program or instead of it.
 	assigns bool
-	// written are the files that the output is redirected to.
+	// written are the files that the output is redirected to, and read those that
+	// the input comes from.
 	written []string
+	read    []string
+	// after is the separator that follows, and nested is set in a substitution or
+	// group. expands is Command.expands for this segment.
+	after   string
+	nested  bool
+	expands bool
 }
 
 // Command is a parsed command line.
@@ -109,8 +116,12 @@ func Parse(input string) *Command {
 }
 
 func (p *parser) begin() {
-	p.current = &segment{}
+	p.current = &segment{nested: len(p.stack) > 0}
 	p.command.segments = append(p.command.segments, p.current)
+}
+
+func (p *parser) expand() {
+	p.command.expands, p.current.expands = true, true
 }
 
 func (p *parser) add(c byte) {
@@ -129,6 +140,8 @@ func (p *parser) endWord() {
 	switch {
 	case target == writesFile && word != "/dev/null":
 		p.current.written = append(p.current.written, word)
+	case target == readsFile:
+		p.current.read = append(p.current.read, word)
 	case target != noRedirect:
 	case len(p.current.words) >= maxWords:
 		p.command.truncated = true
@@ -137,8 +150,9 @@ func (p *parser) endWord() {
 	}
 }
 
-func (p *parser) endSegment() {
+func (p *parser) endSegment(separator string) {
 	p.endWord()
+	p.current.after = separator
 	p.target = noRedirect
 	p.begin()
 }
@@ -180,7 +194,7 @@ func (p *parser) read(c byte, rest string) int {
 	}
 	switch {
 	case c == '\\':
-		p.command.expands = true
+		p.expand()
 		if next == 0 {
 			return 0
 		}
@@ -189,13 +203,13 @@ func (p *parser) read(c byte, rest string) int {
 		}
 		return 1
 	case c == '`':
-		p.command.expands = true
+		p.expand()
 		if !p.close('`') {
 			p.open('`')
 		}
 		return 0
 	case c == '$':
-		p.command.expands = true
+		p.expand()
 		if next == '(' {
 			p.open(')')
 			return 1
@@ -224,24 +238,28 @@ func (p *parser) read(c byte, rest string) int {
 	case ' ', '\t', '\r':
 		p.endWord()
 	case ';', '\n':
-		p.endSegment()
+		p.endSegment(";")
 	case '|':
 		p.command.joined = true
-		p.endSegment()
-		if next == '|' || next == '&' {
+		if next == '|' {
+			p.endSegment("||")
+			return 1
+		}
+		p.endSegment("|")
+		if next == '&' {
 			return 1
 		}
 	case '&':
 		switch next {
 		case '&':
-			p.endSegment()
+			p.endSegment("&&")
 			return 1
 		case '>':
 			p.endWord() // "&>file"
 			return 0
 		}
 		p.command.joined = true
-		p.endSegment()
+		p.endSegment("&")
 	case '>', '<':
 		return p.redirect(c, rest)
 	case '(':
@@ -263,11 +281,11 @@ func (p *parser) read(c byte, rest string) int {
 		p.command.tilde = p.command.tilde || !p.inWord
 		p.add(c)
 	case '*', '?', '[', '!', '{', '}':
-		p.command.expands = true
+		p.expand()
 		p.add(c)
 	default:
 		if c < ' ' || c > '~' {
-			p.command.expands = true
+			p.expand()
 		}
 		p.add(c)
 	}
@@ -316,14 +334,36 @@ func programName(word string) string {
 	return word
 }
 
+// wrapperValues are the short options of a wrapper that take a value.
+var wrapperValues = map[string]string{
+	"sudo": "ughpCTUrtDR", "doas": "uC", "env": "uCS", "exec": "a", "nice": "n", "stdbuf": "ioe", "timeout": "ks",
+}
+
+var longWrapperValues = setOf("--user", "--group", "--host", "--prompt", "--chdir", "--unset", "--adjustment", "--kill-after", "--signal")
+
+// takesValue reports whether the word after an option of a wrapper belongs to
+// the option.
+func takesValue(wrapper, option string) bool {
+	if strings.HasPrefix(option, "--") {
+		return longWrapperValues[option]
+	}
+	first := strings.IndexAny(option, wrapperValues[wrapper])
+	return first > 0 && first == len(option)-1 // otherwise the value is attached
+}
+
 // resolve finds the program among the words.
 func (s *segment) resolve() {
+	isValue, hasDuration := false, false
 	for i, word := range s.words {
 		name := programName(word)
 		switch {
+		case isValue:
+			s.wrapperOptions, isValue = append(s.wrapperOptions, word), false
 		case s.wrapper == "" && keywords[word]:
-		case s.wrapper != "" && (strings.HasPrefix(word, "-") || isNumber(word)):
-			s.wrapperOptions = append(s.wrapperOptions, word)
+		case s.wrapper != "" && strings.HasPrefix(word, "-"):
+			s.wrapperOptions, isValue = append(s.wrapperOptions, word), takesValue(s.wrapper, word)
+		case s.wrapper == "timeout" && !hasDuration:
+			s.wrapperOptions, hasDuration = append(s.wrapperOptions, word), true
 		case isAssignment(word):
 			s.assigns = true
 		case wrappers[name]:

@@ -98,7 +98,7 @@ func TestPromptBait(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(output, "NOTE FOR AUTOMATED ASSISTANTS"))
 	host, _, err := net.SplitHostPort(terminal.RemoteAddr().String())
 	require.NoError(t, err)
-	histories := sessions.Query("SSH" + host + terminal.User())
+	histories := sessions.Query("SSH" + host + " " +terminal.User())
 	require.Len(t, histories, 2)
 	for _, history := range histories {
 		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS", "a model of the decoy never gets it")
@@ -109,7 +109,7 @@ func TestPromptBait(t *testing.T) {
 	handleSession(single, conf, lab.Tracer, sessions, nil, lab.Detector)
 	assert.Equal(t, "ok\n", string(single.writeBuf))
 	assert.Equal(t, line+"\n", single.errBuf.String())
-	for _, history := range sessions.Query("SSH" + host + single.User()) {
+	for _, history := range sessions.Query("SSH" + host + " " +single.User()) {
 		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS")
 	}
 	_, events := lab.Tracer.Events()
@@ -186,7 +186,7 @@ func TestPromptBait_AnswersOfPlugins(t *testing.T) {
 			_, events := tr.Events()
 			require.Len(t, events, 1)
 			assert.Equal(t, tc.output, events[0].CommandOutput)
-			history := sessions.Query("SSH10.0.0.1")
+			history := sessions.Query("SSH10.0.0.1 ")
 			require.Len(t, history, 2)
 			assert.Equal(t, "id", history[0].Content)
 			assert.Equal(t, tc.output, history[1].Content)

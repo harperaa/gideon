@@ -11,7 +11,15 @@ import (
 
 // builtins are part of the shell and need no program.
 var builtins = setOf("echo", "printf", "pwd", "true", "false", ":", "test", "[", "type", "command", "history", "jobs", "kill",
-	"builtin", "exec", "source", ".", "eval")
+	"builtin", "exec", "source", ".", "eval", "[[", "let", "disown", "enable")
+
+// silentBuiltins print nothing when they work.
+var silentBuiltins = setOf("true", "false", ":", "test", "[", "[[", "let", "disown", "enable", "kill", "exec", "source", ".", "eval")
+
+// ForkError is the error of a host with too many processes. It goes away again,
+// so it contradicts neither what came before nor what comes later, and must not
+// be repeated from a cache.
+const ForkError = "bash: fork: Resource temporarily unavailable"
 
 // otherPrograms are on a normal Linux host too, besides readers.
 var otherPrograms = setOf(
@@ -26,6 +34,9 @@ var otherPrograms = setOf(
 	"systemctl", "tar", "tee", "telnet", "timedatectl", "timeout", "tmux", "touch", "truncate", "ufw", "umount",
 	"unlink", "unzip", "update-rc.d", "useradd", "userdel", "usermod", "vi", "vim", "visudo", "watch", "wget", "xargs",
 	"xz", "yum", "zip",
+	"addgroup", "busctl", "chfn", "chsh", "col", "csplit", "delgroup", "fallocate", "flock", "fsck", "groupdel", "groupmod",
+	"halt", "link", "localectl", "losetup", "mesg", "mkfs", "mkswap", "networkctl", "resolvectl", "reset", "shred", "skill",
+	"snap", "ssh-add", "ssh-agent", "ssh-copy-id", "ssh-keyscan", "stty", "systemd-analyze", "tc", "udevadm", "wall", "write",
 )
 
 func known(name string) bool {
@@ -39,19 +50,29 @@ func notFound(s *segment) string {
 	return "bash: " + s.name + ": command not found"
 }
 
+// builtinOutput is the answer to a command that the shell does itself.
+func (c *Command) builtinOutput() string {
+	for _, s := range c.segments {
+		if s.name != "" && len(s.written) == 0 && !shellState[s.name] && !silentBuiltins[s.name] {
+			return ForkError // it would print something that is not known
+		}
+	}
+	return ""
+}
+
 // Unavailable is the answer while the model cannot be asked. lasting is false
-// for the error of a host with too many processes. That one goes away again, so
-// it contradicts neither what came before nor what comes later.
+// for ForkError.
 func Unavailable(c *Command) (output string, lasting bool) {
 	first := c.external()
 	if first == nil {
-		return "", true // the shell does these itself, without output
+		output = c.builtinOutput()
+		return output, output != ForkError
 	}
 	isKnown := func(s *segment) bool { return known(s.name) || strings.Contains(s.name, "/") }
 	if !slices.ContainsFunc(c.segments, isKnown) {
 		return notFound(first), true
 	}
-	return "bash: fork: Resource temporarily unavailable", false
+	return ForkError, false
 }
 
 // deniedFormats are the errors of programs that may not use a file. They get
@@ -112,7 +133,7 @@ func Denied(c *Command, user string) string {
 	s := c.external()
 	switch {
 	case s == nil:
-		return ""
+		return c.builtinOutput()
 	case strings.Contains(s.name, "/"):
 		return "bash: " + s.name + ": Permission denied"
 	case !known(s.name):
