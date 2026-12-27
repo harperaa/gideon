@@ -61,6 +61,10 @@ type Event struct {
 	// of parser.Stages. It is empty, and omitted from JSON, in the same cases as
 	// Severity, and always canary on the "Canary triggered" event.
 	Stage string `json:",omitempty"`
+	// ReplySource tells how a decoy that uses a language model made
+	// CommandOutput: one of the Reply* constants. It is set only for SSH, TELNET
+	// and TCP, and omitted from JSON for every other reply.
+	ReplySource string `json:",omitempty"`
 	// Metadata carries protocol-specific values contributed by plugins without
 	// coupling the tracer to any wire protocol implementation.
 	Metadata map[string]string `json:",omitempty"`
@@ -98,11 +102,11 @@ type Event struct {
 	// CanaryDrops is set only on the separate "Canary hits dropped" event, which
 	// belongs to no client.
 	CanaryDrops *CanaryDrops `json:",omitempty"`
+	// MCP is set only on the "New MCP client" and "MCP tools listed" events.
+	MCP *MCPDetails `json:",omitempty"`
 	// Gate is set only on the separate "Reasoning gate" event, which has the ID
 	// of the request that it is about.
 	Gate *Gate `json:",omitempty"`
-	// MCP is set only on the "New MCP client" and "MCP tools listed" events.
-	MCP *MCPDetails `json:",omitempty"`
 
 	// The fields below are for consumers in this process and never part of the
 	// JSON. DateTime has a resolution of one second only.
@@ -128,6 +132,20 @@ type MCPDetails struct {
 	// client does.
 	ToolsListed bool `json:",omitempty"`
 }
+
+// Values of Event.ReplySource.
+const (
+	// ReplyStatic is a fixed answer to a simple command.
+	ReplyStatic = "static"
+	// ReplyCache repeats an answer that the client got before.
+	ReplyCache = "cache"
+	ReplyModel = "model"
+	// ReplyFallback replaces the answer while the model cannot be asked.
+	ReplyFallback = "fallback"
+	// ReplyRefusal replaces an answer in which the model refused or spoke as a
+	// model. The answer itself is not recorded.
+	ReplyRefusal = "refusal"
+)
 
 // Keystrokes counts what the editing of a line leaves out of Command.
 type Keystrokes struct {

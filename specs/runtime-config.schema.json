@@ -41,6 +41,11 @@
       "type": "string",
       "description": "Hostname reported by the honeypot (e.g. ubuntu, mail.internal.company.com)."
     },
+    "hostRole": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{0,30}$",
+      "description": "SSH only. Makes the service another host of the same company (e.g. bastion), with its own name and host key. Omit it for the default host and its key."
+    },
     "deadlineTimeoutSeconds": {
       "type": "integer",
       "minimum": 0,
@@ -861,6 +866,16 @@
         },
         "globalRateLimitWindowSeconds": {
           "type": "integer"
+        },
+        "staticAnswers": {
+          "type": "string",
+          "enum": [
+            "",
+            "auto",
+            "always",
+            "never"
+          ],
+          "description": "SSH and TELNET with LLMHoneypot: which simple commands get a fixed answer without the model. Default: auto."
         },
         "reasoningPackPath": {
           "type": "string",

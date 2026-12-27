@@ -87,6 +87,29 @@ func TestInstallVariables(t *testing.T) {
 	}
 }
 
+func TestOnHost_Address(t *testing.T) {
+	p := installed(t, 1)
+	address := func(p *Persona, role string) string {
+		value, err := p.Render("{{.Install.IP." + role + "}}")
+		require.NoError(t, err)
+		return value
+	}
+	used := map[string]bool{}
+	for _, role := range addressRoles {
+		used[address(p, role)] = true
+	}
+	bastion := p.OnRole("bastion")
+	assert.False(t, used[address(bastion, "self")], "another host has its own address")
+	assert.Equal(t, address(bastion, "self"), address(installed(t, 1).OnRole("bastion"), "self"))
+	assert.Equal(t, address(p, "db"), address(bastion, "db"), "the other hosts stay where they are")
+	assert.Equal(t, address(p, "db"), address(p.OnRole("db"), "self"))
+
+	assert.Same(t, p, p.OnRole(p.HostRole))
+	assert.Same(t, p, p.OnHost(p.FQDN))
+	assert.Equal(t, bastion.Hostname, p.OnHost(bastion.FQDN).Hostname)
+	assert.NotEqual(t, p.Hostname, bastion.Hostname, "p itself is not changed")
+}
+
 // Every persona gives every value that the shipped services use.
 func TestSoftware_IsComplete(t *testing.T) {
 	for _, name := range Names() {

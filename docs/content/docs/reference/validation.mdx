@@ -13,6 +13,6 @@ make validate-all
 gideon validate --conf-core ./configurations/gideon.yaml --conf-services ./configurations/services/
 ```
 
-Errors make the runtime unsafe to start. Warnings do not necessarily stop startup, but should be reviewed for timeouts, inline secrets, missing fallbacks, malformed headers, and handler-less routes.
+Errors make the runtime unsafe to start. Warnings do not necessarily stop startup, but should be reviewed for timeouts, inline secrets, missing fallbacks, malformed headers, handler-less routes, and an SSH `serverVersion` without a version.
 
 The maintained schema files are downloadable from `/schemas/` and live in the repository’s `specs/` directory.

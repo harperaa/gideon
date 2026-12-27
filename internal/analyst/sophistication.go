@@ -602,8 +602,8 @@ func isCommoditySequence(texts []string, steps [][]step) bool {
 // case.
 var failures = []string{
 	"command not found", ": not found", "applet not found", "404 not found", "no such file or directory",
-	"permission denied", "could not resolve", "unable to resolve", "failed to connect", "unable to connect",
-	"connection refused", "connection timed out",
+	"permission denied", "operation not permitted", "could not resolve", "unable to resolve", "failed to connect", "unable to connect",
+	"connection refused", "connection timed out", "resource temporarily unavailable",
 }
 
 // failedReply reports whether the reply of the decoy says that a command failed.

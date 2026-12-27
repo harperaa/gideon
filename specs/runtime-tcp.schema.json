@@ -15,6 +15,7 @@
         "ftp": false,
         "sessionCookie": false,
         "mounts": false,
+        "hostRole": false,
         "maxHistory": {
           "type": "integer",
           "minimum": 0,

@@ -33,6 +33,15 @@ func (v *LLMPluginValidator) Validate(config parser.GideonServiceConfiguration) 
 		})
 	}
 
+	switch config.Plugin.StaticAnswers {
+	case "", parser.StaticAnswersAuto, parser.StaticAnswersAlways, parser.StaticAnswersNever:
+	default:
+		issues = append(issues, parser.ValidationIssue{
+			Level:   parser.LevelError,
+			Message: fmt.Sprintf("invalid staticAnswers %q, valid: auto, always, never", config.Plugin.StaticAnswers),
+		})
+	}
+
 	if config.Plugin.LLMModel == "" {
 		issues = append(issues, parser.ValidationIssue{
 			Level:   parser.LevelError,

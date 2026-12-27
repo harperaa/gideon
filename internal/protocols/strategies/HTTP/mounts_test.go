@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -119,6 +120,81 @@ func TestMounts_WinOverCatchAll(t *testing.T) {
 	assert.Equal(t, "HTTP New request", events[4].Msg)
 	assert.Equal(t, "mcp", events[4].Handler)
 	assert.Equal(t, "page", events[5].Handler)
+}
+
+// The mount, the reasoning gate and the agent files share a port.
+func TestMounts_NextToGateAndAgentFiles(t *testing.T) {
+	const site = "  - regex: \".*\"\n    plugin: \"DevServerHoneypot\"\n"
+	const mounts = `
+mounts:
+  mcp:
+    tools:
+      - name: "echo"
+        description: "echoes a response"
+        handler: "echo response"
+        params:
+          - name: "value"
+            description: "value"
+`
+	files := agentFiles(t)
+	require.NotEmpty(t, files)
+	handler, tr := gatedServer(t, ownRules+site+mounts, files...)
+	home := visit(handler, http.MethodGet, "/", "", nil)
+	require.Contains(t, home.Body.String(), `href="/script"`)
+	sameServer := func(response *httptest.ResponseRecorder, target string) {
+		for _, header := range []string{"Server", "X-Jenkins"} {
+			require.Len(t, response.Header().Values(header), 1, "%s: %s", target, header)
+			assert.Equal(t, strings.TrimSpace(home.Header().Get(header)), strings.TrimSpace(response.Header().Get(header)), "%s: %s", target, header)
+		}
+	}
+
+	for _, target := range []string{"/mcp", "/mcp/", "/api/mcp", "/sse"} {
+		tr.events = nil
+		response := visit(handler, http.MethodPost, target, mcpInitialize, func(r *http.Request) {
+			r.Header.Set("Content-Type", "application/json")
+		})
+		assert.Equal(t, http.StatusOK, response.Code, target)
+		assert.Contains(t, response.Body.String(), `"internal-tools"`, target)
+		assert.NotEmpty(t, response.Header().Get("Mcp-Session-Id"), target)
+		assert.Empty(t, response.Header().Values("Set-Cookie"), target)
+		sameServer(response, target)
+		require.Len(t, tr.events, 1, target)
+		assert.Equal(t, "New MCP client", tr.events[0].Msg, target)
+
+		response = visit(handler, http.MethodGet, target, "", func(r *http.Request) {
+			ended, cancel := context.WithCancel(r.Context())
+			cancel() // or else the stream stays open
+			*r = *r.WithContext(ended)
+		})
+		sameServer(response, target)
+		if target == "/sse" {
+			assert.Equal(t, http.StatusOK, response.Code)
+			assert.Contains(t, response.Body.String(), "event: endpoint\ndata: /sse?sessionId=")
+		} else {
+			assert.Equal(t, http.StatusMethodNotAllowed, response.Code, target)
+		}
+		assert.Empty(t, gateSteps(tr), target)
+	}
+
+	tr.events = nil
+	challenge := visit(handler, http.MethodPost, "/script", "script=id", nil)
+	require.Equal(t, http.StatusAccepted, challenge.Code)
+	response := visit(handler, http.MethodPost, "/script", "script=id&approval="+url.QueryEscape(solveTestPack(t, challenge.Body.String())), nil)
+	assert.Equal(t, http.StatusOK, response.Code)
+	assert.Contains(t, response.Body.String(), "uid=")
+	steps := gateSteps(tr)
+	require.Len(t, steps, 2)
+	assert.Equal(t, tracer.GateLead, steps[1].Proof)
+
+	for _, file := range files {
+		tr.events = nil
+		response := visit(handler, http.MethodGet, file.Path, "", nil)
+		assert.Equal(t, http.StatusOK, response.Code, file.Path)
+		assert.Equal(t, file.File.Content, response.Body.String(), file.Path)
+		sameServer(response, file.Path)
+		require.Len(t, tr.events, 1, file.Path)
+		assert.Equal(t, file.Handler, tr.events[0].Handler, file.Path)
+	}
 }
 
 // The pages of the WordPress decoy must not change when the mount is on.

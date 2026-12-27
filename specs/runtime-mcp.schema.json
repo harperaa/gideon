@@ -18,6 +18,7 @@
         "ftp": false,
         "sessionCookie": false,
         "mounts": false,
+        "hostRole": false,
         "tools": {
           "minItems": 1
         },

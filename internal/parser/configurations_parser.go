@@ -160,10 +160,25 @@ type Plugin struct {
 	GlobalRateLimitRequests      int  `yaml:"globalRateLimitRequests" json:"globalRateLimitRequests,omitempty"`
 	GlobalRateLimitWindowSeconds int  `yaml:"globalRateLimitWindowSeconds" json:"globalRateLimitWindowSeconds,omitempty"`
 
+	// StaticAnswers says when an LLM shell answers simple commands itself: one
+	// of the StaticAnswers* constants. Empty means StaticAnswersAuto.
+	StaticAnswers string `yaml:"staticAnswers" json:"staticAnswers,omitempty"`
+
 	// ReasoningPackPath is a private problem pack for plugins that have a
 	// reasoning gate. Empty means the built-in problems only.
 	ReasoningPackPath string `yaml:"reasoningPackPath" json:"reasoningPackPath,omitempty"`
 }
+
+// Values of Plugin.StaticAnswers.
+const (
+	// StaticAnswersAuto leaves what describes the host, such as uname, to the
+	// model when the service has a prompt or uname rule of its own.
+	StaticAnswersAuto = "auto"
+	// StaticAnswersAlways answers it from the persona and installation as well.
+	StaticAnswersAlways = "always"
+	// StaticAnswersNever leaves every command to the model.
+	StaticAnswersNever = "never"
+)
 
 // rateLimitProblems describes every enabled limit whose values are not
 // positive.
@@ -196,6 +211,10 @@ type GideonServiceConfiguration struct {
 	Plugin                 Plugin    `yaml:"plugin" json:"plugin,omitempty"`
 	TLSCertPath            string    `yaml:"tlsCertPath" json:"tlsCertPath,omitempty"`
 	TLSKeyPath             string    `yaml:"tlsKeyPath" json:"tlsKeyPath,omitempty"`
+	// HostRole makes an SSH service another host of the organization, with its
+	// own name and host key. ApplyPersona clears it when that is the decoy host
+	// itself. Empty means the decoy host.
+	HostRole string `yaml:"hostRole,omitempty" json:"hostRole,omitempty"`
 	// MaxHistory caps how many session history entries are kept for LLM context
 	// on interactive TCP sessions. Zero means use the built-in
 	// default of 20 entries.

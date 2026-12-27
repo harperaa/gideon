@@ -144,6 +144,7 @@ A call without the right `auth_token` gets the tool's `handler` like any decoy t
 | `fallbackCommand` | command | no | Response for unmatched input |
 | `tools` | tool array | MCP only | MCP tool definitions; maximum 1,000 |
 | `serverName` | string | no | Hostname or product name exposed to clients; for MCP the server name, `internal-tools` when empty |
+| `hostRole` | string | SSH only | Makes the service [another host](../../recipes/install-identity#several-hosts-behind-one-address) of the same company, with its own name and host key; empty is the default host |
 | `serverVersion` | string | no | Protocol banner/version string |
 | `banner` | string | no | Initial TCP data or HTTP greeting content |
 | `deadlineTimeoutSeconds` | integer | no | Connection deadline for SSH, TCP, Telnet, and FTP; zero semantics differ by protocol |
@@ -259,6 +260,7 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `globalRateLimitEnabled` | boolean | Enable a limit across all clients of the service, in addition to the per-client one; off by default |
 | `globalRateLimitRequests` | integer | Must be greater than zero when the global limit is enabled |
 | `globalRateLimitWindowSeconds` | integer | Must be greater than zero when the global limit is enabled |
+| `staticAnswers` | string | `auto` (default), `always`, or `never`: which simple commands [an LLM shell answers itself](/concepts/llm-shells#custom-prompts). Only for SSH and TELNET |
 | `reasoningPackPath` | string | [Private problem pack](../../recipes/reasoning-gate#private-problem-pack) of `DevServerHoneypot`, and of the gates of `mounts.aiGateway` and `mounts.notebook`; empty by default. An invalid pack stops the start |
 
 Every service has its own limits and counters. See [LLM deception](/concepts/llm-and-mcp) for how they behave.

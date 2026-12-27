@@ -29,7 +29,8 @@ const (
 	stubModel = "stub-model-e2e-81b2"
 	// Canned reply configured in testdata/services/llm-tcp.yaml.
 	tcpCanned = "-ERR max number of clients reached\r\n"
-	sshCanned = "command not found"
+	// What a program that every host has answers when the LLM call fails.
+	sshCanned = "bash: fork: Resource temporarily unavailable"
 )
 
 type recordingTracer struct {
@@ -188,7 +189,7 @@ func sshInteractive(t *testing.T, addr, command string) string {
 	}
 	_, err = io.WriteString(stdin, command+"\r")
 	require.NoError(t, err)
-	readUntil("root@ubuntu:~$ ", 2)
+	readUntil("root@ubuntu:~# ", 2)
 	_, _ = io.WriteString(stdin, "exit\r")
 	return out.String()
 }
@@ -317,11 +318,14 @@ func TestLLMDecoysFailClosed(t *testing.T) {
 
 			start := time.Now()
 			out := sshExec(t, sshAddr, "cat /etc/shadow")
-			assert.Equal(t, "bash: cat: "+sshCanned+"\n", out)
+			assert.Equal(t, sshCanned+"\n", out)
 			assertNothingLeaks(t, out, host)
 
-			out = sshInteractive(t, sshAddr, "uname -a")
+			out = sshInteractive(t, sshAddr, "ls -la")
 			assert.Contains(t, out, sshCanned)
+			assertNothingLeaks(t, out, host)
+			out = sshInteractive(t, sshAddr, "uname -a")
+			assert.Contains(t, out, "Linux ubuntu ", "a fixed answer needs no gateway")
 			assertNothingLeaks(t, out, host)
 
 			out = tcpExchange(t, tcpAddr, "INFO server\r\n")
@@ -386,10 +390,13 @@ func testLLMDecoysLocalRateLimit(t *testing.T, limit func(t *testing.T, p *parse
 	sshAddr := startSSH(t, sshSvc, tr)
 	tcpAddr := startTCP(t, tcpSvc, tr)
 
-	assert.Equal(t, "llm-answer\n", sshExec(t, sshAddr, "id"), "gateway up: LLM answers")
-	out := sshExec(t, sshAddr, "id")
-	assert.Equal(t, "bash: id: "+sshCanned+"\n", out, "over the limit: canned reply")
+	assert.Equal(t, "llm-answer\n", sshExec(t, sshAddr, "ls /srv"), "gateway up: LLM answers")
+	assert.Equal(t, "llm-answer\n", sshExec(t, sshAddr, "ls /srv"), "over the limit: the same answer")
+	out := sshExec(t, sshAddr, "ls /opt")
+	assert.Equal(t, sshCanned+"\n", out, "over the limit: canned reply")
 	assertNothingLeaks(t, out, host)
+	out = sshExec(t, sshAddr, "no-such-program")
+	assert.Equal(t, "bash: no-such-program: command not found\n", out)
 
 	out = tcpExchangeLen(t, tcpAddr, "PING\r\n", len("llm-answer"))
 	assert.Equal(t, "llm-answer", out, "the other decoy's limit is untouched")

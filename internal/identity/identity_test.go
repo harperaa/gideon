@@ -71,6 +71,79 @@ func hostKey(t *testing.T, install *Install) string {
 	return string(signer.PublicKey().Marshal())
 }
 
+func roleKey(t *testing.T, install *Install, role string) string {
+	t.Helper()
+	signer, err := install.HostKeyOf(role)
+	require.NoError(t, err)
+	return string(signer.PublicKey().Marshal())
+}
+
+func TestHostKeyOf(t *testing.T) {
+	dir := newDirectory(t)
+	first := create(t, dir)
+	original := filepath.Join(dir, hostKeyPrefix+first.id()+pemSuffix)
+	stored, err := os.ReadFile(original)
+	require.NoError(t, err, "the file name that earlier versions use")
+	key := hostKey(t, first)
+	output := captureLog(t)
+	bastion, build := roleKey(t, first, "bastion"), roleKey(t, first, "build")
+	assert.Empty(t, output.String(), "nothing about a key is logged")
+	assert.NotEqual(t, key, bastion)
+	assert.NotEqual(t, build, bastion)
+	assert.Equal(t, key, roleKey(t, first, ""))
+	require.NoError(t, first.Close())
+
+	keys, err := filepath.Glob(filepath.Join(dir, hostKeyPrefix+"*"))
+	require.NoError(t, err)
+	require.Len(t, keys, 3)
+	for _, file := range keys {
+		assert.NotContains(t, filepath.Base(file), "bastion")
+		info, err := os.Stat(file)
+		require.NoError(t, err)
+		assert.Equal(t, fs.FileMode(0o600), info.Mode().Perm())
+	}
+	unchanged, err := os.ReadFile(original)
+	require.NoError(t, err)
+	assert.True(t, bytes.Equal(stored, unchanged), "the existing key is not touched")
+
+	again := create(t, dir)
+	assert.Equal(t, bastion, roleKey(t, again, "bastion"), "stable across restarts")
+	assert.Equal(t, key, hostKey(t, again))
+	require.NoError(t, again.Close())
+
+	replaced, err := Reseed(context.Background(), Options{Directory: dir})
+	require.NoError(t, err)
+	defer replaced.Close()
+	keys, err = filepath.Glob(filepath.Join(dir, hostKeyPrefix+"*"))
+	require.NoError(t, err)
+	assert.Len(t, keys, 1, "the old keys are gone")
+	assert.NotEqual(t, bastion, roleKey(t, replaced, "bastion"))
+}
+
+func TestHostKeyOf_WithoutStorage(t *testing.T) {
+	var none *Install
+	signer, err := none.HostKeyOf("bastion")
+	assert.NoError(t, err)
+	assert.Nil(t, signer)
+
+	skipRoot(t)
+	dir := newDirectory(t)
+	first := create(t, dir)
+	key := hostKey(t, first)
+	require.NoError(t, first.Close())
+	require.NoError(t, os.Chmod(dir, 0o500))
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	readOnly, err := Open(context.Background(), Options{Directory: dir, Create: true})
+	require.NoError(t, err)
+	defer readOnly.Close()
+	output := captureLog(t)
+	bastion := roleKey(t, readOnly, "bastion")
+	assert.Equal(t, bastion, roleKey(t, readOnly, "bastion"), "stable while the process runs")
+	assert.NotEqual(t, key, bastion)
+	assert.Equal(t, key, hostKey(t, readOnly))
+	assert.Contains(t, output.String(), "cannot be stored")
+}
+
 func TestOpen_CreatesOnceAndPersists(t *testing.T) {
 	dir := newDirectory(t)
 	missing, err := Open(context.Background(), Options{Directory: dir})

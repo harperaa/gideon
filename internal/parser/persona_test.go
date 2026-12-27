@@ -153,7 +153,7 @@ func TestImplicitPersona_OnlyFillsVariables(t *testing.T) {
 			require.NoError(t, want.ExpandPluginEnv())
 
 			got := readService(t, p, data)
-			assert.Nil(t, got.Persona)
+			assert.Equal(t, want.HostRole != "", got.Persona != nil, "only another host needs its persona")
 			assert.NotNil(t, got.Live)
 			assert.False(t, got.Placeholders)
 			assert.Equal(t, want.Address, got.Address)
