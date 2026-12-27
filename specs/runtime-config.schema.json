@@ -715,6 +715,14 @@
       "properties": {
         "mcp": {
           "$ref": "#/definitions/MCPMount"
+        },
+        "aiGateway": {
+          "type": "boolean",
+          "description": "Administration pages of a gateway to language models. Every request to its model API is refused, and nothing that was sent to it is kept."
+        },
+        "notebook": {
+          "type": "boolean",
+          "description": "Notebook server with a file browser and a terminal that only return text."
         }
       },
       "additionalProperties": false

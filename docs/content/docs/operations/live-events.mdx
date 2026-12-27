@@ -100,7 +100,7 @@ The payload is the same JSON that RabbitMQ receives. Every field is a string unl
 | `HeadersMap` | Object that maps each HTTP header name to an array of values, or `null` for other protocols |
 | `TLSServerName` | Server name requested in the TLS handshake |
 | `MCP` | Optional: object with what an MCP client [says about itself](../../protocols/mcp-web-services#events): `ClientName`, `ClientVersion`, `ProtocolVersion`, and the boolean `ToolsListed`. Each is optional and proves nothing |
-| `Metadata` | Optional: object of strings added by plugins, by FTP for [transfers and active mode requests](../../protocols/ftp), and by FTP and HTTP for [bait files](../../recipes/bait-templates#events) |
+| `Metadata` | Optional: object of strings added by plugins, by FTP for [transfers and active mode requests](../../protocols/ftp), by FTP and HTTP for [bait files](../../recipes/bait-templates#events), and by HTTP for [refused model requests](../../recipes/ai-gateway-notebook#the-gateway-never-answers-a-prompt) |
 
 [Artifact capture](../artifact-capture#event-contract-artifacts), the [operator analyst](../analyst#event-contract-analysis-and-enrichment), [IP enrichment](../ip-enrichment), and [canaries](../canaries#event-contract-canary) add further optional fields when you enable them. An event about [dropped canary hits](../canaries#dropped-hits) belongs to no client. Events of [dynamic analysis](../dynamic-analysis#event-contract-detonation) come from another process and are not part of this stream.
 
