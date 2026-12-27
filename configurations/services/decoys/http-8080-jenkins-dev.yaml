@@ -1,0 +1,17 @@
+# Jenkins-style developer server that needs no login. Its script console and the
+# start of builds are behind a reasoning gate, which tells AI agents from other
+# clients. Nothing is ever executed: every output is only text. It uses the same
+# port as the http-8080.yaml example and http-8080-jenkins.yaml: load only one.
+apiVersion: "v1"
+protocol: "http"
+address: ":8080"
+description: "Jenkins developer server"
+commands:
+  - regex: ".*"
+    plugin: "DevServerHoneypot"
+    headers:
+      - "Server: Jetty({{.Persona.Software.Jetty}})"
+# A private problem pack makes the gate harder for scripts. See the documentation
+# of the reasoning gate for the format.
+# plugin:
+#   reasoningPackPath: "/configurations/private/reasoning-pack.yaml"
