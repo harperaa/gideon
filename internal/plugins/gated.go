@@ -163,12 +163,12 @@ func (gatedSiteValidator) Validate(config parser.GideonServiceConfiguration) []p
 	}
 
 	if used == 0 {
-		switch {
-		case config.HasToolChain():
+		// Mounted products and tool chains have gates too, and use the same pack.
+		if len(config.Apps) > 0 || config.HasToolChain() {
 			if err := reasongate.ValidatePack(config.Plugin.ReasoningPackPath); err != nil {
 				fail("plugin.reasoningPackPath: %v", err)
 			}
-		case config.Plugin.ReasoningPackPath != "":
+		} else if config.Plugin.ReasoningPackPath != "" {
 			fail("plugin.reasoningPackPath is set, but no command uses a plugin with a reasoning gate, and there is no toolChain")
 		}
 		return issues

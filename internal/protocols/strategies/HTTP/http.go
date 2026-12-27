@@ -87,14 +87,22 @@ func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfigu
 	sessions := newSessionTracker(servConf)
 	serverMux.HandleFunc("/", gated.limitBody(sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries))))
 
+	withApps, err := httpStrategy.mountApps(serverMux, servConf, tr)
+	if err != nil {
+		return nil, fmt.Errorf("error mounting products on %s: %w", servConf.Address, err)
+	}
 	srv := &http.Server{
-		Addr:        servConf.Address,
-		Handler:     gated.fillHeaders(serverMux),
+		Addr: servConf.Address,
+		// Only adds headers to responses, so it does not see what is requested.
+		Handler:     gated.fillHeaders(withApps),
 		ConnContext: withConnectionID,
 	}
 	gated.limitServer(srv)
 	if err := addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries, httpStrategy.install); err != nil {
 		return nil, fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
+	}
+	if len(servConf.Apps) > 0 {
+		limitConnections(srv)
 	}
 	return srv, nil
 }

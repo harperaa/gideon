@@ -90,7 +90,7 @@ func serveMCP(mount *MCP.Mount, servConf parser.GideonServiceConfiguration, tr t
 		trace := func(body []byte) {
 			traced, text := request, string(body[:min(len(body), maxTracedBody)])
 			if mount.Conceals(origin.RemoteAddr, sentTexts(request, body)...) {
-				traced, text = withoutContent(request, origin.RemoteAddr), "[redacted]"
+				traced, text = withoutContent(request, origin.RemoteAddr), redactedText
 			}
 			traceRequest(traced, tr, parser.Command{Name: mcpHandlerName}, servConf.Description, text, servConf.TrustedProxiesNets)
 		}
