@@ -30,12 +30,14 @@ type strategyTracer tracer.Strategy
 
 func (s strategyTracer) TraceEvent(event tracer.Event) { s(event) }
 
-func trailServices(t *testing.T) (web, shell, build parser.GideonServiceConfiguration) {
+// trailServices also returns a free address for the canary API.
+func trailServices(t *testing.T) (web, shell, build parser.GideonServiceConfiguration, api string) {
 	t.Helper()
-	web, build = httpServiceOn(freeLoopbackAddr(t)), httpServiceOn(freeLoopbackAddr(t))
+	addresses := freeLoopbackAddrs(t, 4)
+	web, build, api = httpServiceOn(addresses[0]), httpServiceOn(addresses[1]), addresses[3]
 	web.Commands = []parser.Command{{RegexStr: ".*", Handler: "home", StatusCode: 200}}
 	shell = parser.GideonServiceConfiguration{
-		Protocol: "ssh", Address: freeLoopbackAddr(t), PasswordRegex: "^root$", DeadlineTimeoutSeconds: 10,
+		Protocol: "ssh", Address: addresses[2], PasswordRegex: "^root$", DeadlineTimeoutSeconds: 10,
 		Commands: []parser.Command{{RegexStr: "^id$", Handler: "uid=0(root)"}},
 	}
 	organization, err := persona.ImplicitFor(nil)
@@ -46,7 +48,7 @@ func trailServices(t *testing.T) (web, shell, build parser.GideonServiceConfigur
 	for _, service := range []*parser.GideonServiceConfiguration{&web, &shell, &build} {
 		require.NoError(t, service.CompileCommandRegex())
 	}
-	return web, shell, build
+	return web, shell, build, api
 }
 
 func shellLogin(address, user, password string) (*ssh.Client, error) {
@@ -70,7 +72,7 @@ func TestCredentialTrail_WholeWay(t *testing.T) {
 	require.NoError(t, err)
 	files.Web = pages
 
-	web, shell, build := trailServices(t)
+	web, shell, build, _ := trailServices(t)
 	pagesOf, shellOf := &HTTP.HTTPStrategy{}, &SSH.SSHStrategy{}
 	for _, strategy := range []interface {
 		canarySource
@@ -173,13 +175,13 @@ func TestBuilder_CredentialTrail(t *testing.T) {
 			var logs bytes.Buffer
 			log.SetOutput(&logs)
 			defer log.SetOutput(os.Stderr)
-			b := canaryBuilder(t, "127.0.0.1:0")
+			web, shell, _, api := trailServices(t)
+			b := canaryBuilder(t, api)
 			engine, err := bait.New(bait.Options{Seed: "test"})
 			require.NoError(t, err)
 			core := &b.gideonCoreConfigurations.Core
 			core.Bait = parser.BaitConfig{Engine: engine, AgentFiles: tc.agentFiles}
 			core.Canaries.Enabled, core.Canaries.CredentialTrail = tc.canaries, tc.trail
-			web, shell, _ := trailServices(t)
 			b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{web, shell}
 			require.NoError(t, b.Run())
 

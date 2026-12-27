@@ -71,13 +71,14 @@ func TestBuilder_Canaries(t *testing.T) {
 	log.SetOutput(&logs)
 	defer log.SetOutput(os.Stderr)
 
-	b := canaryBuilder(t, "127.0.0.1:0")
+	addresses := freeLoopbackAddrs(t, 2)
+	b := canaryBuilder(t, addresses[0])
 	core := &b.gideonCoreConfigurations.Core
 	engine, err := bait.New(bait.Options{Seed: "test"})
 	require.NoError(t, err)
 	core.Bait.Engine = engine
 	core.Canaries.Tokens = []canary.Request{{Type: canary.TypeCredential, Label: "app-database", Username: "dbadmin"}}
-	decoy := httpServiceOn(freeLoopbackAddr(t))
+	decoy := httpServiceOn(addresses[1])
 	decoy.Commands = []parser.Command{{RegexStr: `^/\.env$`, Bait: "env", StatusCode: 200}}
 	require.NoError(t, decoy.ApplyBait(engine))
 	require.NoError(t, decoy.CompileCommandRegex())
@@ -132,6 +133,7 @@ func TestBuilder_Canaries(t *testing.T) {
 	// The same registry can be used again.
 	again := canaryBuilder(t, "127.0.0.1:0")
 	again.gideonCoreConfigurations.Core.Canaries = core.Canaries
+	again.gideonCoreConfigurations.Core.Canaries.API.ListenAddress = "127.0.0.1:0" // the only listener
 	require.NoError(t, again.Run())
 	assert.Len(t, again.canaryRegistry.List(), 3)
 	hits, err := again.canaryRegistry.Hits("internal-api", 10)
@@ -143,7 +145,8 @@ func TestBuilder_Canaries(t *testing.T) {
 func TestBuilder_PromptBait(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
-			b := canaryBuilder(t, "127.0.0.1:0")
+			addresses := freeLoopbackAddrs(t, 2)
+			b := canaryBuilder(t, addresses[0])
 			forwarded := make(chan tracer.Event, 16)
 			b.traceStrategy = func(event tracer.Event) {
 				select {
@@ -152,7 +155,7 @@ func TestBuilder_PromptBait(t *testing.T) {
 				}
 			}
 			b.gideonCoreConfigurations.Core.Canaries.PromptBait = enabled
-			decoy := httpServiceOn(freeLoopbackAddr(t))
+			decoy := httpServiceOn(addresses[1])
 			decoy.Commands = []parser.Command{{
 				RegexStr: "^/$", Handler: "<html></html>", Headers: []string{"Content-Type: text/html"}, StatusCode: 200,
 			}}
