@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/http/httptest"
 	"regexp"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/mark3labs/mcp-go/client"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -202,6 +204,74 @@ func TestMounts_SideBySide(t *testing.T) {
 	}
 	assert.Equal(t, http.StatusOK, list(first))
 	assert.Equal(t, http.StatusNotFound, list(second), "a session belongs to one service")
+}
+
+// The events of MCP calls have the session of the other requests of the visitor.
+func TestMounts_SessionID(t *testing.T) {
+	const list = `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`
+	const call = `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"value":"x"}}}`
+	url, tr := startSessions(t, withMCP(catchAll("web decoy", "Apache")))
+	send := func(httpClient *http.Client, method, path, session, body string) string {
+		req, err := http.NewRequest(method, url+path, strings.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		if session != "" {
+			req.Header.Set("Mcp-Session-Id", session)
+		}
+		response, err := httpClient.Do(req)
+		require.NoError(t, err)
+		defer response.Body.Close()
+		_, err = io.Copy(io.Discard, response.Body)
+		require.NoError(t, err)
+		return response.Header.Get("Mcp-Session-Id")
+	}
+
+	// One connection, and then others with the same MCP session.
+	visitor := newClient(t, nil, true)
+	send(visitor, http.MethodGet, "/", "", "")
+	session := send(visitor, http.MethodPost, "/mcp", "", mcpInitialize)
+	require.NotEmpty(t, session)
+	send(visitor, http.MethodPost, "/mcp", session, list)
+	send(newClient(t, nil, false), http.MethodPost, "/mcp", session, call)
+	send(newClient(t, nil, false), http.MethodPost, "/mcp", session, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	events, _ := tr.split()
+	require.Len(t, events, 5)
+	ids := map[string]bool{}
+	for i, msg := range []string{"HTTP New request", "New MCP client", "MCP tools listed", "New MCP tool invocation", "HTTP New request"} {
+		assert.Equal(t, msg, events[i].Msg)
+		assert.Regexp(t, `^[0-9a-f]{16}$`, events[i].SessionID)
+		assert.Equal(t, events[0].SessionID, events[i].SessionID, msg)
+		ids[events[i].ID] = true
+	}
+	assert.Len(t, ids, 5, "every request has its own ID")
+
+	// The cookie of the pages wins, on every connection.
+	jar, err := cookiejar.New(nil)
+	require.NoError(t, err)
+	browser := newClient(t, jar, false)
+	send(browser, http.MethodGet, "/", "", "")
+	send(browser, http.MethodPost, "/mcp", session, list)
+	events, _ = tr.split()
+	require.Len(t, events, 7)
+	assert.Equal(t, events[5].SessionID, events[6].SessionID)
+	assert.NotEqual(t, events[0].SessionID, events[6].SessionID)
+}
+
+// The one event of an MCP call has the ID of its web request.
+func TestMounts_RequestID(t *testing.T) {
+	tr := &lockedTracer{}
+	servConf := withMCP(catchAll("web decoy", "Apache"))
+	mount := MCP.NewMount(servConf, *servConf.Mounts.MCP, tr, nil)
+	defer mount.Close()
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(mcpInitialize))
+	req.Header.Set("Content-Type", "application/json")
+	req = withRequestID(req.WithContext(context.WithValue(req.Context(), clientSessionKey{}, clientSession{id: "0123456789abcdef"})))
+	serveMCP(mount, servConf, tr, nil)(httptest.NewRecorder(), req)
+	events, _ := tr.split()
+	require.Len(t, events, 1, "there is no second event for the request")
+	assert.Equal(t, "New MCP client", events[0].Msg)
+	assert.Equal(t, requestID(req), events[0].ID)
+	assert.Equal(t, "0123456789abcdef", events[0].SessionID)
 }
 
 func TestMounts_TrustedProxy(t *testing.T) {

@@ -20,7 +20,7 @@ mounts:
   notebook: true
 ```
 
-The exposed-files decoy, `http-8090-exposed-files.yaml`, is a good place for both: a web server that already leaks files can also pass requests on to forgotten tools. The Java actuator decoy, `http-8089-actuator.yaml`, works too. Each key works alone, and both can stand next to [`mcp`](../../protocols/mcp#mcp-on-a-web-service).
+The exposed-files decoy, `http-8090-exposed-files.yaml`, is a good place for both: a web server that already leaks files can also pass requests on to forgotten tools. The Java actuator decoy, `http-8089-actuator.yaml`, works too. Each key works alone, and both can stand next to [`mcp`](../../protocols/mcp-web-services).
 
 You need no variables and no [company persona](../../recipes/company-persona). Without a persona, the pages show the invented names of the [installation](../../recipes/install-identity).
 
@@ -59,7 +59,7 @@ The login pages are open and link to what is behind the gate. A visitor who want
 
 Any login is accepted once the problem is solved, and leads to the same page as without an account. The terminal looks its replies up in a fixed list. Nothing is ever executed, and Gideon sends no request anywhere. Commands and logins are recorded like in every other decoy.
 
-Set `plugin.reasoningPackPath` in the service file to add your private problem pack to the gates of both products.
+Set `plugin.reasoningPackPath` in the service file to add your [private problem pack](../reasoning-gate#private-problem-pack) to the gates of both products.
 
 ## Together With Your Decoy
 

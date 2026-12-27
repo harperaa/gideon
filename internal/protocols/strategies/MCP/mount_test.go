@@ -195,9 +195,10 @@ func TestMount_Handshake(t *testing.T) {
 
 	_, events := tr.Events()
 	require.Len(t, events, 3)
-	assert.Equal(t, session, events[0].SessionID, "the event of initialize has the new session already")
 	assert.Equal(t, "1999-01-01", events[1].MCP.ProtocolVersion, "the version that the client asked for")
-	assert.Equal(t, session, events[2].SessionID)
+	for _, event := range events {
+		assert.Equal(t, mountConnection, event.SessionID, "that of the web service, also with an MCP session")
+	}
 }
 
 func TestMount_OtherMethods(t *testing.T) {
@@ -257,13 +258,15 @@ func TestMount_Sessions(t *testing.T) {
 		return err == nil
 	}
 	assert.Empty(t, sessions.Generate())
-	other := sessions.issue("192.0.2.1")
-	first := sessions.issue("192.0.2.2")
+	other := sessions.issue("192.0.2.1", "web session")
+	first := sessions.issue("192.0.2.2", "")
 	for range maxMountSourceSessions {
-		sessions.issue("192.0.2.2")
+		sessions.issue("192.0.2.2", "")
 	}
 	assert.False(t, valid(first), "a source replaces its own oldest session")
 	assert.True(t, valid(other), "and no session of others")
+	assert.Equal(t, "web session", sessions.webSession(other), "also after its use")
+	assert.Empty(t, sessions.webSession("unknown"))
 
 	now = now.Add(mountSessionTTL - time.Second)
 	assert.True(t, valid(other))
@@ -273,9 +276,9 @@ func TestMount_Sessions(t *testing.T) {
 	assert.False(t, valid(other))
 
 	for i := range maxMountSessions + 10 {
-		sessions.issue(fmt.Sprint("source ", i))
+		sessions.issue(fmt.Sprint("source ", i), "")
 	}
-	ended := sessions.issue("192.0.2.3")
+	ended := sessions.issue("192.0.2.3", "")
 	_, err := sessions.Terminate(ended)
 	require.NoError(t, err)
 	assert.False(t, valid(ended))
@@ -412,7 +415,10 @@ func TestNew_RecordsClients(t *testing.T) {
 	require.Len(t, events, 2)
 	assert.Equal(t, &tracer.MCPDetails{ClientName: "test-agent", ClientVersion: "1.2.3", ProtocolVersion: "2025-06-18"}, events[0].MCP)
 	assert.Equal(t, &tracer.MCPDetails{ToolsListed: true}, events[1].MCP)
+	assert.Equal(t, session, events[0].SessionID)
 	assert.Equal(t, session, events[1].SessionID)
+	assert.Len(t, events[0].ID, 36)
+	assert.NotEqual(t, events[0].ID, events[1].ID)
 	assert.Empty(t, events[0].HTTPMethod, "only a web service has these fields")
 }
 

@@ -35,7 +35,7 @@ Over TLS, the cookie is also marked `Secure`. The name fits the software in your
 
 `mounts` lets a service answer for other products on fixed paths. Each is off unless you add it:
 
-- `mcp` is an [MCP server](../mcp#mcp-on-a-web-service) for AI agents that look for one on web ports. Its paths win over the commands.
+- `mcp` answers [MCP clients](../mcp-web-services) on `/mcp` and three similar paths. They win over the commands.
 - `aiGateway` and `notebook` are the pages of an [AI gateway and a notebook server](../../recipes/ai-gateway-notebook) behind a reasoning gate. Commands for certain paths win over theirs, except where a request would send a prompt.
 
 Try the [first service](../../getting-started/first-service) and the [HTTP recipe](../../recipes/http-decoy).

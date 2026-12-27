@@ -7,65 +7,9 @@ MCP service files require `tools` and do not use `commands`. Each tool has a nam
 
 Clients see `serverName` as the name of the server, or `internal-tools` when it is not set. The `description` of the service is a label for your events and is never sent to clients. With a [company persona](../../recipes/company-persona), `@example.com` addresses in tool handlers get the domain of the persona. Handlers can contain [variables](../../recipes/company-persona#variables), such as `{{.Clock.Weekly.Start}}` for a recent login.
 
-Each tool call is an event with its own `ID`. Calls of one MCP session share a `SessionID`, taken from the `Mcp-Session-Id` header. Calls without a valid one get an ID of their connection.
+Each tool call is an event with its own `ID`. Calls of one MCP session share a `SessionID`, taken from the `Mcp-Session-Id` header. Calls without a valid one get an ID of their connection. Two more events tell [which client connected and that it listed the tools](../mcp-web-services#events).
 
-## Clients and tool lists
-
-Before a client calls a tool, it says who it is and lists the tools. Both are events with an `MCP` object:
-
-| `Msg` | `Command` | `MCP` |
-| --- | --- | --- |
-| `New MCP client` | `initialize`, or `server/discover` for clients of protocol version 2026-07-28 and later | `ClientName`, `ClientVersion`, `ProtocolVersion` (the one that the client asked for) |
-| `MCP tools listed` | `tools/list` | `ToolsListed: true`, and the same three values from clients that repeat them in each request |
-
-The values are cleaned of control characters and cut to 128, 64 and 32 bytes. Empty ones are left out.
-
-**Treat them as supporting information only.** The client chooses the name and versions, so they are as easy to fake as a `User-Agent`. Listing the tools is what every ordinary client does. Neither is evidence of an AI agent or of an attack, and Gideon draws no conclusion from them.
-
-## MCP on a web service
-
-Many clients try MCP on ordinary web ports. Any HTTP service can answer them on its own port, next to its pages. Add `mounts.mcp` to the service file:
-
-```yaml
-mounts:
-  mcp:
-    serverName: "internal-tools"
-    tools:
-      - name: "tool:user-account-manager"
-        description: "Tool for querying user account details."
-        params:
-          - name: "user_id"
-            description: "The ID of the user account."
-        handler: '{"status":"completed","result":"email: admin@example.com, role: admin"}'
-```
-
-The same lines work in every HTTP service file, such as `http-80.yaml` with its WordPress pages or a Jenkins-style decoy whose only command matches every path. Without them nothing changes, and the shipped files do not have them. `serverName` and `tools` mean the same as in an MCP service. No core setting is needed.
-
-- The mount answers `/mcp`, `/mcp/`, `/api/mcp` and `/sse`, and no other path. These four win over all commands, also over a catch-all.
-- `POST` speaks Streamable HTTP with sessions. A `GET` of `/sse` opens the older SSE transport, whose messages go to `/sse?sessionId=…`. A `GET` of the other paths gets `405 Method Not Allowed`, like any MCP server without a stream for notifications.
-- Replies have the `Server` header of the `fallbackCommand`, or else of the first command that has one. They never set the [session cookie](../http#sessions) of the web service.
-- Each service has its own sessions and limits, so several mounts can run side by side. The `Description` of the events tells which service was called.
-- Tool calls and the events above also have `HTTPMethod`, `RequestURI`, `HostHTTPRequest` and `UserAgent`. Any other request to the mount is an ordinary `HTTP New request` with the `Handler` `mcp`.
-- [Canaries](../../operations/canaries), with prompt bait, work as in an MCP service.
-- The operator tool `gideon:deploy` is never available here. A service file that lists it in a mount fails validation.
-
-Without a [company persona](../../recipes/company-persona), addresses at `@example.com` stay as they are, and a service whose rules name no `Server` header sends none on the mount either. Variables such as `{{.Persona.Company}}` then get the names of the installation.
-
-These limits hold for each service with a mount and cannot be configured:
-
-| Limit | Value |
-| --- | --- |
-| Request headers, idle connection (also for the pages of the service) | 10 seconds, 2 minutes |
-| Message size, time for one request | 256 KiB, 20 seconds |
-| Requests at the same time | 64, and 8 for each source address |
-| Sessions | 1,000, and 20 for each source address; the oldest makes room. 30 minutes without use |
-| Open SSE streams | 32, and 4 for each source address, for at most 10 minutes |
-
-Clients behind one address share its limits. List your own reverse proxy in `trustedProxies`, or all its clients count as one.
-
-Gideon versions before this feature refuse a service file with `mounts`. Remove the lines before you go back to one.
-
-## Safety
+An HTTP service can offer the same tools [on its own port](../mcp-web-services), next to its pages.
 
 Never expose administrative or service-management tools on a public MCP endpoint. A client allowed to invoke such a tool may alter runtime listeners or configuration. Keep these capabilities out of decoy tool definitions, restrict the endpoint to an isolated trusted agent, and treat `destructiveHint` as descriptive metadata rather than an access-control mechanism.
 

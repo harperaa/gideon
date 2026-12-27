@@ -58,11 +58,9 @@ func withConnectionID(ctx context.Context, _ net.Conn) context.Context {
 
 // eventSessionID returns the session ID for the events of a call. The library
 // takes it from the Mcp-Session-Id header, so it is a claim of the client.
+// On a web service, events have the session of that service instead.
 func eventSessionID(ctx context.Context) string {
-	if x := exchangeOf(ctx); x != nil && x.session != "" {
-		return x.session
-	}
-	if session := server.ClientSessionFromContext(ctx); session != nil {
+	if session := server.ClientSessionFromContext(ctx); session != nil && exchangeOf(ctx) == nil {
 		if id := session.SessionID(); validSessionID.MatchString(id) {
 			return id
 		}
@@ -76,7 +74,7 @@ func eventSessionID(ctx context.Context) string {
 // requestSessionID is eventSessionID for a request that the library has not
 // seen yet.
 func requestSessionID(r *http.Request) string {
-	if id := r.Header.Get("Mcp-Session-Id"); validSessionID.MatchString(id) {
+	if id := r.Header.Get("Mcp-Session-Id"); exchangeOf(r.Context()) == nil && validSessionID.MatchString(id) {
 		return id
 	}
 	id, _ := r.Context().Value(connectionIDCtxKey{}).(string)

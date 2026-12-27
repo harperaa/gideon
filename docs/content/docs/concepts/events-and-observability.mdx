@@ -17,7 +17,7 @@ Events of one client session share a `SessionID`:
 | HTTP | 16 hexadecimal digits, from the [session cookie](../../protocols/http#sessions) that the client sends back, or else of the connection. `ID` stays unique for each request | `0f1e2d3c4b5a6978` |
 | MCP | The `Mcp-Session-Id` that the client sends, if it has 16 to 128 letters, digits, `-`, or `_`; otherwise a UUID of the connection. `ID` stays unique for each call | `mcp-session-1b4e28ba-2fa1-41d2-883f-0016d3cca427` |
 
-On an [MCP mount](../../protocols/mcp#mcp-on-a-web-service), events without an MCP session have the `SessionID` of the web service.
+On an [MCP mount](../../protocols/mcp-web-services), MCP events have the `ID` of their web request and the `SessionID` of the visitor on the web service, as in the HTTP row.
 
 A client can always drop its cookie or header to start a new session, so also compare `SourceIp`. Events that belong to no client, such as `IP enrichment`, have no `SessionID`, and neither has the `Session analysis` of HTTP requests.
 
