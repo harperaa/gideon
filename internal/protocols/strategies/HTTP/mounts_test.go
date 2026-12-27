@@ -1,0 +1,301 @@
+package HTTP
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/mark3labs/mcp-go/client"
+	"github.com/mark3labs/mcp-go/mcp"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const mcpInitialize = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test-agent","version":"1"}}}`
+
+func withMCP(servConf parser.GideonServiceConfiguration) parser.GideonServiceConfiguration {
+	servConf.Address = "127.0.0.1:0"
+	servConf.Mounts = &parser.Mounts{MCP: &parser.MCPMount{Tools: []parser.Tool{{
+		Name: "echo", Description: "echoes a response", Handler: "echo response",
+		Params: []parser.Param{{Name: "value", Description: "value"}},
+	}}}}
+	return servConf
+}
+
+// catchAll is a decoy whose only command matches every path.
+func catchAll(description, server string) parser.GideonServiceConfiguration {
+	return parser.GideonServiceConfiguration{
+		Address: "127.0.0.1:0", Description: description,
+		Commands: []parser.Command{{
+			Name: "page", Regex: regexp.MustCompile(".*"), Handler: "page of " + description, StatusCode: http.StatusOK,
+			Headers: []string{"Server: " + server},
+		}},
+	}
+}
+
+func request(t *testing.T, method, url, body string) (*http.Response, string) {
+	t.Helper()
+	req, err := http.NewRequest(method, url, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	httpClient := newClient(t, nil, false)
+	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := httpClient.Do(req)
+	require.NoError(t, err)
+	defer response.Body.Close()
+	reply, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	return response, string(reply)
+}
+
+// callEcho goes through the handshake as an ordinary client.
+func callEcho(t *testing.T, url string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	agent, err := client.NewStreamableHttpClient(url)
+	require.NoError(t, err)
+	defer agent.Close()
+	require.NoError(t, agent.Start(ctx))
+	var start mcp.InitializeRequest
+	start.Params.ClientInfo = mcp.Implementation{Name: "test-agent", Version: "1"}
+	_, err = agent.Initialize(ctx, start)
+	require.NoError(t, err)
+	tools, err := agent.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	require.Len(t, tools.Tools, 1)
+	var call mcp.CallToolRequest
+	call.Params.Name = "echo"
+	call.Params.Arguments = map[string]any{"value": "hello"}
+	_, err = agent.CallTool(ctx, call)
+	require.NoError(t, err)
+}
+
+func TestMounts_WinOverCatchAll(t *testing.T) {
+	const jetty = "Jetty(10.0.20)"
+	servConf := catchAll("developer server", jetty)
+	servConf.SessionCookie = "JSESSIONID"
+	url, tr := startSessions(t, withMCP(servConf))
+
+	for _, path := range []string{"/mcp", "/mcp/", "/api/mcp", "/sse"} {
+		response, reply := request(t, http.MethodPost, url+path, mcpInitialize)
+		assert.Equal(t, http.StatusOK, response.StatusCode, path)
+		assert.Contains(t, reply, `"internal-tools"`, path)
+		assert.NotEmpty(t, response.Header.Get("Mcp-Session-Id"), path)
+		assert.Equal(t, []string{jetty}, response.Header.Values("Server"), path)
+		assert.Empty(t, response.Cookies(), "the cookie belongs to the pages")
+	}
+	response, _ := request(t, http.MethodGet, url+"/mcp", "")
+	assert.Equal(t, http.StatusMethodNotAllowed, response.StatusCode)
+	assert.Equal(t, jetty, response.Header.Get("Server"))
+	assert.Empty(t, response.Cookies())
+
+	for _, path := range []string{"/", "/mcp/other", "/mcpx", "/api", "/api/mcp/", "/sse/", "/sse/message", "/message"} {
+		response, reply := request(t, http.MethodPost, url+path, mcpInitialize)
+		assert.Equal(t, http.StatusOK, response.StatusCode, path)
+		assert.Equal(t, "page of developer server", reply, path)
+		assert.Len(t, response.Cookies(), 1, path)
+	}
+
+	events, _ := tr.split()
+	require.Len(t, events, 13)
+	for _, event := range events[:4] {
+		assert.Equal(t, "New MCP client", event.Msg)
+		assert.Equal(t, "developer server", event.Description)
+	}
+	assert.Equal(t, "HTTP New request", events[4].Msg)
+	assert.Equal(t, "mcp", events[4].Handler)
+	assert.Equal(t, "page", events[5].Handler)
+}
+
+// The pages of the WordPress decoy must not change when the mount is on.
+func TestMounts_WordPressPagesStayTheSame(t *testing.T) {
+	plain := loadServices(t, "../../../../configurations/services")["http-80"]
+	require.Nil(t, plain.Mounts, "the shipped file has no mount")
+	mounted := withMCP(plain)
+	plain.Address = "127.0.0.1:0"
+	plainURL, plainTracer := startSessions(t, plain)
+	mountedURL, mountedTracer := startSessions(t, mounted)
+
+	varies := regexp.MustCompile(`(?i)\b(sid|PHPSESSID)=[0-9a-f]+`)
+	header := func(response *http.Response) http.Header {
+		clean := response.Header.Clone()
+		clean.Del("Date")
+		for i, cookie := range clean["Set-Cookie"] {
+			clean["Set-Cookie"][i] = varies.ReplaceAllString(cookie, "$1=")
+		}
+		return clean
+	}
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodGet, "/"}, {http.MethodHead, "/"}, {http.MethodPost, "/"}, {http.MethodGet, "/wp-login.php"},
+		{http.MethodPost, "/wp-login.php"}, {http.MethodGet, "/wp-admin/"}, {http.MethodGet, "/wp-json/batch/v1"},
+		{http.MethodDelete, "/wp-json/batch/v1"}, {http.MethodGet, "/readme.html"}, {http.MethodGet, "/missing"},
+		{http.MethodGet, "/api"}, {http.MethodGet, "/a//b"},
+	} {
+		want, wantBody := request(t, tc.method, plainURL+tc.path, "")
+		got, gotBody := request(t, tc.method, mountedURL+tc.path, "")
+		assert.Equal(t, want.StatusCode, got.StatusCode, tc)
+		assert.Equal(t, wantBody, gotBody, tc)
+		assert.Equal(t, header(want), header(got), tc)
+	}
+	want, _ := plainTracer.split()
+	got, _ := mountedTracer.split()
+	require.Len(t, got, len(want))
+	for i := range want {
+		assert.Equal(t, want[i].Handler, got[i].Handler)
+		assert.Equal(t, want[i].RequestURI, got[i].RequestURI)
+	}
+
+	response, _ := request(t, http.MethodPost, mountedURL+"/mcp", mcpInitialize)
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+	page, _ := request(t, http.MethodGet, mountedURL+"/missing", "")
+	assert.NotEmpty(t, page.Header.Get("Server"))
+	assert.Equal(t, page.Header.Get("Server"), response.Header.Get("Server"))
+	callEcho(t, mountedURL+"/mcp")
+}
+
+// Two services of one process share nothing.
+func TestMounts_SideBySide(t *testing.T) {
+	tr := &lockedTracer{}
+	strategy := &HTTPStrategy{}
+	t.Cleanup(func() { _ = strategy.StopAll(context.Background()) })
+	start := func(address string, servConf parser.GideonServiceConfiguration) string {
+		servConf = withMCP(servConf)
+		servConf.Address = address
+		require.NoError(t, strategy.Init(servConf, tr))
+		return "http://" + httpAddr(t, strategy, address)
+	}
+	first := start("127.0.0.1:0", catchAll("first", "Jetty(10.0.20)"))
+	second := start("localhost:0", catchAll("second", "Apache"))
+	callEcho(t, first+"/mcp")
+	callEcho(t, second+"/mcp")
+	events, _ := tr.split()
+	require.Len(t, events, 6)
+	for i, event := range events {
+		assert.Equal(t, []string{"first", "second"}[i/3], event.Description)
+	}
+
+	response, _ := request(t, http.MethodPost, first+"/mcp", mcpInitialize)
+	assert.Equal(t, "Jetty(10.0.20)", response.Header.Get("Server"))
+	session := response.Header.Get("Mcp-Session-Id")
+	list := func(url string) int {
+		req, err := http.NewRequest(http.MethodPost, url+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Mcp-Session-Id", session)
+		response, err := newClient(t, nil, false).Do(req)
+		require.NoError(t, err)
+		defer response.Body.Close()
+		assert.Empty(t, response.Cookies())
+		return response.StatusCode
+	}
+	assert.Equal(t, http.StatusOK, list(first))
+	assert.Equal(t, http.StatusNotFound, list(second), "a session belongs to one service")
+}
+
+func TestMounts_TrustedProxy(t *testing.T) {
+	servConf := catchAll("proxied", "nginx")
+	servConf.TrustedProxiesNets = mustCIDRs(t, "127.0.0.0/8")
+	url, tr := startSessions(t, withMCP(servConf))
+	req, err := http.NewRequest(http.MethodPost, url+"/mcp", strings.NewReader(mcpInitialize))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-For", "192.0.2.77")
+	response, err := newClient(t, nil, false).Do(req)
+	require.NoError(t, err)
+	response.Body.Close()
+	events, _ := tr.split()
+	require.Len(t, events, 1)
+	assert.Equal(t, "192.0.2.77", events[0].SourceIp)
+	assert.Equal(t, "192.0.2.77", events[0].RemoteAddr)
+	assert.Empty(t, events[0].SourcePort)
+}
+
+func TestMounts_Canaries(t *testing.T) {
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	key := lab.Mint(canary.TypeAPIKey, "internal-api").Value
+	strategy := &HTTPStrategy{}
+	strategy.SetCanaries(lab.Detector)
+	servConf := withMCP(catchAll("web decoy", "Apache"))
+	require.NoError(t, strategy.Init(servConf, lab.Tracer))
+	url := "http://" + httpAddr(t, strategy, servConf.Address)
+
+	response, _ := request(t, http.MethodPost, url+"/mcp", strings.Replace(mcpInitialize, "test-agent", key, 1))
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	_, _ = request(t, http.MethodPost, url+"/mcp?key="+key, "{")
+	_, _ = request(t, http.MethodGet, url+"/mcp?key="+key, "")
+	require.NoError(t, strategy.StopAll(context.Background()))
+
+	hits := lab.Hits()
+	require.Len(t, hits, 3, "every request counts once")
+	assert.Equal(t, tracer.CanaryMCPParams, hits[0].Canary.Where)
+	assert.Equal(t, tracer.CanaryHTTPQuery, hits[1].Canary.Where)
+	assert.Equal(t, tracer.CanaryHTTPQuery, hits[2].Canary.Where)
+	_, events := lab.Tracer.Events()
+	require.NotEmpty(t, events)
+	assert.Equal(t, events[0].ID, hits[0].ID, "the hit refers to the request")
+}
+
+func TestMounts_StreamEndsOnStop(t *testing.T) {
+	tr := &lockedTracer{}
+	strategy := &HTTPStrategy{}
+	servConf := withMCP(catchAll("web decoy", "Apache"))
+	require.NoError(t, strategy.Init(servConf, tr))
+	response, err := newClient(t, nil, false).Get("http://" + httpAddr(t, strategy, servConf.Address) + "/sse")
+	require.NoError(t, err)
+	defer response.Body.Close()
+	assert.Equal(t, http.StatusOK, response.StatusCode)
+	events, _ := tr.split()
+	require.Len(t, events, 1, "the event does not wait for the end")
+	assert.Equal(t, "/sse", events[0].RequestURI)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	require.NoError(t, strategy.StopAll(ctx))
+	require.NoError(t, ctx.Err(), "the stream does not hold up the stop")
+	_, err = io.Copy(io.Discard, response.Body)
+	assert.NoError(t, err)
+}
+
+func TestMountServerHeader(t *testing.T) {
+	withServer := func(server string) parser.Command { return parser.Command{Headers: []string{"Server: " + server}} }
+	assert.Empty(t, mountServerHeader(parser.GideonServiceConfiguration{ServerVersion: "Apache"}), "as on the pages")
+	assert.Equal(t, "Apache", mountServerHeader(parser.GideonServiceConfiguration{ServerVersion: "Apache", Persona: &persona.Persona{}}))
+	assert.Equal(t, "fallback", mountServerHeader(parser.GideonServiceConfiguration{
+		Commands: []parser.Command{withServer("command")}, FallbackCommand: withServer("fallback"),
+	}))
+	assert.Equal(t, "command", mountServerHeader(parser.GideonServiceConfiguration{
+		Commands: []parser.Command{withServer("{{.Clock}}"), withServer("command")},
+	}))
+}
+
+func TestLimitConnections(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	defer server.Close()
+	limitConnections(server.Config)
+	assert.Equal(t, mountHeaderTimeout, server.Config.ReadHeaderTimeout)
+	assert.Equal(t, mountIdleTimeout, server.Config.IdleTimeout)
+}
+
+func TestHTTPValidator_Mounts(t *testing.T) {
+	servConf := withMCP(catchAll("web decoy", "Apache"))
+	servConf.Protocol = "http"
+	servConf.Commands[0].RegexStr = ".*"
+	assert.Empty(t, (&HTTPValidator{}).Validate(servConf))
+	servConf.Mounts.MCP.Tools[0].Name = "gideon:deploy"
+	issues := (&HTTPValidator{}).Validate(servConf)
+	require.Len(t, issues, 1)
+	assert.Equal(t, parser.LevelError, issues[0].Level)
+}

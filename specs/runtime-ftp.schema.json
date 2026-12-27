@@ -41,6 +41,7 @@
         "wirePlugins": false,
         "trustedProxies": false,
         "sessionCookie": false,
+        "mounts": false,
         "tlsCertPath": false,
         "tlsKeyPath": false,
         "tools": false,

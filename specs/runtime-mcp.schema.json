@@ -17,6 +17,7 @@
         "wirePlugins": false,
         "ftp": false,
         "sessionCookie": false,
+        "mounts": false,
         "tools": {
           "minItems": 1
         },

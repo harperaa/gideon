@@ -68,13 +68,15 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 	serverMux := http.NewServeMux()
 
 	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
-	serverMux.HandleFunc("/", newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries)))
+	sessions := newSessionTracker(servConf)
+	serverMux.HandleFunc("/", sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries)))
 
 	srv := &http.Server{
 		Addr:        servConf.Address,
 		Handler:     serverMux,
 		ConnContext: withConnectionID,
 	}
+	addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries)
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {

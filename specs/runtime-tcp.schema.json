@@ -14,6 +14,7 @@
         "tools": false,
         "ftp": false,
         "sessionCookie": false,
+        "mounts": false,
         "maxHistory": {
           "type": "integer",
           "minimum": 0,
