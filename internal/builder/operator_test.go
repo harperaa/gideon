@@ -74,21 +74,21 @@ func TestBuilder_AnalystRefusesUnsafeSetups(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("no token", func(t *testing.T) {
-		assert.ErrorContains(t, analystBuilder(address, model," ").Run(), parser.AnalystTokenEnvVar)
+		assert.ErrorContains(t, analystBuilder(address, model, " ").Run(), parser.AnalystTokenEnvVar)
 	})
 	t.Run("decoy address", func(t *testing.T) {
-		b := analystBuilder(address, model,"token")
+		b := analystBuilder(address, model, "token")
 		b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{httpServiceOn(":" + port)}
 		assert.ErrorContains(t, b.Run(), "conflicts with honeypot service")
 		assert.Nil(t, b.serviceGroup, "no honeypot service may start")
 	})
 	t.Run("prometheus address", func(t *testing.T) {
-		b := analystBuilder(address, model,"token")
+		b := analystBuilder(address, model, "token")
 		b.gideonCoreConfigurations.Core.Prometheus = parser.Prometheus{Enabled: true, Path: "/metrics", Port: ":" + port}
 		assert.ErrorContains(t, b.Run(), "conflicts with the prometheus listener")
 	})
 	t.Run("live event stream address", func(t *testing.T) {
-		b := analystBuilder(address, model,"token")
+		b := analystBuilder(address, model, "token")
 		b.gideonCoreConfigurations.Core.Tracings.LiveEvents = parser.LiveEvents{Enabled: true, ListenAddress: address, BearerToken: "token"}
 		defer b.Close()
 		assert.ErrorContains(t, b.Run(), "conflicts with the live event stream")
