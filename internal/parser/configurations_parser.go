@@ -159,10 +159,25 @@ type Plugin struct {
 	GlobalRateLimitRequests      int  `yaml:"globalRateLimitRequests" json:"globalRateLimitRequests,omitempty"`
 	GlobalRateLimitWindowSeconds int  `yaml:"globalRateLimitWindowSeconds" json:"globalRateLimitWindowSeconds,omitempty"`
 
+	// StaticAnswers says when an LLM shell answers simple commands itself: one
+	// of the StaticAnswers* constants. Empty means StaticAnswersAuto.
+	StaticAnswers string `yaml:"staticAnswers" json:"staticAnswers,omitempty"`
+
 	// ReasoningPackPath is a private problem pack for plugins that have a
 	// reasoning gate. Empty means the built-in problems only.
 	ReasoningPackPath string `yaml:"reasoningPackPath" json:"reasoningPackPath,omitempty"`
 }
+
+// Values of Plugin.StaticAnswers.
+const (
+	// StaticAnswersAuto leaves what describes the host, such as uname, to the
+	// model when the service has a prompt or uname rule of its own.
+	StaticAnswersAuto = "auto"
+	// StaticAnswersAlways answers it from the persona and installation as well.
+	StaticAnswersAlways = "always"
+	// StaticAnswersNever leaves every command to the model.
+	StaticAnswersNever = "never"
+)
 
 // rateLimitProblems describes every enabled limit whose values are not
 // positive.

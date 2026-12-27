@@ -20,6 +20,7 @@ import (
 type Live struct {
 	install string
 	fqdn    string
+	os      string
 }
 
 // Live returns the live variables of the persona. It is nil for a nil persona.
@@ -27,7 +28,7 @@ func (p *Persona) Live() *Live {
 	if p == nil {
 		return nil
 	}
-	return &Live{install: p.Install, fqdn: p.FQDN}
+	return &Live{install: p.Install, fqdn: p.FQDN, os: p.OS}
 }
 
 // Request is what a reply may repeat of the request it answers.

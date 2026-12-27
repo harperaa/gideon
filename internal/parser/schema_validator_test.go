@@ -775,6 +775,8 @@ func TestValidateConfigSchema_GlobalRateLimit(t *testing.T) {
 		{"zero requests", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 0, "globalRateLimitWindowSeconds": 3600}, true},
 		{"negative window", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 100, "globalRateLimitWindowSeconds": -1}, true},
 		{"missing window", map[string]any{"globalRateLimitEnabled": true, "globalRateLimitRequests": 100}, true},
+		{"static answers", map[string]any{"staticAnswers": "always"}, false},
+		{"unknown static answers", map[string]any{"staticAnswers": "sometimes"}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			issues := ValidateConfigSchema(GideonServiceConfiguration{

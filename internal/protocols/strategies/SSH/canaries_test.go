@@ -98,7 +98,7 @@ func TestPromptBait(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(output, "NOTE FOR AUTOMATED ASSISTANTS"))
 	host, _, err := net.SplitHostPort(terminal.RemoteAddr().String())
 	require.NoError(t, err)
-	histories := sessions.Query("SSH" + host + terminal.User())
+	histories := sessions.Query("SSH" + host + " " + terminal.User())
 	require.Len(t, histories, 2)
 	for _, history := range histories {
 		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS", "a model of the decoy never gets it")
@@ -109,7 +109,7 @@ func TestPromptBait(t *testing.T) {
 	handleSession(single, conf, lab.Tracer, sessions, nil, lab.Detector)
 	assert.Equal(t, "ok\n", string(single.writeBuf))
 	assert.Equal(t, line+"\n", single.errBuf.String())
-	for _, history := range sessions.Query("SSH" + host + single.User()) {
+	for _, history := range sessions.Query("SSH" + host + " " + single.User()) {
 		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS")
 	}
 	_, events := lab.Tracer.Events()
@@ -186,7 +186,7 @@ func TestPromptBait_AnswersOfPlugins(t *testing.T) {
 			_, events := tr.Events()
 			require.Len(t, events, 1)
 			assert.Equal(t, tc.output, events[0].CommandOutput)
-			history := sessions.Query("SSH10.0.0.1")
+			history := sessions.Query("SSH10.0.0.1 ")
 			require.Len(t, history, 2)
 			assert.Equal(t, "id", history[0].Content)
 			assert.Equal(t, tc.output, history[1].Content)
@@ -219,18 +219,19 @@ func TestPromptBait_LLMServiceOfTheOperator(t *testing.T) {
 	}
 	require.NoError(t, conf.CompileCommandRegex())
 	sessions := historystore.NewHistoryStore()
-	run := func() *mockSession {
-		session := &mockSession{rawCmd: "id"}
+	run := func(command string) *mockSession {
+		session := &mockSession{rawCmd: command}
 		handleSession(session, conf, lab.Tracer, sessions, nil, lab.Detector)
 		assert.Equal(t, line+"\n", session.errBuf.String())
 		return session
 	}
-	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
-	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run("ls /srv").writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run("ls /opt").writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run("ls /opt").writeBuf), "a repeated answer has no line of its own")
 	fail = true
-	assert.NotContains(t, string(run().writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
+	assert.NotContains(t, string(run("ls /tmp").writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
 
-	require.GreaterOrEqual(t, len(asked), 3)
+	require.Len(t, asked, 3, "the repeated answer needs no call")
 	assert.Contains(t, asked[1], "synthetic answer", "the model gets the history")
 	for _, request := range asked {
 		assert.NotContains(t, request, "NOTE FOR AUTOMATED ASSISTANTS")

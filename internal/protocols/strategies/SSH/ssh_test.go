@@ -57,7 +57,7 @@ func TestBuildPrompt(t *testing.T) {
 		serverName string
 		expected   string
 	}{
-		{"root", "ubuntu", "root@ubuntu:~$ "},
+		{"root", "ubuntu", "root@ubuntu:~# "},
 		{"admin", "debian", "admin@debian:~$ "},
 		{"", "", "@:~$ "},
 		{"user", "", "user@:~$ "},
@@ -654,7 +654,7 @@ func TestHandleSession_TerminalWithUnknownPlugin(t *testing.T) {
 func TestHandleSession_TerminalWithHistory(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
-	sessionKey := "SSH10.0.0.1root"
+	sessionKey := "SSH10.0.0.1 root"
 	sessions.Append(sessionKey, plugins.Message{Role: plugins.USER.String(), Content: "previous"}, plugins.Message{Role: plugins.ASSISTANT.String(), Content: "output"})
 
 	rex := regexp.MustCompile("^history$")
@@ -679,7 +679,7 @@ func TestHandleSession_TerminalWithHistory(t *testing.T) {
 func TestHandleSession_TerminalRawCommandWithHistory(t *testing.T) {
 	mt := &mockTracer{}
 	sessions := historystore.NewHistoryStore()
-	sessionKey := "SSH10.0.0.1root"
+	sessionKey := "SSH10.0.0.1 root"
 	sessions.Append(sessionKey, plugins.Message{Role: plugins.USER.String(), Content: "previous"}, plugins.Message{Role: plugins.ASSISTANT.String(), Content: "output"})
 
 	rex := regexp.MustCompile("^ls$")
