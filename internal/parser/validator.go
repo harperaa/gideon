@@ -131,6 +131,9 @@ func validateDerivedConfiguration(svc GideonServiceConfiguration) []ValidationIs
 	if _, rendered := svc.baitState(); !rendered {
 		issues = append(issues, ValidationIssue{Level: LevelError, Message: "bait templates were not rendered"})
 	}
+	if len(svc.Apps) != len(svc.Mounts.apps()) {
+		issues = append(issues, ValidationIssue{Level: LevelError, Message: "mounts were not prepared: they need an HTTP service and the core configuration"})
+	}
 	return issues
 }
 

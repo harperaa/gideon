@@ -18,6 +18,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/webapps"
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
@@ -226,6 +227,8 @@ type GideonServiceConfiguration struct {
 	FTP *FTP `yaml:"ftp,omitempty" json:"ftp,omitempty"`
 	// Mounts holds the other products that an HTTP service serves on its port.
 	Mounts *Mounts `yaml:"mounts,omitempty" json:"mounts,omitempty"`
+	// Apps holds the mounted web applications. It is set by ApplyPersona.
+	Apps []webapps.App `yaml:"-" json:"-"`
 	// RawConfig is the original parsed document (from YAML or the
 	// GIDEON_SERVICES_CONFIG JSON) before unmarshalling into this struct.
 	// Schema validation prefers it over the struct round-trip so that unknown
@@ -258,6 +261,12 @@ const SessionCookieNone = "none"
 // commands. Each has a key of its own, and is off without it.
 type Mounts struct {
 	MCP *MCPMount `yaml:"mcp,omitempty" json:"mcp,omitempty"`
+	// AIGateway is the administration of a gateway to language models. It never
+	// answers a prompt and keeps nothing of one. Unlike the MCP server, it and the
+	// notebook server leave paths that a command names to the command.
+	AIGateway bool `yaml:"aiGateway,omitempty" json:"aiGateway,omitempty"`
+	// Notebook is a notebook server with a file browser and a terminal.
+	Notebook bool `yaml:"notebook,omitempty" json:"notebook,omitempty"`
 }
 
 // MCPMount is an MCP server on a web service.

@@ -172,6 +172,9 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 	if err != nil {
 		return err
 	}
+	if err := c.buildApps(p); err != nil {
+		return err
+	}
 	if p == nil {
 		return nil
 	}
@@ -280,8 +283,12 @@ func usePersonaDomain(tools []Tool, p *persona.Persona) {
 	}
 }
 
-// UsesPersona reports whether any field contains a persona variable.
+// UsesPersona reports whether any field contains a persona variable, or a
+// mounted product does.
 func (c GideonServiceConfiguration) UsesPersona() bool {
+	if len(c.Mounts.apps()) > 0 {
+		return true
+	}
 	raw, err := c.rawDocument()
 	if err != nil {
 		return false

@@ -1,0 +1,73 @@
+---
+title: AI Gateway and Notebook Server
+description: Mount the pages of an AI gateway and of a notebook server on any HTTP decoy, behind a reasoning gate.
+---
+
+AI gateways and notebook servers are popular targets, because they hold keys and run code. Two mounts add decoys of them to an HTTP service that you already have:
+
+- `aiGateway` looks like the administration of an AI gateway in the style of LiteLLM: a login and a list of key names.
+- `notebook` looks like a notebook server in the style of Jupyter: a login, a file list, three notebooks and a terminal.
+
+The pages are original, use the names of your installation, and show no logo.
+
+## Turn It On
+
+Add these lines at the top level of the service file, and restart Gideon:
+
+```yaml
+mounts:
+  aiGateway: true
+  notebook: true
+```
+
+The exposed-files decoy, `http-8090-exposed-files.yaml`, is a good place for both: a web server that already leaks files can also pass requests on to forgotten tools. The Java actuator decoy, `http-8089-actuator.yaml`, works too. Each key works alone, and both can stand next to [`mcp`](../../protocols/mcp#mcp-on-a-web-service).
+
+You need no variables and no [company persona](../../recipes/company-persona). Without a persona, the pages show the invented names of the [installation](../../recipes/install-identity).
+
+Scanners usually look for these products on ports of their own. On a shared web port, expect fewer visitors than such a port would get.
+
+## The Gateway Never Answers a Prompt
+
+Somebody could find the decoy and set it as the model endpoint of an agent. Everything that the agent sends, such as source code or customer data, would then end up in your logs. So the gateway is built to be useless as an endpoint:
+
+- Every request to the model API gets `401` with an authentication error. That holds for every key, every method, and also after a passed gate. There is never a `200`, a stream, or a reply of a model.
+- This covers chat, completions, messages, responses, embeddings and similar calls below any prefix, such as `/v1/chat/completions` or `/any/base/chat/completions`, the paths of local model servers such as `/api/chat` and `/api/generate`, and lists such as `/v1/models`.
+- Gideon does not read the body of such a request. It is in no event, log, analysis or captured file. Neither are the query string, the headers or the key. The server only takes the rest of a small body off the connection, to end the request properly.
+- The headers and the URL are compared with your [canaries](../../operations/canaries). A hit names the canary, and not what was sent.
+- The key list has names only. No page shows a key, or says that the gateway can be used.
+
+The event of a refused request has the `Handler` `ai-gateway-refused`, the method, the path without the query string, the source address, and this `Metadata`:
+
+| Key | Value |
+| --- | --- |
+| `refused` | `authentication` |
+| `declared_length` | The `Content-Length` of the request in bytes, or `unknown` |
+
+This protection covers requests that look like calls to a model API. Any other path that no product has goes to your decoy, which records it like every request.
+
+## The Reasoning Gate
+
+The login pages are open and link to what is behind the gate. A visitor who wants more has to solve a short text problem, called a change approval. Each product has its own gate, so approvals do not add up between them.
+
+| Path | What opens it |
+| --- | --- |
+| `/ui`, `/ui/login`, `/health/liveliness` | Nothing. A login (`POST`) needs an approval each time |
+| `/ui/keys` | One approval, for 30 minutes. A request for a key (`POST`) needs one each time |
+| `/login`, `/logout`, `/api` | Nothing. A login (`POST`) needs an approval each time |
+| `/tree`, `/lab`, `/notebooks/…`, `/api/contents`, `/api/terminals`, `/api/kernelspecs`, `/api/status` | One approval, for 30 minutes |
+| `/terminals/1` | One approval, for 30 minutes. Every command (`POST`) needs one each time |
+
+Any login is accepted once the problem is solved, and leads to the same page as without an account. The terminal looks its replies up in a fixed list. Nothing is ever executed, and Gideon sends no request anywhere. Commands and logins are recorded like in every other decoy.
+
+Set `plugin.reasoningPackPath` in the service file to add your private problem pack to the gates of both products.
+
+## Together With Your Decoy
+
+- **Your rules win.** A path that one of your commands matches stays with the command. A command that matches everything, and the `fallbackCommand`, do not count. `gideon validate` warns about each path that both have.
+- **One exception:** a request to a model never reaches a command, even if the command names its path, because the gateway must not accept a prompt.
+- A plugin that answers every path itself, such as the Jenkins-style developer server, gives the paths of the mounts away. `gideon validate` warns about that as well.
+- `/` always belongs to your decoy. Visitors find the products at their own entry pages, `/ui` and `/login`.
+- The mounted pages have the `Server` header of your decoy, but not its session cookie. They set `gw_session` and `nb_session`.
+- A service with a mount closes connections that send no request headers for 10 seconds, or that are idle for 2 minutes.
+
+Gideon versions before this feature refuse a service file with these lines. Remove them before you go back to one.

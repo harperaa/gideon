@@ -75,13 +75,20 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 	sessions := newSessionTracker(servConf)
 	serverMux.HandleFunc("/", sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries)))
 
+	outermost, err := httpStrategy.mountApps(serverMux, servConf, tr)
+	if err != nil {
+		return fmt.Errorf("error mounting products on %s: %w", servConf.Address, err)
+	}
 	srv := &http.Server{
 		Addr:        servConf.Address,
-		Handler:     serverMux,
+		Handler:     outermost,
 		ConnContext: withConnectionID,
 	}
 	limitGatedServer(srv, servConf)
 	addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries)
+	if len(servConf.Apps) > 0 {
+		limitConnections(srv)
+	}
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
