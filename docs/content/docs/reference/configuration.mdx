@@ -154,7 +154,7 @@ A call without the right `auth_token` gets the tool's `handler` like any decoy t
 | `ftp` | object | FTP only | Anonymous access, passive ports, limits, and the fake file tree; see [FTP settings](../../protocols/ftp) |
 | `trustedProxies` | string array | no | HTTP proxy IPs or CIDRs allowed to supply forwarded addresses |
 | `sessionCookie` | string | HTTP only | Name of the [session cookie](../../protocols/http#sessions), or `none`; empty selects a name that fits the advertised server |
-| `mounts` | object | HTTP only | Other products on the port of the service. `mounts.mcp` has `tools` (required) and `serverName`; see [MCP on a web service](../../protocols/mcp#mcp-on-a-web-service) |
+| `mounts` | object | HTTP only | Other products on the port of the service. `mounts.mcp` has `tools` (required) and `serverName`; see [MCP on web services](../../protocols/mcp-web-services) |
 | `tlsCertPath` | string | paired | Certificate path; requires `tlsKeyPath` |
 | `tlsKeyPath` | string | paired | Private-key path; requires `tlsCertPath` |
 | `plugin` | object | plugin-dependent | Shared LLM, validation, and rate-limit settings |
