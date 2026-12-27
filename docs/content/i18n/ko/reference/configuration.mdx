@@ -94,6 +94,7 @@ Gideon은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터리
 | `persona.overrides` | object | 비어 있음 | 페르소나의 개별 값을 바꿉니다. 형식은 페르소나 파일과 같습니다 |
 | `bait.seed` | string | `${GIDEON_BAIT_SEED}` | [미끼 템플릿](../../recipes/bait-templates)의 내용을 결정합니다. 비어 있으면 설치 시드에서 파생한 값을 사용합니다. 여기서는 다른 변수가 확장되지 않습니다 |
 | `bait.templatesDirectory` | string | 비어 있음 | 직접 만든 미끼 템플릿 `<name>.tmpl`이 있는 디렉터리 |
+| `bait.agentFiles` | boolean | `false` | 모든 HTTP 디코이가 `/llms.txt`처럼 AI 에이전트가 읽는 경로에 응답하고, 모든 SSH 디코이가 관련 텍스트 파일을 보여 줍니다 |
 | `canaries.enabled` | boolean | `false` | 클라이언트가 디코이로 보낸 [카나리아](../../operations/canaries)를 감지합니다. 환경 변수 `GIDEON_CANARY_KEY`가 필요합니다 |
 | `canaries.registry` | string | `./canaries/registry.json` | 카나리아를 값 없이 기록하는 파일. 디렉터리는 비공개여야 하며 격리 디렉터리와 보고서 디렉터리 밖에 있어야 합니다 |
 | `canaries.rateLimitRequests` | integer | `30` | 시간 창마다 각 출발지 주소의 카나리아 이벤트 수 |

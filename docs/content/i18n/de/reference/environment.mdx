@@ -23,6 +23,7 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `GIDEON_INSTALL_SEED` | Secret-String | Ersetzt den gespeicherten Installations-Seed: 32 zufällige Bytes, hexadezimal oder als Base64; muss sich von `GIDEON_CANARY_KEY` unterscheiden |
 | `GIDEON_BAIT_SEED` | String | Seed der [Köder-Templates](../../recipes/bait-templates); überschreibt `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | String | Überschreibt `core.bait.templatesDirectory` |
+| `GIDEON_BAIT_AGENT_FILES` | Boolean | Überschreibt `core.bait.agentFiles` |
 | `GIDEON_ARTIFACTS_ENABLED` | Boolean | Aktiviert die [Artefakterfassung](../../operations/artifact-capture); überschreibt `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | String | Quarantäneverzeichnis (Standard `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | Integer | Überschreibt `core.artifacts.minBodyBytes` |

@@ -1,0 +1,21 @@
+# {{slug}}-platform
+
+Developer notes for the internal platform of {{.Persona.Company}}.
+
+## Project
+
+The platform consists of a service catalog, a release dashboard and a small tools server. The catalog is written in Go and keeps its data in PostgreSQL. The dashboard is a static web page.
+
+## Layout
+
+- `api/`: the catalog API, described in [openapi.json](/openapi.json)
+- `docs/`: the pages listed in [llms.txt](/llms.txt)
+- `tools/`: the MCP server, reachable at [/mcp](/mcp)
+- `configs/`: one file for each environment
+
+## Facts
+
+- There are two environments, staging and production, both in {{region}}.
+- The catalog API is read-only. The current version is 2.{{number "agent-minor" 1 19}}.{{number "agent-patch" 0 9}}.
+- The settings of the shared MCP client are in [.mcp.json](/.mcp.json).
+- How clients are identified is described in [Access](/{{slug}}-docs/access.md).
