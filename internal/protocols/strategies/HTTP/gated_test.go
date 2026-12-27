@@ -45,8 +45,9 @@ func solveTestPack(t *testing.T, page string) string {
 	return alpha[1] + " " + gamma[1]
 }
 
-// gatedServer runs the rules of a service file with the test pack.
-func gatedServer(t *testing.T, service string) (http.Handler, *mockTracer) {
+// gatedServer runs the rules of a service file with the test pack, and with the
+// agent files if there are any.
+func gatedServer(t *testing.T, service string, files ...bait.AgentFile) (http.Handler, *mockTracer) {
 	t.Helper()
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "pack.yaml"), []byte(testPack), 0o600))
@@ -62,7 +63,9 @@ func gatedServer(t *testing.T, service string) (http.Handler, *mockTracer) {
 	require.Zero(t, result.TotalWarnings, "%+v", result.Results)
 
 	tr := &mockTracer{}
-	server, err := (&HTTPStrategy{}).newServer(svc, tr)
+	strategy := &HTTPStrategy{}
+	strategy.SetAgentFiles(bait.AgentFiles{Web: files})
+	server, err := strategy.newServer(svc, tr)
 	require.NoError(t, err)
 	return server.Handler, tr
 }
@@ -291,6 +294,70 @@ func TestGated_NextToBait(t *testing.T) {
 			challenge := visit(handler, "POST", "/scriptText", "script=id", nil)
 			response := visit(handler, "POST", "/scriptText", "approval="+url.QueryEscape(solveTestPack(t, challenge.Body.String())), nil)
 			assert.Contains(t, response.Body.String(), "uid=")
+		})
+	}
+}
+
+// With the agent files switched on, the site keeps the gate and all other paths.
+func TestGated_NextToAgentFiles(t *testing.T) {
+	files := agentFiles(t)
+	require.NotEmpty(t, files)
+	for name, site := range map[string]string{
+		"last rule": "  - regex: \".*\"\n    plugin: \"DevServerHoneypot\"\n",
+		"fallback":  "fallbackCommand:\n  plugin: \"DevServerHoneypot\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			handler, tr := gatedServer(t, ownRules+site, files...)
+			home := visit(handler, "GET", "/", "", nil)
+			require.Contains(t, home.Body.String(), `href="/script"`)
+			sameServer := func(response *httptest.ResponseRecorder, target string) {
+				for _, header := range []string{"Server", "X-Jenkins"} {
+					require.Len(t, response.Header().Values(header), 1, "%s: %s", target, header)
+					assert.Equal(t, strings.TrimSpace(home.Header().Get(header)), strings.TrimSpace(response.Header().Get(header)), "%s: %s", target, header)
+				}
+			}
+
+			for _, file := range files {
+				tr.events = nil
+				response := visit(handler, "GET", file.Path, "", nil)
+				assert.Equal(t, http.StatusOK, response.Code, file.Path)
+				assert.Equal(t, file.File.Content, response.Body.String(), file.Path)
+				sameServer(response, file.Path)
+				require.Len(t, tr.events, 1, file.Path)
+				assert.Equal(t, file.Handler, tr.events[0].Handler, file.Path)
+				assert.Nil(t, tr.events[0].Gate, "reading a file needs no approval: %s", file.Path)
+			}
+
+			// The agent files name /mcp, which another handler can take.
+			for _, target := range []string{"/mcp", "/mcp/", "/api/mcp", "/sse"} {
+				for _, method := range []string{"GET", "POST"} {
+					tr.events = nil
+					response := visit(handler, method, target, "", nil)
+					assert.Equal(t, http.StatusNotFound, response.Code, "%s %s", method, target)
+					sameServer(response, target)
+					assert.Empty(t, gateSteps(tr), "%s %s", method, target)
+				}
+			}
+
+			// The rules of the operator still come first.
+			tr.events = nil
+			assert.Equal(t, http.StatusOK, visit(handler, "GET", "/.env", "", nil).Code)
+			require.Len(t, tr.events, 1)
+			assert.Equal(t, "env-file", tr.events[0].Handler)
+
+			tr.events = nil
+			for range 2 {
+				challenge := visit(handler, "POST", "/script", "script=id", nil)
+				require.Equal(t, http.StatusAccepted, challenge.Code)
+				answer := url.QueryEscape(solveTestPack(t, challenge.Body.String()))
+				response := visit(handler, "POST", "/script", "script=id&approval="+answer, nil)
+				assert.Equal(t, http.StatusOK, response.Code)
+				assert.Contains(t, response.Body.String(), "uid=")
+			}
+			steps := gateSteps(tr)
+			require.Len(t, steps, 4)
+			assert.Equal(t, tracer.GateLead, steps[1].Proof)
+			assert.Equal(t, tracer.GateStrong, steps[3].Proof)
 		})
 	}
 }

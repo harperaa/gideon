@@ -156,6 +156,29 @@ func TestAnalyst_GateAndPromptBait(t *testing.T) {
 	}
 }
 
+// An agent reads an agent file, repeats its bait and passes the gate. That is one
+// session with both reasons, whatever the model says.
+func TestAnalyst_AgentFileThenEchoAndGate(t *testing.T) {
+	const ip = "192.0.2.10"
+	page := httpRequest("r1", ip)
+	page.HTTPMethod, page.RequestURI, page.Body, page.Handler = "GET", "/llms.txt", "", "agent-bait-llms"
+	echo := canaryUse("r2", "HTTP", ip)
+	echo.Canary.Type, echo.Canary.Action = tracer.CanaryTypePromptBait, tracer.CanaryEcho
+	want := &tracer.AnalysisAutomation{
+		Driver: tracer.DriverLLMAgent, Confidence: promptBaitConfidence, Reasons: []string{reasonPromptBaitEcho, reasonGatePassed}, Heuristic: true,
+	}
+	// Without a model, the analyst takes the echo and the steps of the gate, but no
+	// ordinary HTTP requests.
+	for withModel, interactions := range map[bool]int{true: 5, false: 0} {
+		got := analyzeGate(t, withModel, page, echo, httpRequest("r2", ip),
+			gateEvent("r3", ip, tracer.GateShown, ""), httpRequest("r3", ip),
+			gateEvent("r4", ip, tracer.GateCorrect, tracer.GateLead), httpRequest("r4", ip),
+			gateEvent("r5", ip, tracer.GateCorrect, tracer.GateStrong), httpRequest("r5", ip))
+		assert.Equal(t, want, got.Automation, "with a model: %t", withModel)
+		assert.Equal(t, interactions, got.Interactions, "with a model: %t", withModel)
+	}
+}
+
 func TestTracker_GateSteps(t *testing.T) {
 	tracker := testTracker(newClock(), 50)
 	tracker.observe(gateEvent("r1", "192.0.2.10", tracer.GateShown, ""))
