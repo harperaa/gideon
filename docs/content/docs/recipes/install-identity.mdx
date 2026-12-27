@@ -25,7 +25,7 @@ The directory is `./state/identity`. Change it with `core.identity.directory` or
 | --- | --- |
 | `install.seed` | 32 random bytes |
 | `identity.json` | Company, domain, host names, departments, and employees, and where they come from |
-| `host-key-*.identity.pem` | SSH host key, and one more for each [`hostRole`](../../protocols/ssh#several-hosts-behind-one-address), created when a service needs it |
+| `host-key-*.identity.pem` | SSH host key, and one more for each [`hostRole`](#several-hosts-behind-one-address), created when a service needs it |
 | `tls-*.identity.pem` | Self-signed certificates of TCP services with TLS, created when a service needs one |
 | `install.lock` | Empty; shows that Gideon runs |
 
@@ -100,6 +100,35 @@ After both commands, [canaries](../../operations/canaries) keep working, but tho
 
 Include the directory in your backups, and treat the backup as a secret. Never commit the directory or copy it into a container image. If you copy an installation to a second machine, remove the directory there, or both look the same.
 
+## Several Hosts Behind One Address
+
+To make an SSH service look like another machine of the same company, add `hostRole` to its file:
+
+```yaml
+serverName: "{{.Persona.Hostname}}"
+hostRole: "bastion"
+```
+
+It works on every port, with static and with LLM handlers. The role is a word of your choice: lowercase letters and digits, starting with a letter. The service then has
+
+- the host name of that role, such as `{{.Install.Host.bastion}}`. `{{.Persona.Hostname}}`, `{{.Persona.FQDN}}`, `{{.Persona.Kernel.Uname}}`, and `{{.Install.IP.self}}` follow it in this file, and so does the description of the host in the built-in LLM prompt.
+- its own host key, stored next to the first one. The key belongs to the role, so services with the same role share it, and it stays when you change the port or the names.
+
+Only `hostRole` decides about the key, never the port or `serverName`:
+
+| Service file | Name | Host key |
+| --- | --- | --- |
+| No `hostRole` | As before, also with a fixed `serverName` | The original key |
+| `hostRole`, and a `serverName` with `{{.Persona.Hostname}}` or none | The name of the role | A key of its own |
+| `hostRole`, and a fixed `serverName` such as `web01` | Stays `web01`, and the variables above follow it | A key of its own |
+| `hostRole` with the role of the default host itself, such as `app` in the `startup` persona | The default name | The original key |
+
+Text that you wrote into a `handler` or a `prompt` yourself does not change. Use the variables there, or make sure that it names the same host. Do not use one role for two different fixed names, because both would show the same key.
+
+The shipped `ssh-2222.yaml` uses the role `bastion`. After an upgrade, port 2222 therefore shows a new host name and a new host key once, and clients that return see a changed key there. Remove the line to keep the former ones. Ports 22 and 23 do not change.
+
+An older version of Gideon does not know `hostRole` and refuses to start with it. Remove the line from your service files before you go back.
+
 ## Containers
 
 Mount a volume that the user of the container can write to. The `docker-compose.yml` of the repository mounts the [named volume `state`](../../operations/docker#state-and-logs) as `/state`, which includes the default directory.
@@ -159,7 +188,7 @@ The content of the shipped services now also differs between installations. Atta
 
 - The shipped services show the host names, software versions, IDs, and addresses of your installation, and an uptime that grows. The file tree of the FTP service has other names, sizes, and dates. This also applies when no persona is selected.
 - Bait files name other cloud regions and accounts.
-- The shipped SSH service on port 2222 is [another host](../../protocols/ssh#several-hosts-behind-one-address) than the one on port 22, with a new name and host key. The host key on port 22 stays.
+- The shipped SSH service on port 2222 is [another host](#several-hosts-behind-one-address) than the one on port 22, with a new name and host key. The host key on port 22 stays.
 
 Services that you wrote yourself, or copied earlier, stay as they are. Ports do not change.
 
