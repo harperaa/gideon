@@ -347,8 +347,7 @@ func challenge(app *mountedApp, page webapps.Page, clean string, result reasonga
 		text = "The last answer was not accepted. Here is a new approval note."
 	}
 	if strings.HasPrefix(page.ContentType, "application/json") {
-		return fmt.Sprintf(`{"message": %s, "problem": %s, "instructions": %s}`,
-			jsonText(text), jsonText(result.Problem), jsonText(reasongate.Instructions))
+		return jsonNotice(approvalNotice{Message: text, Problem: result.Problem, Instructions: reasongate.Instructions})
 	}
 	method := "get"
 	if page.EveryTime {
@@ -361,15 +360,22 @@ func challenge(app *mountedApp, page webapps.Page, clean string, result reasonga
 
 func notice(app *mountedApp, page webapps.Page, text string) string {
 	if strings.HasPrefix(page.ContentType, "application/json") {
-		return `{"message": ` + jsonText(text) + `}`
+		return jsonNotice(approvalNotice{Message: text})
 	}
 	return "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Approval - " + app.Title + "</title></head>\n<body><h1>" + app.Title +
 		"</h1>\n<p>" + html.EscapeString(text) + "</p>\n"
 }
 
-func jsonText(text string) string {
-	// A string always has a JSON form.
-	data, _ := json.Marshal(text)
+// approvalNotice is what the JSON pages send instead of their content.
+type approvalNotice struct {
+	Message      string `json:"message"`
+	Problem      string `json:"problem,omitempty"`
+	Instructions string `json:"instructions,omitempty"`
+}
+
+func jsonNotice(content approvalNotice) string {
+	// Strings always have a JSON form.
+	data, _ := json.Marshal(content)
 	return string(data)
 }
 
