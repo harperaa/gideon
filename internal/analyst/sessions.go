@@ -58,6 +58,7 @@ type session struct {
 	trigger      string
 	canary       bool // it used a canary
 	promptBait   bool // it repeated prompt bait
+	gate         gateProof
 	// commands has an entry for each command of an SSH or TELNET session, so at
 	// most MaxInteractions of them.
 	commands []issued
@@ -110,6 +111,9 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	}
 	if event.Canary != nil {
 		return nil, t.observeCanary(event)
+	}
+	if event.Gate != nil {
+		return nil, t.observeGate(event)
 	}
 	key, entry := event.ID, ""
 	switch event.Protocol {

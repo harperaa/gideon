@@ -107,5 +107,12 @@ func validateRuntimeConfiguration(core *parser.GideonCoreConfigurations, service
 	if serviceResult.TotalErrors == 0 && coreResult.TotalErrors == 0 {
 		return nil
 	}
-	return fmt.Errorf("runtime configuration validation failed: %d service error(s), %d core error(s)", serviceResult.TotalErrors, coreResult.TotalErrors)
+	for _, result := range serviceResult.Results {
+		for _, issue := range result.Issues {
+			if issue.Level == parser.LevelError {
+				log.Errorf("service configuration %s: %s", result.Filename, issue.Message)
+			}
+		}
+	}
+	return fmt.Errorf("runtime configuration validation failed:%d service error(s), %d core error(s)", serviceResult.TotalErrors, coreResult.TotalErrors)
 }

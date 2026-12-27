@@ -65,9 +65,13 @@ type httpResponse struct {
 func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
 	servConf.MazeSalt = httpStrategy.install.MazeSalt()
 	servConf.PromptBait = httpStrategy.canaries.Prompt(canary.PromptHTTP, servConf.Address)
+	respond, err := newResponder(servConf)
+	if err != nil {
+		return fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
+	}
 	serverMux := http.NewServeMux()
 
-	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
+	handler := captureUploads(newHandlerWith(servConf, tr, respond), servConf, httpStrategy.capture)
 	serverMux.HandleFunc("/", newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries)))
 
 	srv := &http.Server{
@@ -75,6 +79,7 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 		Handler:     serverMux,
 		ConnContext: withConnectionID,
 	}
+	limitGatedServer(srv, servConf)
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
@@ -218,14 +223,19 @@ func (httpStrategy *HTTPStrategy) Stop(servConf parser.GideonServiceConfiguratio
 	return err
 }
 
+// newHTTPHandler returns a handler for services without a gated site.
 func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) http.HandlerFunc {
+	return newHandlerWith(servConf, tr, buildHTTPResponse)
+}
+
+func newHandlerWith(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, respond responder) http.HandlerFunc {
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
 		var resp httpResponse
 		var err error
 		command, allowedMethods := matchHTTPCommand(servConf.Commands, request)
 		if command != nil {
 			command := fillLive(servConf, *command, request)
-			resp, err = buildHTTPResponse(servConf, tr, command, request)
+			resp, err = respond(servConf, tr, command, request)
 			if err != nil {
 				log.Errorf("error building http response: %s: %v", request.RequestURI, err)
 				resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError, request)
@@ -240,7 +250,7 @@ func newHTTPHandler(servConf parser.GideonServiceConfiguration, tr tracer.Tracer
 			// The regexp is ignored for fallback commands, as they are catch-all for any request.
 			command := fillLive(servConf, servConf.FallbackCommand, request)
 			if command.Handler != "" || command.Plugin != "" || command.BaitFile != nil {
-				resp, err = buildHTTPResponse(servConf, tr, command, request)
+				resp, err = respond(servConf, tr, command, request)
 				if err != nil {
 					log.Errorf("error building http response: %s: %v", request.RequestURI, err)
 					resp = errorResponse(servConf, command.Headers, http.StatusInternalServerError, request)

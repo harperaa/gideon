@@ -42,6 +42,7 @@ var modules = []Module{
 	{"exposed-files", "http", 8090, "Web server with exposed configuration files", "services/decoys/http-8090-exposed-files.yaml"},
 	{"web-maze", "http", 8888, "Endless directory listing", "services/http-maze-8888.yaml"},
 	{"jenkins", "http", 8080, "Jenkins login", "services/decoys/http-8080-jenkins.yaml"},
+	{"jenkins-dev", "http", 8080, "Jenkins-style developer server with a reasoning gate", "services/decoys/http-8080-jenkins-dev.yaml"},
 	{"grafana", "http", 3000, "Grafana login", "services/decoys/http-3000-grafana.yaml"},
 	{"docker-api", "http", 2375, "Docker Engine API", "services/decoys/http-2375-docker-api.yaml"},
 	{"kubernetes-api", "http", 8001, "Kubernetes API", "services/decoys/http-8001-kubernetes-api.yaml"},

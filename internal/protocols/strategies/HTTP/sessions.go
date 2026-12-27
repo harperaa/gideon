@@ -104,6 +104,9 @@ func sessionCookieName(servConf parser.GideonServiceConfiguration) string {
 			// Directory listings come from the web server, which has no sessions.
 			return ""
 		}
+		if command.Plugin == plugins.DevServerPluginName {
+			return javaSessionCookie
+		}
 		software = append(software, headerValue(command.Headers, "Server"), headerValue(command.Headers, "X-Powered-By"))
 	}
 	advertised := strings.ToLower(strings.Join(software, "\n"))

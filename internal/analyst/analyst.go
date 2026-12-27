@@ -334,7 +334,7 @@ func (a *Analyst) Observe(event tracer.Event) {
 	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
 		return
 	}
-	if a.model == nil && event.Canary == nil && event.Protocol == tracer.HTTP.String() {
+	if a.model == nil && event.Canary == nil && event.Gate == nil && event.Protocol == tracer.HTTP.String() {
 		return // see enqueue: it must not take the place of other sessions
 	}
 	closed, evicted := a.sessions.observe(event)
@@ -351,7 +351,7 @@ func (a *Analyst) enqueue(s *session) {
 	if len(s.entries) == 0 {
 		return // connected, but did nothing
 	}
-	if a.model == nil && len(s.commands) == 0 && !s.promptBait {
+	if a.model == nil && len(s.commands) == 0 && !s.promptBait && s.gate == gateNone {
 		return // nothing can be said about it without a model
 	}
 	if !a.cooldown.Add(s.sourceIP, struct{}{}) {
@@ -528,8 +528,11 @@ func (a *Analyst) analyzeSession(s *session) tracer.Event {
 	result.Truncated = s.truncated
 	result.Timing = timingOf(s.commands)
 	result.Automation = ruleAutomation(result.Timing, s.commands, s.promptBait)
+	gateAutomation(result.Automation, s.gate)
 	reply := a.explain("session", sessionPrompt, sessionMaterial(s, result.Timing), result)
-	combineAutomation(result.Automation, parseAutomation(a.automationSchema, reply.Automation))
+	if s.gate != gateStrong { // the model cannot change strong proof
+		combineAutomation(result.Automation, parseAutomation(a.automationSchema, reply.Automation))
+	}
 	result.Sophistication = ruleSophistication(s, result, a.sessionReports(s))
 	combineSophistication(result.Sophistication, parseSophistication(a.sophisticationSchema, reply.Sophistication))
 	a.results.Set(s.id, result)

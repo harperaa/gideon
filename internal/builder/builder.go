@@ -380,6 +380,10 @@ func (b *Builder) DeployService(cfg parser.GideonServiceConfiguration) error {
 	if cfg.Plugin.Host != "" {
 		return errors.New("plugin.host cannot be set on deployed services")
 	}
+	// The caller must not learn which files exist.
+	if cfg.Plugin.ReasoningPackPath != "" {
+		return errors.New("plugin.reasoningPackPath cannot be set on deployed services")
+	}
 	// Persona variables and bait templates are resolved only in configuration
 	// read at load time, never in text received by a running service.
 	if cfg.UsesPersona() {
