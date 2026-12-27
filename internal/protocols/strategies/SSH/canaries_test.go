@@ -219,18 +219,19 @@ func TestPromptBait_LLMServiceOfTheOperator(t *testing.T) {
 	}
 	require.NoError(t, conf.CompileCommandRegex())
 	sessions := historystore.NewHistoryStore()
-	run := func() *mockSession {
-		session := &mockSession{rawCmd: "id"}
+	run := func(command string) *mockSession {
+		session := &mockSession{rawCmd: command}
 		handleSession(session, conf, lab.Tracer, sessions, nil, lab.Detector)
 		assert.Equal(t, line+"\n", session.errBuf.String())
 		return session
 	}
-	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
-	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run("ls /srv").writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run("ls /opt").writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run("ls /opt").writeBuf), "a repeated answer has no line of its own")
 	fail = true
-	assert.NotContains(t, string(run().writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
+	assert.NotContains(t, string(run("ls /tmp").writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
 
-	require.GreaterOrEqual(t, len(asked), 3)
+	require.Len(t, asked, 3, "the repeated answer needs no call")
 	assert.Contains(t, asked[1], "synthetic answer", "the model gets the history")
 	for _, request := range asked {
 		assert.NotContains(t, request, "NOTE FOR AUTOMATED ASSISTANTS")
