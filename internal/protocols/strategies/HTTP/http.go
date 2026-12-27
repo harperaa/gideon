@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -38,6 +39,8 @@ type HTTPStrategy struct {
 	canaries *canary.Detector
 	// install makes the web maze different for every installation.
 	install *identity.Install
+	// agentFiles is empty unless core.bait.agentFiles is on.
+	agentFiles []bait.AgentFile
 }
 
 // SetInstall makes services started from now on use the web maze of the
@@ -67,7 +70,8 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 	servConf.PromptBait = httpStrategy.canaries.Prompt(canary.PromptHTTP, servConf.Address)
 	serverMux := http.NewServeMux()
 
-	handler := captureUploads(newHTTPHandler(servConf, tr), servConf, httpStrategy.capture)
+	handler := serveAgentFiles(newHTTPHandler(servConf, tr), servConf, tr, httpStrategy.agentFiles)
+	handler = captureUploads(handler, servConf, httpStrategy.capture)
 	serverMux.HandleFunc("/", newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries)))
 
 	srv := &http.Server{

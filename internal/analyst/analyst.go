@@ -225,7 +225,7 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		sessions: newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, time.Now),
 		cooldown: ttlcache.New[string, struct{}](10_000, config.SourceCooldown, time.Now),
 		echoes:   ttlcache.New[string, struct{}](10_000, config.SourceCooldown, time.Now),
-		results: ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
+		results:  ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
 		queue:    make(chan job, config.QueueSize),
 
 		resultSchema:         compiled,

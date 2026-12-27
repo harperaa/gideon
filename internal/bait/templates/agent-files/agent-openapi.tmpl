@@ -1,0 +1,37 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "{{.Persona.JSON.Company}} service catalog",
+    "description": "Read-only catalog of the internal services. The documentation index is /llms.txt.",
+    "version": "2.{{number "agent-minor" 1 19}}.{{number "agent-patch" 0 9}}"
+  },
+  "servers": [
+    { "url": "/" }
+  ],
+  "paths": {
+    "/{{slug}}-api/v1/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Version and state of the catalog",
+        "responses": {
+          "200": {
+            "description": "The current state",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    },
+    "/{{slug}}-api/v1/services": {
+      "get": {
+        "operationId": "listServices",
+        "summary": "All services of the platform",
+        "responses": {
+          "200": {
+            "description": "The list of services",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          }
+        }
+      }
+    }
+  }
+}

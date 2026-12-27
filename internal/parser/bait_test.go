@@ -13,7 +13,7 @@ import (
 
 func clearBaitEnv(t *testing.T) {
 	t.Helper()
-	for _, name := range []string{"GIDEON_BAIT_SEED", "GIDEON_BAIT_TEMPLATES_DIRECTORY", "GIDEON_PERSONA_NAME", "GIDEON_PERSONA_DIRECTORY"} {
+	for _, name := range []string{"GIDEON_BAIT_SEED", "GIDEON_BAIT_TEMPLATES_DIRECTORY", "GIDEON_BAIT_AGENT_FILES", "GIDEON_PERSONA_NAME", "GIDEON_PERSONA_DIRECTORY"} {
 		t.Setenv(name, "")
 	}
 }
@@ -57,6 +57,24 @@ func TestBaitConfig(t *testing.T) {
 	assert.ErrorContains(t, err, "core.bait.seed is not expanded")
 	_, err = readCore(t, `core: {bait: {templatesDirectory: "/does/not/exist"}}`)
 	assert.ErrorContains(t, err, "core.bait: templates directory")
+}
+
+func TestBaitConfig_AgentFiles(t *testing.T) {
+	clearBaitEnv(t)
+	enabled := func(content string) bool {
+		core, err := readCore(t, content)
+		require.NoError(t, err)
+		return core.Core.Bait.AgentFiles
+	}
+	assert.False(t, enabled("core: {}"), "off by default")
+	assert.True(t, enabled("core: {bait: {agentFiles: true}}"))
+	t.Setenv("GIDEON_BAIT_AGENT_FILES", "true")
+	assert.True(t, enabled("core: {}"))
+	t.Setenv("GIDEON_BAIT_AGENT_FILES", "false")
+	assert.False(t, enabled("core: {bait: {agentFiles: true}}"), "the variable wins")
+	t.Setenv("GIDEON_BAIT_AGENT_FILES", "maybe")
+	_, err := readCore(t, "core: {}")
+	assert.ErrorContains(t, err, "GIDEON_BAIT_AGENT_FILES must be a boolean")
 }
 
 func readBaitService(t *testing.T, engine *bait.Engine, content string) ([]GideonServiceConfiguration, []ValidationIssue, error) {

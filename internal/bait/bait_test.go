@@ -137,7 +137,7 @@ func TestBuiltinTemplates_List(t *testing.T) {
 		perCategory[tmpl.Category]++
 	}
 	assert.Equal(t, map[string]int{
-		"credentials-config": 7, "databases": 2, "documents": 4, "source-devops": 4, "logs-backups": 3,
+		"credentials-config": 7, "databases": 2, "documents": 4, "source-devops": 4, "logs-backups": 3, "agent-files": 12,
 	}, perCategory)
 
 	files, err := filepath.Glob("templates/*/*" + fileSuffix)

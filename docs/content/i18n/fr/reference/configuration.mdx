@@ -94,6 +94,7 @@ Tous les paramètres core sont imbriqués sous `core`.
 | `persona.overrides` | objet | vide | Remplace certaines valeurs du persona ; même format qu'un fichier de persona |
 | `bait.seed` | chaîne | `${GIDEON_BAIT_SEED}` | Détermine le contenu des [modèles d'appâts](../../recipes/bait-templates) ; vide signifie une valeur dérivée de la graine d'installation ; aucune autre variable n'est développée ici |
 | `bait.templatesDirectory` | chaîne | vide | Répertoire de vos propres modèles d'appâts, `<name>.tmpl` |
+| `bait.agentFiles` | booléen | `false` | Tous les leurres HTTP répondent à des chemins comme `/llms.txt`, que lisent les agents IA, et tous les leurres SSH montrent des fichiers texte associés |
 | `canaries.enabled` | booléen | `false` | Reconnaît les [canaris](../../operations/canaries) que des clients envoient à un leurre ; requiert `GIDEON_CANARY_KEY` dans l'environnement |
 | `canaries.registry` | chaîne | `./canaries/registry.json` | Fichier qui décrit les canaris, sans leurs valeurs ; son répertoire doit être privé et hors de la quarantaine et des répertoires de rapports |
 | `canaries.rateLimitRequests` | entier | `30` | Événements de canari de chaque adresse source par fenêtre |
