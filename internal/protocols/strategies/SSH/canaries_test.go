@@ -154,6 +154,42 @@ func TestPromptBait_SingleCommands(t *testing.T) {
 	assert.Zero(t, run("id", conf).errBuf.Len(), "off by default")
 }
 
+// The line follows every kind of answer, and only the client gets it.
+func TestPromptBait_AnswersOfPlugins(t *testing.T) {
+	const line = "synthetic line"
+	for name, tc := range map[string]struct {
+		command parser.Command
+		output  string
+		want    string
+	}{
+		"static":         {parser.Command{Handler: "ok"}, "ok", line + "\n"},
+		"no output":      {parser.Command{}, "", line + "\n"},
+		"plugin":         {parser.Command{Plugin: "ssh-test-cmd"}, "ssh-plugin-output", line + "\n"},
+		"plugin error":   {parser.Command{Plugin: "ssh-test-cmd-err"}, parser.CommandNotFound("id"), line + "\n"},
+		"unknown plugin": {parser.Command{Plugin: "ssh-test-none", Handler: "ok"}, "ok", line + "\n"},
+		"binary":         {parser.Command{Handler: "\x7fELF\x00"}, "\x7fELF\x00", ""},
+		"other encoding": {parser.Command{Handler: "\xff\xfe"}, "\xff\xfe", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.command.Regex = regexp.MustCompile("^id$")
+			conf := parser.GideonServiceConfiguration{PromptBait: line, Commands: []parser.Command{tc.command}}
+			tr, sessions := &canarytest.Tracer{}, historystore.NewHistoryStore()
+			session := &mockSession{rawCmd: "id"}
+			handleSession(session, conf, tr, sessions, nil, nil)
+			assert.Equal(t, tc.output+"\n", string(session.writeBuf))
+			assert.Equal(t, tc.want, session.errBuf.String())
+
+			_, events := tr.Events()
+			require.Len(t, events, 1)
+			assert.Equal(t, tc.output, events[0].CommandOutput)
+			history := sessions.Query("SSH10.0.0.1")
+			require.Len(t, history, 2)
+			assert.Equal(t, "id", history[0].Content)
+			assert.Equal(t, tc.output, history[1].Content)
+		})
+	}
+}
+
 // A real client gets the output and the line apart from each other.
 func TestPromptBait_SingleCommandClient(t *testing.T) {
 	lab := canarytest.New(t)

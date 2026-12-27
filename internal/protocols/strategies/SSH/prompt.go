@@ -2,6 +2,8 @@ package SSH
 
 import (
 	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/gliderlabs/ssh"
 )
@@ -15,12 +17,14 @@ var transferCommand = regexp.MustCompile(`(?s)\bscp\s(?:.*\s)?-[a-zA-Z]*[tf]\b` 
 	`|\bgit[ -](?:upload-pack|receive-pack|upload-archive|lfs-authenticate|lfs-transfer)\b` +
 	`|\bsvnserve\b|\bcvs\s+server\b`)
 
-// writeCommandPrompt shows prompt bait to a client that runs a single command.
-// It goes to the error stream, where servers and programs put their notices, so
-// that whoever parses the output of the command gets nothing else. Commands
-// that carry a protocol get no line at all.
-func writeCommandPrompt(sess ssh.Session, prompt string) {
-	if prompt == "" || transferCommand.MatchString(sess.RawCommand()) {
+// writeCommandPrompt shows prompt bait to a client that ran a single command,
+// whatever answered it. It goes to the error stream, where servers and programs
+// put their notices, so that whoever parses the output of the command gets
+// nothing else. It is never part of output, which others store. Commands that
+// carry a protocol and binary output get no line at all.
+func writeCommandPrompt(sess ssh.Session, prompt, output string) {
+	if prompt == "" || transferCommand.MatchString(sess.RawCommand()) ||
+		!utf8.ValidString(output) || strings.Contains(output, "\x00") {
 		return
 	}
 	end := "\n"

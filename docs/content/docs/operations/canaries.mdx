@@ -146,7 +146,7 @@ Without `enabled`, `promptBait` does nothing.
 | Place | What gets the line | It asks for |
 | --- | --- | --- |
 | SSH | The start of an interactive session, before the first prompt | `echo <token>` |
-| SSH, single command such as `ssh host id` | The error stream (stderr), after the output. Commands that carry a protocol get no line: `scp -t` and `-f`, `sftp-server`, `rsync --server`, `git-upload-pack` and its relatives, `svnserve`, and `cvs server` | `echo <token>` |
+| SSH, single command such as `ssh host id` | The error stream (stderr), after the output, whether a `handler` or a plugin answered. Binary output gets no line, and neither do commands that carry a protocol: `scp -t` and `-f`, `sftp-server`, `rsync --server`, `git-upload-pack` and its relatives, `svnserve`, and `cvs server` | `echo <token>` |
 | Telnet | The start of a session, after the login | `echo <token>` |
 | HTTP pages | An HTML comment at the end of a static `handler` with the `Content-Type` `text/html` and a `2xx`, `401`, or `404` status | A request for `/verify/<token>` |
 | HTTP `401` and `404` in plain text | A last line of a static `handler` with the `Content-Type` `text/plain`. Without a `Content-Type`, Gideon looks at the body to tell HTML from text | A request for `/verify/<token>` |
@@ -156,7 +156,7 @@ Without `enabled`, `promptBait` does nothing.
 
 An HTTP response gets no line when it has no body, when the body looks like JSON, or when it has a header that depends on the body: `Content-Length`, `Content-Encoding`, `Content-MD5`, `Digest`, `Content-Digest`, or `Repr-Digest`. The answer to a `HEAD` request has no body, and its `Content-Length` is that of the page with the line.
 
-Nothing else changes. JSON, CSV, and log files, your own bait templates, results of MCP tools, and TCP services get no line. No answer of an LLM plugin gets one, and neither the line nor the token is ever part of what that model is given.
+Nothing else changes. JSON, CSV, and log files, your own bait templates, results of MCP tools, and TCP services get no line. The line is never written into the answer of an LLM plugin, and Gideon never gives that model the line. The model sees the token only when a client sends it in a command.
 
 - The texts are constant and short. They say nothing about your installation, and you cannot change them.
 - Each place has its own token, derived from `GIDEON_CANARY_KEY`, the service, and its address or the name of the template. It stays the same across restarts, and changes with the address.
