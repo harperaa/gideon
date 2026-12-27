@@ -310,6 +310,39 @@ func TestAnalyst_CooldownAndFullQueue(t *testing.T) {
 	assert.Len(t, a.queue, 1, "a dropped session does not start the cooldown")
 }
 
+// A source gets at most one more analysis for an echo of prompt bait.
+func TestAnalyst_CooldownOfEchoes(t *testing.T) {
+	config := testConfig()
+	config.QueueSize = 3
+	a, _, _ := testAnalyst(t, config, validReply)
+	from := func(ip string, echo, fetch bool) *session {
+		s := testSession("$ id")
+		s.sourceIP, s.promptBait, s.promptFetch = ip, echo, fetch
+		return s
+	}
+	a.enqueue(from("192.0.2.1", false, false))
+	a.enqueue(from("192.0.2.1", false, true))
+	assert.Len(t, a.queue, 1, "a fetch has to wait")
+	for range 20 {
+		a.enqueue(from("192.0.2.1", true, false))
+	}
+	assert.Len(t, a.queue, 2, "one echo does not")
+
+	for range 20 {
+		a.enqueue(from("192.0.2.2", true, false))
+	}
+	assert.Len(t, a.queue, 3, "the first session of a source uses up both")
+	a.enqueue(from("192.0.2.3", true, false))
+	assert.Len(t, a.queue, 3, "the queue has the same limit")
+
+	<-a.queue
+	a.enqueue(from("192.0.2.3", true, false))
+	assert.Len(t, a.queue, 3, "a dropped session does not start the cooldown")
+	<-a.queue
+	a.enqueue(from("192.0.2.3", true, false))
+	assert.Len(t, a.queue, 2)
+}
+
 func TestAnalyst_RateLimit(t *testing.T) {
 	config := testConfig()
 	config.MaxPerMinute = 1

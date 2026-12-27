@@ -191,6 +191,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
 				})
 				canaries.Command(origin, sess.RawCommand())
+				writeCommandPrompt(sess, servConf.PromptBait, commandOutput)
 				return
 			}
 		}
@@ -215,7 +216,9 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	typed := newTypedInput(sess)
 	terminal := term.NewTerminal(typed, buildPrompt(sess.User(), servConf.ServerName))
 	// Like the message of the day, which a single command does not show.
-	if servConf.PromptBait != "" && sess.RawCommand() == "" {
+	if sess.RawCommand() != "" {
+		writeCommandPrompt(sess, servConf.PromptBait, "")
+	} else if servConf.PromptBait != "" {
 		terminal.Write([]byte(servConf.PromptBait + "\n"))
 	}
 	var histories []plugins.Message
