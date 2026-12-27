@@ -158,6 +158,10 @@ type Plugin struct {
 	GlobalRateLimitEnabled       bool `yaml:"globalRateLimitEnabled" json:"globalRateLimitEnabled,omitempty"`
 	GlobalRateLimitRequests      int  `yaml:"globalRateLimitRequests" json:"globalRateLimitRequests,omitempty"`
 	GlobalRateLimitWindowSeconds int  `yaml:"globalRateLimitWindowSeconds" json:"globalRateLimitWindowSeconds,omitempty"`
+
+	// ReasoningPackPath is a private problem pack for plugins that have a
+	// reasoning gate. Empty means the built-in problems only.
+	ReasoningPackPath string `yaml:"reasoningPackPath" json:"reasoningPackPath,omitempty"`
 }
 
 // rateLimitProblems describes every enabled limit whose values are not
@@ -231,6 +235,9 @@ type GideonServiceConfiguration struct {
 	// Live fills the variables that change while the service runs. It is set by
 	// ApplyPersona, also for an implicit persona.
 	Live *persona.Live `yaml:"-" json:"-"`
+	// Organization is set by ApplyPersona, also for an implicit persona. Decoys
+	// whose pages come from code take their names and versions from it.
+	Organization *persona.Persona `yaml:"-" json:"-"`
 	// Placeholders is set when variables were filled with placeholders, because
 	// the installation has no names yet. Such a service must not run.
 	Placeholders bool `yaml:"-" json:"-"`

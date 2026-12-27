@@ -48,7 +48,7 @@ core:
 
 `none` uses no language model and sends nothing anywhere. Captured files still produce `Artifact analysis` events with their [`Static` object](../static-analysis#the-static-object), and `Analysis.Status` is `unavailable` in them. `POST /analyst/ask` answers `503`.
 
-SSH and Telnet sessions with a command produce `Session analysis` events too, also with the status `unavailable`. They have what needs no model: indicators, decoded payloads, [`Timing`](#timing), and [`Automation`](#automation) and [`Sophistication`](#sophistication) from the fixed rules. HTTP sessions produce none, unless the client sent a token of [prompt bait](../canaries#prompt-bait).
+SSH and Telnet sessions with a command produce `Session analysis` events too, also with the status `unavailable`. They have what needs no model: indicators, decoded payloads, [`Timing`](#timing), and [`Automation`](#automation) and [`Sophistication`](#sophistication) from the fixed rules. HTTP sessions produce none, unless the client sent a token of [prompt bait](../canaries#prompt-bait) or solved a problem of a [reasoning gate](../../recipes/reasoning-gate).
 
 ## What Is Analyzed
 
@@ -73,7 +73,7 @@ To explain captured files, run [`gideon analyze`](../static-analysis) as a separ
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `maxAnalysesPerMinute` | `6` | Further sessions wait in the queue |
-| `sourceCooldownSeconds` | `300` | After a session of a source IP is queued, its next ones are skipped for this time. One session in which the client repeated [prompt bait](../canaries#prompt-bait) is still queued, so a source never gets more than two |
+| `sourceCooldownSeconds` | `300` | After a session of a source IP is queued, its next ones are skipped for this time. One session in which the client repeated [prompt bait](../canaries#prompt-bait) or gave strong proof at a [reasoning gate](../../recipes/reasoning-gate) is still queued, so a source never gets more than two |
 | `queueSize` | `64` | Sessions are dropped when the queue is full |
 | `maxPromptBytes` | `16384` | Longer input is cut, and the event has `Truncated` set |
 | `maxResponseTokens` | `2048` | Limit sent to the model |
@@ -230,12 +230,14 @@ Fixed rules come first. The first one that applies decides:
 | At least five commands with varied gaps, and a corrected typo | `human` | 0.65 |
 | None of these | `unknown` | 0 |
 
+Strong proof from a [reasoning gate](../../recipes/reasoning-gate#lead-and-strong-proof) then sets `llm_agent` with 0.9, whatever the rules found, except that prompt bait keeps its 0.98. A single correct answer only adds a reason.
+
 Then the estimate of the model is added, when there is a valid one:
 
 - It agrees with the rule: the confidence rises by up to 0.1, to at most 0.95.
 - It names another driver: the confidence falls by up to 0.2. The driver stays.
 - The rules found `unknown`: the driver of the model is used, with a confidence of at most 0.6. An estimate below 0.3 is ignored.
-- The client repeated prompt bait: the model changes nothing.
+- The client repeated prompt bait, or gave strong proof at a reasoning gate: the model changes nothing.
 
 | Code in `Reasons` | Meaning | From |
 | --- | --- | --- |
@@ -247,13 +249,15 @@ Then the estimate of the model is added, when there is a valid one:
 | `deliberation_gaps` | The client paused for seconds before its commands | rules |
 | `prompt_bait_echo` | The client did what prompt bait asks for, as only a language model would | rules |
 | `prompt_bait_fetch` | The client requested the address in prompt bait or copied its text. A lead only: it changes neither `Driver` nor `Confidence` | rules |
+| `reasoning_gate_passed` | The client quickly solved several different problems of a [reasoning gate](../../recipes/reasoning-gate) | rules |
+| `reasoning_gate_lead` | The client solved a problem of a reasoning gate. A lead only: it changes neither `Driver` nor `Confidence` | rules |
 | `natural_language_input` | A command has a sentence in it | rules or model |
 | `verbose_commands` | Most commands are long and combined | rules or model |
 | `adaptive_commands` | The commands react to earlier output | model |
 | `scripted_sequence` | The commands look like a fixed list | model |
 | `model_judgement` | The model changed the estimate | |
 
-With the driver `unknown`, the codes tell what was seen. HTTP sessions have no timing, so only the model and an echo of prompt bait can classify them.
+With the driver `unknown`, the codes tell what was seen. HTTP sessions have no timing, so only the model, an echo of prompt bait, and strong proof at a reasoning gate can classify them.
 
 `prompt_bait_echo` and `prompt_bait_fetch` need [prompt bait](../canaries#prompt-bait), which is off by default. Events are not changed later: sessions that an older version analyzed keep their label, so a `fetch` alone can still have `prompt_bait_echo` and the driver `llm_agent` there. Secrets in bait files have the type `bait` and do not count, because people and scripts use them too.
 
