@@ -94,6 +94,7 @@ Todos los ajustes principales están anidados bajo `core`.
 | `persona.overrides` | objeto | vacío | Sustituye valores concretos de la persona; mismo formato que un archivo de persona |
 | `bait.seed` | cadena | `${GIDEON_BAIT_SEED}` | Determina el contenido de las [plantillas de cebo](../../recipes/bait-templates); vacío significa un valor derivado de la semilla de instalación; aquí no se expande ninguna otra variable |
 | `bait.templatesDirectory` | cadena | vacío | Directorio con tus propias plantillas de cebo, `<name>.tmpl` |
+| `bait.agentFiles` | booleano | `false` | Todos los señuelos HTTP responden a rutas como `/llms.txt`, que leen los agentes de IA, y todos los señuelos SSH muestran archivos de texto relacionados |
 | `canaries.enabled` | booleano | `false` | Reconoce los [canarios](../../operations/canaries) que los clientes envían a un señuelo; requiere `GIDEON_CANARY_KEY` en el entorno |
 | `canaries.registry` | cadena | `./canaries/registry.json` | Archivo que describe los canarios, sin sus valores; su directorio debe ser privado y estar fuera de la cuarentena y de los directorios de informes |
 | `canaries.rateLimitRequests` | entero | `30` | Eventos de canarios de cada dirección de origen por ventana |

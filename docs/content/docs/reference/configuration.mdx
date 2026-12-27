@@ -94,6 +94,7 @@ All core settings are nested below `core`.
 | `persona.overrides` | object | empty | Replaces single values of the persona; same format as a persona file |
 | `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Selects the content of [bait templates](../../recipes/bait-templates); empty means a value derived from the install seed; no other variable is expanded here |
 | `bait.templatesDirectory` | string | empty | Directory with your own bait templates, `<name>.tmpl` |
+| `bait.agentFiles` | boolean | `false` | Make every HTTP decoy answer the paths of [agent files](../../recipes/bait-templates#agent-files), such as `/llms.txt`, and put two notes that mention them into every SSH decoy |
 | `canaries.enabled` | boolean | `false` | Recognize [canaries](../../operations/canaries) that clients send to a decoy; requires `GIDEON_CANARY_KEY` in the environment |
 | `canaries.registry` | string | `./canaries/registry.json` | File that describes the canaries, without their values; its directory must be private and outside the quarantine and the report directories |
 | `canaries.rateLimitRequests` | integer | `30` | Canary events for one source address per window |
@@ -258,9 +259,10 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `globalRateLimitEnabled` | boolean | Enable a limit across all clients of the service, in addition to the per-client one; off by default |
 | `globalRateLimitRequests` | integer | Must be greater than zero when the global limit is enabled |
 | `globalRateLimitWindowSeconds` | integer | Must be greater than zero when the global limit is enabled |
+| `reasoningPackPath` | string | [Private problem pack](../../recipes/reasoning-gate#private-problem-pack) of `DevServerHoneypot`; empty by default. An invalid pack stops the start |
 
 Every service has its own limits and counters. See [LLM deception](/concepts/llm-and-mcp) for how they behave.
 
-`LLMHoneypot` requires the LLM provider and model. `MazeHoneypot` is restricted to HTTP.
+`LLMHoneypot` requires the LLM provider and model. `MazeHoneypot` and `DevServerHoneypot` are restricted to HTTP.
 
 The authoritative structural contracts are available as [runtime schemas](../schemas), and the cross-field rules are described in [configuration validation](../validation).

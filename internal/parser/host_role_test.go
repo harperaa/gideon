@@ -65,6 +65,8 @@ func TestHostRole_EverythingAgrees(t *testing.T) {
 				svc := readService(t, p, hostShell+test.lines+"\n")
 				assertOneHost(t, svc, test.name, test.fqdn)
 				assert.Equal(t, test.role, svc.HostRole, "the role selects the host key")
+				require.NotNil(t, svc.Organization)
+				assert.Equal(t, test.fqdn, svc.Organization.FQDN, "the organization as seen from this host")
 				if test.role != "" {
 					assert.Contains(t, svc.Persona.PromptContext(), "The system is the host "+test.fqdn+",")
 				}

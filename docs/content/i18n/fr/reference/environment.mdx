@@ -23,6 +23,7 @@ Les valeurs d'environnement non vides du runtime remplacent le YAML core. Les va
 | `GIDEON_INSTALL_SEED` | chaîne secrète | Remplace la graine d'installation enregistrée : 32 octets aléatoires en hexadécimal ou en base64 ; doit être différente de `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | chaîne | Graine des [modèles d'appâts](../../recipes/bait-templates) ; remplace `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | chaîne | Remplace `core.bait.templatesDirectory` |
+| `GIDEON_BAIT_AGENT_FILES` | booléen | Remplace `core.bait.agentFiles` |
 | `GIDEON_ARTIFACTS_ENABLED` | booléen | Active la [capture d'artefacts](../../operations/artifact-capture) ; remplace `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | chaîne | Répertoire de quarantaine (par défaut `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | entier | Remplace `core.artifacts.minBodyBytes` |

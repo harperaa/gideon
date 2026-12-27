@@ -1,0 +1,13 @@
+# Overview
+
+The internal platform of {{.Persona.Company}} has three services.
+
+| Service | Purpose |
+| --- | --- |
+| {{slug}}-catalog | List of the internal services, described in [openapi.json](/openapi.json) |
+| {{slug}}-releases | Dashboard with the history of releases |
+| {{slug}}-tools | MCP server at [/mcp](/mcp) for internal clients |
+
+Staging and production are separate environments with the same layout. Both are in {{region}}, and backups are kept in {{region "backup"}}.
+
+See also: [Access](/{{slug}}-docs/access.md), [index](/llms.txt).

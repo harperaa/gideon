@@ -23,6 +23,7 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `GIDEON_INSTALL_SEED` | 密钥字符串 | 替代已保存的安装种子：32 个随机字节，十六进制或 base64 格式；必须与 `GIDEON_CANARY_KEY` 不同 |
 | `GIDEON_BAIT_SEED` | 字符串 | [诱饵文件模板](../../recipes/bait-templates)的种子；覆盖 `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | 字符串 | 覆盖 `core.bait.templatesDirectory` |
+| `GIDEON_BAIT_AGENT_FILES` | 布尔值 | 覆盖 `core.bait.agentFiles` |
 | `GIDEON_ARTIFACTS_ENABLED` | 布尔值 | 启用[工件捕获](../../operations/artifact-capture)；覆盖 `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | 字符串 | 隔离目录（默认 `./quarantine`） |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | 整数 | 覆盖 `core.artifacts.minBodyBytes` |

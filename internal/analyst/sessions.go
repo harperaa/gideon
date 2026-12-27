@@ -59,6 +59,7 @@ type session struct {
 	canary       bool // it used a canary
 	promptBait   bool // it repeated prompt bait
 	promptFetch  bool // it only fetched or copied prompt bait, at least once
+	gate         gateProof
 	// commands has an entry for each command of an SSH or TELNET session, so at
 	// most MaxInteractions of them.
 	commands []issued
@@ -112,6 +113,9 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	if event.Canary != nil {
 		return nil, t.observeCanary(event)
 	}
+	if event.Gate != nil {
+		return nil, t.observeGate(event)
+	}
 	key, entry := event.ID, ""
 	switch event.Protocol {
 	case tracer.SSH.String(), tracer.TELNET.String():
@@ -148,16 +152,7 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 			return nil, false
 		}
 		s, evicted = t.open(key, event, now.Add(t.idle))
-		// A login with a canary comes before the session that it opens.
-		if used := t.active[canaryKeyPrefix+event.SourceIp]; used != nil {
-			delete(t.active, canaryKeyPrefix+event.SourceIp)
-			s.canary, s.entries, s.bytes, s.truncated = true, used.entries, used.bytes, used.truncated
-			s.promptBait, s.promptFetch = used.promptBait, used.promptFetch
-			s.relate(used.id)
-			for _, id := range used.related {
-				s.relate(id)
-			}
-		}
+		t.takeCanaries(s, event.SourceIp)
 	}
 	s.update(event, now)
 	if entry != "" {
@@ -194,6 +189,22 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 		return s, evicted
 	}
 	return nil, evicted
+}
+
+// takeCanaries moves the uses of canaries that came before a new session into it,
+// such as a login with a canary. It must be called with mu held.
+func (t *tracker) takeCanaries(s *session, sourceIP string) {
+	used := t.active[canaryKeyPrefix+sourceIP]
+	if used == nil {
+		return
+	}
+	delete(t.active, canaryKeyPrefix+sourceIP)
+	s.canary, s.entries, s.bytes, s.truncated = true, used.entries, used.bytes, used.truncated
+	s.promptBait, s.promptFetch = used.promptBait, used.promptFetch
+	s.relate(used.id)
+	for _, id := range used.related {
+		s.relate(id)
+	}
 }
 
 // observeCanary records the use of a canary in the session that it belongs to,

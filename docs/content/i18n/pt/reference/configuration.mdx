@@ -94,6 +94,7 @@ Todas as configurações core ficam aninhadas em `core`.
 | `persona.overrides` | object | vazio | Substitui valores individuais da persona; mesmo formato de um arquivo de persona |
 | `bait.seed` | string | `${GIDEON_BAIT_SEED}` | Determina o conteúdo dos [modelos de isca](../../recipes/bait-templates); vazio significa um valor derivado da semente de instalação; nenhuma outra variável é expandida aqui |
 | `bait.templatesDirectory` | string | vazio | Diretório com seus próprios modelos de isca, `<name>.tmpl` |
+| `bait.agentFiles` | boolean | `false` | Todos os decoys HTTP respondem a caminhos como `/llms.txt`, lidos por agentes de IA, e todos os decoys SSH mostram arquivos de texto relacionados |
 | `canaries.enabled` | boolean | `false` | Reconhece os [canários](../../operations/canaries) que clientes enviam a um decoy; exige `GIDEON_CANARY_KEY` no ambiente |
 | `canaries.registry` | string | `./canaries/registry.json` | Arquivo que descreve os canários, sem seus valores; seu diretório deve ser privado e ficar fora da quarentena e dos diretórios de relatórios |
 | `canaries.rateLimitRequests` | integer | `30` | Eventos de canário de cada endereço de origem por janela |

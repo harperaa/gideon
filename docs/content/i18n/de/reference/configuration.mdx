@@ -94,6 +94,7 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `persona.overrides` | Objekt | leer | Ersetzt einzelne Werte der Persona; gleiches Format wie eine Persona-Datei |
 | `bait.seed` | String | `${GIDEON_BAIT_SEED}` | Bestimmt den Inhalt der [Köder-Templates](../../recipes/bait-templates); leer bedeutet einen aus dem Installations-Seed abgeleiteten Wert; andere Variablen werden hier nicht aufgelöst |
 | `bait.templatesDirectory` | String | leer | Verzeichnis mit eigenen Köder-Templates, `<name>.tmpl` |
+| `bait.agentFiles` | Boolean | `false` | Alle HTTP-Decoys beantworten Pfade wie `/llms.txt`, die KI-Agenten lesen, und alle SSH-Decoys zeigen passende Textdateien |
 | `canaries.enabled` | Boolean | `false` | Erkennt [Canaries](../../operations/canaries), die Clients an einen Decoy senden; erfordert `GIDEON_CANARY_KEY` in der Umgebung |
 | `canaries.registry` | String | `./canaries/registry.json` | Datei, die die Canaries ohne ihre Werte beschreibt; ihr Verzeichnis muss privat sein und außerhalb der Quarantäne und der Berichtsverzeichnisse liegen |
 | `canaries.rateLimitRequests` | Integer | `30` | Canary-Events je Quelladresse und Zeitfenster |
