@@ -23,6 +23,7 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `GIDEON_INSTALL_SEED` | cadena secreta | Sustituye la semilla de instalación guardada: 32 bytes aleatorios en hexadecimal o base64; debe ser distinta de `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | cadena | Semilla de las [plantillas de cebo](../../recipes/bait-templates); sobrescribe `core.bait.seed` |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | cadena | Sobrescribe `core.bait.templatesDirectory` |
+| `GIDEON_BAIT_AGENT_FILES` | booleano | Sobrescribe `core.bait.agentFiles` |
 | `GIDEON_ARTIFACTS_ENABLED` | booleano | Habilita la [captura de artefactos](../../operations/artifact-capture); sobrescribe `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | cadena | Directorio de cuarentena (valor predeterminado `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | entero | Sobrescribe `core.artifacts.minBodyBytes` |

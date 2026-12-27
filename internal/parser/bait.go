@@ -19,6 +19,10 @@ type BaitConfig struct {
 	Seed string `yaml:"seed"`
 	// TemplatesDirectory holds the templates of the operator, "<name>.tmpl".
 	TemplatesDirectory string `yaml:"templatesDirectory"`
+	// AgentFiles makes every HTTP service answer the paths of files that AI
+	// agents read, such as /llms.txt, and every SSH service show notes about
+	// them, see bait.AgentFiles.
+	AgentFiles bool `yaml:"agentFiles"`
 
 	// Engine is set by ReadConfigurationsCore.
 	Engine *bait.Engine `yaml:"-"`
@@ -28,6 +32,9 @@ type BaitConfig struct {
 func (c *BaitConfig) resolve(p *persona.Persona, install *identity.Install) error {
 	resolveEnvSetting(&c.Seed, "GIDEON_BAIT_SEED")
 	resolveEnvSetting(&c.TemplatesDirectory, "GIDEON_BAIT_TEMPLATES_DIRECTORY")
+	if err := resolveEnvBool(&c.AgentFiles, "GIDEON_BAIT_AGENT_FILES"); err != nil {
+		return err
+	}
 	if IsEnvRefSyntax(c.Seed) {
 		// As a literal seed it would be the same in every deployment.
 		return errors.New("core.bait.seed is not expanded: only ${GIDEON_BAIT_SEED} is read from the environment")

@@ -23,6 +23,7 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `GIDEON_INSTALL_SEED` | シークレット文字列 | 保存済みのインストールシードの代わりに使う、16 進数または base64 の 32 バイトの乱数。`GIDEON_CANARY_KEY` とは異なる値にする |
 | `GIDEON_BAIT_SEED` | 文字列 | [ベイトテンプレート](../../recipes/bait-templates)のシード。`core.bait.seed` を上書きする |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | 文字列 | `core.bait.templatesDirectory` を上書きする |
+| `GIDEON_BAIT_AGENT_FILES` | 真偽値 | `core.bait.agentFiles` を上書きする |
 | `GIDEON_ARTIFACTS_ENABLED` | 真偽値 | [アーティファクトの取得](../../operations/artifact-capture)を有効にする。`core.artifacts.enabled` を上書きする |
 | `GIDEON_ARTIFACTS_DIRECTORY` | 文字列 | 隔離ディレクトリ (デフォルトは `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | 整数 | `core.artifacts.minBodyBytes` を上書きする |

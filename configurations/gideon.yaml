@@ -28,6 +28,12 @@ core:
     seed: "${GIDEON_BAIT_SEED}"
     # Your own templates, <name>.tmpl. They are only read.
     templatesDirectory: ""
+    # Every HTTP decoy also answers /llms.txt, /robots.txt, /AGENTS.md,
+    # /openapi.json, MCP client settings and the pages that these link to, unless
+    # it has a rule for the path. Every SSH decoy gets two text files that mention
+    # them, with fitting answers to ls, pwd, id and whoami. Crawlers and coding
+    # agents read such files too: a request for one is no sign of an attack.
+    agentFiles: false
   tracings:
     rabbit-mq:
       enabled: false

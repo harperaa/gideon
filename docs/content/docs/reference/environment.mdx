@@ -23,6 +23,7 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `GIDEON_INSTALL_SEED` | secret string | Replaces the stored install seed: 32 random bytes in hexadecimal or base64; must differ from `GIDEON_CANARY_KEY` |
 | `GIDEON_BAIT_SEED` | string | Seed of [bait templates](../../recipes/bait-templates); overrides `core.bait.seed`; derived from the install seed when unset |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | string | Overrides `core.bait.templatesDirectory` |
+| `GIDEON_BAIT_AGENT_FILES` | boolean | Overrides `core.bait.agentFiles` |
 | `GIDEON_ARTIFACTS_ENABLED` | boolean | Enable [artifact capture](../../operations/artifact-capture); overrides `core.artifacts.enabled` |
 | `GIDEON_ARTIFACTS_DIRECTORY` | string | Quarantine directory (default `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | integer | Overrides `core.artifacts.minBodyBytes` |

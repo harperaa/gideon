@@ -289,6 +289,9 @@ func (b *Builder) Run() error {
 	if err := b.startCanaries(); err != nil {
 		return err
 	}
+	if err := b.useAgentFiles(); err != nil {
+		return err
+	}
 
 	var cloud *plugins.GideonCloud
 	var cloudHash string
