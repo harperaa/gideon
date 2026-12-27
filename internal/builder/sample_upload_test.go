@@ -68,7 +68,8 @@ func TestBuilder_SampleUploadIsOffByDefault(t *testing.T) {
 }
 
 func TestBuilder_SampleUploadRefusesUnsafeSetups(t *testing.T) {
-	address := freeLoopbackAddr(t)
+	addresses := freeLoopbackAddrs(t, 2)
+	address, model := addresses[0], addresses[1]
 	_, port, err := net.SplitHostPort(address)
 	require.NoError(t, err)
 
@@ -93,7 +94,7 @@ func TestBuilder_SampleUploadRefusesUnsafeSetups(t *testing.T) {
 		}, "conflicts with the live event stream"},
 		"analyst chat": {func(b *Builder) {
 			b.gideonCoreConfigurations.Core.Analyst = parser.Analyst{
-				Enabled: true, Host: "http://" + freeLoopbackAddr(t),
+				Enabled: true, Host: "http://" + model,
 				Chat: parser.AnalystChat{Enabled: true, ListenAddress: address, BearerToken: "token"},
 			}
 		}, "conflicts with the analyst chat"},

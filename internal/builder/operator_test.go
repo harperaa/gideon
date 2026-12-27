@@ -14,14 +14,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// analystBuilder uses a model address where nothing listens.
-func analystBuilder(t *testing.T, chatAddress, token string) *Builder {
-	t.Helper()
+// analystBuilder needs a model address where nothing listens.
+func analystBuilder(chatAddress, modelAddress, token string) *Builder {
 	b := NewBuilder()
 	b.gideonCoreConfigurations = &parser.GideonCoreConfigurations{}
 	b.gideonCoreConfigurations.Core.Analyst = parser.Analyst{
 		Enabled: true,
-		Host:    "http://" + freeLoopbackAddr(t),
+		Host:    "http://" + modelAddress,
 		Chat:    parser.AnalystChat{Enabled: chatAddress != "", ListenAddress: chatAddress, BearerToken: token},
 	}
 	b.traceStrategy = func(tracer.Event) {}
@@ -40,7 +39,8 @@ func TestBuilder_OperatorFeaturesAreOffByDefault(t *testing.T) {
 }
 
 func TestBuilder_AnalystChat(t *testing.T) {
-	b := analystBuilder(t, "127.0.0.1:0", "token")
+	addresses := freeLoopbackAddrs(t, 3)
+	b := analystBuilder(addresses[0], addresses[1], "token")
 	forwarded := make(chan tracer.Event, 1)
 	b.traceStrategy = func(event tracer.Event) { forwarded <- event }
 	require.NoError(t, b.Run())
@@ -57,7 +57,7 @@ func TestBuilder_AnalystChat(t *testing.T) {
 	assert.ErrorContains(t, b.DeployService(httpServiceOn(address)), "conflicts with the analyst chat")
 	model := b.analystModelAddress
 	assert.ErrorContains(t, b.DeployService(httpServiceOn(model)), "conflicts with the local analyst model")
-	free := httpServiceOn(freeLoopbackAddr(t))
+	free := httpServiceOn(addresses[2])
 	require.NoError(t, b.Reload([]parser.GideonServiceConfiguration{httpServiceOn(address), httpServiceOn(model), free}))
 	assert.Equal(t, []parser.GideonServiceConfiguration{free}, b.gideonServicesConfiguration)
 
@@ -68,38 +68,39 @@ func TestBuilder_AnalystChat(t *testing.T) {
 }
 
 func TestBuilder_AnalystRefusesUnsafeSetups(t *testing.T) {
-	address := freeLoopbackAddr(t)
+	addresses := freeLoopbackAddrs(t, 2)
+	address, model := addresses[0], addresses[1]
 	_, port, err := net.SplitHostPort(address)
 	require.NoError(t, err)
 
 	t.Run("no token", func(t *testing.T) {
-		assert.ErrorContains(t, analystBuilder(t, address, " ").Run(), parser.AnalystTokenEnvVar)
+		assert.ErrorContains(t, analystBuilder(address, model, " ").Run(), parser.AnalystTokenEnvVar)
 	})
 	t.Run("decoy address", func(t *testing.T) {
-		b := analystBuilder(t, address, "token")
+		b := analystBuilder(address, model, "token")
 		b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{httpServiceOn(":" + port)}
 		assert.ErrorContains(t, b.Run(), "conflicts with honeypot service")
 		assert.Nil(t, b.serviceGroup, "no honeypot service may start")
 	})
 	t.Run("prometheus address", func(t *testing.T) {
-		b := analystBuilder(t, address, "token")
+		b := analystBuilder(address, model, "token")
 		b.gideonCoreConfigurations.Core.Prometheus = parser.Prometheus{Enabled: true, Path: "/metrics", Port: ":" + port}
 		assert.ErrorContains(t, b.Run(), "conflicts with the prometheus listener")
 	})
 	t.Run("live event stream address", func(t *testing.T) {
-		b := analystBuilder(t, address, "token")
+		b := analystBuilder(address, model, "token")
 		b.gideonCoreConfigurations.Core.Tracings.LiveEvents = parser.LiveEvents{Enabled: true, ListenAddress: address, BearerToken: "token"}
 		defer b.Close()
 		assert.ErrorContains(t, b.Run(), "conflicts with the live event stream")
 	})
 	t.Run("decoy in place of the model", func(t *testing.T) {
-		b := analystBuilder(t, "", "")
+		b := analystBuilder("", model, "")
 		b.gideonCoreConfigurations.Core.Analyst.Host = ""
 		b.gideonServicesConfiguration = []parser.GideonServiceConfiguration{httpServiceOn(":11434")}
 		assert.ErrorContains(t, b.Run(), "local analyst model address 127.0.0.1:11434 conflicts")
 	})
 	t.Run("invalid provider", func(t *testing.T) {
-		b := analystBuilder(t, "", "")
+		b := analystBuilder("", model, "")
 		b.gideonCoreConfigurations.Core.Analyst.Provider = "other"
 		assert.ErrorContains(t, b.Run(), "starting analyst")
 	})
@@ -121,7 +122,8 @@ func TestLocalModelAddress(t *testing.T) {
 }
 
 func TestBuilder_AnalystWithoutModel(t *testing.T) {
-	b := analystBuilder(t, "127.0.0.1:0", "token")
+	addresses := freeLoopbackAddrs(t, 2)
+	b := analystBuilder(addresses[0], addresses[1], "token")
 	b.gideonCoreConfigurations.Core.Analyst.Provider = "none"
 	require.NoError(t, b.Run())
 	defer b.Close()
