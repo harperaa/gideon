@@ -125,7 +125,7 @@ func TestTelnet_ConsistentReplies(t *testing.T) {
 		return strings.TrimSuffix(readUntil(marker), marker)
 	}
 	send("root", ": ")
-	const prompt = "root@ubuntu:~#"
+	const prompt = "root@ubuntu:~# "
 	send("root", prompt)
 
 	assert.Equal(t, "uid=0(root) gid=0(root) groups=0(root)\r\n", send("id", prompt))
@@ -134,8 +134,8 @@ func TestTelnet_ConsistentReplies(t *testing.T) {
 	assert.Equal(t, "cat: /etc/shadow: Permission denied\r\n", send("cat /etc/shadow", prompt))
 	assert.Equal(t, sshCanned+"\r\n", send("ls /opt", prompt), "over the limit")
 	assert.Equal(t, "bash: no-such-program: command not found\r\n", send("no-such-program", prompt))
-	assert.Empty(t, send("cd /var/log", "root@ubuntu:/var/log#"))
-	assert.Equal(t, "/var/log\r\n", send("pwd", "root@ubuntu:/var/log#"))
+	assert.Empty(t, send("cd /var/log", "root@ubuntu:/var/log# "))
+	assert.Equal(t, "/var/log\r\n", send("pwd", "root@ubuntu:/var/log# "))
 
 	assert.Len(t, model.all(), 2)
 	assertNoRefusal(t, model)

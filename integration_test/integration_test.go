@@ -396,7 +396,7 @@ func (suite *IntegrationTestSuite) TestInvokeSSHHoneypot() {
 	out, err := client.Run("")
 	suite.Require().NoError(err)
 
-	suite.Equal("root@ubuntu:~#", string(out))
+	suite.Equal("root@ubuntu:~# ", string(out))
 }
 
 func (suite *IntegrationTestSuite) TestInvokeTelnetHoneypot() {
@@ -427,16 +427,16 @@ func (suite *IntegrationTestSuite) TestInvokeTelnetHoneypot() {
 	suite.Require().NoError(err)
 
 	// Read initial prompt
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
-	suite.Contains(response, "root@test-server:~$")
+	suite.Contains(response, "root@test-server:~#")
 
 	// Send a command
 	_, err = conn.Write([]byte("whoami\r\n"))
 	suite.Require().NoError(err)
 
 	// Read response
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 	suite.Contains(response, "root")
 
@@ -504,14 +504,14 @@ func (suite *IntegrationTestSuite) TestTelnetCommandResponses() {
 	_, err = conn.Write([]byte("test\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 
 	// Test pwd command
 	_, err = conn.Write([]byte("pwd\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 	suite.Contains(response, "/root")
 
@@ -519,7 +519,7 @@ func (suite *IntegrationTestSuite) TestTelnetCommandResponses() {
 	_, err = conn.Write([]byte("id\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 	suite.Contains(response, "uid=0(root)")
 
@@ -527,7 +527,7 @@ func (suite *IntegrationTestSuite) TestTelnetCommandResponses() {
 	_, err = conn.Write([]byte("ls\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 	suite.Contains(response, "bin")
 	suite.Contains(response, "boot")
@@ -536,7 +536,7 @@ func (suite *IntegrationTestSuite) TestTelnetCommandResponses() {
 	_, err = conn.Write([]byte("uname\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 	suite.Contains(response, "Linux")
 
@@ -569,7 +569,7 @@ func (suite *IntegrationTestSuite) TestTelnetUnknownCommand() {
 	_, err = conn.Write([]byte("test\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
 
 	// Send unknown command
@@ -612,9 +612,9 @@ func (suite *IntegrationTestSuite) TestTelnetSequenceOfCommands() {
 	_, err = conn.Write([]byte("test\r\n"))
 	suite.Require().NoError(err)
 
-	response, err = readTelnetUntil(conn, "root@test-server:~$")
+	response, err = readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
-	suite.Contains(response, "root@test-server:~$")
+	suite.Contains(response, "root@test-server:~#")
 
 	// Execute multiple commands in sequence
 	commands := []struct {
@@ -631,10 +631,10 @@ func (suite *IntegrationTestSuite) TestTelnetSequenceOfCommands() {
 		_, err := conn.Write([]byte(cmdTest.cmd))
 		suite.Require().NoError(err)
 
-		cmdResponse, err := readTelnetUntil(conn, "root@test-server:~$")
+		cmdResponse, err := readTelnetUntil(conn, "root@test-server:~#")
 		suite.Require().NoError(err)
 		suite.Contains(cmdResponse, cmdTest.expected, "Command: %s", cmdTest.cmd)
-		suite.Contains(cmdResponse, "root@test-server:~$", "Expected prompt after command: %s", cmdTest.cmd)
+		suite.Contains(cmdResponse, "root@test-server:~#", "Expected prompt after command: %s", cmdTest.cmd)
 	}
 
 	// Send exit
@@ -672,9 +672,9 @@ func (suite *IntegrationTestSuite) TestTelnetPromptCorrectness() {
 	suite.Require().NoError(err)
 
 	// Verify terminal prompt format
-	terminalPrompt, err := readTelnetUntil(conn, "root@test-server:~$")
+	terminalPrompt, err := readTelnetUntil(conn, "root@test-server:~#")
 	suite.Require().NoError(err)
-	suite.Contains(terminalPrompt, "root@test-server:~$")
+	suite.Contains(terminalPrompt, "root@test-server:~#")
 	suite.NotContains(terminalPrompt, "login:")
 	suite.NotContains(terminalPrompt, "Password:")
 
