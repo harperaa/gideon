@@ -71,7 +71,9 @@ func TestBuildPrompt(t *testing.T) {
 }
 
 func TestMain(m *testing.M) {
+	llm, _ := plugin.GetCommand(plugins.LLMPluginName)
 	plugin.Cleanup()
+	plugin.Register(llm)
 	plugin.Register(&sshTestCommandPlugin{})
 	plugin.Register(&sshTestCommandPluginError{})
 	plugin.Register(&sshTestTerminalPlugin{})

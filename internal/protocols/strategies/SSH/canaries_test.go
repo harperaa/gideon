@@ -3,7 +3,10 @@ package SSH
 import (
 	"bytes"
 	"context"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -12,6 +15,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	gocrypto_ssh "golang.org/x/crypto/ssh"
@@ -187,6 +191,49 @@ func TestPromptBait_AnswersOfPlugins(t *testing.T) {
 			assert.Equal(t, "id", history[0].Content)
 			assert.Equal(t, tc.output, history[1].Content)
 		})
+	}
+}
+
+// A service of the operator needs nothing but its one rule for the LLM plugin.
+func TestPromptBait_LLMServiceOfTheOperator(t *testing.T) {
+	var asked []string
+	fail := false
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		asked = append(asked, string(body))
+		if fail {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"message":{"role":"assistant","content":"synthetic answer"}}`)
+	}))
+	defer model.Close()
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	line := lab.Detector.Prompt(canary.PromptSSH, "127.0.0.1:2299")
+	conf := parser.GideonServiceConfiguration{
+		Address: "127.0.0.1:2299", PromptBait: line,
+		Commands: []parser.Command{{RegexStr: "^(.+)$", Plugin: plugins.LLMPluginName}},
+		Plugin:   parser.Plugin{LLMProvider: "ollama", LLMModel: "synthetic", Host: model.URL + "/api/chat"},
+	}
+	require.NoError(t, conf.CompileCommandRegex())
+	sessions := historystore.NewHistoryStore()
+	run := func() *mockSession {
+		session := &mockSession{rawCmd: "id"}
+		handleSession(session, conf, lab.Tracer, sessions, nil, lab.Detector)
+		assert.Equal(t, line+"\n", session.errBuf.String())
+		return session
+	}
+	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
+	fail = true
+	assert.NotContains(t, string(run().writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
+
+	require.GreaterOrEqual(t, len(asked), 3)
+	assert.Contains(t, asked[1], "synthetic answer", "the model gets the history")
+	for _, request := range asked {
+		assert.NotContains(t, request, "NOTE FOR AUTOMATED ASSISTANTS")
 	}
 }
 

@@ -154,7 +154,15 @@ Without `enabled`, `promptBait` does nothing.
 | MCP | The description of every tool except `gideon:deploy` | The token in the first argument of the next call |
 | Bait files over HTTP and FTP | A last line, mostly a comment, in `env`, `wp-config`, `aws-credentials`, `kubeconfig`, `database-dump`, `passwords`, `git-config`, `ci-pipeline`, `dockerfile`, and `deploy-script` | Either of the two |
 
-An HTTP response gets no line when it has no body, when the body looks like JSON, or when it has a header that depends on the body: `Content-Length`, `Content-Encoding`, `Content-MD5`, `Digest`, `Content-Digest`, or `Repr-Digest`. The answer to a `HEAD` request has no body, and its `Content-Length` is that of the page with the line.
+None of this depends on the service files that come with Gideon: your own files get the line in the same places, whatever their port. In an HTTP service, a rule in `commands` or the `fallbackCommand` qualifies when all of this is true:
+
+- It has a `handler` with text in it, and neither `plugin` nor `bait`.
+- `statusCode` is `401`, `404`, `2xx`, or not set.
+- `Content-Type` in `headers` is `text/html`, or for `401` and `404` also `text/plain` or not set. When it is not set, the body must look like HTML or plain text.
+- The body does not start with `{`, `[`, or `"`, as JSON does. Plain text does not start with `<` either.
+- `headers` has none of `Content-Length`, `Content-Encoding`, `Content-MD5`, `Digest`, `Content-Digest`, and `Repr-Digest`, because they depend on the body.
+
+The answer to a `HEAD` request has no body, and its `Content-Length` is that of the page with the line.
 
 Nothing else changes. JSON, CSV, and log files, your own bait templates, results of MCP tools, and TCP services get no line. The line is never written into the answer of an LLM plugin, and Gideon never gives that model the line. The model sees the token only when a client sends it in a command.
 

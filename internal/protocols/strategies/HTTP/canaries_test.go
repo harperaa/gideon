@@ -248,6 +248,35 @@ func TestPromptBait_RefusedOverTheWire(t *testing.T) {
 	}
 }
 
+// Rules and the fallback of any service file get the line, in the same way.
+func TestPromptBait_ServiceOfTheOperator(t *testing.T) {
+	for name, tc := range map[string]struct {
+		command parser.Command
+		want    string
+	}{
+		"401 text": {parser.Command{Handler: "Denied", Headers: []string{"X-Custom: 1"}, StatusCode: 401}, "Denied\nline\n"},
+		"404 text": {parser.Command{Handler: "none\n", Headers: []string{"Content-Type: text/plain"}, StatusCode: 404}, "none\nline\n"},
+		"404 HTML": {parser.Command{Handler: "<b>none</b>", Headers: []string{"content-type:TEXT/HTML"}, StatusCode: 404}, "<b>none</b>\n<!-- line -->\n"},
+		"403":      {parser.Command{Handler: "Denied", StatusCode: 403}, "Denied"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rule := tc.command
+			rule.RegexStr = "^/own$"
+			svc := parser.GideonServiceConfiguration{
+				Address: ":8765", PromptBait: "line", Commands: []parser.Command{rule}, FallbackCommand: tc.command,
+			}
+			require.NoError(t, svc.CompileCommandRegex())
+			handler := newHTTPHandler(svc, &canarytest.Tracer{})
+			for _, path := range []string{"/own", "/other"} {
+				recorder := httptest.NewRecorder()
+				handler(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+				assert.Equal(t, tc.want, recorder.Body.String(), path)
+				assert.Equal(t, tc.command.StatusCode, recorder.Code, path)
+			}
+		})
+	}
+}
+
 func TestPromptBait(t *testing.T) {
 	lab := canarytest.New(t)
 	lab.Registry.EnablePrompts()
