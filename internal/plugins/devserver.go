@@ -561,9 +561,14 @@ func (d *devServer) buildJSON(job devJob, build devBuild) map[string]any {
 	}
 }
 
-func (d *devServer) Headers() []string {
-	return []string{
-		"Server: Jetty(" + d.jetty + ")", "X-Jenkins: " + d.version, "X-Hudson: 1.395",
-		"X-Content-Type-Options: nosniff", "X-Frame-Options: sameorigin", "Cache-Control: no-cache,no-store,must-revalidate",
-	}
+func (d *devServer) Headers() (port, pages []string) {
+	return []string{"Server: Jetty(" + d.jetty + ")", "X-Jenkins: " + d.version, "X-Hudson: 1.395"},
+		[]string{"X-Content-Type-Options: nosniff", "X-Frame-Options: sameorigin", "Cache-Control: no-cache,no-store,must-revalidate"}
+}
+
+// SessionCookie has a suffix that belongs to the installation, as that of
+// Jenkins does.
+func (d *devServer) SessionCookie() string {
+	digest := d.digest("cookie")
+	return "JSESSIONID." + hex.EncodeToString(digest[:4])
 }

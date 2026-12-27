@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -26,9 +27,14 @@ type GatedSite interface {
 	Challenge(visit Visit, result reasongate.Result) SiteReply
 	// Output is what a client sees after a correct answer.
 	Output(visit Visit, action, held string) SiteReply
-	// Headers go on every response, in the form "Name: value". A header of the
-	// configuration or the reply with the same name wins.
-	Headers() []string
+	// Headers returns headers in the form "Name: value". Those of the port name
+	// the software, and go on every response of the service, also on those of
+	// other rules. Those of the pages go only on what the site answers. A header
+	// of the configuration or the reply with the same name wins.
+	Headers() (port, pages []string)
+	// SessionCookie is the name of the session cookie, unless the configuration
+	// has one.
+	SessionCookie() string
 }
 
 // Visit is a request to a GatedSite.
@@ -82,6 +88,39 @@ func (p gatedPlugin) HandleHTTP(*http.Request) plugin.HTTPResponse {
 	return plugin.HTTPResponse{StatusCode: http.StatusServiceUnavailable, ContentType: "text/plain;charset=utf-8", Body: "Service Unavailable\n"}
 }
 
+// catchAll has the regular expressions that are known to match every path.
+var catchAll = []string{".*", "^.*$", "^(.*)$", "^.*", "^/.*$", "^/.*", "^/"}
+
+// PortHeaders returns what every response of a service with this site has. The
+// Server header of the rule that uses the site replaces the one of the site.
+func PortHeaders(config parser.GideonServiceConfiguration, site GatedSite) []string {
+	headers, _ := site.Headers()
+	for _, command := range allCommands(config) {
+		if !IsGatedSite(command.Plugin) {
+			continue
+		}
+		if server := serverHeader(command.Headers); server != "" {
+			headers = slices.DeleteFunc(headers, func(header string) bool { return serverHeader([]string{header}) != "" })
+			return append(headers, "Server: "+server)
+		}
+	}
+	return headers
+}
+
+// serverHeader returns the value of the Server header, or an empty string.
+func serverHeader(headers []string) string {
+	for _, header := range headers {
+		if name, value, _ := strings.Cut(header, ":"); strings.EqualFold(strings.TrimSpace(name), "Server") {
+			return strings.TrimSpace(value)
+		}
+	}
+	return ""
+}
+
+func allCommands(config parser.GideonServiceConfiguration) []parser.Command {
+	return append(slices.Clone(config.Commands), config.FallbackCommand)
+}
+
 type gatedSiteValidator struct{}
 
 func (gatedSiteValidator) Name() string { return "reasoning-gate" }
@@ -113,9 +152,15 @@ func (gatedSiteValidator) Validate(config parser.GideonServiceConfiguration) []p
 		}
 	}
 	for i, command := range config.Commands {
-		check(fmt.Sprintf("command[%d]", i), command, slices.Contains([]string{".*", "^.*$", "^(.*)$"}, command.RegexStr))
+		check(fmt.Sprintf("command[%d]", i), command, slices.Contains(catchAll, command.RegexStr))
 	}
 	check("fallbackCommand", config.FallbackCommand, true)
+	for i, command := range config.Commands {
+		if IsGatedSite(command.Plugin) && i < len(config.Commands)-1 && slices.Contains(catchAll, command.RegexStr) {
+			fail("command[%d]: the rules after it are never used, because plugin %s answers every path: put it last", i, command.Plugin)
+			break
+		}
+	}
 
 	if used == 0 {
 		if config.Plugin.ReasoningPackPath != "" {
@@ -135,13 +180,37 @@ func (gatedSiteValidator) Validate(config parser.GideonServiceConfiguration) []p
 	if err := reasongate.ValidatePack(config.Plugin.ReasoningPackPath); err != nil {
 		fail("plugin.reasoningPackPath: %v", err)
 	}
+	return append(issues, serverWarnings(config, name)...)
+}
+
+// serverWarnings finds rules that would tell clients about another web server on
+// the same port.
+func serverWarnings(config parser.GideonServiceConfiguration, name string) []parser.ValidationIssue {
+	site, err := NewGatedSite(name, config.Organization)
+	if err != nil {
+		return nil // only a service that no configuration file describes
+	}
+	var issues []parser.ValidationIssue
+	warn := func(format string, args ...any) {
+		issues = append(issues, parser.ValidationIssue{Level: parser.LevelWarning, Message: fmt.Sprintf(format, args...)})
+	}
+	want := serverHeader(PortHeaders(config, site))
+	for _, command := range allCommands(config) {
+		if server := serverHeader(command.Headers); server != "" && server != want {
+			warn("a rule sends the header Server: %s, but the rest of the port sends %s: leave the header out to get the same one", server, want)
+		}
+	}
+	filled := config.Persona != nil && config.ServerVersion == config.Persona.Versions.HTTP
+	if config.ServerVersion != "" && !filled && config.ServerVersion != want {
+		warn("serverVersion is not used with plugin %s: set the header Server in the rule with the plugin instead", name)
+	}
 	return issues
 }
 
 // GatedPlugin returns the plugin with a reasoning gate that a service uses, or
 // an empty string.
 func GatedPlugin(config parser.GideonServiceConfiguration) string {
-	for _, command := range append(slices.Clone(config.Commands), config.FallbackCommand) {
+	for _, command := range allCommands(config) {
 		if IsGatedSite(command.Plugin) {
 			return command.Plugin
 		}

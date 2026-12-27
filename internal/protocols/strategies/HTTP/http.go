@@ -62,24 +62,33 @@ type httpResponse struct {
 	Body       string
 }
 
-func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+// newServer returns the server of a service, which does not listen yet.
+func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) (*http.Server, error) {
 	servConf.MazeSalt = httpStrategy.install.MazeSalt()
 	servConf.PromptBait = httpStrategy.canaries.Prompt(canary.PromptHTTP, servConf.Address)
-	respond, err := newResponder(servConf)
+	servConf, gated, err := newGatedService(servConf)
 	if err != nil {
-		return fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
+		return nil, fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
 	}
 	serverMux := http.NewServeMux()
 
-	handler := captureUploads(newHandlerWith(servConf, tr, respond), servConf, httpStrategy.capture)
-	serverMux.HandleFunc("/", newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries)))
+	handler := captureUploads(newHandlerWith(servConf, tr, gated.responder()), servConf, httpStrategy.capture)
+	serverMux.HandleFunc("/", gated.limitBody(newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries))))
 
 	srv := &http.Server{
 		Addr:        servConf.Address,
-		Handler:     serverMux,
+		Handler:     gated.fillHeaders(serverMux),
 		ConnContext: withConnectionID,
 	}
-	limitGatedServer(srv, servConf)
+	gated.limitServer(srv)
+	return srv, nil
+}
+
+func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+	srv, err := httpStrategy.newServer(servConf, tr)
+	if err != nil {
+		return err
+	}
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
