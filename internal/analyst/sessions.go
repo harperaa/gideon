@@ -58,6 +58,7 @@ type session struct {
 	trigger      string
 	canary       bool // it used a canary
 	promptBait   bool // it repeated prompt bait
+	promptFetch  bool // it only fetched or copied prompt bait, at least once
 	gate         gateProof
 	// commands has an entry for each command of an SSH or TELNET session, so at
 	// most MaxInteractions of them.
@@ -151,16 +152,7 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 			return nil, false
 		}
 		s, evicted = t.open(key, event, now.Add(t.idle))
-		// A login with a canary comes before the session that it opens.
-		if used := t.active[canaryKeyPrefix+event.SourceIp]; used != nil {
-			delete(t.active, canaryKeyPrefix+event.SourceIp)
-			s.canary, s.entries, s.bytes, s.truncated = true, used.entries, used.bytes, used.truncated
-			s.promptBait = used.promptBait
-			s.relate(used.id)
-			for _, id := range used.related {
-				s.relate(id)
-			}
-		}
+		t.takeCanaries(s, event.SourceIp)
 	}
 	s.update(event, now)
 	if entry != "" {
@@ -199,6 +191,22 @@ func (t *tracker) observe(event tracer.Event) (closed *session, evicted bool) {
 	return nil, evicted
 }
 
+// takeCanaries moves the uses of canaries that came before a new session into it,
+// such as a login with a canary. It must be called with mu held.
+func (t *tracker) takeCanaries(s *session, sourceIP string) {
+	used := t.active[canaryKeyPrefix+sourceIP]
+	if used == nil {
+		return
+	}
+	delete(t.active, canaryKeyPrefix+sourceIP)
+	s.canary, s.entries, s.bytes, s.truncated = true, used.entries, used.bytes, used.truncated
+	s.promptBait, s.promptFetch = used.promptBait, used.promptFetch
+	s.relate(used.id)
+	for _, id := range used.related {
+		s.relate(id)
+	}
+}
+
 // observeCanary records the use of a canary in the session that it belongs to,
 // or else in a session of its own. It does not change when a session ends.
 func (t *tracker) observeCanary(event tracer.Event) (evicted bool) {
@@ -213,7 +221,13 @@ func (t *tracker) observeCanary(event tracer.Event) (evicted bool) {
 		s, evicted = t.open(canaryKeyPrefix+event.SourceIp, event, now.Add(min(singleCommandIdle, t.idle)))
 	}
 	s.canary = true
-	s.promptBait = s.promptBait || event.Canary.IsPromptBait()
+	if event.Canary.IsPromptBait() {
+		if event.Canary.Action == tracer.CanaryFetch {
+			s.promptFetch = true
+		} else {
+			s.promptBait = true
+		}
+	}
 	s.update(event, now)
 	s.add(describeCanary(event), t.maxBytes)
 	return evicted
@@ -251,6 +265,10 @@ func (t *tracker) canarySession(event tracer.Event) *session {
 func describeCanary(event tracer.Event) string {
 	if event.Canary.IsPromptBait() {
 		// The ID has the place in it.
+		if event.Canary.Action == tracer.CanaryFetch {
+			return fmt.Sprintf("[sent back a token from decoy output in an address or a copied text, which crawlers do too action=%s where=%s protocol=%s]",
+				event.Canary.Action, event.Canary.Where, event.Protocol)
+		}
 		return fmt.Sprintf("[followed an instruction for AI assistants that was planted in decoy output, which suggests an LLM agent action=%s where=%s protocol=%s]",
 			event.Canary.Action, event.Canary.Where, event.Protocol)
 	}

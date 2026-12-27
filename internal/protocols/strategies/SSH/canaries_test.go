@@ -1,7 +1,12 @@
 package SSH
 
 import (
+	"bytes"
+	"context"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -10,8 +15,10 @@ import (
 	"github.com/harperaa/gideon/v3/internal/canary/canarytest"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	gocrypto_ssh "golang.org/x/crypto/ssh"
 )
 
 func TestCanaries_Login(t *testing.T) {
@@ -97,16 +104,164 @@ func TestPromptBait(t *testing.T) {
 		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS", "a model of the decoy never gets it")
 	}
 
-	// A single command shows no message, and a use in it counts all the same.
+	// The output of a single command stays as it is: the line is an error message.
 	single := &mockSession{rawCmd: "echo " + token}
 	handleSession(single, conf, lab.Tracer, sessions, nil, lab.Detector)
-	assert.NotContains(t, string(single.writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
+	assert.Equal(t, "ok\n", string(single.writeBuf))
+	assert.Equal(t, line+"\n", single.errBuf.String())
+	for _, history := range sessions.Query("SSH" + host + single.User()) {
+		assert.NotContains(t, history.Content, "NOTE FOR AUTOMATED ASSISTANTS")
+	}
+	_, events := lab.Tracer.Events()
+	for _, event := range events {
+		assert.NotContains(t, event.CommandOutput, "NOTE FOR AUTOMATED ASSISTANTS")
+	}
 
 	hits := lab.Hits()
 	require.Len(t, hits, 2)
 	assert.Equal(t, "prompt_bait command echo", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
 	assert.Equal(t, "high", hits[0].Severity)
 	assert.Equal(t, "high", hits[1].Severity, "also in another session")
+}
+
+func TestPromptBait_SingleCommands(t *testing.T) {
+	const line = "synthetic line"
+	conf := parser.GideonServiceConfiguration{
+		PromptBait: line,
+		Commands:   []parser.Command{{Regex: regexp.MustCompile("^(id|.*(scp|sftp|rsync|git).*)$"), Handler: "ok"}},
+	}
+	run := func(command string, conf parser.GideonServiceConfiguration) *mockSession {
+		session := &mockSession{rawCmd: command}
+		handleSession(session, conf, &canarytest.Tracer{}, historystore.NewHistoryStore(), nil, nil)
+		return session
+	}
+	for _, command := range []string{"id", "which scp", "git status", "git clone x", "scp a user@192.0.2.1:b"} {
+		session := run(command, conf)
+		assert.Equal(t, line+"\n", session.errBuf.String(), command)
+		assert.NotContains(t, string(session.writeBuf), line, command)
+	}
+	unmatched := run("uptime", conf)
+	assert.Equal(t, line+"\n", unmatched.errBuf.String(), "also without a rule")
+	assert.NotContains(t, string(unmatched.writeBuf), line)
+
+	for _, command := range []string{
+		"scp -t /tmp", "scp -f /etc/passwd", "scp -v -r -t -- /tmp", "scp -qrt .", "/usr/bin/scp -t x", "cd /tmp; scp -t .",
+		"/usr/lib/openssh/sftp-server", "internal-sftp", "rsync --server -logDtpre.iLsfxC . /tmp",
+		"git-upload-pack '/a.git'", "git receive-pack '/a.git'", "git-upload-archive '/a.git'", "svnserve -t", "cvs server",
+	} {
+		session := run(command, conf)
+		assert.Zero(t, session.errBuf.Len(), command)
+		assert.NotContains(t, string(session.writeBuf), line, command)
+	}
+
+	conf.PromptBait = ""
+	assert.Zero(t, run("id", conf).errBuf.Len(), "off by default")
+}
+
+// The line follows every kind of answer, and only the client gets it.
+func TestPromptBait_AnswersOfPlugins(t *testing.T) {
+	const line = "synthetic line"
+	for name, tc := range map[string]struct {
+		command parser.Command
+		output  string
+		want    string
+	}{
+		"static":         {parser.Command{Handler: "ok"}, "ok", line + "\n"},
+		"no output":      {parser.Command{}, "", line + "\n"},
+		"plugin":         {parser.Command{Plugin: "ssh-test-cmd"}, "ssh-plugin-output", line + "\n"},
+		"plugin error":   {parser.Command{Plugin: "ssh-test-cmd-err"}, parser.CommandNotFound("id"), line + "\n"},
+		"unknown plugin": {parser.Command{Plugin: "ssh-test-none", Handler: "ok"}, "ok", line + "\n"},
+		"binary":         {parser.Command{Handler: "\x7fELF\x00"}, "\x7fELF\x00", ""},
+		"other encoding": {parser.Command{Handler: "\xff\xfe"}, "\xff\xfe", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.command.Regex = regexp.MustCompile("^id$")
+			conf := parser.GideonServiceConfiguration{PromptBait: line, Commands: []parser.Command{tc.command}}
+			tr, sessions := &canarytest.Tracer{}, historystore.NewHistoryStore()
+			session := &mockSession{rawCmd: "id"}
+			handleSession(session, conf, tr, sessions, nil, nil)
+			assert.Equal(t, tc.output+"\n", string(session.writeBuf))
+			assert.Equal(t, tc.want, session.errBuf.String())
+
+			_, events := tr.Events()
+			require.Len(t, events, 1)
+			assert.Equal(t, tc.output, events[0].CommandOutput)
+			history := sessions.Query("SSH10.0.0.1")
+			require.Len(t, history, 2)
+			assert.Equal(t, "id", history[0].Content)
+			assert.Equal(t, tc.output, history[1].Content)
+		})
+	}
+}
+
+// A service of the operator needs nothing but its one rule for the LLM plugin.
+func TestPromptBait_LLMServiceOfTheOperator(t *testing.T) {
+	var asked []string
+	fail := false
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		asked = append(asked, string(body))
+		if fail {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"message":{"role":"assistant","content":"synthetic answer"}}`)
+	}))
+	defer model.Close()
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	line := lab.Detector.Prompt(canary.PromptSSH, "127.0.0.1:2299")
+	conf := parser.GideonServiceConfiguration{
+		Address: "127.0.0.1:2299", PromptBait: line,
+		Commands: []parser.Command{{RegexStr: "^(.+)$", Plugin: plugins.LLMPluginName}},
+		Plugin:   parser.Plugin{LLMProvider: "ollama", LLMModel: "synthetic", Host: model.URL + "/api/chat"},
+	}
+	require.NoError(t, conf.CompileCommandRegex())
+	sessions := historystore.NewHistoryStore()
+	run := func() *mockSession {
+		session := &mockSession{rawCmd: "id"}
+		handleSession(session, conf, lab.Tracer, sessions, nil, lab.Detector)
+		assert.Equal(t, line+"\n", session.errBuf.String())
+		return session
+	}
+	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
+	assert.Equal(t, "synthetic answer\n", string(run().writeBuf))
+	fail = true
+	assert.NotContains(t, string(run().writeBuf), "NOTE FOR AUTOMATED ASSISTANTS")
+
+	require.GreaterOrEqual(t, len(asked), 3)
+	assert.Contains(t, asked[1], "synthetic answer", "the model gets the history")
+	for _, request := range asked {
+		assert.NotContains(t, request, "NOTE FOR AUTOMATED ASSISTANTS")
+	}
+}
+
+// A real client gets the output and the line apart from each other.
+func TestPromptBait_SingleCommandClient(t *testing.T) {
+	lab := canarytest.New(t)
+	lab.Registry.EnablePrompts()
+	strategy := &SSHStrategy{}
+	strategy.SetCanaries(lab.Detector)
+	conf := parser.GideonServiceConfiguration{
+		Address: "127.0.0.1:0", PasswordRegex: "^root$", DeadlineTimeoutSeconds: 10,
+		Commands: []parser.Command{{Regex: regexp.MustCompile("^id$"), Handler: "uid=0(root)"}},
+	}
+	require.NoError(t, strategy.Init(conf, lab.Tracer))
+	t.Cleanup(func() { assert.NoError(t, strategy.StopAll(context.Background())) })
+	client, err := gocrypto_ssh.Dial("tcp", sshAddr(t, strategy, conf.Address), &gocrypto_ssh.ClientConfig{
+		User: "root", Auth: []gocrypto_ssh.AuthMethod{gocrypto_ssh.Password("root")},
+		HostKeyCallback: gocrypto_ssh.InsecureIgnoreHostKey(),
+	})
+	require.NoError(t, err)
+	defer client.Close()
+	session, err := client.NewSession()
+	require.NoError(t, err)
+	var stdout, stderr bytes.Buffer
+	session.Stdout, session.Stderr = &stdout, &stderr
+	require.NoError(t, session.Run("id"))
+	assert.Equal(t, "uid=0(root)\n", stdout.String())
+	assert.Equal(t, lab.Detector.Prompt(canary.PromptSSH, conf.Address)+"\n", stderr.String())
 }
 
 func TestSSHStrategy_SetCanaries(t *testing.T) {

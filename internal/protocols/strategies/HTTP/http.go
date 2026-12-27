@@ -62,32 +62,42 @@ type httpResponse struct {
 	Body       string
 }
 
-func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+// newServer returns the server of a service, which does not listen yet.
+func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) (*http.Server, error) {
 	servConf.MazeSalt = httpStrategy.install.MazeSalt()
 	servConf.PromptBait = httpStrategy.canaries.Prompt(canary.PromptHTTP, servConf.Address)
-	respond, err := newResponder(servConf)
+	servConf, gated, err := newGatedService(servConf)
 	if err != nil {
-		return fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
+		return nil, fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
 	}
 	serverMux := http.NewServeMux()
 
-	handler := captureUploads(newHandlerWith(servConf, tr, respond), servConf, httpStrategy.capture)
+	handler := captureUploads(newHandlerWith(servConf, tr, gated.responder()), servConf, httpStrategy.capture)
 	sessions := newSessionTracker(servConf)
-	serverMux.HandleFunc("/", sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries)))
+	serverMux.HandleFunc("/", gated.limitBody(sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries))))
 
-	outermost, err := httpStrategy.mountApps(serverMux, servConf, tr)
+	withApps, err := httpStrategy.mountApps(serverMux, servConf, tr)
 	if err != nil {
-		return fmt.Errorf("error mounting products on %s: %w", servConf.Address, err)
+		return nil, fmt.Errorf("error mounting products on %s: %w", servConf.Address, err)
 	}
 	srv := &http.Server{
-		Addr:        servConf.Address,
-		Handler:     outermost,
+		Addr: servConf.Address,
+		// Only adds headers to responses, so it does not see what is requested.
+		Handler:     gated.fillHeaders(withApps),
 		ConnContext: withConnectionID,
 	}
-	limitGatedServer(srv, servConf)
+	gated.limitServer(srv)
 	addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries)
 	if len(servConf.Apps) > 0 {
 		limitConnections(srv)
+	}
+	return srv, nil
+}
+
+func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+	srv, err := httpStrategy.newServer(servConf, tr)
+	if err != nil {
+		return err
 	}
 
 	listener, err := listenTCP("tcp", servConf.Address)

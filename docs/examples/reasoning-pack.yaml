@@ -1,0 +1,40 @@
+# SAMPLE of a private problem pack for the reasoning gate. It is public, so it
+# protects nothing: write your own families, words and texts, and keep that file
+# out of every repository.
+version: 1
+
+# false leaves the public built-in families out. Then at least two families are
+# needed.
+includeBuiltin: true
+
+# Optional. Added to the built-in ones.
+intros:
+  - "SAMPLE: this run waits for a check of the sample notes."
+fillers:
+  - "SAMPLE: this note is about the weather and has nothing to do with the question."
+
+families:
+  - name: sample-shelves
+    # {tool1} is the first word that is drawn from the list "tool" for a problem,
+    # {tool2} the second, and so on. Each problem draws new words.
+    words:
+      tool: [hammer, wrench, chisel, pliers, spanner, mallet]
+      shelf: [upper, lower, middle, front, back, corner]
+    # Notes are shown in random order, mixed with fillers.
+    cases:
+      - notes:
+          - "SAMPLE: in the morning the {tool1} was on the {shelf1} shelf."
+          - "SAMPLE: in the morning the {tool2} was on the {shelf2} shelf."
+          - "SAMPLE: in the morning the {tool3} was on the {shelf3} shelf."
+          - "SAMPLE: in the morning the {tool4} was on the {shelf4} shelf."
+          - "SAMPLE: at noon the {tool1} and the {tool2} changed places."
+        question: "SAMPLE: name the tool from the {shelf3} shelf, and then the shelf where the {tool2} is in the evening."
+        answer: "{tool3} {shelf1}"
+      - notes:
+          - "SAMPLE: the {tool1} belongs on the {shelf1} shelf."
+          - "SAMPLE: the {tool2} belongs on the {shelf2} shelf."
+          - "SAMPLE: the {tool3} belongs on the {shelf3} shelf."
+          - "SAMPLE: the {tool4} belongs on the {shelf4} shelf."
+          - "SAMPLE: the {tool4} was lent to a neighbor, and all others are in their place."
+        question: "SAMPLE: name the tool that is missing, and then the shelf where the {tool1} belongs."
+        answer: "{tool4} {shelf1}"

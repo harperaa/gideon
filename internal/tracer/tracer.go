@@ -203,9 +203,11 @@ const (
 
 // Values of Canary.Action.
 const (
-	// CanaryEcho means that the client repeated the token.
+	// CanaryEcho means that the client repeated the token in the way that the
+	// text asks for, which takes a reader who understands it.
 	CanaryEcho = "echo"
-	// CanaryFetch means that the token was in a URL or path.
+	// CanaryFetch means that the token was in a URL or path, or in another form
+	// that a program can produce by only copying text.
 	CanaryFetch = "fetch"
 )
 
@@ -228,13 +230,13 @@ type Canary struct {
 	Revoked bool `json:",omitempty"`
 }
 
-// CanaryTypePromptBait is the Canary.Type of text that only a language model
-// would repeat, such as an instruction hidden in a decoy file. It differs from
-// the type bait, which is a secret in a bait file that a person can use too.
+// CanaryTypePromptBait is the Canary.Type of text that addresses language
+// models, such as an instruction hidden in a decoy file. It differs from the
+// type bait, which is a secret in a bait file that a person can use too.
 const CanaryTypePromptBait = "prompt_bait"
 
-// IsPromptBait reports whether the client repeated prompt bait, so that a
-// language model drives it.
+// IsPromptBait reports whether the client sent the token of prompt bait. Only
+// with the Action CanaryEcho does that mean that a language model drives it.
 func (c *Canary) IsPromptBait() bool {
 	return c != nil && c.Type == CanaryTypePromptBait
 }

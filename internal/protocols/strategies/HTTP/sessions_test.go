@@ -232,6 +232,7 @@ func TestSessionCookieName_ShippedDecoys(t *testing.T) {
 		"http-3000-grafana":        "grafana_session",
 		"http-8001-kubernetes-api": "",
 		"http-8080-jenkins":        "JSESSIONID",
+		"http-8080-jenkins-dev":    "JSESSIONID",
 		"http-8082-phpmyadmin":     "phpMyAdmin",
 		"http-8083-admin-login":    "session_id",
 		"http-8084-router-login":   "sid",

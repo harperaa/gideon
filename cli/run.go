@@ -114,5 +114,5 @@ func validateRuntimeConfiguration(core *parser.GideonCoreConfigurations, service
 			}
 		}
 	}
-	return fmt.Errorf("runtime configuration validation failed:%d service error(s), %d core error(s)", serviceResult.TotalErrors, coreResult.TotalErrors)
+	return fmt.Errorf("runtime configuration validation failed: %d service error(s), %d core error(s)", serviceResult.TotalErrors, coreResult.TotalErrors)
 }

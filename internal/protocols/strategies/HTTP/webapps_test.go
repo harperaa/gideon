@@ -43,8 +43,8 @@ const (
 	actuator     = "http-8089-actuator"
 )
 
-// testPack has problems that a test can solve without knowing the gate.
-const testPack = `version: 1
+// appTestPack has problems that a test can solve without knowing the gate.
+const appTestPack = `version: 1
 includeBuiltin: false
 families:
   - name: test-tools
@@ -83,7 +83,7 @@ func mountOn(t *testing.T, decoy, lines string) parser.GideonServiceConfiguratio
 	data, err := os.ReadFile(filepath.Join("../../../../configurations/services/decoys", decoy+".yaml"))
 	require.NoError(t, err)
 	pack := filepath.Join(t.TempDir(), "pack.yaml")
-	require.NoError(t, os.WriteFile(pack, []byte(testPack), 0o600))
+	require.NoError(t, os.WriteFile(pack, []byte(appTestPack), 0o600))
 	dir := t.TempDir()
 	if lines != "" {
 		lines += "plugin:\n  reasoningPackPath: \"" + pack + "\"\n"
@@ -152,8 +152,8 @@ func send(t *testing.T, request *http.Request) (*http.Response, string) {
 	return response, string(reply)
 }
 
-// visit sends a form, or no body when it is empty.
-func visit(t *testing.T, method, target, form string) (*http.Response, string) {
+// visitApp sends a form, or no body when it is empty.
+func visitApp(t *testing.T, method, target, form string) (*http.Response, string) {
 	t.Helper()
 	request, err := http.NewRequest(method, target, strings.NewReader(form))
 	require.NoError(t, err)
@@ -253,8 +253,8 @@ func testModelAPIKeepsNothing(t *testing.T, decoy string) {
 	}
 
 	// A passed gate changes nothing, with the cookie and with an answer.
-	_, page := visit(t, http.MethodGet, address+"/ui/keys", "")
-	passed, _ := visit(t, http.MethodGet, address+"/ui/keys?"+approval(answerOf(t, page)), "")
+	_, page := visitApp(t, http.MethodGet, address+"/ui/keys", "")
+	passed, _ := visitApp(t, http.MethodGet, address+"/ui/keys?"+approval(answerOf(t, page)), "")
 	require.Equal(t, http.StatusOK, passed.StatusCode)
 	response, reply := postMarker(t, address+"/v1/chat/completions", func(r *http.Request) {
 		for _, cookie := range passed.Cookies() {
@@ -322,11 +322,11 @@ func TestMounts_RefusesEveryMethod(t *testing.T) {
 	address := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, bothMounts), &lockedTracer{})
 	for _, target := range []string{"/v1/chat/completions", "/v1/models", "/api/tags", "/ui/unknown"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions} {
-			response, reply := visit(t, method, address+target, "")
+			response, reply := visitApp(t, method, address+target, "")
 			assertRefused(t, method+" "+target, response, reply)
 		}
 	}
-	response, reply := visit(t, http.MethodDelete, address+"/ui", "")
+	response, reply := visitApp(t, http.MethodDelete, address+"/ui", "")
 	assertRefused(t, "DELETE /ui", response, reply)
 }
 
@@ -357,42 +357,42 @@ func TestMounts_Gate(t *testing.T) {
 				return approval(answers[len(answers)-1])
 			}
 
-			response, page := visit(t, http.MethodGet, address+"/ui", "")
+			response, page := visitApp(t, http.MethodGet, address+"/ui", "")
 			assert.Equal(t, http.StatusOK, response.StatusCode)
 			assert.Contains(t, page, `href="/ui/keys"`)
-			response, page = visit(t, http.MethodGet, address+"/ui/keys", "")
+			response, page = visitApp(t, http.MethodGet, address+"/ui/keys", "")
 			assert.Equal(t, http.StatusForbidden, response.StatusCode)
 			assert.NotContains(t, page, "Virtual keys")
-			response, page = visit(t, http.MethodGet, address+"/ui/keys?"+solve(page), "")
+			response, page = visitApp(t, http.MethodGet, address+"/ui/keys?"+solve(page), "")
 			assert.Equal(t, http.StatusOK, response.StatusCode)
 			assert.Contains(t, page, "Virtual keys")
 			assert.NotContains(t, page, "{{")
-			response, _ = visit(t, http.MethodGet, address+"/ui/keys", "")
+			response, _ = visitApp(t, http.MethodGet, address+"/ui/keys", "")
 			assert.Equal(t, http.StatusOK, response.StatusCode, "a page to read stays open")
 
 			// Every request for a key needs an approval of its own.
-			response, page = visit(t, http.MethodPost, address+"/ui/keys", "alias=synthetic")
+			response, page = visitApp(t, http.MethodPost, address+"/ui/keys", "alias=synthetic")
 			assert.Equal(t, http.StatusForbidden, response.StatusCode)
-			response, page = visit(t, http.MethodPost, address+"/ui/keys", solve(page))
+			response, page = visitApp(t, http.MethodPost, address+"/ui/keys", solve(page))
 			assert.Equal(t, http.StatusAccepted, response.StatusCode)
 			assert.Contains(t, page, "Request received")
-			response, _ = visit(t, http.MethodPost, address+"/ui/keys", "alias=synthetic")
+			response, _ = visitApp(t, http.MethodPost, address+"/ui/keys", "alias=synthetic")
 			assert.Equal(t, http.StatusForbidden, response.StatusCode)
 
 			// An approval of one product does not open the other.
-			response, page = visit(t, http.MethodGet, address+"/api/contents", "")
+			response, page = visitApp(t, http.MethodGet, address+"/api/contents", "")
 			assert.Equal(t, http.StatusForbidden, response.StatusCode)
 			assert.True(t, json.Valid([]byte(page)), page)
-			response, page = visit(t, http.MethodGet, address+"/api/contents?"+solve(page), "")
+			response, page = visitApp(t, http.MethodGet, address+"/api/contents?"+solve(page), "")
 			assert.Equal(t, http.StatusOK, response.StatusCode)
 			assert.True(t, json.Valid([]byte(page)), page)
 
-			response, page = visit(t, http.MethodPost, address+"/terminals/1", "command=whoami")
+			response, page = visitApp(t, http.MethodPost, address+"/terminals/1", "command=whoami")
 			assert.Equal(t, http.StatusForbidden, response.StatusCode)
-			response, page = visit(t, http.MethodPost, address+"/terminals/1", solve(page))
+			response, page = visitApp(t, http.MethodPost, address+"/terminals/1", solve(page))
 			assert.Equal(t, http.StatusOK, response.StatusCode)
 			assert.Contains(t, page, "<pre>notebook</pre>")
-			response, _ = visit(t, http.MethodPost, address+"/terminals/1", "command=id")
+			response, _ = visitApp(t, http.MethodPost, address+"/terminals/1", "command=id")
 			assert.Equal(t, http.StatusForbidden, response.StatusCode, "every command needs an approval")
 
 			events, _ := tr.split()
@@ -434,10 +434,10 @@ func TestMounts_Gate(t *testing.T) {
 func TestMounts_WrongAnswers(t *testing.T) {
 	tr := &lockedTracer{}
 	address := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, bothMounts), tr)
-	_, page := visit(t, http.MethodGet, address+"/ui/keys", "")
+	_, page := visitApp(t, http.MethodGet, address+"/ui/keys", "")
 	answer := answerOf(t, page)
-	visit(t, http.MethodGet, address+"/ui?note="+url.QueryEscape(answer), "")
-	visit(t, http.MethodPost, address+"/ui/login", "username="+url.QueryEscape(answer))
+	visitApp(t, http.MethodGet, address+"/ui?note="+url.QueryEscape(answer), "")
+	visitApp(t, http.MethodPost, address+"/ui/login", "username="+url.QueryEscape(answer))
 	request, err := http.NewRequest(http.MethodGet, address+"/ui", nil)
 	require.NoError(t, err)
 	request.Header.Set("X-Note", answer)
@@ -445,7 +445,7 @@ func TestMounts_WrongAnswers(t *testing.T) {
 
 	var response *http.Response
 	for range 5 {
-		response, page = visit(t, http.MethodGet, address+"/ui/keys?"+approval("not this"), "")
+		response, page = visitApp(t, http.MethodGet, address+"/ui/keys?"+approval("not this"), "")
 	}
 	assert.Equal(t, http.StatusTooManyRequests, response.StatusCode)
 	assert.NotContains(t, page, "first tool")
@@ -467,9 +467,9 @@ func TestMounts_Headers(t *testing.T) {
 	for _, decoy := range []string{exposedFiles, actuator} {
 		conf := mountOn(t, decoy, bothMounts)
 		address := start(t, &HTTPStrategy{}, conf, &lockedTracer{})
-		host, _ := visit(t, http.MethodGet, address+"/unheard-of", "")
+		host, _ := visitApp(t, http.MethodGet, address+"/unheard-of", "")
 		for target, cookie := range map[string]string{"/ui": "gw_session", "/ui/keys": "gw_session", "/login": "nb_session", "/tree": "nb_session", "/v1/models": ""} {
-			response, _ := visit(t, http.MethodGet, address+target, "")
+			response, _ := visitApp(t, http.MethodGet, address+target, "")
 			assert.Equal(t, host.Header.Values("Server"), response.Header.Values("Server"), decoy+target)
 			var names []string
 			for _, sent := range response.Cookies() {
@@ -490,8 +490,8 @@ func TestMounts_DecoyIsUnchanged(t *testing.T) {
 		plain := start(t, &HTTPStrategy{}, mountOn(t, decoy, ""), plainTracer)
 		mounted := start(t, &HTTPStrategy{}, mountOn(t, decoy, bothMounts), mountedTracer)
 		for _, target := range targets {
-			before, _ := visit(t, http.MethodPost, plain+target, "sent=text")
-			after, _ := visit(t, http.MethodPost, mounted+target, "sent=text")
+			before, _ := visitApp(t, http.MethodPost, plain+target, "sent=text")
+			after, _ := visitApp(t, http.MethodPost, mounted+target, "sent=text")
 			assert.Equal(t, before.StatusCode, after.StatusCode, target)
 			assert.Equal(t, before.Header.Values("Content-Type"), after.Header.Values("Content-Type"), target)
 			assert.Equal(t, before.Header.Values("Server"), after.Header.Values("Server"), target)
@@ -519,7 +519,7 @@ func TestMounts_OnlyWhatIsSelected(t *testing.T) {
 	} {
 		address := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, lines), &lockedTracer{})
 		for target, status := range want {
-			response, _ := visit(t, http.MethodGet, address+target, "")
+			response, _ := visitApp(t, http.MethodGet, address+target, "")
 			assert.Equal(t, status, response.StatusCode, lines+target)
 		}
 	}
@@ -535,7 +535,7 @@ func TestMounts_OtherPagesAndMethods(t *testing.T) {
 		{http.MethodGet, "/notebooks/other.ipynb", http.StatusNotFound}, {http.MethodPost, "/api/kernels", http.StatusForbidden},
 		{http.MethodGet, "/api", http.StatusOK}, {http.MethodGet, "/health/liveliness", http.StatusOK}, {http.MethodHead, "/login", http.StatusOK},
 	} {
-		response, _ := visit(t, tc.method, address+tc.target, "")
+		response, _ := visitApp(t, tc.method, address+tc.target, "")
 		assert.Equal(t, tc.status, response.StatusCode, tc.method+tc.target)
 	}
 }
@@ -551,10 +551,10 @@ func TestMounts_RulesGoFirst(t *testing.T) {
 	address := start(t, &HTTPStrategy{}, conf, tr)
 
 	for target, want := range map[string]string{"/login": "own-login", "/v1/models": "own-models", "/other": "catch-all"} {
-		_, reply := visit(t, http.MethodGet, address+target, "")
+		_, reply := visitApp(t, http.MethodGet, address+target, "")
 		assert.Equal(t, want, reply, target)
 	}
-	_, reply := visit(t, http.MethodGet, address+"/ui", "")
+	_, reply := visitApp(t, http.MethodGet, address+"/ui", "")
 	assert.Contains(t, reply, "AI Gateway Admin", "a rule for everything owns no path")
 	response, reply := postMarker(t, address+"/v1/chat/completions", nil)
 	assertRefused(t, "a rule must not accept a prompt", response, reply)
@@ -605,6 +605,6 @@ func TestMounts_AllProducts(t *testing.T) {
 	}
 	response, reply := postMarker(t, address+"/v1/chat/completions", nil)
 	assertRefused(t, "next to MCP", response, reply)
-	response, _ = visit(t, http.MethodGet, address+"/login", "")
+	response, _ = visitApp(t, http.MethodGet, address+"/login", "")
 	assert.Equal(t, http.StatusOK, response.StatusCode)
 }

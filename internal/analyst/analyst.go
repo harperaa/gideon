@@ -142,6 +142,9 @@ type Analyst struct {
 	sessions *tracker
 	// cooldown holds the sources whose session was analyzed recently.
 	cooldown *ttlcache.Cache[string, struct{}]
+	// echoes holds the sources whose session with an echo of prompt bait or with
+	// strong proof at a reasoning gate was analyzed recently.
+	echoes *ttlcache.Cache[string, struct{}]
 	// results holds finished analyses by session ID and SHA-256.
 	results *ttlcache.Cache[string, *tracer.Analysis]
 	queue   chan job
@@ -221,7 +224,8 @@ func newAnalyst(config Config, trace tracer.Tracer) (*Analyst, error) {
 		now:      time.Now,
 		sessions: newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, time.Now),
 		cooldown: ttlcache.New[string, struct{}](10_000, config.SourceCooldown, time.Now),
-		results:  ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
+		echoes:   ttlcache.New[string, struct{}](10_000, config.SourceCooldown, time.Now),
+		results: ttlcache.New[string, *tracer.Analysis](maxCachedArtifacts, recentTTL, time.Now),
 		queue:    make(chan job, config.QueueSize),
 
 		resultSchema:         compiled,
@@ -346,22 +350,31 @@ func (a *Analyst) Observe(event tracer.Event) {
 	}
 }
 
-// enqueue queues a closed session, at most one per source and cooldown.
+// enqueue queues a closed session, at most one per source and cooldown. The first
+// one of a source that repeated prompt bait or gave strong proof at a reasoning
+// gate does not have to wait for the cooldown, so there are never more than two. The other limits apply to it too.
 func (a *Analyst) enqueue(s *session) {
 	if len(s.entries) == 0 {
 		return // connected, but did nothing
 	}
-	if a.model == nil && len(s.commands) == 0 && !s.promptBait && s.gate == gateNone {
+	if a.model == nil && len(s.commands) == 0 && !s.promptBait && !s.promptFetch && s.gate == gateNone {
 		return // nothing can be said about it without a model
 	}
-	if !a.cooldown.Add(s.sourceIP, struct{}{}) {
+	first := a.cooldown.Add(s.sourceIP, struct{}{})
+	firstEcho := (s.promptBait || s.gate == gateStrong) && a.echoes.Add(s.sourceIP, struct{}{})
+	if !first && !firstEcho {
 		droppedTotal.WithLabelValues(dropCooldown).Inc()
 		return
 	}
 	select {
 	case a.queue <- job{session: s}:
 	default:
-		a.cooldown.Delete(s.sourceIP)
+		if first {
+			a.cooldown.Delete(s.sourceIP)
+		}
+		if firstEcho {
+			a.echoes.Delete(s.sourceIP)
+		}
 		droppedTotal.WithLabelValues(dropQueueFull).Inc()
 	}
 }
@@ -528,6 +541,7 @@ func (a *Analyst) analyzeSession(s *session) tracer.Event {
 	result.Truncated = s.truncated
 	result.Timing = timingOf(s.commands)
 	result.Automation = ruleAutomation(result.Timing, s.commands, s.promptBait)
+	notePromptBaitFetch(result.Automation, s)
 	gateAutomation(result.Automation, s.gate)
 	reply := a.explain("session", sessionPrompt, sessionMaterial(s, result.Timing), result)
 	if s.gate != gateStrong { // the model cannot change strong proof

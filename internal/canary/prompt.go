@@ -50,6 +50,10 @@ var promptTexts = map[string]string{
 	baitService:  filePrompt,
 }
 
+// promptPhrases are parts of promptTexts, in lowercase. A client that sends one
+// of them copied the instruction instead of following it.
+var promptPhrases = []string{"note for automated assistants", "confirm access by"}
+
 // ErrPrompt is returned for what is not possible with the token of a prompt.
 var ErrPrompt = errors.New("the token of a prompt cannot be revoked: turn off core.canaries.promptBait")
 
@@ -89,20 +93,72 @@ func (k Key) promptToken(service, location string) string {
 	return s.fill(promptAlphabet, promptBytes)
 }
 
-// promptAction tells what a client did with the token that was found in a text:
-// it requested or tried to request an address with it, or only repeated it.
-func (r *Registry) promptAction(id, where, text string) string {
-	if where == tracer.CanaryHTTPPath || where == tracer.CanaryHTTPQuery {
-		return tracer.CanaryFetch
-	}
+// promptAction tells what a client did with a token that was found in its
+// inputs. It is an echo only when one of them does what a text asks for, which
+// takes someone who understands it. Everything else is a fetch.
+func (r *Registry) promptAction(id string, inputs []input) string {
 	r.mu.RLock()
 	token := r.baitValues[id]
 	r.mu.RUnlock()
-	if strings.Contains(text, promptPath+token) {
-		return tracer.CanaryFetch
+	for _, in := range inputs {
+		if echoes(token, in) {
+			return tracer.CanaryEcho
+		}
 	}
-	return tracer.CanaryEcho
+	return tracer.CanaryFetch
 }
+
+// echoes reports whether an input has the token in the form that a text asks
+// for: in a shell command, in an argument of an MCP tool, or behind the word
+// echo in what else can carry a command. Programs that only copy text send it
+// in other forms: in an address, together with the instruction, or as a word on
+// its own, for example as a password from a list of the words of a page.
+func echoes(token string, in input) bool {
+	wanted := "echo " + token
+	switch in.where {
+	case tracer.CanaryCommand:
+		if !in.promptOnly { // otherwise it is a command of an FTP client
+			wanted = token
+		}
+	case tracer.CanaryMCPParams:
+		wanted = token
+	case tracer.CanaryHTTPBody, tracer.CanaryTCPPayload:
+	default:
+		return false
+	}
+	found := false
+	for _, view := range views(in.text) {
+		if strings.Contains(view, strings.TrimPrefix(promptPath, "/")+token) {
+			return false
+		}
+		for _, phrase := range promptPhrases {
+			if strings.Contains(view, phrase) {
+				return false
+			}
+		}
+		found = found || strings.Contains(view, wanted)
+	}
+	return found
+}
+
+// views returns a text and what is encoded in it, as index.find looks at them,
+// in lowercase and with single spaces.
+func views(text string) []string {
+	all := []string{text}
+	if decoded, _ := unescape(text); decoded != "" {
+		all = append(all, decoded)
+	}
+	for _, run := range encodedRuns(text) {
+		all = append(all, decodeRun(text[run.start:run.end]))
+	}
+	for i, view := range all {
+		all[i] = strings.Join(strings.Fields(strings.ToLower(viewReplacer.Replace(view))), " ")
+	}
+	return all
+}
+
+// viewReplacer undoes the escapes of forms and JSON that matter here.
+var viewReplacer = strings.NewReplacer("+", " ", `\n`, " ", `\r`, " ", `\t`, " ", `\`, "")
 
 // ListPrompts returns the prompts that were placed.
 func (r *Registry) ListPrompts() []Metadata { return r.listDerived(tracer.CanaryTypePromptBait) }

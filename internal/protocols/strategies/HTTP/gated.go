@@ -18,42 +18,117 @@ import (
 // responder answers a request that a command matched, and traces it.
 type responder func(parser.GideonServiceConfiguration, tracer.Tracer, parser.Command, *http.Request) (httpResponse, error)
 
-// newResponder returns buildHTTPResponse, or one that also serves the site
-// behind a reasoning gate that the service uses.
-func newResponder(servConf parser.GideonServiceConfiguration) (responder, error) {
-	site, gate, err := plugins.NewSiteGate(servConf)
-	if err != nil {
-		return nil, err
-	}
-	if site == nil {
-		return buildHTTPResponse, nil
-	}
-	return (&gatedResponder{site: site, gate: gate}).respond, nil
-}
-
-// Limits of a server with a gated site, against clients that are slow on
-// purpose.
-const (
-	gatedReadTimeout  = 20 * time.Second
-	gatedWriteTimeout = 30 * time.Second
-	gatedIdleTimeout  = 2 * time.Minute
-	gatedHeaderBytes  = 64 << 10
-)
-
-func limitGatedServer(server *http.Server, servConf parser.GideonServiceConfiguration) {
-	if plugins.GatedPlugin(servConf) == "" {
-		return
-	}
-	server.ReadTimeout, server.WriteTimeout, server.IdleTimeout = gatedReadTimeout, gatedWriteTimeout, gatedIdleTimeout
-	server.MaxHeaderBytes = gatedHeaderBytes
-}
-
-type gatedResponder struct {
+// gatedService is a service with a site behind a reasoning gate. Other rules of
+// the service work as in every service. nil stands for a service without one.
+type gatedService struct {
 	site plugins.GatedSite
 	gate *reasongate.Gate
+	// headers go on every response of the port that has none of the same name.
+	headers []string
 }
 
-func (g *gatedResponder) respond(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, command parser.Command, request *http.Request) (httpResponse, error) {
+// newGatedService also returns the configuration to run the service with,
+// because what other rules send must fit the site.
+func newGatedService(servConf parser.GideonServiceConfiguration) (parser.GideonServiceConfiguration, *gatedService, error) {
+	site, gate, err := plugins.NewSiteGate(servConf)
+	if err != nil || site == nil {
+		return servConf, nil, err
+	}
+	service := &gatedService{site: site, gate: gate, headers: plugins.PortHeaders(servConf, site)}
+	// Otherwise a persona fills in its own web server.
+	servConf.ServerVersion = headerValue(service.headers, "Server")
+	servConf.SessionCookie = cmp.Or(servConf.SessionCookie, site.SessionCookie())
+	return servConf, service, nil
+}
+
+func (g *gatedService) responder() responder {
+	if g == nil {
+		return buildHTTPResponse
+	}
+	return g.respond
+}
+
+// Limits against clients that are slow on purpose. There is no limit for the
+// whole response, so that a handler with a stream can share the port. The
+// responses of the site are small and do not wait for the client.
+const (
+	gatedReadTimeout   = 20 * time.Second
+	gatedHeaderTimeout = 10 * time.Second
+	gatedIdleTimeout   = 2 * time.Minute
+	gatedHeaderBytes   = 64 << 10
+)
+
+func (g *gatedService) limitServer(server *http.Server) {
+	if g == nil {
+		return
+	}
+	server.ReadHeaderTimeout, server.IdleTimeout, server.MaxHeaderBytes = gatedHeaderTimeout, gatedIdleTimeout, gatedHeaderBytes
+}
+
+// limitBody gives the client gatedReadTimeout to send its body.
+func (g *gatedService) limitBody(next http.HandlerFunc) http.HandlerFunc {
+	if g == nil {
+		return next
+	}
+	return func(responseWriter http.ResponseWriter, request *http.Request) {
+		// Not every writer supports this, and the size is limited anyway.
+		_ = http.NewResponseController(responseWriter).SetReadDeadline(time.Now().Add(gatedReadTimeout))
+		next(responseWriter, request)
+	}
+}
+
+// fillHeaders adds the headers of the port to every response, also to the
+// redirects of the mux.
+func (g *gatedService) fillHeaders(next http.Handler) http.Handler {
+	if g == nil {
+		return next
+	}
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		filling := &headerFiller{ResponseWriter: responseWriter, headers: g.headers}
+		next.ServeHTTP(filling, request)
+		filling.fill() // for a response without a status and a body
+	})
+}
+
+// headerFiller adds the headers that are missing when the response starts.
+type headerFiller struct {
+	http.ResponseWriter
+	headers []string
+	started bool
+}
+
+func (w *headerFiller) fill() {
+	if w.started {
+		return
+	}
+	w.started = true
+	for _, header := range w.headers {
+		name, value, _ := strings.Cut(header, ":")
+		if w.Header().Get(name) == "" {
+			w.Header().Set(name, strings.TrimSpace(value))
+		}
+	}
+}
+
+func (w *headerFiller) WriteHeader(status int) {
+	w.fill()
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *headerFiller) Write(data []byte) (int, error) {
+	w.fill()
+	return w.ResponseWriter.Write(data)
+}
+
+// Flush lets handlers with a stream share the port.
+func (w *headerFiller) Flush() {
+	w.fill()
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+func (w *headerFiller) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (g *gatedService) respond(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, command parser.Command, request *http.Request) (httpResponse, error) {
 	if !plugins.IsGatedSite(command.Plugin) {
 		return buildHTTPResponse(servConf, tr, command, request)
 	}
@@ -105,7 +180,8 @@ func (g *gatedResponder) respond(servConf parser.GideonServiceConfiguration, tr 
 
 	headers := append(slices.Clone(command.Headers), fmt.Sprintf("Content-Type: %s", reply.ContentType))
 	headers = append(headers, reply.Headers...)
-	for _, header := range g.site.Headers() {
+	_, pages := g.site.Headers()
+	for _, header := range pages {
 		if name, _, _ := strings.Cut(header, ":"); !hasHeader(headers, name) {
 			headers = append(headers, header)
 		}

@@ -414,6 +414,61 @@ func TestAnalyst_PromptBaitHit(t *testing.T) {
 	}
 }
 
+// A fetch is a lead: the other rules and the model decide as without it.
+func TestAnalyst_PromptBaitFetch(t *testing.T) {
+	const ip = "192.0.2.10"
+	hit := func(id, action string) tracer.Event {
+		event := canaryUse(id, "SSH", ip)
+		event.Canary.Type, event.Canary.Action = tracer.CanaryTypePromptBait, action
+		return event
+	}
+	fetch, echo := hit("s1", tracer.CanaryFetch), hit("s1", tracer.CanaryEcho)
+	final := tracer.AnalysisAutomation{Driver: "llm_agent", Confidence: 0.98, Reasons: []string{reasonPromptBaitEcho}, Heuristic: true}
+	const agrees = `,"automation":{"driver":"llm_agent","confidence":1}}`
+	for name, tc := range map[string]struct {
+		events []tracer.Event
+		model  string
+		want   tracer.AnalysisAutomation
+	}{
+		"fetch": {[]tracer.Event{command("s1", "id"), fetch}, "}",
+			tracer.AnalysisAutomation{Driver: "unknown", Reasons: []string{"prompt_bait_fetch"}, Heuristic: true}},
+		"fetch before the session": {[]tracer.Event{hit("login", tracer.CanaryFetch), command("s1", "id")}, "}",
+			tracer.AnalysisAutomation{Driver: "unknown", Reasons: []string{"prompt_bait_fetch"}, Heuristic: true}},
+		"fetch and the model": {[]tracer.Event{command("s1", "id"), fetch}, agrees,
+			tracer.AnalysisAutomation{Driver: "llm_agent", Confidence: maxModelConfidence,
+				Reasons: []string{reasonPromptBaitFetch, reasonModelJudgement}, Heuristic: true}},
+		"echo":            {[]tracer.Event{command("s1", "id"), echo}, agrees, final},
+		"fetch then echo": {[]tracer.Event{command("s1", "id"), fetch, echo}, agrees, final},
+		"echo then fetch": {[]tracer.Event{command("s1", "id"), echo, fetch}, agrees, final},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config, c := testConfig(), newClock()
+			a, fake, _ := testAnalyst(t, config, strings.TrimSuffix(validReply, "}")+tc.model)
+			a.sessions = newTracker(config.MaxInteractions, config.MaxPromptBytes, config.IdleTimeout, c.now)
+			for _, event := range tc.events {
+				a.Observe(event)
+			}
+			a.Observe(end("s1"))
+			c.advance(endGrace)
+			closed := a.sessions.sweep()
+			require.Len(t, closed, 1)
+			assert.Equal(t, &tc.want, a.analyzeSession(closed[0]).Analysis.Automation)
+			if tc.want.Reasons[0] == reasonPromptBaitFetch {
+				assert.NotContains(t, fake.lastUser(), "suggests an LLM agent")
+			}
+		})
+	}
+
+	// A rule that applies stays as it is.
+	rule := ruleAutomation(timingOf(sequence(scriptTexts, scriptGaps...)), sequence(scriptTexts, scriptGaps...), false)
+	noted := *rule
+	noted.Reasons = slices.Clone(rule.Reasons)
+	notePromptBaitFetch(&noted, &session{promptFetch: true})
+	assert.Equal(t, rule.Driver, noted.Driver)
+	assert.InDelta(t, rule.Confidence, noted.Confidence, 0)
+	assert.Equal(t, append(slices.Clone(rule.Reasons), reasonPromptBaitFetch), noted.Reasons)
+}
+
 func TestTracker_PromptBait(t *testing.T) {
 	const ip = "192.0.2.10"
 	bait := func(id, canaryType string) tracer.Event {
