@@ -167,13 +167,15 @@ func TestAnalyst_AgentFileThenEchoAndGate(t *testing.T) {
 	want := &tracer.AnalysisAutomation{
 		Driver: tracer.DriverLLMAgent, Confidence: promptBaitConfidence, Reasons: []string{reasonPromptBaitEcho, reasonGatePassed}, Heuristic: true,
 	}
-	for _, withModel := range []bool{true, false} {
+	// Without a model, the analyst takes the echo and the steps of the gate, but no
+	// ordinary HTTP requests.
+	for withModel, interactions := range map[bool]int{true: 5, false: 0} {
 		got := analyzeGate(t, withModel, page, echo, httpRequest("r2", ip),
 			gateEvent("r3", ip, tracer.GateShown, ""), httpRequest("r3", ip),
 			gateEvent("r4", ip, tracer.GateCorrect, tracer.GateLead), httpRequest("r4", ip),
 			gateEvent("r5", ip, tracer.GateCorrect, tracer.GateStrong), httpRequest("r5", ip))
 		assert.Equal(t, want, got.Automation, "with a model: %t", withModel)
-		assert.Equal(t, 5, got.Interactions)
+		assert.Equal(t, interactions, got.Interactions, "with a model: %t", withModel)
 	}
 }
 
