@@ -21,6 +21,27 @@ func TestSSHValidator_NotSSHProtocol(t *testing.T) {
 	assert.Empty(t, issues)
 }
 
+func TestSSHValidator_ServerVersion(t *testing.T) {
+	validate := func(version string) []parser.ValidationIssue {
+		return (&SSHValidator{}).Validate(parser.GideonServiceConfiguration{Protocol: "ssh", PasswordRegex: "^root$", ServerVersion: version})
+	}
+	for _, version := range []string{
+		"OpenSSH_8.7", "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5", "OpenSSH_9.2p1 Debian-2+deb12u3", "OpenSSH_7.4-hpn14v5",
+		"OpenSSH_for_Windows_8.1", "dropbear_2022.83", "dropbear", "libssh_0.9.6", "Cisco-1.25", "ROSSSH",
+	} {
+		assert.Empty(t, validate(version), version)
+	}
+	for _, version := range []string{
+		"OpenSSH", "openssh", "OpenSSH_", "OpenSSH Ubuntu-3ubuntu13.5", "OpenSSH_server", "SSH", "Go", "SSH-2.0-OpenSSH_8.7",
+	} {
+		issues := validate(version)
+		if assert.Len(t, issues, 1, version) {
+			assert.Equal(t, parser.LevelWarning, issues[0].Level, "existing configurations keep starting")
+			assert.Contains(t, issues[0].Message, "serverVersion")
+		}
+	}
+}
+
 func TestSSHValidator_EmptyPasswordRegex(t *testing.T) {
 	v := &SSHValidator{}
 	config := parser.GideonServiceConfiguration{
