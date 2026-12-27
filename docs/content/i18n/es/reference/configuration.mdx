@@ -102,6 +102,7 @@ Todos los ajustes principales están anidados bajo `core`.
 | `canaries.queueSize` | entero | `1024` | Entradas de clientes que pueden esperar la comprobación; las demás no se comprueban |
 | `canaries.hitLogMaxBytes` | entero | `10485760` | Tamaño en bytes del archivo de usos junto al registro, de 65536 a 1073741824; se conserva un archivo anterior del mismo tamaño |
 | `canaries.promptBait` | booleano | `false` | Añade al contenido estático de los señuelos una línea con un [canario](../../operations/canaries) que reconoce agentes de IA; requiere `canaries.enabled` |
+| `canaries.credentialTrail` | booleano | `false` | Lleva a los visitantes de los señuelos HTTP a un inicio de sesión en los señuelos SSH y de ahí al señuelo de desarrollo; los valores son [canarios](../../operations/canaries); requiere `canaries.enabled` y `bait.agentFiles` |
 | `canaries.tokens` | array | vacío | Canarios que se crean al iniciar si no existen: `type`, `label` y, de forma opcional, `username` y `placements` |
 | `canaries.api.enabled` | booleano | `false` | Inicia la [API de canarios](../../operations/canaries#operator-api); requiere un token bearer |
 | `canaries.api.listenAddress` | cadena | `127.0.0.1:2117` | Dirección de escucha de la API; no debe coincidir con la de un servicio ni con la de otro listener del operador |

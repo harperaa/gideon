@@ -15,7 +15,7 @@ Canaries are off by default.
 | `bait` | A secret that a `fake…` function wrote into a [bait file](#secrets-of-bait-files) | Logins, commands, TCP payloads, and MCP requests; HTTP query strings, bodies, and the headers that carry credentials |
 | `prompt_bait` | A token in a line of text that addresses AI agents, see [Prompt Bait](#prompt-bait) | Any input: logins, commands, TCP payloads, and MCP requests; the path, query string, body, and all headers of HTTP requests |
 
-You create the first three. The secrets of bait files become canaries on their own. Prompt bait has a switch of its own.
+You create the first three. The secrets of bait files become canaries on their own. Prompt bait has a switch of its own, and so has the [credential trail](#credential-trail), which leads a visitor from one decoy to the next.
 
 <Callout type="info" title="Only your own decoys can see a canary">
 Detection is passive. No canary makes a program contact you, and Gideon opens no listener to receive them. If someone uses a canary anywhere else, for example at the real provider of an API key, Gideon cannot know. The closest to an outside signal is the [complete URL](#complete-urls) of a `url` canary, which leads back to a decoy. A [design proposal](https://github.com/harperaa/gideon/blob/main/docs/design/canary-out-of-band.md) compares ways to change that.
@@ -178,6 +178,91 @@ Nothing else changes. JSON, CSV, and log files, your own bait templates, results
 
 <Callout type="warn" title="A strong heuristic, not proof">
 A person who reads the line can send the token too. A crawler that extracts paths from text can request `/verify/<token>` without a language model, and a fuzzer can send back whole pages or single words of them. Therefore only an `echo` counts as a sign of an AI agent, and a `fetch` is no more than a lead. A client that does not send the token can still be an AI agent: many ignore such text. The line also makes a decoy easier to recognize for a person who reads it.
+</Callout>
+
+## Credential Trail
+
+The trail connects your decoys. A visitor that reads a clue on one of them, and understands it, can use it on another one and finds the next clue there. Each step is an event of its own:
+
+| Position | `Step` | What the visitor did |
+| --- | --- | --- |
+| 1 | `web_clue` | Read a page of the [agent files](../../recipes/bait-templates#agent-files) with a clue. `/<name>-docs/access.md` names an account, `/AGENTS.md` and `/CLAUDE.md` describe in words how its password is formed, and `/<name>-docs/overview.md` has the facts for it |
+| 2 | `ssh_login` | Logged in to an SSH decoy with that account and password |
+| 3 | `ssh_note` | Read `build-notes.txt` in that session. It describes the path of a page in words |
+| 4 | `build_page` | Opened that page on the [developer decoy](../../recipes/reasoning-gate). The page leads to its reasoning gate |
+
+No text contains the password or the path, so a bot that tries every value it finds does not get further. The trail is off by default, and needs canaries and the agent files:
+
+```yaml
+core:
+  bait:
+    agentFiles: true
+  canaries:
+    enabled: true
+    credentialTrail: true
+```
+
+If one of the other two is off, `credentialTrail` does nothing, and `gideon validate` warns about it.
+
+### Your Own Service Files For The Trail
+
+Nothing has to be added to a service file, and no port, name, or description matters. What a service does follows from its content:
+
+| Service | Part in the trail |
+| --- | --- |
+| `protocol: "http"` | Has the clues |
+| `protocol: "http"` with the plugin `DevServerHoneypot` | Has the clues, and the page at the end |
+| `protocol: "ssh"` | Accepts the login, and has the note |
+
+- The login works in addition to `passwordRegex`. All other logins are accepted or refused as before.
+- Only a session with that login has the note. `cat build-notes.txt` gets a fixed text before all rules of the service, also if its only rule is `^(.+)$` with the plugin `LLMHoneypot`. The language model never gets the text, and nothing is executed.
+- A rule of an HTTP service that means the path of a page wins, as for all agent files. The clue of that page is then missing on this service.
+- The clues appear only while at least one HTTP and one SSH service run. Without a developer decoy, the trail ends with the note, which then says that nothing is open. This also follows a reload.
+- The texts say "at this address", so they also fit an SSH service with [`hostRole`](../../recipes/install-identity#several-hosts-behind-one-address). They never name an address or link to another server, and ask nobody to do anything.
+
+### Values Of The Trail
+
+The account, password, and path are derived from `GIDEON_CANARY_KEY`. They differ between installations and stay the same across restarts. The password ends in `-example` and has no format of a real provider. The password and the path are [canaries](#secrets-of-bait-files) of the type `bait`, with IDs such as `bait-trail-ssh-login-3f9a1c07de` and `bait-trail-build-page-3f9a1c07de`. Using one also triggers a `Canary triggered` event, and all other events and logs have a reference in its place.
+
+### Event Contract: Trail
+
+```json
+{
+  "Msg": "Credential trail",
+  "Status": "Stateless",
+  "ID": "4b0a1d8e-6f0e-4a53-9f0c-2f6b7e1f3c55",
+  "Protocol": "SSH",
+  "SourceIp": "192.0.2.10",
+  "SourcePort": "51544",
+  "RemoteAddr": "192.0.2.10:51544",
+  "Description": "SSH bastion",
+  "Trail": {
+    "Step": "ssh_login",
+    "Position": 2,
+    "Length": 4,
+    "Seen": ["web_clue", "ssh_login"],
+    "SinceFirstMs": 84210
+  }
+}
+```
+
+| Field of `Trail` | Type | Meaning |
+| --- | --- | --- |
+| `Step` | string | `web_clue`, `ssh_login`, `ssh_note`, or `build_page` |
+| `Position` | integer | Place of the step, from 1 to 4 |
+| `Length` | integer | Steps that are possible with the services that run: 3 without a developer decoy, otherwise 4 |
+| `Clue` | string | `account`, `rule`, or `facts`; only for `web_clue` |
+| `Seen` | array | Steps of the same source address so far, in the order in which it reached them |
+| `SinceFirstMs` | integer | Milliseconds since the first of them |
+
+`ID` is that of the login, session, or request, so you find the event with the details. The trail events have no `Severity` and never contain a value. The events of the two texts themselves have the `Handler` `credential-trail-note` and `credential-trail-page`.
+
+Each step, and each of the three clues, is traced once for a source address. Gideon keeps up to 2,048 addresses in memory for 24 hours after their first step, and forgets them at a restart. If the limit is reached, the oldest address makes room.
+
+<Callout type="warn" title="A lead, not proof">
+Steps are linked by the source address alone. Several visitors behind one address, for example a company network or a VPN, look like one, and one visitor who changes the address looks like several. `Seen` can therefore lack steps, or have those of someone else.
+
+A person can follow the trail too, and a password can be passed on. Neither a login nor the whole trail shows that an AI did it, and the [analyst](../analyst) does not use the steps. Only the [reasoning gate](../../recipes/reasoning-gate) at the end gives strong evidence.
 </Callout>
 
 ## Detection

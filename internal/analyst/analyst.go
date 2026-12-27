@@ -335,7 +335,9 @@ func (a *Analyst) Wrap(next tracer.Strategy) tracer.Strategy {
 
 // Observe adds event to its session. It never blocks.
 func (a *Analyst) Observe(event tracer.Event) {
-	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || a.ctx.Err() != nil {
+	// A step of the credential trail repeats a login, command or request that has
+	// an event of its own.
+	if event.Analysis != nil || event.Enrichment != nil || event.Detonation != nil || event.Trail != nil || a.ctx.Err() != nil {
 		return
 	}
 	if a.model == nil && event.Canary == nil && event.Gate == nil && event.Protocol == tracer.HTTP.String() {
