@@ -1,6 +1,7 @@
 package SSH
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -195,6 +196,7 @@ type mockSession struct {
 	environ    []string
 	writeBuf   []byte
 	readBuf    []byte
+	errBuf     bytes.Buffer
 }
 
 func (m *mockSession) Write(p []byte) (int, error) {
@@ -232,7 +234,7 @@ func (m *mockSession) LocalAddr() net.Addr                            { return &
 func (m *mockSession) Lock()                                          {}
 func (m *mockSession) Unlock()                                        {}
 func (m *mockSession) SendRequest(string, bool, []byte) (bool, error) { return true, nil }
-func (m *mockSession) Stderr() io.ReadWriter                          { return nil }
+func (m *mockSession) Stderr() io.ReadWriter                          { return &m.errBuf }
 func (m *mockSession) Signals(ch chan<- ssh.Signal)                   {}
 
 type mockContext struct {

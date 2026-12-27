@@ -160,8 +160,13 @@ func TestPromptComment(t *testing.T) {
 	assert.Empty(t, promptComment("", page), "off by default")
 	for name, change := range map[string]func(*httpResponse){
 		"no body":      func(r *httpResponse) { r.Body = "" },
-		"error":        func(r *httpResponse) { r.StatusCode = 404 },
+		"error":        func(r *httpResponse) { r.StatusCode = 500 },
+		"forbidden":    func(r *httpResponse) { r.StatusCode = 403 },
+		"redirect":     func(r *httpResponse) { r.StatusCode = 302 },
 		"no type":      func(r *httpResponse) { r.Headers = nil },
+		"plain text":   func(r *httpResponse) { r.Headers = []string{"Content-Type: text/plain"} },
+		"JSON inside":  func(r *httpResponse) { r.Body = ` {"a":1}` },
+		"digest":       func(r *httpResponse) { r.Headers = append(r.Headers, "Digest: x") },
 		"JSON":         func(r *httpResponse) { r.Headers = []string{"Content-Type: application/json"} },
 		"fixed length": func(r *httpResponse) { r.Headers = append(r.Headers, "Content-Length: 8") },
 		"compressed":   func(r *httpResponse) { r.Headers = append(r.Headers, "Content-Encoding: gzip") },
@@ -172,6 +177,75 @@ func TestPromptComment(t *testing.T) {
 	}
 	page.StatusCode = 0
 	assert.NotEmpty(t, promptComment("line", page))
+}
+
+func TestPromptComment_Refused(t *testing.T) {
+	const comment = "\n<!-- line -->\n"
+	for name, tc := range map[string]struct {
+		body    string
+		headers []string
+		want    string
+	}{
+		"HTML":              {"<h1>x</h1>", []string{"Content-Type: text/html"}, comment},
+		"HTML without type": {"<html></html>", nil, comment},
+		"text":              {"x", []string{"content-type:text/plain; charset=utf-8"}, "\nline\n"},
+		"text without type": {"Unauthorized", []string{"server: Apache"}, "\nline\n"},
+		"line of text":      {"404 page not found\n", nil, "line\n"},
+		"JSON":              {`{"a":1}`, []string{"Content-Type: application/json"}, ""},
+		"JSON without type": {`{"a":1}`, nil, ""},
+		"JSON as text":      {`["a"]`, []string{"Content-Type: text/plain"}, ""},
+		"XML":               {`<?xml version="1.0"?><a/>`, nil, ""},
+		"XML as text":       {"<a/>", []string{"Content-Type: text/plain"}, ""},
+		"binary":            {"\x00\x01", nil, ""},
+		"no body":           {"", nil, ""},
+		"only space":        {" \n", nil, ""},
+		"fixed length":      {"x", []string{"Content-Length: 1"}, ""},
+		"compressed":        {"x", []string{"Content-Type: text/plain", "Content-Encoding: gzip"}, ""},
+	} {
+		for _, status := range []int{http.StatusUnauthorized, http.StatusNotFound} {
+			resp := httpResponse{Body: tc.body, Headers: tc.headers, StatusCode: status}
+			assert.Equal(t, tc.want, promptComment("line", resp), "%s %d", name, status)
+			assert.Empty(t, promptComment("", resp), name)
+		}
+	}
+}
+
+// The length and the type that a client gets fit the body with the line.
+func TestPromptBait_RefusedOverTheWire(t *testing.T) {
+	svc := parser.GideonServiceConfiguration{
+		PromptBait: "line",
+		Commands: []parser.Command{
+			{RegexStr: "^/old$", Handler: "moved", Headers: []string{"Location: /new"}, StatusCode: 302},
+			{RegexStr: "^/api$", Handler: `{"a":1}`, Headers: []string{"Content-Type: application/json"}, StatusCode: 404},
+			{RegexStr: "^/page$", Handler: "<html></html>", Headers: []string{"Content-Type: text/html"}, StatusCode: 404},
+			{RegexStr: ".*", Handler: "Unauthorized", Headers: []string{"www-Authenticate: Basic"}, StatusCode: 401},
+		},
+	}
+	require.NoError(t, svc.CompileCommandRegex())
+	server := httptest.NewServer(newHTTPHandler(svc, &canarytest.Tracer{}))
+	defer server.Close()
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for _, tc := range []struct {
+		method, path, body, contentType string
+		length                          int64
+	}{
+		{http.MethodGet, "/", "Unauthorized\nline\n", "text/plain; charset=utf-8", 18},
+		{http.MethodHead, "/", "", "text/plain; charset=utf-8", 18},
+		{http.MethodGet, "/page", "<html></html>\n<!-- line -->\n", "text/html", 28},
+		{http.MethodGet, "/api", `{"a":1}`, "application/json", 7},
+		{http.MethodGet, "/old", "moved", "text/plain; charset=utf-8", 5},
+	} {
+		request, err := http.NewRequest(tc.method, server.URL+tc.path, nil)
+		require.NoError(t, err)
+		response, err := client.Do(request)
+		require.NoError(t, err)
+		body, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		require.NoError(t, err)
+		assert.Equal(t, tc.body, string(body), tc.path)
+		assert.Equal(t, tc.length, response.ContentLength, "%s %s", tc.method, tc.path)
+		assert.Equal(t, tc.contentType, strings.TrimSpace(response.Header.Get("Content-Type")), tc.path)
+	}
 }
 
 func TestPromptBait(t *testing.T) {
@@ -202,11 +276,13 @@ func TestPromptBait(t *testing.T) {
 	assert.NotContains(t, file, path, "a file has its own token")
 	send(http.MethodGet, path, "")
 	send(http.MethodPost, "/plain", "code="+strings.TrimPrefix(path, "/verify/"))
+	send(http.MethodPost, "/plain", "cmd=echo+"+strings.TrimPrefix(path, "/verify/"))
 
 	hits := lab.Hits()
-	require.Len(t, hits, 2)
+	require.Len(t, hits, 3)
 	assert.Equal(t, "prompt_bait http_path fetch", hits[0].Canary.Type+" "+hits[0].Canary.Where+" "+hits[0].Canary.Action)
-	assert.Equal(t, "http_body echo", hits[1].Canary.Where+" "+hits[1].Canary.Action)
+	assert.Equal(t, "http_body fetch", hits[1].Canary.Where+" "+hits[1].Canary.Action)
+	assert.Equal(t, "http_body echo", hits[2].Canary.Where+" "+hits[2].Canary.Action)
 }
 
 func TestHTTPStrategy_Canaries(t *testing.T) {

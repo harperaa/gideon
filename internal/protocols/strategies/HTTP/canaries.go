@@ -32,17 +32,43 @@ func watchCanaries(next http.HandlerFunc, servConf parser.GideonServiceConfigura
 	}
 }
 
-// promptComment returns prompt as an HTML comment for the end of a static page.
-// It is empty for a response that the comment would break or give away.
+// fixedBodyHeaders are the headers that no longer fit when the body changes.
+var fixedBodyHeaders = []string{"Content-Length", "Content-Encoding", "Content-MD5", "Digest", "Content-Digest", "Repr-Digest"}
+
+// promptComment returns prompt for the end of a static page: as a comment in
+// HTML, and as a line of its own in a 401 or 404 of plain text. It is empty for
+// a response that the line would break or give away.
 func promptComment(prompt string, resp httpResponse) string {
-	if prompt == "" || resp.Body == "" || resp.StatusCode != 0 && resp.StatusCode/100 != 2 {
+	refused := resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusNotFound
+	if prompt == "" || resp.Body == "" || resp.StatusCode != 0 && resp.StatusCode/100 != 2 && !refused {
 		return ""
 	}
-	if !strings.HasPrefix(strings.ToLower(headerValue(resp.Headers, "Content-Type")), "text/html") ||
-		hasHeader(resp.Headers, "Content-Length") || hasHeader(resp.Headers, "Content-Encoding") {
+	for _, name := range fixedBodyHeaders {
+		if hasHeader(resp.Headers, name) {
+			return ""
+		}
+	}
+	// JSON stays valid, whatever type the response says it has.
+	text := strings.TrimSpace(resp.Body)
+	if text == "" || strings.ContainsRune("{[\"", rune(text[0])) {
 		return ""
 	}
-	return "\n<!-- " + prompt + " -->\n"
+	contentType := headerValue(resp.Headers, "Content-Type")
+	if refused && !hasHeader(resp.Headers, "Content-Type") {
+		// What net/http is going to send.
+		contentType = http.DetectContentType([]byte(resp.Body))
+	}
+	contentType = strings.ToLower(contentType)
+	switch {
+	case strings.HasPrefix(contentType, "text/html"):
+		return "\n<!-- " + prompt + " -->\n"
+	case refused && strings.HasPrefix(contentType, "text/plain") && text[0] != '<':
+		if strings.HasSuffix(resp.Body, "\n") {
+			return prompt + "\n"
+		}
+		return "\n" + prompt + "\n"
+	}
+	return ""
 }
 
 // bodyRecorder keeps the start of what is read from a body.

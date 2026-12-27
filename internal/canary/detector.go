@@ -280,7 +280,7 @@ func (d *Detector) process(o observation) {
 			seen[found.ID] = true
 			action := ""
 			if found.Type == tracer.CanaryTypePromptBait {
-				action = d.registry.promptAction(found.ID, where, in.text)
+				action = d.registry.promptAction(found.ID, o.inputs)
 			}
 			d.hit(o, found, where, action)
 		}

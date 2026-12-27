@@ -22,6 +22,8 @@ const (
 	reasonBackspaces       = "backspaces"
 	reasonDeliberationGaps = "deliberation_gaps"
 	reasonPromptBaitEcho   = "prompt_bait_echo"
+	// reasonPromptBaitFetch is a lead only, see notePromptBaitFetch.
+	reasonPromptBaitFetch = "prompt_bait_fetch"
 	// reasonModelJudgement marks an estimate that the model changed.
 	reasonModelJudgement = "model_judgement"
 )
@@ -166,6 +168,15 @@ func ruleAutomation(timing *tracer.SessionTiming, commands []issued, promptBait 
 		return estimate(tracer.DriverHuman, 0.65, seen...)
 	}
 	return estimate(tracer.DriverUnknown, 0, seen...)
+}
+
+// notePromptBaitFetch adds the reason for a token of prompt bait that the client
+// only fetched or copied, which a crawler does too. It changes neither the driver
+// nor the confidence, and says nothing when there was an echo as well.
+func notePromptBaitFetch(result *tracer.AnalysisAutomation, s *session) {
+	if s.promptFetch && !s.promptBait {
+		result.Reasons = append(result.Reasons, reasonPromptBaitFetch)
+	}
 }
 
 // combineAutomation lets the model adjust the result of the rules in place. It
