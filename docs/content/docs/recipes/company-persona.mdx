@@ -169,7 +169,7 @@ The clock follows from the install seed and the current time alone. Uptimes grow
 - With a persona, the HTTP `serverVersion` is sent as the default `Server` header and a Telnet `banner` is shown. Without one, those two fields have no such effect.
 - TCP services get no default `banner`, because with many protocols the client speaks first. Use a variable instead.
 - In the tool handlers of MCP services, `@example.com` becomes the domain of the persona. The name of the server is `serverName`, which the persona does not fill.
-- An LLM service without its own `prompt` gets a description of the persona added to the built-in prompt. LLM shells answer simple commands such as `uname` [from the persona](../../concepts/llm-and-mcp#consistent-shells).
+- An LLM service without its own `prompt` gets a description of the persona added to the built-in prompt. LLM shells answer simple commands such as `uname` [from the persona](../../concepts/llm-shells).
 - Services loaded from Gideon Cloud follow the same rules. The `gideon:deploy` tool does not apply the persona and refuses variables.
 
 ## Scaffold For A Persona

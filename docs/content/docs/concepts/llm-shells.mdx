@@ -1,0 +1,41 @@
+---
+title: Consistent LLM Shells
+description: How LLM shells repeat their answers, hide refusals of the model, and behave when the model cannot be used.
+---
+
+A visitor who repeats a command notices when the answer changes. SSH and TELNET services with [`LLMHoneypot`](../../concepts/llm-and-mcp) therefore do not ask the model for everything.
+
+## Where an answer comes from
+
+Rules of your own that come before the LLM rule are used first, as always. So are the [files for AI agents](../../recipes/bait-templates#agent-files), when they are on. For the LLM rule, Gideon looks for an answer in this order:
+
+1. **Static answers** for simple commands: `whoami`, `id`, `pwd`, `cd` into standard directories, `hostname`, `date`, `echo` of plain text, `uname`, `arch`, `nproc`, and `uptime`. They follow from the login user, `serverName`, and the [persona and installation](../../recipes/install-identity). Without a persona, they follow from `serverName` alone. Commands with pipes, redirects, variables, or unknown options are left to the next steps.
+2. **The cache.** The same command from the same address and user on the same service gets the same answer for one hour, also in a new session. A command that may change files drops the answers that could now be wrong. The current directory and the variables of an interactive session are taken into account. Output that has to vary, such as that of `ps`, is not repeated.
+3. **The model.** It is told the same facts about the host.
+4. **A fallback** when a limit is reached or the model cannot be used: an earlier answer if there is one, `command not found` for a program that a normal Linux host lacks, and a passing system error for any other.
+
+Static and cached answers make no LLM call and do not count against the rate limits. The cache is bounded, is kept in memory only, and is empty after a restart.
+
+## Custom prompts
+
+All of this works without any setting, in your own service files too. A custom `prompt`, or a rule of your own for `uname`, may describe another host. Then `uname`, `arch`, `nproc`, and `uptime` go to the model. `staticAnswers` changes that:
+
+| `staticAnswers` | Static answers |
+| --- | --- |
+| `auto` (default) | All of them. With a custom `prompt` or your own `uname` rule, only those that do not describe the machine |
+| `always` | All of them, also with a custom `prompt`. Use it when the prompt describes the same host as the persona |
+| `never` | None while the model can answer. They are still used as a fallback |
+
+```yaml
+plugin:
+  llmProvider: "openai"
+  llmModel: "example-model"
+  prompt: "You are the shell of a build server."
+  staticAnswers: "always"
+```
+
+## Refusals
+
+A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
+
+Events of SSH, TELNET, and TCP services have a [`ReplySource`](../../operations/live-events) that is `refusal` for such a reply. The counter `gideon_llm_refusals_replaced_total` has a label for the `protocol`.

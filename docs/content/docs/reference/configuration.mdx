@@ -258,7 +258,7 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `globalRateLimitEnabled` | boolean | Enable a limit across all clients of the service, in addition to the per-client one; off by default |
 | `globalRateLimitRequests` | integer | Must be greater than zero when the global limit is enabled |
 | `globalRateLimitWindowSeconds` | integer | Must be greater than zero when the global limit is enabled |
-| `staticAnswers` | string | `auto` (default), `always`, or `never`: which simple commands [an LLM shell answers itself](/concepts/llm-and-mcp#consistent-shells). Only for SSH and TELNET |
+| `staticAnswers` | string | `auto` (default), `always`, or `never`: which simple commands [an LLM shell answers itself](/concepts/llm-shells#custom-prompts). Only for SSH and TELNET |
 
 Every service has its own limits and counters. See [LLM deception](/concepts/llm-and-mcp) for how they behave.
 

@@ -12,7 +12,7 @@ In a static `handler`, `$1`, `$2`, and so on stand for what the groups of the `r
   handler: "bash: $1: command not found"
 ```
 
-When another plugin than `LLMHoneypot` fails, the client gets the same `command not found` message. LLM shells [repeat their answers and have a fitting fallback](../../concepts/llm-and-mcp#consistent-shells). The shipped `passwordRegex` accepts common weak passwords. Change it, so that your decoy does not accept the same list as others.
+When another plugin than `LLMHoneypot` fails, the client gets the same `command not found` message. LLM shells [repeat their answers and have a fitting fallback](../../concepts/llm-shells). The shipped `passwordRegex` accepts common weak passwords. Change it, so that your decoy does not accept the same list as others.
 
 The host key, the host name, and the output of `uname` belong to the [identity of your installation](../../recipes/install-identity). The key stays the same across restarts, as long as Gideon can store it. Handlers can contain [variables](../../recipes/company-persona#variables).
 
