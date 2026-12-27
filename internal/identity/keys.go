@@ -32,17 +32,31 @@ const (
 // HostKey returns the SSH host key of the installation. It is random, created
 // once and stored next to the seed. A nil Install has none.
 func (i *Install) HostKey() (ssh.Signer, error) {
+	return i.HostKeyOf("")
+}
+
+// HostKeyOf returns the SSH host key of another host of the installation, which
+// is made and stored like the one of HostKey. An empty role is HostKey itself.
+func (i *Install) HostKeyOf(role string) (ssh.Signer, error) {
 	if i == nil {
 		return nil, nil
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if i.hostKey != nil {
-		return i.hostKey, nil
+	if key := i.hostKeys[role]; key != nil {
+		return key, nil
 	}
 	// The name depends on the seed, so another seed also gets another key.
-	name := hostKeyPrefix + i.id() + pemSuffix
+	id := i.id()
+	if role != "" {
+		id = i.text("host-key/" + role)[:16]
+	}
+	name := hostKeyPrefix + id + pemSuffix
 	data, err := i.keyFile(name, func() ([]byte, error) {
+		if role != "" && i.temporary {
+			log.Warn("The SSH host key of a service with hostRole cannot be stored: it changes with every start. " +
+				"Start gideon once with a writable identity directory to create it")
+		}
 		key, err := rsa.GenerateKey(rand.Reader, hostKeyBits)
 		if err != nil {
 			return nil, err
@@ -56,7 +70,10 @@ func (i *Install) HostKey() (ssh.Signer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("SSH host key: %s is damaged: remove it to create a new one", name)
 	}
-	i.hostKey = signer
+	if i.hostKeys == nil {
+		i.hostKeys = make(map[string]ssh.Signer)
+	}
+	i.hostKeys[role] = signer
 	return signer, nil
 }
 

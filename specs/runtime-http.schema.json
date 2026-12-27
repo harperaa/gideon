@@ -16,6 +16,7 @@
         "framing": false,
         "wirePlugins": false,
         "ftp": false,
+        "hostRole": false,
         "commands": {
           "minItems": 1,
           "items": {

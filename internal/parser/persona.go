@@ -168,6 +168,10 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 	}
 	protocol := strings.ToLower(strings.TrimSpace(c.Protocol))
 	usesVariables := c.UsesPersona()
+	hasRole, hostName := c.HostRole != "", ""
+	if p != nil && hasRole {
+		p, hostName = c.moveToHost(p)
+	}
 	rendered, err := renderPersona(raw, "", protocol, p)
 	if err != nil {
 		return err
@@ -176,8 +180,8 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 		return nil
 	}
 	c.Live = p.Live()
-	c.Placeholders = p.Placeholder && usesVariables
-	if p.Implicit && !usesVariables {
+	c.Placeholders = p.Placeholder && (usesVariables || hasRole)
+	if p.Implicit && !usesVariables && !hasRole {
 		return nil
 	}
 
@@ -211,6 +215,17 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 			return err
 		}
 	}
+	// The schema validates the raw document, so it gets the defaults as well.
+	document, _ := rendered.(map[string]any)
+	if hasRole {
+		c.ServerName = hostName
+		if document != nil {
+			document["serverName"] = hostName
+		}
+		// A language model must know which host it plays, also when no persona
+		// is selected.
+		c.Persona = p
+	}
 	if p.Implicit {
 		if c.RawConfig != nil {
 			c.RawConfig = rendered
@@ -218,8 +233,6 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 		return nil
 	}
 
-	// The schema validates the raw document, so it gets the defaults as well.
-	document, _ := rendered.(map[string]any)
 	fill := func(target *string, key, value string) {
 		if *target != "" || value == "" {
 			return
@@ -263,6 +276,30 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 	}
 	c.Persona = p
 	return nil
+}
+
+// moveToHost returns p as seen from the host that HostRole selects, and the name
+// of that host. A serverName in the file wins over the name of the role, and
+// everything else then follows it. The decoy host itself keeps its host key, so
+// its role is cleared.
+func (c *GideonServiceConfiguration) moveToHost(p *persona.Persona) (*persona.Persona, string) {
+	host := p.OnRole(c.HostRole)
+	if c.ServerName != "" {
+		name, err := host.Render(c.ServerName)
+		if err != nil || persona.HasReference(name) {
+			// renderPersona reports it together with the name of the field.
+			return host, c.ServerName
+		}
+		host = p.OnHost(name)
+		if host == p {
+			c.HostRole = ""
+		}
+		return host, name
+	}
+	if host == p {
+		c.HostRole = ""
+	}
+	return host, host.Hostname
 }
 
 // UsesPersona reports whether any field contains a persona variable.

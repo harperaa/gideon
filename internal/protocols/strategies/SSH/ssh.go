@@ -79,7 +79,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 			return handlePassword(ctx, password, servConf, tr, canaries)
 		},
 	}
-	hostKey, err := sshStrategy.install.HostKey()
+	hostKey, err := sshStrategy.install.HostKeyOf(servConf.HostRole)
 	if err != nil {
 		return err
 	}

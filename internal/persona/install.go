@@ -112,6 +112,45 @@ func (p *Persona) host(role string) string {
 	return strings.ReplaceAll(p.HostnamePattern, rolePlaceholder, strings.ToLower(role))
 }
 
+// OnRole is OnHost for the host with a role.
+func (p *Persona) OnRole(role string) *Persona {
+	return p.OnHost(p.host(role))
+}
+
+// OnHost returns the same organization as seen from another of its hosts: the
+// host name, what uname prints and {{.Install.IP.self}} belong to that host.
+// name can include the domain. For the decoy host itself it returns p.
+func (p *Persona) OnHost(name string) *Persona {
+	if name == p.Hostname || name == p.FQDN {
+		return p
+	}
+	host := *p
+	host.otherHost = true
+	host.Hostname = strings.TrimSuffix(name, "."+p.Domain)
+	host.FQDN = name
+	// A name in another domain stays as it is.
+	if !strings.Contains(host.Hostname, ".") {
+		host.FQDN = host.Hostname + "." + p.Domain
+	}
+	return &host
+}
+
+// addressCount is how many addresses of the network hosts can have.
+const addressCount = 240
+
+// selfIndex returns the place of the host itself in the shuffled addresses.
+func (p *Persona) selfIndex() int {
+	if !p.otherHost {
+		return 0
+	}
+	for i, role := range addressRoles[1:] {
+		if p.host(role) == p.Hostname {
+			return i + 1
+		}
+	}
+	return len(addressRoles) + p.number("address/"+p.Hostname, addressCount-len(addressRoles))
+}
+
 // address returns the address of a host in the internal network.
 func (p *Persona) address(role string) (string, error) {
 	if role == "gateway" {
@@ -124,7 +163,10 @@ func (p *Persona) address(role string) (string, error) {
 	if index < 0 {
 		return "", fmt.Errorf("unknown variable {{.Install.IP.%s}}, available: gateway, broadcast, %s", role, strings.Join(addressRoles, ", "))
 	}
-	return p.networkAddress(byte(10 + randomFor(p.Install, "addresses", "").Perm(240)[index])), nil
+	if index == 0 {
+		index = p.selfIndex()
+	}
+	return p.networkAddress(byte(10 + randomFor(p.Install, "addresses", "").Perm(addressCount)[index])), nil
 }
 
 // networkAddress returns an address of the internal network, a /24.

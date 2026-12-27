@@ -104,8 +104,9 @@ type Install struct {
 	root *os.Root
 	lock *os.File
 
-	mu           sync.Mutex
-	hostKey      ssh.Signer
+	mu sync.Mutex
+	// hostKeys has the loaded SSH host keys by role, see HostKeyOf.
+	hostKeys     map[string]ssh.Signer
 	certificates map[string]*tls.Certificate
 }
 

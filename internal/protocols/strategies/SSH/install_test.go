@@ -18,12 +18,18 @@ import (
 // host key that a client sees.
 func startAndReadHostKey(t *testing.T, directory string) string {
 	t.Helper()
+	return startAndReadHostKeyOf(t, directory, "")
+}
+
+func startAndReadHostKeyOf(t *testing.T, directory, role string) string {
+	t.Helper()
 	install, err := identity.Open(context.Background(), identity.Options{Directory: directory, Create: true, Strict: true})
 	require.NoError(t, err)
 	defer install.Close()
 	strategy := &SSHStrategy{}
 	strategy.SetInstall(install)
 	configuration := stopTestConfig("127.0.0.1:0", "OpenSSH_9.0")
+	configuration.HostRole = role
 	require.NoError(t, strategy.Init(configuration, &mockTracer{}))
 
 	var key string
@@ -51,6 +57,16 @@ func TestSSHStrategy_HostKeySurvivesRestarts(t *testing.T) {
 	require.NotEmpty(t, first)
 	assert.Equal(t, first, startAndReadHostKey(t, directory))
 	assert.NotEqual(t, first, startAndReadHostKey(t, filepath.Join(t.TempDir(), "other")))
+}
+
+func TestSSHStrategy_HostRoleHasItsOwnKey(t *testing.T) {
+	t.Setenv(identity.SeedEnv, "")
+	directory := filepath.Join(t.TempDir(), "identity")
+	original := startAndReadHostKey(t, directory)
+	bastion := startAndReadHostKeyOf(t, directory, "bastion")
+	assert.NotEqual(t, original, bastion)
+	assert.Equal(t, bastion, startAndReadHostKeyOf(t, directory, "bastion"))
+	assert.Equal(t, original, startAndReadHostKey(t, directory))
 }
 
 func TestSSHStrategy_RefusesDamagedHostKey(t *testing.T) {

@@ -86,6 +86,8 @@ type Persona struct {
 	// persona. It only fills the variables of a service: everything else stays
 	// as its configuration says.
 	Implicit bool `yaml:"-"`
+	// otherHost is set by OnHost: Hostname is not the one of HostRole.
+	otherHost bool
 }
 
 // Employee is a synthetic person. Email is derived from Username and the domain.

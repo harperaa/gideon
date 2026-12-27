@@ -185,12 +185,16 @@ type GideonServiceConfiguration struct {
 	ServerVersion          string    `yaml:"serverVersion" json:"serverVersion,omitempty"`
 	ServerName             string    `yaml:"serverName" json:"serverName,omitempty"`
 	DeadlineTimeoutSeconds int       `yaml:"deadlineTimeoutSeconds" json:"deadlineTimeoutSeconds,omitempty"`
-	PasswordRegex          string    `yaml:"passwordRegex" json:"passwordRegex,omitempty"`
+	PasswordRegex         string    `yaml:"passwordRegex" json:"passwordRegex,omitempty"`
 	Description            string    `yaml:"description" json:"description,omitempty"`
 	Banner                 string    `yaml:"banner" json:"banner,omitempty"`
 	Plugin                 Plugin    `yaml:"plugin" json:"plugin,omitempty"`
 	TLSCertPath            string    `yaml:"tlsCertPath" json:"tlsCertPath,omitempty"`
 	TLSKeyPath             string    `yaml:"tlsKeyPath" json:"tlsKeyPath,omitempty"`
+	// HostRole makes an SSH service another host of the organization, with its
+	// own name and host key. ApplyPersona clears it when that is the decoy host
+	// itself. Empty means the decoy host.
+	HostRole string `yaml:"hostRole,omitempty" json:"hostRole,omitempty"`
 	// MaxHistory caps how many session history entries are kept for LLM context
 	// on interactive TCP sessions. Zero means use the built-in
 	// default of 20 entries.
