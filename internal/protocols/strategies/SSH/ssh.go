@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/artifacts"
+	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/canary"
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/identity"
@@ -38,6 +39,8 @@ type SSHStrategy struct {
 	canaries *canary.Detector
 	// install has the host key. Without it, every start creates another one.
 	install *identity.Install
+	// agentFiles is empty unless core.bait.agentFiles is on.
+	agentFiles []bait.AgentFile
 }
 
 // SetInstall makes services started from now on use the host key of the
@@ -65,7 +68,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		go sshStrategy.Sessions.HistoryCleaner()
 	})
 
-	capture, canaries := sshStrategy.capture, sshStrategy.canaries
+	capture, canaries, files := sshStrategy.capture, sshStrategy.canaries, sshStrategy.agentFiles
 	servConf.PromptBait = canaries.Prompt(canary.PromptSSH, servConf.Address)
 	server := &ssh.Server{
 		Addr:        servConf.Address,
@@ -73,7 +76,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		IdleTimeout: time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
 		Version:     servConf.ServerVersion,
 		Handler: func(sess ssh.Session) {
-			handleSession(sess, servConf, tr, sshStrategy.Sessions, capture, canaries)
+			handleSession(sess, withAgentFiles(servConf, sess.User(), files), tr, sshStrategy.Sessions, capture, canaries)
 		},
 		PasswordHandler: func(ctx ssh.Context, password string) bool {
 			return handlePassword(ctx, password, servConf, tr, canaries)
@@ -191,6 +194,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
 				})
 				canaries.Command(origin, sess.RawCommand())
+				writeCommandPrompt(sess, servConf.PromptBait, commandOutput)
 				return
 			}
 		}
@@ -215,7 +219,9 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	typed := newTypedInput(sess)
 	terminal := term.NewTerminal(typed, buildPrompt(sess.User(), servConf.ServerName))
 	// Like the message of the day, which a single command does not show.
-	if servConf.PromptBait != "" && sess.RawCommand() == "" {
+	if sess.RawCommand() != "" {
+		writeCommandPrompt(sess, servConf.PromptBait, "")
+	} else if servConf.PromptBait != "" {
 		terminal.Write([]byte(servConf.PromptBait + "\n"))
 	}
 	var histories []plugins.Message
@@ -231,6 +237,9 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		receivedAt, keystrokes := time.Now(), typed.take()
 		if commandInput == "exit" {
 			break
+		}
+		if changesDirectory.MatchString(commandInput) {
+			servConf.Commands = leaveHome(servConf.Commands)
 		}
 		matched := false
 		for _, command := range servConf.Commands {

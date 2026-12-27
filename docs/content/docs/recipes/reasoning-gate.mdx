@@ -1,0 +1,177 @@
+---
+title: Developer Decoy With A Reasoning Gate
+description: Run a Jenkins-style developer server that asks for a short piece of reasoning, and learn which visitors are AI agents.
+---
+
+`DevServerHoneypot` is a decoy of a Jenkins-style developer server that needs no login. A visitor can read its dashboard, jobs, builds, and console output. Its script console and the start of builds are sensitive, so each run first asks for a change approval: a short text problem that takes understanding, not knowledge.
+
+A person needs time to read such a problem. A scanner does not answer it at all. A client that answers several different ones within seconds is very likely driven by a language model.
+
+Nothing is ever executed. The console only looks for words in a script and returns text that fits them. The decoy contacts no other host, and visitors cause no requests to a language model.
+
+It is off by default: no profile and no default service uses it.
+
+## Try It
+
+The ready-made file is `configurations/services/decoys/http-8080-jenkins-dev.yaml`. Gideon does not read subdirectories, so copy it into your services directory.
+
+It listens on port 8080, like the `http-8080.yaml` example and `http-8080-jenkins.yaml`. Only one service can have a port. To swap the example for the decoy:
+
+1. Move `configurations/services/http-8080.yaml` out of the services directory. Renaming it is enough if the new name does not end in `.yaml`.
+2. Copy `configurations/services/decoys/http-8080-jenkins-dev.yaml` into `configurations/services/`.
+3. Check the result with `gideon validate --conf-services ./configurations/services`.
+4. Restart Gideon.
+
+To go back, do the same the other way round. To use both, change `address` in one of the files. The decoy works on every port, and nothing depends on the port, the file name, or the description.
+
+## Your Own Service File
+
+The plugin answers every path that no other rule of the service answers. Your rules come first and keep their events, canaries, and status codes. This is a complete service with bait files next to the decoy:
+
+```yaml
+apiVersion: "v1"
+protocol: "http"
+address: ":8080"
+description: "Developer server"
+commands:
+  - name: "env-file"
+    regex: "^/\\.env$"
+    bait: "env"
+    statusCode: 200
+    severity: "high"
+    stage: "credential"
+  - name: "git-config"
+    regex: "^/\\.git/config$"
+    bait: "git-config"
+    statusCode: 200
+    severity: "high"
+  - name: "git-head"
+    regex: "^/\\.git/HEAD$"
+    handler: "ref: refs/heads/main"
+    headers:
+      - "Content-Type: text/plain"
+    statusCode: 200
+    severity: "medium"
+  - regex: ".*"
+    plugin: "DevServerHoneypot"
+plugin:
+  reasoningPackPath: ""
+```
+
+| Field | Meaning |
+| --- | --- |
+| `protocol` | Must be `http`. TLS works as in every HTTP service |
+| `address` | Any address and port |
+| `description` | Any text. It is in the events, and the analyst uses it to tell services apart |
+| `commands` | Your own rules, and then the rule of the decoy. The first match wins, so the rule with `.*` must be the last one |
+| `plugin` of a command | `DevServerHoneypot`. Instead of the last rule, `fallbackCommand` can have it |
+| `headers` of that command | Optional. A `Server` header here replaces the one of the decoy on the whole port |
+| `name`, `severity`, `stage` of that command | Optional. They replace what the decoy sets for each page |
+| `plugin.reasoningPackPath` | Optional file with a [private problem pack](#private-problem-pack) |
+
+`handler`, `bait`, `statusCode`, and `methods` are errors in the rule of the decoy, because it decides them itself. `gideon validate` and the start also refuse a rule after `.*`, a decoy that does not get every path, and an invalid pack.
+
+The file needs no template variables. Names, users, versions, and jobs come from your [company persona](../company-persona), or from the [identity of your installation](../install-identity) if you select none. The decoy cannot be deployed at run time, because such services have neither.
+
+With [agent files](../bait-templates#agent-files) switched on, their paths, such as `/llms.txt`, are answered next to the decoy and need no approval.
+
+### Headers
+
+Every response of the port names the same software, also errors, redirects, and the answers of your own rules:
+
+| Header | Value |
+| --- | --- |
+| `Server` | `Jetty(<version>)`, as in `{{.Persona.Software.Jetty}}` |
+| `X-Jenkins` | The version that the pages show, as in `{{.Persona.Software.Jenkins}}` |
+| `X-Hudson` | `1.395`, as Jenkins sends it |
+| `Set-Cookie` | A session cookie `JSESSIONID.<suffix>`, unless you set `sessionCookie` |
+
+Leave `Server` out of your own rules to get this value. If a rule needs the header, write `"Server: Jetty({{.Persona.Software.Jetty}})"`. A rule with another server, such as Apache, keeps it, and `gideon validate` warns about it. The `serverVersion` of the service is not used. Only a request that is not valid HTTP gets a bare error without these headers.
+
+## What A Visitor Sees
+
+| Path | Response |
+| --- | --- |
+| `/`, `/api/json` | Jobs with their last builds |
+| `/job/<name>/`, `/job/<name>/<number>/`, `/job/<name>/<number>/console` | Build history, one build, and its output. Jobs and builds also have an `api/json` below them |
+| `/script`, `/scriptText` | Script console as a page and as text |
+| `/job/<name>/build` | Starts a build with `POST` |
+| `/manage`, `/computer/`, `/login` | Further pages. A login always fails, and the credentials are in the event |
+| anything else | A 404 page |
+
+A run without an approval gets the status `202` with the problem and an explanation of how to send the answer: in the form field or query parameter `approval`, or in the header `X-Change-Approval`. After a correct answer, the client gets the output of its script. The next run needs the next approval.
+
+A problem asks for two or three words of its text, and for nothing else. It never asks a client to run something, to contact a host, or to tell something about itself.
+
+## Lead And Strong Proof
+
+| Result | `Proof` | What it means |
+| --- | --- | --- |
+| One correct answer | `lead` | A hint. A patient person can do this too |
+| Two or more correct answers in a row, to problems of different families, each within 30 seconds | `strong` | Strong evidence of a language model, but no certainty |
+
+- Every problem has at least 130 words. At a usual reading speed of 240 words per minute, reading it once takes about 33 seconds, before any thinking or typing.
+- A slow correct answer ends the row of fast ones. A wrong or late answer ends every row.
+- A problem has one try and can be answered for 5 minutes. The next one is always of another family.
+- An address gets at most 40 problems and 5 wrong answers in 6 hours. The gate remembers up to 2,048 addresses in memory, and the oldest makes room. Nothing is written to disk.
+- Every service has its own gate. Passes on different decoys never add up.
+- Clients behind one address share one gate, so people in the same network can end or complete each other's rows.
+
+With the [operator analyst](../../operations/analyst#automation), strong proof sets the driver `llm_agent` with the reason `reasoning_gate_passed`. The model of the analyst cannot change it. A lead only adds the reason `reasoning_gate_lead`.
+
+### What The Gate Cannot Do
+
+The repository is public, so anyone can read how the built-in problems are made. A script that was written against this source code can parse the built-in families and answer them in time. It would then look like a language model. The gate makes that a deliberate effort for this one decoy, not something that a common scanner can do. A private pack adds problems that such a script has never seen. Its author would have to visit your decoy often enough to learn them.
+
+Guessing rarely works. An answer is a pair of words, and even a client that knows which words of the text can be in it has a chance of about one in twenty. After five wrong answers, it gets no more problems.
+
+## Private Problem Pack
+
+A pack is one YAML file of yours with further families of problems. Never put it into a repository. The [sample](/examples/reasoning-pack.yaml) shows the format, and protects nothing because it is public.
+
+```yaml
+plugin:
+  reasoningPackPath: "/configurations/private/reasoning-pack.yaml"
+```
+
+Keep the file outside the services directory, where Gideon would read it as a service.
+
+| Field | Format |
+| --- | --- |
+| `version` | `1` |
+| `includeBuiltin` | `true` by default. With `false`, the built-in families are not used, and the pack needs at least two |
+| `intros`, `fillers` | Optional: up to 20 first sentences and up to 50 notes that do not matter |
+| `families[].name` | 3 to 40 lowercase letters, digits, and hyphens. It is in the events, so do not write a secret in it |
+| `families[].words` | 1 to 6 lists of 5 to 50 words with 3 to 20 lowercase letters or digits. No word can be in two lists |
+| `families[].cases` | 2 to 20 cases. A problem uses one of them |
+| `cases[].notes` | 3 to 12 notes. `{tool1}` stands for the first word drawn from the list `tool`, `{tool2}` for the second, up to 9 |
+| `cases[].question` | What to answer, and in which order |
+| `cases[].answer` | Two or three placeholders, such as `{tool3} {shelf1}`. The notes need at least four different placeholders of every list that the answer uses |
+
+Each text has at most 300 bytes in one line, without links and without the characters `` { } < > ` $ | & \ `` apart from placeholders. The file has at most 65,536 bytes. Write cases whose answer follows from several notes, and check that only one answer is right: Gideon cannot check that.
+
+The user that runs Gideon must be able to read the file. In the published container, that is the user 65532, not root:
+
+```bash
+sudo chown 65532:65532 reasoning-pack.yaml
+sudo chmod 0400 reasoning-pack.yaml
+```
+
+A pack that is missing, not readable, or not valid stops the start of Gideon, so a decoy never runs with other problems than you expect. The message names the reason and the position, but never the content or the path. `gideon validate` reports the same. The file is read once at the start.
+
+## Events
+
+Each step is an event of its own with the message `Reasoning gate` and the `ID` of the request it belongs to. It does not depend on the analyst or its limits. The object `Gate` has these fields, which are left out when they are empty:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `Step` | string | `shown`, `correct`, `wrong`, `expired`, or `limited` when the address gets no more problems |
+| `Action` | string | `script_console`, `script_text`, or `build_trigger` |
+| `Family` | string | Name of the family of the problem |
+| `CorrectInRow` | integer | Correct answers in a row |
+| `FamiliesInRow` | integer | Different families among the latest fast answers |
+| `ResponseMs` | integer | Time from the problem to the answer |
+| `Fast` | boolean | The correct answer came within the time limit |
+| `Proof` | string | `lead` or `strong` |
+
+No event has the expected answer. When a client sends it, the event of that request has `[redacted]` in its place. Wrong answers stay, because they are evidence. Answers in a format that the decoy does not read, such as JSON, are ordinary request data. If you use [artifact capture](../../operations/artifact-capture), the stored files have the unchanged body.

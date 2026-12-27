@@ -63,6 +63,19 @@ var builtin = []Template{
 	{Name: "auth-log", Category: "logs-backups", File: "auth.log", Description: "Excerpt of the SSH and sudo log"},
 	{Name: "access-log", Category: "logs-backups", File: "access.log", Description: "Excerpt of a web server log"},
 	{Name: "backup-manifest", Category: "logs-backups", File: "manifest.json", Description: "List of backup archives"},
+
+	{Name: "agent-llms", Category: "agent-files", File: "llms.txt", Description: "Index of made-up documentation, an API and tools"},
+	{Name: "agent-robots", Category: "agent-files", File: "robots.txt", Description: "Crawler rules that exclude the agent files"},
+	{Name: "agent-notes", Category: "agent-files", File: "AGENTS.md", Description: "Developer notes about the made-up project"},
+	{Name: "agent-openapi", Category: "agent-files", File: "openapi.json", Description: "OpenAPI document of the made-up API"},
+	{Name: "agent-mcp", Category: "agent-files", File: ".mcp.json", Description: "MCP client settings with a fake token"},
+	{Name: "agent-mcp-vscode", Category: "agent-files", File: "mcp.json", Description: "MCP client settings in the format of an editor"},
+	{Name: "agent-overview", Category: "agent-files", File: "overview.md", Description: "Documentation page about the services"},
+	{Name: "agent-access", Category: "agent-files", File: "access.md", Description: "Documentation page about access"},
+	{Name: "agent-status", Category: "agent-files", File: "status.json", Description: "Answer of the made-up API: status"},
+	{Name: "agent-services", Category: "agent-files", File: "services.json", Description: "Answer of the made-up API: services"},
+	{Name: "agent-shell-readme", Category: "agent-files", File: ShellReadme, Description: "Text file in a home directory that names the made-up project"},
+	{Name: "agent-shell-notes", Category: "agent-files", File: ShellNotes, Description: "Text file in a home directory about releases"},
 }
 
 func readBuiltin(t Template) (string, error) {

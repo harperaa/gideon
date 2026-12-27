@@ -223,7 +223,9 @@ func (b *Builder) Close() error {
 // while a configuration is only validated.
 func refusePlaceholders(services []parser.GideonServiceConfiguration) error {
 	for _, svc := range services {
-		if svc.Placeholders {
+		// The pages of a gated site have names although its file has no variables.
+		gated := plugins.GatedPlugin(svc) != "" && svc.Organization != nil && svc.Organization.Placeholder
+		if svc.Placeholders || gated {
 			return fmt.Errorf("service %s has placeholders instead of names, because there is no install identity", svc.Address)
 		}
 	}
@@ -287,6 +289,9 @@ func (b *Builder) Run() error {
 		return err
 	}
 	if err := b.startCanaries(); err != nil {
+		return err
+	}
+	if err := b.useAgentFiles(); err != nil {
 		return err
 	}
 
@@ -379,6 +384,10 @@ func (b *Builder) DeployService(cfg parser.GideonServiceConfiguration) error {
 	// chosen by the deploy caller.
 	if cfg.Plugin.Host != "" {
 		return errors.New("plugin.host cannot be set on deployed services")
+	}
+	// The caller must not learn which files exist.
+	if cfg.Plugin.ReasoningPackPath != "" {
+		return errors.New("plugin.reasoningPackPath cannot be set on deployed services")
 	}
 	// Persona variables and bait templates are resolved only in configuration
 	// read at load time, never in text received by a running service.

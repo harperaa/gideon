@@ -853,6 +853,11 @@
         },
         "globalRateLimitWindowSeconds": {
           "type": "integer"
+        },
+        "reasoningPackPath": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "Path to a private problem pack for a plugin with a reasoning gate. The file is checked by Go at startup."
         }
       },
       "additionalProperties": false

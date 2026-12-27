@@ -94,6 +94,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `persona.overrides` | oggetto | vuoto | Sostituisce singoli valori della persona; stesso formato di un file di persona |
 | `bait.seed` | stringa | `${GIDEON_BAIT_SEED}` | Determina il contenuto dei [template esca](../../recipes/bait-templates); vuoto significa un valore derivato dal seme di installazione; qui non viene espansa nessun'altra variabile |
 | `bait.templatesDirectory` | stringa | vuoto | Directory con i tuoi template esca, `<name>.tmpl` |
+| `bait.agentFiles` | booleano | `false` | Tutte le esche HTTP rispondono a percorsi come `/llms.txt`, letti dagli agenti IA, e tutte le esche SSH mostrano file di testo collegati |
 | `canaries.enabled` | booleano | `false` | Riconosce i [canary](../../operations/canaries) che i client inviano a un'esca; richiede `GIDEON_CANARY_KEY` nell'ambiente |
 | `canaries.registry` | stringa | `./canaries/registry.json` | File che descrive i canary, senza i loro valori; la sua directory deve essere privata e fuori dalla quarantena e dalle directory dei report |
 | `canaries.rateLimitRequests` | intero | `30` | Eventi canary di ogni indirizzo di origine per finestra |

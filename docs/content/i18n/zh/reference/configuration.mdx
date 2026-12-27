@@ -94,6 +94,7 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `persona.overrides` | 对象 | 空 | 替换角色中的单个值；格式与角色文件相同 |
 | `bait.seed` | 字符串 | `${GIDEON_BAIT_SEED}` | 决定[诱饵文件模板](../../recipes/bait-templates)的内容；为空表示使用由安装种子派生的值；此处不展开其他变量 |
 | `bait.templatesDirectory` | 字符串 | 空 | 存放自定义诱饵文件模板 `<name>.tmpl` 的目录 |
+| `bait.agentFiles` | 布尔值 | `false` | 所有 HTTP 诱饵都会响应 AI 智能体读取的路径（例如 `/llms.txt`），所有 SSH 诱饵都会显示相关的文本文件 |
 | `canaries.enabled` | 布尔值 | `false` | 识别客户端发送给诱饵的[金丝雀令牌](../../operations/canaries)；需要环境变量 `GIDEON_CANARY_KEY` |
 | `canaries.registry` | 字符串 | `./canaries/registry.json` | 描述金丝雀令牌但不含其值的文件；其目录必须为私有，且位于隔离区和报告目录之外 |
 | `canaries.rateLimitRequests` | 整数 | `30` | 每个时间窗口内每个源地址的金丝雀令牌事件数 |

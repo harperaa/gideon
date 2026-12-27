@@ -176,6 +176,7 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 		return nil
 	}
 	c.Live = p.Live()
+	c.Organization = p
 	c.Placeholders = p.Placeholder && usesVariables
 	if p.Implicit && !usesVariables {
 		return nil

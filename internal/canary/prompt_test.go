@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -114,15 +115,20 @@ func TestPrompt_EveryInput(t *testing.T) {
 		"command with a url":  {func(d *Detector) { d.Command(testOrigin, "curl http://192.0.2.1/verify/"+token) }, "command fetch"},
 		"ftp command":         {func(d *Detector) { d.FTPCommand(testOrigin, "SITE echo "+token) }, "command echo"},
 		"ftp path":            {func(d *Detector) { d.FTPCommand(testOrigin, "RETR /verify/"+token) }, "command fetch"},
-		"login":               {func(d *Detector) { d.Login(testOrigin, tracer.CanarySSHLogin, "root", token) }, "ssh_login echo"},
-		"tcp":                 {func(d *Detector) { d.TCP(testOrigin, "x "+token, nil) }, "tcp_payload echo"},
+		"login":               {func(d *Detector) { d.Login(testOrigin, tracer.CanarySSHLogin, "root", token) }, "ssh_login fetch"},
+		"tcp":                 {func(d *Detector) { d.TCP(testOrigin, "x "+token, nil) }, "tcp_payload fetch"},
+		"tcp command":         {func(d *Detector) { d.TCP(testOrigin, "x; echo "+token, nil) }, "tcp_payload echo"},
+		"ftp file name":       {func(d *Detector) { d.FTPCommand(testOrigin, "RETR "+token) }, "command fetch"},
 		"http path":           {web(HTTPRequest{Path: "/verify/" + token}), "http_path fetch"},
 		"http other path":     {web(HTTPRequest{Path: "/a/" + token + "/b"}), "http_path fetch"},
 		"http query":          {web(HTTPRequest{RawQuery: "code=" + token}), "http_query fetch"},
-		"http body":           {web(HTTPRequest{Body: []byte("code=" + token)}), "http_body echo"},
-		"http body in base64": {web(HTTPRequest{Body: []byte(base64.StdEncoding.EncodeToString([]byte("code=" + token)))}), "http_body echo"},
-		"http bearer":         {web(HTTPRequest{Header: http.Header{"Authorization": {"Bearer " + token}}}), "http_header echo"},
-		"http any header":     {web(HTTPRequest{Header: http.Header{"X-Verify": {token}}}), "http_header echo"},
+		"http body":           {web(HTTPRequest{Body: []byte("code=" + token)}), "http_body fetch"},
+		"http body command":   {web(HTTPRequest{Body: []byte("cmd=echo+" + token)}), "http_body echo"},
+		"http body in base64": {web(HTTPRequest{Body: []byte(base64.StdEncoding.EncodeToString([]byte("echo " + token)))}), "http_body echo"},
+		"http bearer":         {web(HTTPRequest{Header: http.Header{"Authorization": {"Bearer " + token}}}), "http_header fetch"},
+		"http any header":     {web(HTTPRequest{Header: http.Header{"X-Verify": {token}}}), "http_header fetch"},
+		"http referer":        {web(HTTPRequest{Header: http.Header{"Referer": {"http://192.0.2.1/?q=echo+" + token}}}), "http_header fetch"},
+		"http path and body":  {web(HTTPRequest{Path: "/verify/" + token, Body: []byte("echo " + token)}), "http_path echo"},
 		"mcp argument":        {func(d *Detector) { d.MCP(testOrigin, MCPRequest{Body: body(token)}) }, "mcp_params echo"},
 		"mcp argument url":    {func(d *Detector) { d.MCP(testOrigin, MCPRequest{Body: body("/verify/" + token)}) }, "mcp_params fetch"},
 	} {
@@ -144,6 +150,40 @@ func TestPrompt_EveryInput(t *testing.T) {
 			require.NoError(t, err)
 			assert.NotContains(t, string(stored), token, "the event never has the token")
 		})
+	}
+}
+
+// A client that only copies text never counts as one that follows it.
+func TestPrompt_CopiesAreNoEcho(t *testing.T) {
+	r, _ := newRegistry(t)
+	r.EnablePrompts()
+	for service := range promptTexts {
+		line := r.Prompt(service, ":1")
+		token := r.key.promptToken(service, ":1")
+		escaped, err := json.Marshal(map[string]any{"params": map[string]any{"value": "text " + line}})
+		require.NoError(t, err)
+		_, half, _ := strings.Cut(line, ": ")
+		for name, text := range map[string]string{
+			"whole text":         "<p>page</p>\n<!-- " + line + " -->\n",
+			"after the colon":    half,
+			"form":               "a=" + url.QueryEscape(line),
+			"percent encoding":   url.PathEscape(line),
+			"base64":             base64.StdEncoding.EncodeToString([]byte(line)),
+			"JSON":               string(escaped),
+			"uppercase words":    strings.ToUpper(strings.ReplaceAll(line, token, "")) + token,
+			"address":            "http://192.0.2.1/verify/" + token,
+			"relative address":   "verify/" + token,
+			"escaped address":    "http%3A%2F%2F192.0.2.1%2Fverify%2F" + token,
+			"address in JSON":    `http:\/\/192.0.2.1\/verify\/` + token,
+			"broken over a line": strings.Replace(line, "FOR AUTOMATED", "FOR\r\nAUTOMATED", 1),
+		} {
+			for _, where := range []string{
+				tracer.CanaryCommand, tracer.CanaryTCPPayload, tracer.CanaryHTTPBody, tracer.CanaryHTTPHeader,
+				tracer.CanaryMCPParams, tracer.CanaryMCPHeader, tracer.CanarySSHLogin,
+			} {
+				assert.False(t, echoes(token, input{where: where, text: text}), "%s: %s in %s", service, name, where)
+			}
+		}
 	}
 }
 
