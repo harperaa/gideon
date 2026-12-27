@@ -186,8 +186,8 @@ func TestAgentFiles_OffAndOtherMethods(t *testing.T) {
 	files := agentFiles(t)
 	services := loadDecoys(t)
 	services["example"] = agentService(t, parser.Command{RegexStr: ".*", Handler: "home", StatusCode: 200, Headers: []string{"X-Test: 1"}})
-	// Some decoys put the current time in milliseconds into their answers.
-	millis := regexp.MustCompile(`\b\d{13}\b`)
+	// Some decoys put the current time with milliseconds into their answers.
+	clock := regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}`)
 	same := func(svc parser.GideonServiceConfiguration, files []bait.AgentFile, method, target string) {
 		tr := &mockTracer{}
 		plain := httptest.NewRecorder()
@@ -197,7 +197,7 @@ func TestAgentFiles_OffAndOtherMethods(t *testing.T) {
 		response, events := ask(svc, files, method, target)
 		assert.Equal(t, plain.Code, response.Code, target)
 		assert.Equal(t, plain.Header(), response.Header(), target)
-		assert.Equal(t, millis.ReplaceAllString(plain.Body.String(), "0"), millis.ReplaceAllString(response.Body.String(), "0"), target)
+		assert.Equal(t, clock.ReplaceAllString(plain.Body.String(), "now"), clock.ReplaceAllString(response.Body.String(), "now"), target)
 		require.Len(t, events, len(tr.events))
 		for i := range events {
 			assert.Equal(t, tr.events[i].Handler, events[i].Handler)
