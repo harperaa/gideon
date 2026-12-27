@@ -173,6 +173,24 @@ func TestLeaveHome(t *testing.T) {
 	assert.Contains(t, string(sess.writeBuf), "model: pwd")
 }
 
+// With both switches on, a single command that these rules answer gets the line
+// of the prompt bait like any other: only on the error stream.
+func TestAgentFiles_WithPromptBait(t *testing.T) {
+	const line = "synthetic line"
+	svc, files := modelShell(t), shellFiles(t)
+	svc.PromptBait = line
+	for input, want := range map[string]string{"whoami": "root\n", "cat " + files[0].Path: files[0].File.Content} {
+		tr := &mockTracer{}
+		sess := &mockSession{rawCmd: input, user: "root"}
+		handleSession(sess, withAgentFiles(svc, "root", files), tr, historystore.NewHistoryStore(), nil, nil)
+		assert.Equal(t, want, string(sess.writeBuf), input)
+		assert.Equal(t, line+"\n", sess.errBuf.String(), input)
+		require.Len(t, tr.events, 1)
+		assert.True(t, strings.HasPrefix(tr.events[0].Handler, bait.AgentHandlerPrefix), input)
+		assert.NotContains(t, tr.events[0].CommandOutput, line)
+	}
+}
+
 func TestAccountsWith(t *testing.T) {
 	assert.NotEmpty(t, accountsWith(&persona.Persona{OS: "Ubuntu 22.04.5 LTS"}, "admin"))
 	assert.Empty(t, accountsWith(&persona.Persona{OS: "Red Hat Enterprise Linux 9"}, "admin"))

@@ -172,6 +172,25 @@ func TestAgentFiles_PathsOfAPluginWin(t *testing.T) {
 	assert.False(t, pluginAnswersPath("unknown", "/llms.txt"))
 }
 
+// With both switches on, a 404 of the decoy keeps the line of the prompt bait,
+// and the agent files stay as they are.
+func TestAgentFiles_WithPromptBait(t *testing.T) {
+	files := agentFiles(t)
+	svc := agentService(t)
+	svc.PromptBait = "synthetic line"
+	svc.FallbackCommand = parser.Command{Handler: "not found", StatusCode: http.StatusNotFound}
+	for _, target := range []string{"/other", "/mcp"} {
+		response, _ := ask(svc, files, http.MethodGet, target)
+		assert.Equal(t, http.StatusNotFound, response.Code, target)
+		assert.Equal(t, "not found\nsynthetic line\n", response.Body.String(), target)
+	}
+	for _, file := range files {
+		response, _ := ask(svc, files, http.MethodGet, file.Path)
+		assert.Equal(t, http.StatusOK, response.Code, file.Path)
+		assert.Equal(t, file.File.Content, response.Body.String(), file.Path)
+	}
+}
+
 func TestUnlistedSibling(t *testing.T) {
 	for file, want := range map[string]string{
 		"/llms.txt": "/zqvk7-unlisted.txt", "/.mcp.json": "/.zqvk7-unlisted.json",
