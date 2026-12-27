@@ -174,6 +174,7 @@ func TestSophistication_ErrorRecovery(t *testing.T) {
 	}
 	assert.True(t, failedReply("bash: wget: command not found"))
 	assert.True(t, failedReply("sh: 1: wget: Not found"))
+	assert.True(t, failedReply("bash: fork: Resource temporarily unavailable"), "of a decoy without its model")
 	assert.False(t, failedReply("Linux host 6.1.0"))
 	assert.False(t, failedReply(strings.Repeat("x", maxFailureBytes)+"command not found"), "only the start is searched")
 }
