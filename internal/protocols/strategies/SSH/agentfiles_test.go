@@ -10,6 +10,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/historystore"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
@@ -188,6 +189,25 @@ func TestAgentFiles_WithPromptBait(t *testing.T) {
 		require.Len(t, tr.events, 1)
 		assert.True(t, strings.HasPrefix(tr.events[0].Handler, bait.AgentHandlerPrefix), input)
 		assert.NotContains(t, tr.events[0].CommandOutput, line)
+	}
+}
+
+// The rules win over the fixed answers of an LLM shell, and both say the same.
+func TestAgentFiles_AgreeWithLLMShell(t *testing.T) {
+	files := shellFiles(t)
+	svc := parser.GideonServiceConfiguration{
+		Protocol: "ssh", ServerName: "app-01", Commands: []parser.Command{{RegexStr: "^(.+)$", Plugin: plugins.LLMPluginName}},
+	}
+	require.NoError(t, svc.CompileCommandRegex())
+	for _, user := range []string{"root", "admin"} {
+		for _, input := range []string{"whoami", "id", "pwd", "hostname"} {
+			with, event := shellReply(svc, files, user, input)
+			assert.Equal(t, "agent-bait-shell", event.Handler)
+			assert.Empty(t, event.ReplySource)
+			without, event := shellReply(svc, nil, user, input)
+			assert.Equal(t, tracer.ReplyStatic, event.ReplySource)
+			assert.Equal(t, with, without, "%s: %s", user, input)
+		}
 	}
 }
 

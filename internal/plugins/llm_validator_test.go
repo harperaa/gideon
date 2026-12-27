@@ -39,6 +39,20 @@ func TestLLMPluginValidator_NotUsed(t *testing.T) {
 	assert.Empty(t, issues)
 }
 
+func TestLLMPluginValidator_StaticAnswers(t *testing.T) {
+	config := makeLLMService("ollama", "llama3", "")
+	for _, value := range []string{"", "auto", "always", "never"} {
+		config.Plugin.StaticAnswers = value
+		assert.Empty(t, (&LLMPluginValidator{}).Validate(config), value)
+	}
+	config.Plugin.StaticAnswers = "sometimes"
+	issues := (&LLMPluginValidator{}).Validate(config)
+	if assert.Len(t, issues, 1) {
+		assert.Equal(t, parser.LevelError, issues[0].Level)
+		assert.Contains(t, issues[0].Message, "staticAnswers")
+	}
+}
+
 func TestLLMPluginValidator_EmptyProvider(t *testing.T) {
 	validator := &LLMPluginValidator{}
 

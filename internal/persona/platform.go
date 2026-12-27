@@ -150,10 +150,15 @@ func (p *Persona) software() map[string]any {
 	return values
 }
 
+// kernelOf returns the kernel that an installation runs on an operating system.
+func kernelOf(install, os string) (platform, kernel) {
+	system := platformOf(os)
+	return system, system.kernels[randomFor(install, "number", "kernel").IntN(len(system.kernels))]
+}
+
 // kernelData returns what uname prints on the decoy host.
 func (p *Persona) kernelData() map[string]any {
-	system := platformOf(p.OS)
-	selected := system.kernels[p.number("kernel", len(system.kernels))]
+	system, selected := kernelOf(p.Install, p.OS)
 	return map[string]any{
 		"Release": selected.release,
 		"Version": selected.version,

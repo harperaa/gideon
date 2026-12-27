@@ -1,0 +1,410 @@
+package shell
+
+import (
+	"fmt"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/harperaa/gideon/v3/internal/persona"
+)
+
+// Level says which commands have a fixed answer.
+type Level int
+
+const (
+	// LevelNone answers nothing.
+	LevelNone Level = iota
+	// LevelLogin answers only what follows from the login, the host name that
+	// the service shows, the clock or the command itself.
+	LevelLogin
+	// LevelHost also answers what describes the host, such as uname.
+	LevelHost
+)
+
+// Session is the state of one shell: a single command, or everything that a
+// client types between login and exit. It is not safe for concurrent use.
+type Session struct {
+	host  *persona.Host
+	level Level
+	user  string
+	home  string
+
+	directory string
+	previous  string
+	// lost is set when the directory is not known for sure.
+	lost bool
+	// switched is set when the fixed answers may no longer be true.
+	switched bool
+	// generation is 0 until the client changes the environment of the shell. It
+	// then differs from that of every other session.
+	generation uint64
+}
+
+var generations atomic.Uint64
+
+// NewSession returns a fresh shell of user.
+func NewSession(host *persona.Host, level Level, user string) *Session {
+	home := Home(user)
+	return &Session{host: host, level: level, user: user, home: home, directory: home}
+}
+
+// Home returns the home directory of a login user.
+func Home(user string) string {
+	if user == "root" {
+		return "/root"
+	}
+	return "/home/" + strings.Trim(path.Clean("/"+user), "/")
+}
+
+// PlainUser reports whether user is a normal account name. Other names are free
+// text of the client.
+func PlainUser(user string) bool {
+	return user != "" && len(user) <= 32 && user[0] != '-' && strings.Trim(user, ".") != "" &&
+		!strings.ContainsFunc(user, func(r rune) bool {
+			return r != '_' && r != '-' && r != '.' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+		})
+}
+
+// Scope tells apart the states of a shell in which the same command can have
+// different answers.
+func (s *Session) Scope() string {
+	return fmt.Sprintf("%d %s", s.generation, s.directory)
+}
+
+// PromptDirectory returns the directory as a shell prompt shows it.
+func (s *Session) PromptDirectory() string {
+	if rest, found := strings.CutPrefix(s.directory, s.home); found && (rest == "" || rest[0] == '/') {
+		return "~" + rest
+	}
+	return s.directory
+}
+
+const maxStaticSegments = 16
+
+// Static answers a simple command from fixed values. It changes the directory
+// for "cd". The output has no last line break, unless its last line is empty.
+func (s *Session) Static(c *Command, now time.Time) (string, bool) {
+	if s.switched || s.lost {
+		return "", false
+	}
+	return s.static(c, now, s.level)
+}
+
+// LastResort is Static for a command that nothing else can answer. An answer
+// that may be wrong is then better than an error that surely is.
+func (s *Session) LastResort(c *Command, now time.Time) (string, bool) {
+	return s.static(c, now, LevelHost)
+}
+
+func (s *Session) static(c *Command, now time.Time, level Level) (string, bool) {
+	if level == LevelNone || c.joined || c.expands || c.truncated || len(c.segments) > maxStaticSegments {
+		return "", false
+	}
+	if len(c.segments) == 0 {
+		return "", c.text == ""
+	}
+	next := *s
+	var lines []string
+	for _, segment := range c.segments {
+		if segment.assigns || segment.wrapper != "" || c.tilde && segment.name != "cd" {
+			return "", false
+		}
+		if segment.name == "cd" {
+			output, ok := next.changeDirectory(segment.args)
+			if !ok || output != "" && len(c.segments) > 1 {
+				return "", false
+			}
+			if output != "" {
+				lines = append(lines, output)
+			}
+			continue
+		}
+		output, ok := next.answer(segment, now, level)
+		if !ok {
+			return "", false
+		}
+		if segment.name != "true" && segment.name != ":" {
+			lines = append(lines, output)
+		}
+	}
+	*s = next
+	output := strings.Join(lines, "\n")
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		output += "\n" // an empty line, unlike no output
+	}
+	return output, true
+}
+
+func (s *Session) answer(segment *segment, now time.Time, level Level) (string, bool) {
+	args := segment.args
+	switch segment.name {
+	case "echo":
+		if len(args) > 0 && strings.HasPrefix(args[0], "-") {
+			return "", false
+		}
+		return strings.Join(args, " "), true
+	case "true", ":":
+		return "", len(args) == 0
+	case "pwd":
+		return s.directory, len(args) == 0
+	case "whoami":
+		return s.user, len(args) == 0 && PlainUser(s.user)
+	case "id":
+		return s.id(args)
+	case "hostname":
+		return s.hostname(args)
+	case "date":
+		return date(args, now)
+	}
+	if level < LevelHost {
+		return "", false
+	}
+	switch segment.name {
+	case "uname":
+		return s.uname(args)
+	case "arch":
+		return s.host.Machine(), len(args) == 0
+	case "nproc":
+		return strconv.Itoa(s.host.CPUs()), len(args) == 0 || len(args) == 1 && args[0] == "--all"
+	case "uptime":
+		switch {
+		case len(args) == 0:
+			return s.host.Uptime(now), true
+		case len(args) == 1 && args[0] == "-s":
+			return s.host.Boot(now).Format(time.DateTime), true
+		}
+	}
+	return "", false
+}
+
+func (s *Session) id(args []string) (string, bool) {
+	if !PlainUser(s.user) {
+		return "", false
+	}
+	number := "1000"
+	if s.user == "root" {
+		number = "0"
+	}
+	if len(args) > 0 && args[len(args)-1] == s.user {
+		args = args[:len(args)-1]
+	}
+	if len(args) == 0 {
+		entry := number + "(" + s.user + ")"
+		return "uid=" + entry + " gid=" + entry + " groups=" + entry, true
+	}
+	if len(args) > 1 {
+		return "", false
+	}
+	switch args[0] {
+	case "-u", "-g", "-G":
+		return number, true
+	case "-un", "-nu", "-gn", "-ng", "-Gn", "-nG":
+		return s.user, true
+	}
+	return "", false
+}
+
+func (s *Session) hostname(args []string) (string, bool) {
+	name := s.host.Name()
+	switch {
+	case len(args) == 0:
+		return name, true
+	case len(args) > 1:
+	case args[0] == "-s":
+		label, _, _ := strings.Cut(name, ".")
+		return label, true
+	case args[0] == "-f":
+		fqdn := s.host.FQDN()
+		return fqdn, fqdn != ""
+	}
+	return "", false
+}
+
+func date(args []string, now time.Time) (string, bool) {
+	switch {
+	case len(args) == 0, len(args) == 1 && args[0] == "-u":
+		return now.UTC().Format("Mon Jan _2 15:04:05 UTC 2006"), true
+	case len(args) == 1 && args[0] == "+%s":
+		return strconv.FormatInt(now.Unix(), 10), true
+	}
+	return "", false
+}
+
+const unameOptions = "snrvmpio"
+
+func (s *Session) uname(args []string) (string, bool) {
+	wanted := make(map[byte]bool)
+	for _, arg := range args {
+		options, found := strings.CutPrefix(arg, "-")
+		if !found || options == "" {
+			return "", false
+		}
+		for i := range len(options) {
+			if options[i] == 'a' {
+				wanted['a'] = true
+				continue
+			}
+			if !strings.Contains(unameOptions, options[i:i+1]) {
+				return "", false
+			}
+			wanted[options[i]] = true
+		}
+	}
+	if wanted['a'] {
+		return s.host.Uname(), true
+	}
+	if len(wanted) == 0 {
+		wanted['s'] = true
+	}
+	var values []string
+	for i := range len(unameOptions) {
+		if value, known := s.host.UnameField(unameOptions[i]); known && wanted[unameOptions[i]] {
+			values = append(values, value)
+		}
+	}
+	return strings.Join(values, " "), true
+}
+
+// directories exist on every Linux host.
+var directories = setOf("/", "/bin", "/boot", "/dev", "/dev/shm", "/etc", "/home", "/lib", "/media", "/mnt", "/opt", "/proc",
+	"/run", "/sbin", "/srv", "/sys", "/tmp", "/usr", "/usr/bin", "/usr/lib", "/usr/local", "/usr/local/bin", "/usr/sbin",
+	"/usr/share", "/var", "/var/cache", "/var/lib", "/var/log", "/var/run", "/var/spool", "/var/tmp")
+
+// changeDirectory answers "cd" when it is sure whether the directory exists.
+func (s *Session) changeDirectory(args []string) (string, bool) {
+	target, ok := s.target(args)
+	if !ok {
+		return "", false
+	}
+	switch {
+	case target == s.home || directories[target]:
+	case target == "/root":
+		return "bash: cd: /root: Permission denied", true
+	default:
+		return "", false
+	}
+	s.enter(target)
+	if len(args) == 1 && args[0] == "-" {
+		return target, true
+	}
+	return "", true
+}
+
+// target resolves the arguments of "cd".
+func (s *Session) target(args []string) (string, bool) {
+	switch {
+	case len(args) == 0:
+		return s.home, true
+	case len(args) > 1:
+		return "", false
+	case args[0] == "-":
+		return s.previous, s.previous != ""
+	case args[0] == "~":
+		return s.home, true
+	case strings.HasPrefix(args[0], "~/"):
+		return path.Join(s.home, args[0][2:]), true
+	case strings.HasPrefix(args[0], "~"), strings.HasPrefix(args[0], "-"), args[0] == "":
+		return "", false
+	case strings.HasPrefix(args[0], "/"):
+		return path.Clean(args[0]), true
+	}
+	return path.Join(s.directory, args[0]), true
+}
+
+// maxDirectoryBytes is the longest path that Linux accepts.
+const maxDirectoryBytes = 4096
+
+func (s *Session) enter(directory string) {
+	if len(directory) < maxDirectoryBytes {
+		s.previous, s.directory = s.directory, strings.Clone(directory)
+	}
+}
+
+// Note updates the state after a command that Static did not answer.
+func (s *Session) Note(c *Command, output string) {
+	if c.switches() {
+		s.switched = true
+		s.generation = generations.Add(1)
+	}
+	if c.setsShell() {
+		s.generation = generations.Add(1)
+	}
+	if !c.movesDirectory() {
+		return
+	}
+	if len(c.segments) == 1 && c.segments[0].name == "cd" && !c.joined && !c.expands && !c.truncated {
+		if strings.TrimSpace(output) != "" {
+			return // it failed
+		}
+		args := c.segments[0].args
+		if target, ok := s.target(args); ok && (!s.lost || isAbsolute(args)) {
+			s.enter(target)
+			s.lost = false
+			return
+		}
+	} else if s.follow(c) {
+		return
+	}
+	s.lost = true
+	s.generation = generations.Add(1)
+}
+
+// isAbsolute reports whether the target of "cd" is the same everywhere.
+func isAbsolute(args []string) bool {
+	return len(args) == 0 || strings.HasPrefix(args[0], "/") || strings.HasPrefix(args[0], "~")
+}
+
+// follow goes through a longer command such as "cd /tmp || cd /var/tmp; ls". It
+// reports whether the directory after it is known for sure.
+func (s *Session) follow(c *Command) bool {
+	if c.truncated {
+		return false
+	}
+	next := *s
+	runs := true // the segment runs whatever the ones before did
+	for i := 0; i < len(c.segments); i++ {
+		current := c.segments[i]
+		if current.nested {
+			runs = false // it has a shell of its own
+			continue
+		}
+		if !directoryPrograms[current.name] {
+			runs = current.after == ";"
+			continue
+		}
+		target, ok := next.target(current.args)
+		if !ok || !runs || current.expands || current.words[0] != "cd" || current.after == "|" || current.after == "&" ||
+			next.lost && !isAbsolute(current.args) || target != next.home && !directories[target] {
+			return false
+		}
+		next.enter(target)
+		next.lost = false
+		// It worked, so what follows "||" does not run.
+		for current.after == "||" && i+1 < len(c.segments) {
+			i++
+			current = c.segments[i]
+		}
+		runs = current.after == ";" || current.after == "&&"
+	}
+	*s = next
+	return true
+}
+
+// NotFound reports whether the output says that the only program of the command
+// does not exist, so that nothing has changed.
+func (c *Command) NotFound(output string) bool {
+	return len(c.segments) == 1 && len(c.segments[0].written) == 0 && strings.HasSuffix(strings.TrimSpace(output), "not found")
+}
+
+// external returns the first program that is not a part of the shell itself.
+func (c *Command) external() *segment {
+	index := slices.IndexFunc(c.segments, func(s *segment) bool { return s.name != "" && !shellState[s.name] && !builtins[s.name] })
+	if index < 0 {
+		return nil
+	}
+	return c.segments[index]
+}

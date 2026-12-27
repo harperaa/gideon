@@ -1,4 +1,4 @@
 {
   "title": "Concepts",
-  "pages": ["architecture", "configuration-model", "events-and-observability", "llm-and-mcp"]
+  "pages": ["architecture", "configuration-model", "events-and-observability", "llm-and-mcp", "llm-shells"]
 }
