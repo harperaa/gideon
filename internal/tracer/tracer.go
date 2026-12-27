@@ -98,6 +98,9 @@ type Event struct {
 	// CanaryDrops is set only on the separate "Canary hits dropped" event, which
 	// belongs to no client.
 	CanaryDrops *CanaryDrops `json:",omitempty"`
+	// Gate is set only on the separate "Reasoning gate" event, which has the ID
+	// of the request that it is about.
+	Gate *Gate `json:",omitempty"`
 
 	// The fields below are for consumers in this process and never part of the
 	// JSON. DateTime has a resolution of one second only.
@@ -123,6 +126,47 @@ type CanaryDrops struct {
 	QueueFull int64
 	// RateLimited counts uses of a canary that were not traced.
 	RateLimited int64
+}
+
+// Values of Gate.Step.
+const (
+	GateShown   = "shown"
+	GateCorrect = "correct"
+	GateWrong   = "wrong"
+	GateExpired = "expired"
+	// GateLimited means that the source gets no more problems for now.
+	GateLimited = "limited"
+)
+
+// Values of Gate.Proof.
+const (
+	// GateLead is one correct answer. A person can give it too.
+	GateLead = "lead"
+	// GateStrong means fast correct answers in a row to different families of
+	// problems. It is strong evidence for a language model, and not certainty.
+	GateStrong = "strong"
+)
+
+// Gate is a step of the reasoning gate of a decoy. The expected answer is never
+// part of an event, and neither is anything that the client sent.
+type Gate struct {
+	// Step is one of the Gate* constants above.
+	Step string
+	// Action is what the client wanted to do, from a fixed list of the decoy.
+	Action string `json:",omitempty"`
+	// Family names the kind of problem.
+	Family string `json:",omitempty"`
+	// CorrectInRow counts correct answers without a wrong or late one between.
+	CorrectInRow int `json:",omitempty"`
+	// FamiliesInRow counts the different families among the latest correct
+	// answers that were all within the time limit.
+	FamiliesInRow int `json:",omitempty"`
+	// ResponseMs is the time from the problem to the answer.
+	ResponseMs int64 `json:",omitempty"`
+	// Fast is set when a correct answer was within the time limit.
+	Fast bool `json:",omitempty"`
+	// Proof is GateLead or GateStrong, and empty unless the answer is correct.
+	Proof string `json:",omitempty"`
 }
 
 // Values of Canary.Where.
