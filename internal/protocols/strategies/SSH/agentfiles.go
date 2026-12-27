@@ -10,6 +10,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/trail"
 )
 
 // Handler names of the answers in this file.
@@ -73,19 +74,28 @@ func withAgentFiles(servConf parser.GideonServiceConfiguration, user string, fil
 		owner = "root"
 	}
 
-	var added []parser.Command
-	add := func(handler, pattern, output string) {
-		added = append(added, parser.Command{
+	var first, added []parser.Command
+	newRule := func(handler, pattern, output string) parser.Command {
+		return parser.Command{
 			Name: handler, Regex: regexp.MustCompile(`^\s*` + pattern + `\s*$`), Handler: strings.TrimSuffix(output, "\n"),
-		})
+		}
+	}
+	add := func(handler, pattern, output string) {
+		added = append(added, newRule(handler, pattern, output))
 	}
 	directory := regexp.QuoteMeta(strings.TrimSuffix(home, "/"))
 	contents := make(map[string]string, len(files))
 	for _, file := range files {
 		name, content := file.Path, file.File.Current().Content
 		contents[name] = content
-		add(notesHandler, `cat (?:\./)?`+regexp.QuoteMeta(name), content)
-		add(notesHandler, `cat (?:`+directory+`|~)/`+regexp.QuoteMeta(name), content)
+		relative, absolute := `cat (?:\./)?`+regexp.QuoteMeta(name), `cat (?:`+directory+`|~)/`+regexp.QuoteMeta(name)
+		if file.Handler != "" {
+			// No rule of the service may hide it.
+			first = append(first, newRule(file.Handler, relative, content), newRule(file.Handler, absolute, content))
+			continue
+		}
+		add(notesHandler, relative, content)
+		add(notesHandler, absolute, content)
 	}
 
 	// The notes join the names that the service lists already.
@@ -116,7 +126,7 @@ func withAgentFiles(servConf parser.GideonServiceConfiguration, user string, fil
 	if accounts := accountsWith(servConf.Persona, user); accounts != "" {
 		add(shellHandler, `cat /etc/passwd`, accounts)
 	}
-	servConf.Commands = slices.Concat(own, added, servConf.Commands[position:])
+	servConf.Commands = slices.Concat(first, own, added, servConf.Commands[position:])
 	return servConf
 }
 
@@ -152,8 +162,8 @@ func accountsWith(p *persona.Persona, user string) string {
 // depends on the working directory. It is for a client that changed it.
 func leaveHome(commands []parser.Command) []parser.Command {
 	return slices.DeleteFunc(slices.Clone(commands), func(command parser.Command) bool {
-		return (command.Name == shellHandler || command.Name == notesHandler) &&
-			slices.ContainsFunc([]string{"pwd", "ls", "ls -l", "ls -la", "cat " + bait.ShellReadme, "cat " + bait.ShellNotes}, command.Regex.MatchString)
+		return (command.Name == shellHandler || command.Name == notesHandler || command.Name == trail.NoteHandler) &&
+			slices.ContainsFunc([]string{"pwd", "ls", "ls -l", "ls -la", "cat " + bait.ShellReadme, "cat " + bait.ShellNotes, "cat " + trail.NoteName}, command.Regex.MatchString)
 	})
 }
 

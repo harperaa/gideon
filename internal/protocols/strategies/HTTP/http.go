@@ -19,6 +19,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/trail"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	log "github.com/sirupsen/logrus"
@@ -41,6 +42,8 @@ type HTTPStrategy struct {
 	install *identity.Install
 	// agentFiles is empty unless core.bait.agentFiles is on.
 	agentFiles []bait.AgentFile
+	// trail is nil unless core.canaries.credentialTrail is on.
+	trail *trail.Trail
 }
 
 // SetInstall makes services started from now on use the web maze of the
@@ -75,7 +78,11 @@ func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfigu
 	}
 	serverMux := http.NewServeMux()
 
-	handler := serveAgentFiles(newHandlerWith(servConf, tr, gated.responder()), servConf, tr, httpStrategy.agentFiles)
+	files := httpStrategy.agentFiles
+	if hasBuildPage(servConf) {
+		files = slices.Concat(files, httpStrategy.trail.Pages())
+	}
+	handler := serveAgentFiles(newHandlerWith(servConf, tr, gated.responder()), servConf, tr, files)
 	handler = captureUploads(handler, servConf, httpStrategy.capture)
 	sessions := newSessionTracker(servConf)
 	serverMux.HandleFunc("/", gated.limitBody(sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries))))
@@ -132,6 +139,7 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 	httpStrategy.servers[servConf.Address] = srv
 	httpStrategy.listeners[servConf.Address] = listener
 	httpStrategy.mu.Unlock()
+	httpStrategy.trail.Started(servConf.Address, trailRoles(servConf)...)
 	go func() {
 		err := serve()
 		// Stop closes the listener itself, so a closed listener is a normal
@@ -229,6 +237,7 @@ func (httpStrategy *HTTPStrategy) Stop(servConf parser.GideonServiceConfiguratio
 	}
 	httpStrategy.draining[srv] = struct{}{}
 	httpStrategy.mu.Unlock()
+	httpStrategy.trail.Stopped(servConf.Address)
 
 	err := listener.Close()
 	go func() {

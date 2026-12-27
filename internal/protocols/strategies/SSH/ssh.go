@@ -19,6 +19,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/trail"
 
 	"github.com/gliderlabs/ssh"
 	"github.com/google/uuid"
@@ -41,6 +42,8 @@ type SSHStrategy struct {
 	install *identity.Install
 	// agentFiles is empty unless core.bait.agentFiles is on.
 	agentFiles []bait.AgentFile
+	// trail is nil unless core.canaries.credentialTrail is on.
+	trail *trail.Trail
 }
 
 // SetInstall makes services started from now on use the host key of the
@@ -69,6 +72,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 	})
 
 	capture, canaries, files := sshStrategy.capture, sshStrategy.canaries, sshStrategy.agentFiles
+	credentialTrail := sshStrategy.trail
 	servConf.PromptBait = canaries.Prompt(canary.PromptSSH, servConf.Address)
 	server := &ssh.Server{
 		Addr:        servConf.Address,
@@ -76,10 +80,11 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		IdleTimeout: time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
 		Version:     servConf.ServerVersion,
 		Handler: func(sess ssh.Session) {
+			files, tr := withTrailNote(sess.Context(), credentialTrail, files, tr)
 			handleSession(sess, withAgentFiles(servConf, sess.User(), files), tr, sshStrategy.Sessions, capture, canaries)
 		},
 		PasswordHandler: func(ctx ssh.Context, password string) bool {
-			return handlePassword(ctx, password, servConf, tr, canaries)
+			return handlePassword(ctx, password, servConf, tr, canaries, credentialTrail)
 		},
 	}
 	hostKey, err := sshStrategy.install.HostKeyOf(servConf.HostRole)
@@ -101,6 +106,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.GideonServiceConfiguration,
 		sshStrategy.servers = make(map[string]*sshServer)
 	}
 	sshStrategy.servers[servConf.Address] = startServer(server, ln)
+	credentialTrail.Started(servConf.Address, trail.Shell)
 	return nil
 }
 
@@ -151,10 +157,12 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(sess.RawCommand()) {
 				commandOutput, replySource := answers.Reply(context.Background(), command, sess.RawCommand(), histories)
-				var newEntries []plugins.Message
-				newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: sess.RawCommand()})
-				newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
-				sessions.Append(sessionKey, newEntries...)
+				if keepsHistory(command) {
+					var newEntries []plugins.Message
+					newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: sess.RawCommand()})
+					newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
+					sessions.Append(sessionKey, newEntries...)
+				}
 
 				writeOutput(sess, commandOutput, replySource)
 
@@ -231,11 +239,13 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 			if command.Regex.MatchString(commandInput) {
 				matched = true
 				commandOutput, replySource := answers.Reply(context.Background(), command, commandInput, histories)
-				var newEntries []plugins.Message
-				newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: commandInput})
-				newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
-				sessions.Append(sessionKey, newEntries...)
-				histories = append(histories, newEntries...)
+				if keepsHistory(command) {
+					var newEntries []plugins.Message
+					newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: commandInput})
+					newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
+					sessions.Append(sessionKey, newEntries...)
+					histories = append(histories, newEntries...)
+				}
 
 				writeOutput(terminal, commandOutput, replySource)
 				terminal.SetPrompt(promptIn(sess.User(), servConf.ServerName, answers.PromptDirectory()))
@@ -293,11 +303,11 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	})
 }
 
-func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, canaries *canary.Detector) bool {
+func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, canaries *canary.Detector, credentialTrail *trail.Trail) bool {
 	host, port, _ := net.SplitHostPort(ctx.RemoteAddr().String())
 	id := uuid.New().String()
 
-	tr.TraceEvent(tracer.Event{
+	attempt := tracer.Event{
 		Msg:         "New SSH Login Attempt",
 		Protocol:    tracer.SSH.String(),
 		Status:      tracer.Stateless.String(),
@@ -309,7 +319,8 @@ func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServ
 		SourcePort:  port,
 		ID:          id,
 		Description: servConf.Description,
-	})
+	}
+	tr.TraceEvent(attempt)
 	canaries.Login(artifacts.Origin{
 		Protocol:       tracer.SSH.String(),
 		Service:        servConf.Description,
@@ -319,6 +330,10 @@ func handlePassword(ctx ssh.Context, password string, servConf parser.GideonServ
 		SourceIP:       host,
 		SourcePort:     port,
 	}, tracer.CanarySSHLogin, ctx.User(), password)
+	if credentialTrail.Login(ctx.User(), password, attempt) {
+		ctx.SetValue(trailLogin{}, true)
+		return true
+	}
 	matched, err := regexp.MatchString(servConf.PasswordRegex, password)
 	if err != nil {
 		log.Errorf("error matching password regex: %s", err.Error())
@@ -385,6 +400,7 @@ func (sshStrategy *SSHStrategy) Stop(servConf parser.GideonServiceConfiguration)
 	}
 	sshStrategy.draining[server] = struct{}{}
 	sshStrategy.serversMu.Unlock()
+	sshStrategy.trail.Stopped(servConf.Address)
 
 	err := server.stopListening()
 	go func() {

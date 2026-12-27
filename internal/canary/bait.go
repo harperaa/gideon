@@ -87,6 +87,12 @@ func (r *Registry) AddSecret(function, label, value, template string) {
 	}
 }
 
+// PlaceSecret is AddSecret for a secret that no template has. It returns false
+// when the use of the secret would not be recognized, so that it is not placed.
+func (r *Registry) PlaceSecret(function, label, value, template string) bool {
+	return r.addSecret(function, label, value, template)
+}
+
 func (r *Registry) addSecret(function, label, value, template string) bool {
 	return r.addDerived(r.key.baitID(function, label), TypeBait, strings.TrimSpace(function+" "+label), value,
 		Placement{Service: baitService, Location: template})

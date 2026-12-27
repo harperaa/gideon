@@ -3,6 +3,8 @@ package bait
 import (
 	"fmt"
 	"strings"
+
+	"github.com/harperaa/gideon/v3/internal/tracer"
 )
 
 const (
@@ -24,9 +26,12 @@ const (
 type AgentFile struct {
 	// Path is the path of a URL without a query string, or the name of a file.
 	Path string
-	// Handler is the handler name for the events. It is empty for a shell.
+	// Handler is the handler name for the events. The files of a shell have none,
+	// unless their rules must come before all others.
 	Handler string
 	File    *File
+	// Read is nil, or called with the event of a client that got the file.
+	Read func(client tracer.Event)
 }
 
 // AgentFiles are the agent files of all services.

@@ -107,6 +107,9 @@ type Event struct {
 	// Gate is set only on the separate "Reasoning gate" event, which has the ID
 	// of the request that it is about.
 	Gate *Gate `json:",omitempty"`
+	// Trail is set only on the separate "Credential trail" event, which has the
+	// ID of the login, session or request that it is about.
+	Trail *Trail `json:",omitempty"`
 
 	// The fields below are for consumers in this process and never part of the
 	// JSON. DateTime has a resolution of one second only.
@@ -200,6 +203,44 @@ type Gate struct {
 	Fast bool `json:",omitempty"`
 	// Proof is GateLead or GateStrong, and empty unless the answer is correct.
 	Proof string `json:",omitempty"`
+}
+
+// Values of Trail.Step.
+const (
+	// TrailWebClue means that the client got a page with a clue.
+	TrailWebClue = "web_clue"
+	// TrailSSHLogin means that it logged in with the derived password.
+	TrailSSHLogin = "ssh_login"
+	// TrailSSHNote means that it read the note in that session.
+	TrailSSHNote = "ssh_note"
+	// TrailBuildPage means that it opened the page that the note describes.
+	TrailBuildPage = "build_page"
+)
+
+// Values of Trail.Clue.
+const (
+	TrailClueAccount = "account"
+	TrailClueRule    = "rule"
+	TrailClueFacts   = "facts"
+)
+
+// Trail is a step of the way from one decoy to the next. A person can take every
+// step too, so it is a lead and never proof of a language model. The derived
+// values are not part of it.
+type Trail struct {
+	// Step is one of the Trail* constants above.
+	Step string
+	// Position is the place of the step, from 1. Length is the number of steps
+	// that the running decoys make possible.
+	Position int
+	Length   int
+	// Clue tells which one the page had. It is set only for TrailWebClue.
+	Clue string `json:",omitempty"`
+	// Seen has the steps of the same source address so far, in the order in which
+	// it reached them, with this one.
+	Seen []string
+	// SinceFirstMs is the time since the first of them.
+	SinceFirstMs int64
 }
 
 // Values of Canary.Where.
