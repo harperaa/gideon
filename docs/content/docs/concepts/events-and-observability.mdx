@@ -25,7 +25,7 @@ The [operator analyst](../../operations/analyst) and [IP enrichment](../../opera
 
 [Dynamic analysis](../../operations/dynamic-analysis), also off by default, is a separate process. It adds one event with a `Detonation` object for each artifact that it runs in a sandbox you provide.
 
-[Canaries](../../operations/canaries), also off by default, add an event with a `Canary` object when a client sends a planted password, key, or path to a decoy. Its `Severity` is always `high` and its `Stage` `canary`. All other events then have [references instead of the values](../../operations/canaries#redaction).
+[Canaries](../../operations/canaries), also off by default, add an event with a `Canary` object when a client sends a planted password, key, or path to a decoy. Its `Severity` is always `high` and its `Stage` `canary`. All other events then have [references instead of the values](../../operations/canaries#redaction). With the [credential trail](../../operations/canaries#credential-trail) switched on, an event with a `Trail` object follows each step from one decoy to the next.
 
 The [developer decoy](../../recipes/reasoning-gate) adds an event with a `Gate` object for each step of its reasoning gate. All other events omit it.
 

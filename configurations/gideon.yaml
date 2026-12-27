@@ -191,6 +191,9 @@ core:
     # Adds one line to static decoy content that asks AI agents to send back a
     # unique token. A client that does is most likely an LLM agent.
     promptBait: false
+    # Leads a visitor from the web decoys to a login on the SSH decoys, and from
+    # there to the developer decoy. Needs bait.agentFiles too.
+    credentialTrail: false
     # Created at startup when the registry does not have them, for example:
     #   - type: credential # or api_key, or url
     #     label: app-database # used by the bait template "env"

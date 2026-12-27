@@ -102,6 +102,7 @@ Gideon は、1 つのコア YAML ファイルと、サービス YAML ファイ�
 | `canaries.queueSize` | 整数 | `1024` | 検査を待てるクライアント入力の数。超えた分は検査されない |
 | `canaries.hitLogMaxBytes` | 整数 | `10485760` | レジストリの隣にある使用記録ファイルのサイズ (バイト)。65536 から 1073741824 まで。同じサイズの古いファイルを 1 つ残す |
 | `canaries.promptBait` | 真偽値 | `false` | AI エージェントを見分けるための[カナリア](../../operations/canaries)付きの一行を静的なデコイの内容に追加する。`canaries.enabled` が必要 |
+| `canaries.credentialTrail` | 真偽値 | `false` | 訪問者を HTTP デコイから SSH デコイへのログイン、さらに開発者向けデコイへと導く。値は[カナリア](../../operations/canaries)になる。`canaries.enabled` と `bait.agentFiles` が必要 |
 | `canaries.tokens` | 配列 | 空 | 存在しない場合に起動時に作成するカナリア。`type`、`label`、任意で `username` と `placements` |
 | `canaries.api.enabled` | 真偽値 | `false` | [カナリア API](../../operations/canaries#operator-api) を起動する。Bearer トークンが必要 |
 | `canaries.api.listenAddress` | 文字列 | `127.0.0.1:2117` | API の待ち受けアドレス。サービスや他のオペレーター用リスナーと重複してはならない |

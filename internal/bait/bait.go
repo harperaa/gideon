@@ -70,6 +70,18 @@ func (f *File) Current() *File {
 	return f
 }
 
+// Variable returns a copy of the file, and a function that sets the content that
+// Current returns for the copy from then on. The file itself does not change.
+func (f *File) Variable() (file *File, set func(content string)) {
+	variable := *f.Current()
+	variable.latest = new(atomic.Pointer[File])
+	return &variable, func(content string) {
+		next := variable
+		next.Content = content
+		variable.latest.Store(&next)
+	}
+}
+
 // Keys of the event Metadata that describe a bait file.
 const (
 	MetadataTemplate = "bait_template"

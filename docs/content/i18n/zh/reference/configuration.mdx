@@ -102,6 +102,7 @@ Gideon 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件�
 | `canaries.queueSize` | 整数 | `1024` | 可等待检查的客户端输入数；超出的输入不会被检查 |
 | `canaries.hitLogMaxBytes` | 整数 | `10485760` | 注册表旁使用记录文件的大小（字节），范围 65536 到 1073741824；保留一个相同大小的旧文件 |
 | `canaries.promptBait` | 布尔值 | `false` | 在诱饵的静态内容中加入一行带有[金丝雀令牌](../../operations/canaries)的文本，用于识别 AI 智能体；需要 `canaries.enabled` |
+| `canaries.credentialTrail` | 布尔值 | `false` | 引导访问者从 HTTP 诱饵登录到 SSH 诱饵，再到开发者诱饵；其中的值是[金丝雀令牌](../../operations/canaries)；需要 `canaries.enabled` 和 `bait.agentFiles` |
 | `canaries.tokens` | 数组 | 空 | 启动时若不存在则创建的金丝雀令牌：`type`、`label`，以及可选的 `username` 和 `placements` |
 | `canaries.api.enabled` | 布尔值 | `false` | 启动[金丝雀令牌 API](../../operations/canaries#operator-api)；需要 Bearer 令牌 |
 | `canaries.api.listenAddress` | 字符串 | `127.0.0.1:2117` | API 监听地址；不得与服务或其他运维监听器重叠 |

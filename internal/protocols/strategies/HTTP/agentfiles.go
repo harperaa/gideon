@@ -9,7 +9,9 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/bait"
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/internal/trail"
 	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
@@ -64,7 +66,40 @@ func agentPage(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, fil
 	}
 	servConf.Commands = []parser.Command{command}
 	servConf.FallbackCommand = parser.Command{}
-	return newHTTPHandler(servConf, tr)
+	page := newHTTPHandler(servConf, tr)
+	if file.Read == nil {
+		return page
+	}
+	return func(responseWriter http.ResponseWriter, request *http.Request) {
+		request = withRequestID(request) // both events are about the same request
+		page(responseWriter, request)
+		if request.Method != http.MethodGet {
+			return // the client did not see the content
+		}
+		origin := requestOrigin(request, servConf)
+		file.Read(tracer.Event{
+			ID: origin.SessionID, SessionID: origin.ClientSession, Protocol: origin.Protocol, RemoteAddr: origin.RemoteAddr,
+			SourceIp: origin.SourceIP, SourcePort: origin.SourcePort, Description: servConf.Description,
+		})
+	}
+}
+
+// SetTrail makes services started from now on take part in the credential trail.
+func (httpStrategy *HTTPStrategy) SetTrail(credentialTrail *trail.Trail) {
+	httpStrategy.trail = credentialTrail
+}
+
+// hasBuildPage reports whether a service has the page at the end of the trail,
+// which leads to a script console behind a reasoning gate.
+func hasBuildPage(servConf parser.GideonServiceConfiguration) bool {
+	return plugins.GatedPlugin(servConf) == plugins.DevServerPluginName
+}
+
+func trailRoles(servConf parser.GideonServiceConfiguration) []trail.Role {
+	if hasBuildPage(servConf) {
+		return []trail.Role{trail.Web, trail.Build}
+	}
+	return []trail.Role{trail.Web}
 }
 
 // answersPath reports whether the service has an answer of its own for a GET

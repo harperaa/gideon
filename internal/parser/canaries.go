@@ -53,6 +53,10 @@ type Canaries struct {
 	// PromptBait adds texts to decoy output that ask LLM agents to send back a
 	// token. It does nothing unless Enabled is set.
 	PromptBait bool `yaml:"promptBait"`
+	// CredentialTrail leads a visitor from the web decoys to a login on the SSH
+	// decoys and on to the developer decoy, see package trail. It does nothing
+	// unless Enabled and core.bait.agentFiles are set.
+	CredentialTrail bool `yaml:"credentialTrail"`
 
 	API CanaryAPI `yaml:"api"`
 }
@@ -91,9 +95,10 @@ func (c *Canaries) applyEnv() error {
 	resolveEnvSetting(&c.API.ListenAddress, "GIDEON_CANARY_LISTEN_ADDRESS")
 	resolveEnvSetting(&c.API.BearerToken, CanaryTokenEnvVar)
 	for name, target := range map[string]*bool{
-		"GIDEON_CANARIES_ENABLED":     &c.Enabled,
-		"GIDEON_CANARIES_PROMPT_BAIT": &c.PromptBait,
-		"GIDEON_CANARY_API_ENABLED":   &c.API.Enabled,
+		"GIDEON_CANARIES_ENABLED":          &c.Enabled,
+		"GIDEON_CANARIES_PROMPT_BAIT":      &c.PromptBait,
+		"GIDEON_CANARIES_CREDENTIAL_TRAIL": &c.CredentialTrail,
+		"GIDEON_CANARY_API_ENABLED":        &c.API.Enabled,
 	} {
 		if err := resolveEnvBool(target, name); err != nil {
 			return err
@@ -128,16 +133,19 @@ func (config *GideonCoreConfigurations) CheckCanaryRegistry() error {
 }
 
 // validateCanaries checks the canary settings. Nothing uses them while canaries
-// are disabled, so the other fields are not checked then.
+// are disabled, so only a switch without effect is reported then.
 func validateCanaries(core *GideonCoreConfigurations, filename string) []ValidationIssue {
-	if !core.Core.Canaries.Enabled {
-		return nil
-	}
 	config := core.Core.Canaries.WithDefaults()
 
 	var issues []ValidationIssue
 	add := func(level, format string, args ...any) {
 		issues = append(issues, ValidationIssue{Level: level, Message: fmt.Sprintf(format, args...), Filename: filename})
+	}
+	if config.CredentialTrail && (!config.Enabled || !core.Core.Bait.AgentFiles) {
+		add(LevelWarning, "canaries credentialTrail does nothing without canaries.enabled and bait.agentFiles")
+	}
+	if !config.Enabled {
+		return issues
 	}
 
 	if _, err := canary.KeyFromEnv(); err != nil {
