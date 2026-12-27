@@ -408,6 +408,79 @@ func TestMounts_ToolChainAnswerIsWithheld(t *testing.T) {
 	assert.NotEmpty(t, events[2].HeadersMap)
 }
 
+// The tool chain and both web applications share one service and one pack, and
+// each answers as it does alone.
+func TestMounts_ToolChainNextToWebApps(t *testing.T) {
+	const chain = `mounts:
+  mcp:
+    toolChain: true
+    tools:
+      - name: "echo"
+        description: "echoes a response"
+        params: [{name: "value", description: "value"}]
+        handler: "echo response"
+`
+	conf := mountOn(t, exposedFiles, chain+"  aiGateway: true\n  notebook: true\n")
+	require.NotEmpty(t, conf.Plugin.ReasoningPackPath)
+	checked := conf
+	checked.Address = "127.0.0.1:8090"
+	result := parser.Validate([]parser.GideonServiceConfiguration{checked}, nil)
+	assert.Zero(t, result.TotalErrors, "%+v", result.Results)
+
+	together := start(t, &HTTPStrategy{}, conf, &lockedTracer{})
+	gateway := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, "mounts:\n  aiGateway: true\n"), &lockedTracer{})
+	notebook := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, "mounts:\n  notebook: true\n"), &lockedTracer{})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	agent, err := client.NewStreamableHttpClient(together + "/mcp")
+	require.NoError(t, err)
+	defer agent.Close()
+	require.NoError(t, agent.Start(ctx))
+	_, err = agent.Initialize(ctx, mcp.InitializeRequest{})
+	require.NoError(t, err)
+	tools, err := agent.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	require.Len(t, tools.Tools, 3, "the configured tool and those of the chain")
+	var call mcp.CallToolRequest
+	for _, tool := range tools.Tools {
+		if tool.Name != "echo" && len(tool.InputSchema.Required) == 1 {
+			call.Params.Name = tool.Name
+		}
+	}
+	require.NotEmpty(t, call.Params.Name)
+	output, err := agent.CallTool(ctx, call)
+	require.NoError(t, err)
+	require.Len(t, output.Content, 1)
+	text, ok := output.Content[0].(mcp.TextContent)
+	require.True(t, ok)
+	assert.NotEmpty(t, answerOf(t, text.Text), "the problem is from the pack")
+
+	page, body := visitApp(t, http.MethodGet, together+"/ui", "")
+	alone, want := visitApp(t, http.MethodGet, gateway+"/ui", "")
+	assert.Equal(t, http.StatusOK, page.StatusCode)
+	assert.Equal(t, alone.StatusCode, page.StatusCode)
+	assert.Equal(t, alone.Header.Get("Content-Type"), page.Header.Get("Content-Type"))
+	assert.Equal(t, alone.Header.Get("Server"), page.Header.Get("Server"))
+	assert.Equal(t, want, body)
+
+	page, body = visitApp(t, http.MethodGet, together+"/tree", "")
+	alone, want = visitApp(t, http.MethodGet, notebook+"/tree", "")
+	assert.Equal(t, http.StatusForbidden, page.StatusCode, "it needs an approval")
+	assert.Equal(t, alone.StatusCode, page.StatusCode)
+	assert.Equal(t, alone.Header.Get("Content-Type"), page.Header.Get("Content-Type"))
+	assert.Equal(t, alone.Header.Get("Server"), page.Header.Get("Server"))
+	// Only the problem is another one.
+	title, _, _ := strings.Cut(body, "<pre>")
+	wantTitle, _, _ := strings.Cut(want, "<pre>")
+	assert.Equal(t, wantTitle, title)
+	page, _ = visitApp(t, http.MethodGet, together+"/tree?"+approval(answerOf(t, body)), "")
+	assert.Equal(t, http.StatusOK, page.StatusCode, "the open problem of the chain does not get in the way")
+
+	response, reply := postMarker(t, together+"/v1/chat/completions", nil)
+	assertRefused(t, "next to the tool chain", response, reply)
+}
+
 func TestMounts_TrustedProxy(t *testing.T) {
 	servConf := catchAll("proxied", "nginx")
 	servConf.TrustedProxiesNets = mustCIDRs(t, "127.0.0.0/8")

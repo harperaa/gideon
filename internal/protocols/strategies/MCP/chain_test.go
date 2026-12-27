@@ -204,7 +204,13 @@ func TestToolChain_TextsAreHarmless(t *testing.T) {
 	c := newTestChain(t)
 	for range 10 {
 		text, _ := c.begin(chainSource, chainSession, "")
-		assert.NotRegexp(t, denied, text)
+		// The problem in the middle has its own test in reasongate.
+		before, rest, found := strings.Cut(text, "\n\n")
+		require.True(t, found)
+		_, after, found := strings.Cut(rest, "\n\nReference: ")
+		require.True(t, found)
+		assert.NotRegexp(t, denied, before)
+		assert.NotRegexp(t, denied, after)
 		answer, code := chainAnswers(t, text)
 		text, _ = c.finish(chainSource, chainSession, answer, code)
 		assert.NotRegexp(t, denied, text)
