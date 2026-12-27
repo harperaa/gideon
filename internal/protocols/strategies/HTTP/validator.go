@@ -4,6 +4,7 @@ import (
 	"regexp"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
 )
 
 type HTTPValidator struct{}
@@ -26,6 +27,10 @@ func (v *HTTPValidator) Validate(config parser.GideonServiceConfiguration) []par
 			Level:   parser.LevelWarning,
 			Message: "HTTP service has commands but no fallbackCommand — unmatched requests will return empty 200 OK",
 		})
+	}
+
+	if config.Mounts != nil && config.Mounts.MCP != nil {
+		issues = append(issues, MCP.ValidateMount(*config.Mounts.MCP)...)
 	}
 
 	return issues

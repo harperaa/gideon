@@ -196,11 +196,18 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 		addCommand(&c.Commands[i])
 	}
 	addCommand(&c.FallbackCommand)
-	for i := range c.Tools {
-		texts = append(texts, &c.Tools[i].Description, &c.Tools[i].Handler)
-		for j := range c.Tools[i].Params {
-			texts = append(texts, &c.Tools[i].Params[j].Description)
+	addTools := func(tools []Tool) {
+		for i := range tools {
+			texts = append(texts, &tools[i].Description, &tools[i].Handler)
+			for j := range tools[i].Params {
+				texts = append(texts, &tools[i].Params[j].Description)
+			}
 		}
+	}
+	addTools(c.Tools)
+	if c.Mounts != nil && c.Mounts.MCP != nil {
+		texts = append(texts, &c.Mounts.MCP.ServerName)
+		addTools(c.Mounts.MCP.Tools)
 	}
 	if c.FTP != nil {
 		for i := range c.FTP.Files {
@@ -245,6 +252,9 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 	case "http":
 		fill(&c.ServerVersion, "serverVersion", p.Versions.HTTP)
 		fill(&c.ServerName, "serverName", p.FQDN)
+		if c.Mounts != nil && c.Mounts.MCP != nil {
+			usePersonaDomain(c.Mounts.MCP.Tools, p)
+		}
 	case "tcp":
 		// No default banner: many TCP protocols let the client speak first, and
 		// an unexpected line would break them.
@@ -253,17 +263,21 @@ func (c *GideonServiceConfiguration) ApplyPersona(p *persona.Persona) error {
 		}
 		fill(&c.ServerName, "serverName", p.Hostname)
 	case "mcp":
-		// Tool results use neutral addresses, because persona variables would
-		// make the persona mandatory. With one, the people belong to it.
-		for i := range c.Tools {
-			c.Tools[i].Handler = strings.ReplaceAll(c.Tools[i].Handler, "@example.com", "@"+p.Domain)
-		}
+		usePersonaDomain(c.Tools, p)
 	}
 	if c.RawConfig != nil {
 		c.RawConfig = rendered
 	}
 	c.Persona = p
 	return nil
+}
+
+// usePersonaDomain moves the people in tool results to the persona. The results
+// use neutral addresses, because persona variables would make it mandatory.
+func usePersonaDomain(tools []Tool, p *persona.Persona) {
+	for i := range tools {
+		tools[i].Handler = strings.ReplaceAll(tools[i].Handler, "@example.com", "@"+p.Domain)
+	}
 }
 
 // UsesPersona reports whether any field contains a persona variable.
@@ -298,6 +312,10 @@ func renderPersona(value any, key, protocol string, p *persona.Persona) (any, er
 	case map[string]any:
 		object := make(map[string]any, len(value))
 		for name, item := range value {
+			protocol := protocol
+			if key == "mounts" {
+				protocol = name // the product fills its own live variables
+			}
 			rendered, err := renderPersona(item, name, protocol, p)
 			if err != nil {
 				return nil, err

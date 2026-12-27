@@ -38,6 +38,7 @@ func (r *Registry) RedactEvent(event tracer.Event) tracer.Event {
 	event.ArtifactURLs = r.redactAll(event.ArtifactURLs)
 	event.Analysis = redactJSON(r, event.Analysis)
 	event.Static = redactJSON(r, event.Static)
+	event.MCP = redactJSON(r, event.MCP)
 	return event
 }
 

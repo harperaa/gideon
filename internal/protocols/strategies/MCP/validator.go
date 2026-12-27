@@ -17,9 +17,35 @@ func (v *MCPValidator) Validate(config parser.GideonServiceConfiguration) []pars
 		return nil
 	}
 
-	var issues []parser.ValidationIssue
+	issues := validateTools(config.Tools)
 
-	for _, tool := range config.Tools {
+	if len(config.Tools) == 0 {
+		issues = append(issues, parser.ValidationIssue{
+			Level:   parser.LevelWarning,
+			Message: "MCP service has no tools defined",
+		})
+	}
+
+	return issues
+}
+
+// ValidateMount checks the MCP server of a web service.
+func ValidateMount(mount parser.MCPMount) []parser.ValidationIssue {
+	issues := validateTools(mount.Tools)
+	for _, tool := range mount.Tools {
+		if IsDeployTool(tool.Name) {
+			issues = append(issues, parser.ValidationIssue{
+				Level:   parser.LevelError,
+				Message: fmt.Sprintf("mounts.mcp: tool %q is only for MCP services", tool.Name),
+			})
+		}
+	}
+	return issues
+}
+
+func validateTools(tools []parser.Tool) []parser.ValidationIssue {
+	var issues []parser.ValidationIssue
+	for _, tool := range tools {
 		if tool.Name == "" {
 			issues = append(issues, parser.ValidationIssue{
 				Level:   parser.LevelWarning,
@@ -33,14 +59,6 @@ func (v *MCPValidator) Validate(config parser.GideonServiceConfiguration) []pars
 			})
 		}
 	}
-
-	if len(config.Tools) == 0 {
-		issues = append(issues, parser.ValidationIssue{
-			Level:   parser.LevelWarning,
-			Message: "MCP service has no tools defined",
-		})
-	}
-
 	return issues
 }
 

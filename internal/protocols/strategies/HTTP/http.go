@@ -72,7 +72,8 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 	serverMux := http.NewServeMux()
 
 	handler := captureUploads(newHandlerWith(servConf, tr, respond), servConf, httpStrategy.capture)
-	serverMux.HandleFunc("/", newSessionTracker(servConf).track(watchCanaries(handler, servConf, httpStrategy.canaries)))
+	sessions := newSessionTracker(servConf)
+	serverMux.HandleFunc("/", sessions.track(watchCanaries(handler, servConf, httpStrategy.canaries)))
 
 	srv := &http.Server{
 		Addr:        servConf.Address,
@@ -80,6 +81,7 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.GideonServiceConfiguratio
 		ConnContext: withConnectionID,
 	}
 	limitGatedServer(srv, servConf)
+	addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries)
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
