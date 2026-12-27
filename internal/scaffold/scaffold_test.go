@@ -157,13 +157,29 @@ func TestContentPack_HasNoWarningsAndIsUsed(t *testing.T) {
 	sources, err := fs.Glob(configurations.Services, "services/decoys/*.yaml")
 	require.NoError(t, err)
 	require.NotEmpty(t, sources)
+	// Files that replace another one on its port, so they are in no profile and
+	// are loaded apart from the others.
+	alternatives := map[string]bool{"http-8080-jenkins-dev.yaml": true}
+	together := t.TempDir()
+	dirs := []string{together}
 	for _, source := range sources {
-		assert.True(t, used[path.Base(source)], "%s is in no profile", source)
+		name, dir := path.Base(source), together
+		if alternatives[name] {
+			dir = t.TempDir()
+			dirs = append(dirs, dir)
+		}
+		assert.NotEqual(t, alternatives[name], used[name], "%s must be either in a profile or an alternative", source)
+		data, err := configurations.Services.ReadFile(source)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), data, 0o600))
 	}
+	require.Len(t, dirs, len(alternatives)+1)
 
-	_, result := loadAndValidate(t, "../../configurations/services/decoys")
-	assert.Zero(t, result.TotalErrors, "%+v", result.Results)
-	assert.Zero(t, result.TotalWarnings, "%+v", result.Results)
+	for _, dir := range dirs {
+		_, result := loadAndValidate(t, dir)
+		assert.Zero(t, result.TotalErrors, "%+v", result.Results)
+		assert.Zero(t, result.TotalWarnings, "%+v", result.Results)
+	}
 }
 
 func TestFind_UnknownProfile(t *testing.T) {

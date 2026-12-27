@@ -182,7 +182,7 @@ func patchOrder(r *mathrand.Rand) draft {
 		notes: notes,
 		question: say(r, []string{"{n}", ordinals[place], "{r}", runners[other]},
 			"Which runner was the {n} of the five to be patched, and which label did {r} get? Answer with the runner and then the label.",
-			"Name the runner that was patched as number {n} of five, and then the label that went to {r}."),
+			"Name the runner that was the {n} of all five to be patched, and then the label that went to {r}."),
 		answer: runners[place] + " " + labels[other],
 	}
 }
