@@ -23,6 +23,7 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `GIDEON_INSTALL_SEED` | secret string | 저장된 설치 시드를 대신하는 16진수 또는 base64 형식의 무작위 32바이트. `GIDEON_CANARY_KEY`와 달라야 합니다 |
 | `GIDEON_BAIT_SEED` | string | [미끼 템플릿](../../recipes/bait-templates)의 시드. `core.bait.seed`를 재정의합니다 |
 | `GIDEON_BAIT_TEMPLATES_DIRECTORY` | string | `core.bait.templatesDirectory`를 재정의합니다 |
+| `GIDEON_BAIT_AGENT_FILES` | boolean | `core.bait.agentFiles`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_ENABLED` | boolean | [아티팩트 캡처](../../operations/artifact-capture)를 활성화합니다. `core.artifacts.enabled`를 재정의합니다 |
 | `GIDEON_ARTIFACTS_DIRECTORY` | string | 격리 디렉터리(기본값 `./quarantine`) |
 | `GIDEON_ARTIFACTS_MIN_BODY_BYTES` | integer | `core.artifacts.minBodyBytes`를 재정의합니다 |

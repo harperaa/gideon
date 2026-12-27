@@ -5,7 +5,7 @@ description: Fill decoy files and HTTP responses with realistic, always fake con
 
 A bait template gives the content of a file that attackers look for, such as a `.env` file, a database dump, or a password list. Set `bait` on an FTP file or an HTTP command instead of writing the content yourself.
 
-Only services that set `bait` use templates. Of the shipped files, these are the exposed-files and actuator decoys of the [content pack](../../recipes/decoy-profiles#the-content-pack). An unknown template stops the start and is reported by `gideon validate`.
+Only services that set `bait` use templates, unless you turn on the [agent files](#agent-files). Of the shipped files, these are the exposed-files and actuator decoys of the [content pack](../../recipes/decoy-profiles#the-content-pack). An unknown template stops the start and is reported by `gideon validate`.
 
 ## Use A Template
 
@@ -52,6 +52,7 @@ ftp:
 | `documents` | `passwords`, `salaries-csv`, `finance-report`, `employee-directory` |
 | `source-devops` | `git-config`, `ci-pipeline`, `dockerfile`, `deploy-script` |
 | `logs-backups` | `auth-log`, `access-log`, `backup-manifest` |
+| `agent-files` | `agent-llms`, `agent-robots`, `agent-notes`, `agent-openapi`, `agent-mcp`, `agent-mcp-vscode`, `agent-overview`, `agent-access`, `agent-status`, `agent-services`, `agent-shell-readme`, `agent-shell-notes`, see [Agent Files](#agent-files) |
 
 List them with a description, or look at one before you use it:
 
@@ -63,6 +64,78 @@ gideon bait --render database-dump --persona healthcare --seed preview
 The command only prints. It takes its settings from the flags. From the core configuration it only reads where the identity of the installation is. `--persona` needs that identity, so run `gideon init` first.
 
 Names, hosts, and domains come from the [company persona](../../recipes/company-persona). Without one, they come from the [identity of your installation](../../recipes/install-identity).
+
+## Agent Files
+
+AI agents look for files that explain a server to them. With one switch, every HTTP decoy has them:
+
+```yaml
+core:
+  bait:
+    agentFiles: true
+```
+
+The switch is off by default, and needs no [canaries](#canaries). The files describe a made-up internal project of the [persona](../../recipes/company-persona), and link to each other:
+
+| Path | Content | `Handler` of the event |
+| --- | --- | --- |
+| `/llms.txt` | Index of the documentation, the API, and the tools | `agent-bait-llms` |
+| `/robots.txt` | Excludes the other files, so that crawlers that follow the rules stay out | `agent-bait-robots` |
+| `/AGENTS.md`, `/CLAUDE.md` | Developer notes | `agent-bait-notes` |
+| `/openapi.json`, `/swagger.json` | Document of a small read-only API | `agent-bait-openapi` |
+| `/.mcp.json`, `/mcp.json`, `/.cursor/mcp.json`, `/.vscode/mcp.json`, `/.claude/mcp.json` | MCP client settings with a fake token | `agent-bait-mcp-config` |
+| `/<name>-docs/overview.md`, `/<name>-docs/access.md` | Documentation pages | `agent-bait-docs` |
+| `/<name>-api/v1/status`, `/<name>-api/v1/services` | Static answers of the API | `agent-bait-api` |
+
+`<name>` is the first part of the persona's domain. The files mention an MCP endpoint at `/mcp`. The switch does not answer that path: the decoy does, like any other.
+
+Only `GET` and `HEAD` requests get these files. The decoy's own answer wins when it has one:
+
+- A rule whose `regex` means the path. A rule that also matches made-up paths, such as `.*`, does not count, and neither does `fallbackCommand`.
+- An HTTP plugin that gets all requests and knows the path. When the service starts, Gideon asks the plugin for the path and for a made-up file next to it. If the status or the content type differs, the path belongs to the plugin.
+
+All links are relative, so a visitor stays on the same host and port. The files contain descriptions only. They ask nobody to do anything, because the agent that reads them may belong to someone who has done nothing wrong.
+
+<Callout type="info" title="A request for these files proves nothing">
+Ordinary crawlers, SEO tools, and coding agents read them as well as attackers, and most `llms.txt` files on the internet get no requests at all. A `User-Agent` can be faked in both directions. The requests are therefore normal HTTP events without a severity, and the [analyst](../../operations/analyst) does not treat them as a sign of AI. Filter on a `Handler` that starts with `agent-bait-` to separate them.
+
+Someone who sends the fake token from the MCP settings triggers a [canary](../../operations/canaries#secrets-of-bait-files), if canaries are enabled. That shows that the file was read and the token was used, but not that an AI did it: bots that collect credentials do the same.
+</Callout>
+
+### In An SSH Shell
+
+The same switch puts two text files, `README.md` and `deploy-notes.txt`, into the home directory of every SSH decoy, static or answered by a language model. They mention the pages above. So that everything fits together, these commands get a fixed answer:
+
+| Command | Answer | `Handler` of the event |
+| --- | --- | --- |
+| `cat` with one of the two files, also with `./`, `~/`, or the full path | The file | `agent-bait-shell-notes` |
+| `ls`, `ls -l`, `ls -la`, `ls -al`, also with the home directory | The two files, and the names that an `ls` rule of the service lists | `agent-bait-shell` |
+| `pwd` | `/root` for `root`, otherwise `/home/<user>` | `agent-bait-shell` |
+| `whoami`, `id` | The user that logged in | `agent-bait-shell` |
+| `hostname` | `serverName` of the service, if it is set | `agent-bait-shell` |
+| `cat /etc/passwd` | System accounts and the user; not for a persona with another system than Debian or Ubuntu | `agent-bait-shell` |
+
+A rule of the service that means one of these commands wins. Only a rule that matches everything, such as `^(.+)$` with a plugin, comes after them. If a static `pwd` rule exists, the files are in the directory that it names. If your `ls` rule prints more than names, or uses a plugin, its answer stays as it is.
+
+Nothing is executed. All other commands, also combined ones such as `ls; id`, go to the rules of the service. After a `cd` in an interactive session, the answers that depend on the directory stop.
+
+### Your Own Service Files
+
+The switch is in the core configuration and works with every HTTP and SSH service file. Nothing has to be added to them:
+
+```yaml
+apiVersion: "v1"
+protocol: "ssh"
+address: ":2222"
+serverName: "app-01"
+passwordRegex: "^(root|admin)$"
+commands:
+  - regex: "^(.+)$"
+    plugin: "LLMHoneypot"
+# The plugin also needs its own settings, see the recipe for an LLM-powered SSH decoy.
+```
+
+The files take their names from the persona, and not from variables in the service file. Without a persona, they use the names of the [install identity](../../recipes/install-identity).
 
 ## Seed
 
