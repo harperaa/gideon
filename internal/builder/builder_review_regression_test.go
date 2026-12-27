@@ -225,9 +225,10 @@ func httpBody(addr string) string {
 // sees it, even with an SSH session open; the open session keeps running.
 func TestReview_SSHSessionOpen_changeSSHAndHTTP_fast(t *testing.T) {
 	reviewShortDeadline(t, 300*time.Millisecond)
-	sshAddr, httpAddr := freeLoopbackAddr(t), freeLoopbackAddr(t)
-
-	cloud := newReviewCloud(t,
+	cloud := newReviewCloud(t) // listens before the ports are picked
+	addresses := freeLoopbackAddrs(t, 2)
+	sshAddr, httpAddr := addresses[0], addresses[1]
+	cloud.set(
 		reviewSSHConfig(sshAddr, "OpenSSH_old", "pong-old"),
 		reviewHTTPConfig(httpAddr, "body-old"))
 	b := newReviewCloudBuilder(cloud.srv.URL)
@@ -274,9 +275,10 @@ func TestReview_SSHSessionOpen_changeSSHAndHTTP_fast(t *testing.T) {
 
 func TestReview_Close_noSessions_under1s(t *testing.T) {
 	reviewShortDeadline(t, 300*time.Millisecond)
-	sshAddr, httpAddr := freeLoopbackAddr(t), freeLoopbackAddr(t)
-
-	cloud := newReviewCloud(t,
+	cloud := newReviewCloud(t) // listens before the ports are picked
+	addresses := freeLoopbackAddrs(t, 2)
+	sshAddr, httpAddr := addresses[0], addresses[1]
+	cloud.set(
 		reviewSSHConfig(sshAddr, "OpenSSH_review", "pong"),
 		reviewHTTPConfig(httpAddr, "body"))
 	b := newReviewCloudBuilder(cloud.srv.URL)
@@ -370,10 +372,11 @@ func TestReview_busyPortAtStartup_recoversOnNextPoll_oneErrorLog(t *testing.T) {
 	holder, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	busyAddr := holder.Addr().String()
+	cloud := newReviewCloud(t) // listens before the port is picked
 	freeAddr := freeLoopbackAddr(t)
 
 	hook := reviewLogHook(t)
-	cloud := newReviewCloud(t,
+	cloud.set(
 		reviewHTTPConfig(busyAddr, "busy-body"),
 		reviewHTTPConfig(freeAddr, "free-body"))
 	b := newReviewCloudBuilder(cloud.srv.URL)

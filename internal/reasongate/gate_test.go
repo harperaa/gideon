@@ -149,6 +149,27 @@ func TestGate_LeadAndStrong(t *testing.T) {
 	assert.NotEqual(t, first.Family, second.Family, "the next problem is of another family")
 }
 
+// Answers add up within a session only, but the limits hold for the source.
+func TestGate_Sessions(t *testing.T) {
+	gate, _ := newTestGate(t)
+	answer := func(session string, right bool) Result {
+		gate.Check(Attempt{Source: client, Session: session, Action: "script_text"})
+		text := "wrong"
+		if right {
+			text = expected(t, gate, client)
+		}
+		return gate.Check(Attempt{Source: client, Session: session, Action: "script_text", Answers: []string{text}})
+	}
+	for _, tc := range []struct{ session, proof string }{
+		{"a", tracer.GateLead}, {"b", tracer.GateLead}, {"a", tracer.GateLead}, {"a", tracer.GateStrong}, {"b", tracer.GateLead},
+	} {
+		assert.Equal(t, tc.proof, answer(tc.session, true).Steps[0].Proof)
+	}
+	for i := range maxWrong {
+		assert.Equal(t, i == maxWrong-1, answer(fmt.Sprint(i), false).Locked)
+	}
+}
+
 func TestGate_SlowAnswersStayLeads(t *testing.T) {
 	gate, c := newTestGate(t)
 	for range 4 {

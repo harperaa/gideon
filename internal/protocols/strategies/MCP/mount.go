@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/internal/ttlcache"
@@ -61,6 +62,7 @@ type Mount struct {
 	watched  http.Handler // current
 	messages http.Handler // serveMessage
 
+	chain    *toolChain // nil without one
 	sessions *mountSessions
 	gate     *gate
 	timeout  time.Duration
@@ -85,10 +87,11 @@ type Origin struct {
 }
 
 // NewMount returns the MCP decoy that settings describe, for the web service
-// servConf.
-func NewMount(servConf parser.GideonServiceConfiguration, settings parser.MCPMount, tr tracer.Tracer, canaries *canary.Detector) *Mount {
+// servConf. It fails only when the problems of the tool chain are not valid.
+func NewMount(servConf parser.GideonServiceConfiguration, settings parser.MCPMount, tr tracer.Tracer, canaries *canary.Detector, install *identity.Install) (*Mount, error) {
 	conf := servConf
 	conf.ServerName = settings.ServerName
+	conf.ToolChain = settings.ToolChain
 	conf.Tools = slices.DeleteFunc(slices.Clone(settings.Tools), func(tool parser.Tool) bool {
 		if IsDeployTool(tool.Name) {
 			log.Errorf("Tool %s is not available on a web service and was left out", deployDeployToolName)
@@ -97,11 +100,16 @@ func NewMount(servConf parser.GideonServiceConfiguration, settings parser.MCPMou
 		return false
 	})
 
+	chain, err := newToolChain(conf, install.ToolSeed(), time.Now)
+	if err != nil {
+		return nil, err
+	}
+
 	// A strategy of its own, so EnableDeploy of the MCP services cannot reach it.
 	strategy := New()
 	strategy.SetCanaries(canaries)
 	sessions := newMountSessions(time.Now)
-	mcpServer := strategy.newServer(conf, tr)
+	mcpServer := strategy.newServer(conf, tr, chain)
 	current := server.NewStreamableHTTPServer(
 		mcpServer,
 		server.WithSessionIdManager(sessions),
@@ -115,6 +123,7 @@ func NewMount(servConf parser.GideonServiceConfiguration, settings parser.MCPMou
 		server:         mcpServer,
 		current:        current,
 		watched:        strategy.watchCanaries(conf, current),
+		chain:          chain,
 		sessions:       sessions,
 		gate:           newGate(maxMountRequests, maxMountSourceRequests),
 		timeout:        mountTimeout,
@@ -123,7 +132,14 @@ func NewMount(servConf parser.GideonServiceConfiguration, settings parser.MCPMou
 	}
 	m.messages = strategy.watchCanaries(conf, http.HandlerFunc(m.serveMessage))
 	m.running, m.stop = context.WithCancel(context.Background())
-	return m
+	return m, nil
+}
+
+// Conceals reports whether one of the texts has something that the tool chain
+// expects from the client, and that must not get into an event.
+func (m *Mount) Conceals(remoteAddr string, texts ...string) bool {
+	source, _ := splitAddr(remoteAddr)
+	return m.chain.conceals(source, texts...)
 }
 
 // Close ends the open streams, and those that clients still open.

@@ -214,6 +214,22 @@ func TestDerivation_IsDeterministic(t *testing.T) {
 	assert.NotContains(t, one.BaitSeed()+one.MazeSalt()+one.id(), syntheticSeed[:16])
 }
 
+func TestToolSeed(t *testing.T) {
+	var none *Install
+	assert.Empty(t, none.ToolSeed())
+
+	clearEnv(t)
+	t.Setenv(SeedEnv, syntheticSeed)
+	install, err := Open(context.Background(), Options{Directory: filepath.Join(t.TempDir(), "missing")})
+	require.NoError(t, err)
+	again, err := Open(context.Background(), Options{Directory: filepath.Join(t.TempDir(), "missing")})
+	require.NoError(t, err)
+	assert.NotEmpty(t, install.ToolSeed())
+	assert.Equal(t, install.ToolSeed(), again.ToolSeed())
+	assert.NotEqual(t, install.ToolSeed(), install.MazeSalt())
+	assert.NotContains(t, install.ToolSeed(), syntheticSeed[:16])
+}
+
 func TestNilInstall(t *testing.T) {
 	var install *Install
 	assert.Nil(t, install.Profile())

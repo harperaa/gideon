@@ -359,11 +359,11 @@ func (a *Analyst) enqueue(s *session) {
 	if len(s.entries) == 0 {
 		return // connected, but did nothing
 	}
-	if a.model == nil && len(s.commands) == 0 && !s.promptBait && !s.promptFetch && s.gate == gateNone {
+	if a.model == nil && len(s.commands) == 0 && !s.promptBait && !s.promptFetch && s.gate == gateNone && !s.toolChain {
 		return // nothing can be said about it without a model
 	}
 	first := a.cooldown.Add(s.sourceIP, struct{}{})
-	firstEcho := (s.promptBait || s.gate == gateStrong) && a.echoes.Add(s.sourceIP, struct{}{})
+	firstEcho := (s.promptBait || s.provenAgent()) && a.echoes.Add(s.sourceIP, struct{}{})
 	if !first && !firstEcho {
 		droppedTotal.WithLabelValues(dropCooldown).Inc()
 		return
@@ -545,8 +545,9 @@ func (a *Analyst) analyzeSession(s *session) tracer.Event {
 	result.Automation = ruleAutomation(result.Timing, s.commands, s.promptBait)
 	notePromptBaitFetch(result.Automation, s)
 	gateAutomation(result.Automation, s.gate)
+	toolChainAutomation(result.Automation, s.toolChain)
 	reply := a.explain("session", sessionPrompt, sessionMaterial(s, result.Timing), result)
-	if s.gate != gateStrong { // the model cannot change strong proof
+	if !s.provenAgent() { // the model cannot change strong proof
 		combineAutomation(result.Automation, parseAutomation(a.automationSchema, reply.Automation))
 	}
 	result.Sophistication = ruleSophistication(s, result, a.sessionReports(s))

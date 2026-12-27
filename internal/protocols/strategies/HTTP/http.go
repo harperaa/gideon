@@ -98,7 +98,9 @@ func (httpStrategy *HTTPStrategy) newServer(servConf parser.GideonServiceConfigu
 		ConnContext: withConnectionID,
 	}
 	gated.limitServer(srv)
-	addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries)
+	if err := addMounts(serverMux, srv, sessions, servConf, tr, httpStrategy.canaries, httpStrategy.install); err != nil {
+		return nil, fmt.Errorf("error creating HTTP service on %s: %w", servConf.Address, err)
+	}
 	if len(servConf.Apps) > 0 {
 		limitConnections(srv)
 	}

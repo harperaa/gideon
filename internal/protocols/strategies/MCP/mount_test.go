@@ -43,7 +43,8 @@ func startMount(t *testing.T, adjust func(*Mount), tools ...parser.Tool) (url st
 		tools = []parser.Tool{echoTool("echo")}
 	}
 	servConf := parser.GideonServiceConfiguration{Address: "127.0.0.1:0", Protocol: "http", Description: "web decoy", ServerName: "www"}
-	mount := NewMount(servConf, parser.MCPMount{ServerName: "crm-tools", Tools: tools}, tr, nil)
+	mount, err := NewMount(servConf, parser.MCPMount{ServerName: "crm-tools", Tools: tools}, tr, nil, nil)
+	require.NoError(t, err)
 	if adjust != nil {
 		adjust(mount)
 	}

@@ -104,8 +104,8 @@ type Event struct {
 	CanaryDrops *CanaryDrops `json:",omitempty"`
 	// MCP is set only on the "New MCP client" and "MCP tools listed" events.
 	MCP *MCPDetails `json:",omitempty"`
-	// Gate is set only on the separate "Reasoning gate" event, which has the ID
-	// of the request that it is about.
+	// Gate is set only on the separate "Reasoning gate" and "MCP tool chain"
+	// events, which have the ID of the request that they are about.
 	Gate *Gate `json:",omitempty"`
 	// Trail is set only on the separate "Credential trail" event, which has the
 	// ID of the login, session or request that it is about.
@@ -183,8 +183,12 @@ const (
 	GateStrong = "strong"
 )
 
-// Gate is a step of the reasoning gate of a decoy. The expected answer is never
-// part of an event, and neither is anything that the client sent.
+// GateToolChain is the Gate.Action of the tool chain of an MCP decoy.
+const GateToolChain = "tool_chain"
+
+// Gate is a step of the reasoning gate of a decoy, or of the tool chain of an
+// MCP decoy. The expected answer is never part of an event, and neither is
+// anything that the client sent.
 type Gate struct {
 	// Step is one of the Gate* constants above.
 	Step string

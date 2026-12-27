@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
 	"github.com/harperaa/gideon/v3/internal/tracer"
@@ -26,13 +27,16 @@ const mcpHandlerName = "mcp"
 
 // addMounts serves the products in servConf.Mounts. Their paths win over the
 // commands of the service, also over a command that matches everything.
-func addMounts(serverMux *http.ServeMux, srv *http.Server, sessions *sessionTracker, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, canaries *canary.Detector) {
+func addMounts(serverMux *http.ServeMux, srv *http.Server, sessions *sessionTracker, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, canaries *canary.Detector, install *identity.Install) error {
 	if servConf.Mounts == nil || servConf.Mounts.MCP == nil {
-		return
+		return nil
 	}
 	limitConnections(srv)
 
-	mount := MCP.NewMount(servConf, *servConf.Mounts.MCP, tr, canaries)
+	mount, err := MCP.NewMount(servConf, *servConf.Mounts.MCP, tr, canaries, install)
+	if err != nil {
+		return err
+	}
 	srv.RegisterOnShutdown(mount.Close)
 	handler := sessions.track(serveMCP(mount, servConf, tr, canaries))
 	for _, path := range MCP.MountPaths() {
@@ -41,6 +45,7 @@ func addMounts(serverMux *http.ServeMux, srv *http.Server, sessions *sessionTrac
 		}
 		serverMux.HandleFunc(path, handler)
 	}
+	return nil
 }
 
 // limitConnections makes the server drop clients that send no request. Mounts
@@ -83,8 +88,11 @@ func serveMCP(mount *MCP.Mount, servConf parser.GideonServiceConfiguration, tr t
 		canaries.HTTP(origin, watched)
 
 		trace := func(body []byte) {
-			traceRequest(request, tr, parser.Command{Name: mcpHandlerName}, servConf.Description,
-				string(body[:min(len(body), maxTracedBody)]), servConf.TrustedProxiesNets)
+			traced, text := request, string(body[:min(len(body), maxTracedBody)])
+			if mount.Conceals(origin.RemoteAddr, sentTexts(request, body)...) {
+				traced, text = withoutContent(request, origin.RemoteAddr), redactedText
+			}
+			traceRequest(traced, tr, parser.Command{Name: mcpHandlerName}, servConf.Description, text, servConf.TrustedProxiesNets)
 		}
 		opensStream := mount.OpensStream(request)
 		if opensStream {
@@ -99,6 +107,24 @@ func serveMCP(mount *MCP.Mount, servConf parser.GideonServiceConfiguration, tr t
 			trace(body)
 		}
 	}
+}
+
+// sentTexts returns everything in a request that gets into its event.
+func sentTexts(request *http.Request, body []byte) []string {
+	texts := []string{request.RequestURI, request.Host, string(body)}
+	for name, values := range request.Header {
+		texts = append(append(texts, name), values...)
+	}
+	return texts
+}
+
+// withoutContent returns a copy of a request for its event that has only the
+// method, the path and the address of the client.
+func withoutContent(request *http.Request, remoteAddr string) *http.Request {
+	bare := request.Clone(request.Context())
+	bare.Header, bare.Host = http.Header{}, ""
+	bare.RequestURI, bare.RemoteAddr = request.URL.Path, remoteAddr
+	return bare
 }
 
 // inMountSession puts a request in the session that the mount knows it by, if

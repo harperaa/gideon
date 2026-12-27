@@ -856,11 +856,24 @@ func TestBuilderDeployService_PreservesExistingConfigs(t *testing.T) {
 
 func freeLoopbackAddr(t *testing.T) string {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := l.Addr().String()
-	require.NoError(t, l.Close())
-	return addr
+	return freeLoopbackAddrs(t, 1)[0]
+}
+
+// freeLoopbackAddrs returns addresses with different ports: every port stays in
+// use until all are picked. A test with several listeners picks all of them here,
+// because a later listener on port 0 can get a port that was already picked.
+func freeLoopbackAddrs(t *testing.T, count int) []string {
+	t.Helper()
+	listeners, addrs := make([]net.Listener, count), make([]string, count)
+	for i := range listeners {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		listeners[i], addrs[i] = l, l.Addr().String()
+	}
+	for _, l := range listeners {
+		require.NoError(t, l.Close())
+	}
+	return addrs
 }
 
 // Regression: "HTTP" in capitals used to pass the duplicate check and replace

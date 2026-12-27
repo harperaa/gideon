@@ -60,6 +60,7 @@ type session struct {
 	promptBait   bool // it repeated prompt bait
 	promptFetch  bool // it only fetched or copied prompt bait, at least once
 	gate         gateProof
+	toolChain    bool // it gave strong proof at the tool chain of an MCP decoy
 	// commands has an entry for each command of an SSH or TELNET session, so at
 	// most MaxInteractions of them.
 	commands []issued

@@ -19,6 +19,7 @@
         "ftp": false,
         "sessionCookie": false,
         "mounts": false,
+        "toolChain": false,
         "hostRole": false,
         "passwordRegex": {
           "minLength": 1

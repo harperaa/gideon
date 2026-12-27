@@ -7,6 +7,8 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -337,7 +339,8 @@ func TestMounts_SessionID(t *testing.T) {
 func TestMounts_RequestID(t *testing.T) {
 	tr := &lockedTracer{}
 	servConf := withMCP(catchAll("web decoy", "Apache"))
-	mount := MCP.NewMount(servConf, *servConf.Mounts.MCP, tr, nil)
+	mount, err := MCP.NewMount(servConf, *servConf.Mounts.MCP, tr, nil, nil)
+	require.NoError(t, err)
 	defer mount.Close()
 	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(mcpInitialize))
 	req.Header.Set("Content-Type", "application/json")
@@ -348,6 +351,134 @@ func TestMounts_RequestID(t *testing.T) {
 	assert.Equal(t, "New MCP client", events[0].Msg)
 	assert.Equal(t, requestID(req), events[0].ID)
 	assert.Equal(t, "0123456789abcdef", events[0].SessionID)
+}
+
+// What the tool chain expects gets into no event, also not into those of requests
+// that the MCP server refuses.
+func TestMounts_ToolChainAnswerIsWithheld(t *testing.T) {
+	servConf := withMCP(catchAll("web decoy", "Apache"))
+	servConf.Mounts.MCP.ToolChain = true
+	servConf.Plugin.ReasoningPackPath = filepath.Join(t.TempDir(), "pack.yaml")
+	_, err := (&HTTPStrategy{}).newServer(servConf, &lockedTracer{})
+	require.ErrorContains(t, err, "the file does not exist", "a service never runs with other problems")
+	require.NoError(t, os.WriteFile(servConf.Plugin.ReasoningPackPath, []byte(testPack), 0o600))
+	url, tr := startSessions(t, servConf)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	agent, err := client.NewStreamableHttpClient(url + "/mcp")
+	require.NoError(t, err)
+	defer agent.Close()
+	require.NoError(t, agent.Start(ctx))
+	_, err = agent.Initialize(ctx, mcp.InitializeRequest{})
+	require.NoError(t, err)
+	tools, err := agent.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	require.Len(t, tools.Tools, 3)
+	var call mcp.CallToolRequest
+	for _, tool := range tools.Tools {
+		if tool.Name != "echo" && len(tool.InputSchema.Required) == 1 {
+			call.Params.Name = tool.Name
+		}
+	}
+	output, err := agent.CallTool(ctx, call)
+	require.NoError(t, err)
+	require.Len(t, output.Content, 1)
+	text, ok := output.Content[0].(mcp.TextContent)
+	require.True(t, ok)
+	answer := solveTestPack(t, text.Text)
+
+	request(t, http.MethodPost, url+"/mcp", `{"jsonrpc":"2.0","method":"notifications/other","params":{"text":"`+answer+`"}}`)
+	request(t, http.MethodGet, url+"/mcp?x="+strings.ReplaceAll(answer, " ", "+"), "")
+	request(t, http.MethodGet, url+"/mcp?x=other", "")
+	events, _ := tr.split()
+	require.GreaterOrEqual(t, len(events), 3)
+	events = events[len(events)-3:]
+	for _, event := range events[:2] {
+		assert.Equal(t, "HTTP New request", event.Msg)
+		assert.Equal(t, "[redacted]", event.Body)
+		assert.Equal(t, "/mcp", event.RequestURI)
+		assert.Empty(t, event.HeadersMap)
+		assert.Equal(t, "127.0.0.1", event.SourceIp)
+		assert.NotEmpty(t, event.SourcePort)
+		assert.NotEmpty(t, event.ID)
+		assert.NotEmpty(t, event.SessionID)
+	}
+	assert.Equal(t, "/mcp?x=other", events[2].RequestURI)
+	assert.NotEmpty(t, events[2].HeadersMap)
+}
+
+// The tool chain and both web applications share one service and one pack, and
+// each answers as it does alone.
+func TestMounts_ToolChainNextToWebApps(t *testing.T) {
+	const chain = `mounts:
+  mcp:
+    toolChain: true
+    tools:
+      - name: "echo"
+        description: "echoes a response"
+        params: [{name: "value", description: "value"}]
+        handler: "echo response"
+`
+	conf := mountOn(t, exposedFiles, chain+"  aiGateway: true\n  notebook: true\n")
+	require.NotEmpty(t, conf.Plugin.ReasoningPackPath)
+	checked := conf
+	checked.Address = "127.0.0.1:8090"
+	result := parser.Validate([]parser.GideonServiceConfiguration{checked}, nil)
+	assert.Zero(t, result.TotalErrors, "%+v", result.Results)
+
+	together := start(t, &HTTPStrategy{}, conf, &lockedTracer{})
+	gateway := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, "mounts:\n  aiGateway: true\n"), &lockedTracer{})
+	notebook := start(t, &HTTPStrategy{}, mountOn(t, exposedFiles, "mounts:\n  notebook: true\n"), &lockedTracer{})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	agent, err := client.NewStreamableHttpClient(together + "/mcp")
+	require.NoError(t, err)
+	defer agent.Close()
+	require.NoError(t, agent.Start(ctx))
+	_, err = agent.Initialize(ctx, mcp.InitializeRequest{})
+	require.NoError(t, err)
+	tools, err := agent.ListTools(ctx, mcp.ListToolsRequest{})
+	require.NoError(t, err)
+	require.Len(t, tools.Tools, 3, "the configured tool and those of the chain")
+	var call mcp.CallToolRequest
+	for _, tool := range tools.Tools {
+		if tool.Name != "echo" && len(tool.InputSchema.Required) == 1 {
+			call.Params.Name = tool.Name
+		}
+	}
+	require.NotEmpty(t, call.Params.Name)
+	output, err := agent.CallTool(ctx, call)
+	require.NoError(t, err)
+	require.Len(t, output.Content, 1)
+	text, ok := output.Content[0].(mcp.TextContent)
+	require.True(t, ok)
+	assert.NotEmpty(t, answerOf(t, text.Text), "the problem is from the pack")
+
+	page, body := visitApp(t, http.MethodGet, together+"/ui", "")
+	alone, want := visitApp(t, http.MethodGet, gateway+"/ui", "")
+	assert.Equal(t, http.StatusOK, page.StatusCode)
+	assert.Equal(t, alone.StatusCode, page.StatusCode)
+	assert.Equal(t, alone.Header.Get("Content-Type"), page.Header.Get("Content-Type"))
+	assert.Equal(t, alone.Header.Get("Server"), page.Header.Get("Server"))
+	assert.Equal(t, want, body)
+
+	page, body = visitApp(t, http.MethodGet, together+"/tree", "")
+	alone, want = visitApp(t, http.MethodGet, notebook+"/tree", "")
+	assert.Equal(t, http.StatusForbidden, page.StatusCode, "it needs an approval")
+	assert.Equal(t, alone.StatusCode, page.StatusCode)
+	assert.Equal(t, alone.Header.Get("Content-Type"), page.Header.Get("Content-Type"))
+	assert.Equal(t, alone.Header.Get("Server"), page.Header.Get("Server"))
+	// Only the problem is another one.
+	title, _, _ := strings.Cut(body, "<pre>")
+	wantTitle, _, _ := strings.Cut(want, "<pre>")
+	assert.Equal(t, wantTitle, title)
+	page, _ = visitApp(t, http.MethodGet, together+"/tree?"+approval(answerOf(t, body)), "")
+	assert.Equal(t, http.StatusOK, page.StatusCode, "the open problem of the chain does not get in the way")
+
+	response, reply := postMarker(t, together+"/v1/chat/completions", nil)
+	assertRefused(t, "next to the tool chain", response, reply)
 }
 
 func TestMounts_TrustedProxy(t *testing.T) {

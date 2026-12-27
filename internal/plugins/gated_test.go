@@ -51,6 +51,13 @@ func TestGatedSiteValidator(t *testing.T) {
 		"pack without plugin": {func(c *parser.GideonServiceConfiguration) {
 			c.Commands[0], c.Plugin.ReasoningPackPath = parser.Command{RegexStr: ".*", Handler: "x"}, "/nonexistent/zzpack.yaml"
 		}, []string{"no command uses a plugin"}, nil},
+		"pack for a tool chain": {func(c *parser.GideonServiceConfiguration) {
+			c.Commands[0], c.Plugin.ReasoningPackPath = parser.Command{RegexStr: ".*", Handler: "x"}, "/nonexistent/zzpack.yaml"
+			c.Mounts = &parser.Mounts{MCP: &parser.MCPMount{ToolChain: true}}
+		}, []string{"plugin.reasoningPackPath: private problem pack: the file does not exist"}, nil},
+		"tool chain without a pack": {func(c *parser.GideonServiceConfiguration) {
+			c.Protocol, c.Commands, c.ToolChain = "mcp", nil, true
+		}, nil, nil},
 		"another web server": {func(c *parser.GideonServiceConfiguration) {
 			c.Commands = append([]parser.Command{{RegexStr: "^/x$", Handler: "x", Headers: []string{"server: Apache"}}}, c.Commands...)
 			c.ServerVersion = "nginx"
