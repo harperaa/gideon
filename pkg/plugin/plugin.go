@@ -84,6 +84,13 @@ type CommandRequest struct {
 	History []Message
 	// Config holds plugin-specific settings from the service YAML.
 	Config Config
+	// User is the login user of a shell. It is text from the client, and empty
+	// for other protocols.
+	User string
+	// HostFacts describes the host of a shell in plain text, for use in a prompt
+	// that the operator did not write. It never contains input of a client,
+	// apart from a user name that has only letters, digits, "_", "." and "-".
+	HostFacts string
 }
 
 // Message is one turn in a multi-turn conversation.

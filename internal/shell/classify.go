@@ -1,0 +1,221 @@
+package shell
+
+import (
+	"slices"
+	"strings"
+)
+
+// What a command does decides how long its answer stays true. The lists hold the
+// programs that change nothing, so an unknown program counts as a change: that
+// costs a cached answer, and never leaves a stale one.
+
+// readers show something and change nothing. The ones in readerArguments do so
+// only with certain arguments.
+var readers = setOf(
+	"[", "arch", "arp", "awk", "base64", "cal", "cat", "cksum", "cmp", "column", "command", "comm", "cut", "date",
+	"df", "diff", "dig", "dirname", "basename", "dmesg", "dmidecode", "du", "echo", "egrep", "env", "expr", "false",
+	"fgrep", "file", "find", "finger", "free", "gawk", "getconf", "getent", "grep", "groups", "head",
+	"hexdump", "history", "host", "hostname", "htop", "id", "ifconfig", "iostat", "ip", "jobs", "journalctl", "last",
+	"lastb", "lastlog", "less", "locate", "ls", "lsattr", "lsb_release", "lsblk", "lscpu", "lsmod", "lsof", "lspci",
+	"lsusb", "man", "md5sum", "more", "mpstat", "netstat", "nl", "nproc", "nslookup", "od", "pgrep", "ping",
+	"printenv", "printf", "ps", "pstree", "pwd", "readlink", "realpath", "rev", "route", "sed", "seq", "sha1sum",
+	"sha256sum", "sha512sum", "shuf", "sleep", "sort", "ss", "stat", "strings", "tac", "tail", "test", "top", "tr",
+	"traceroute", "tree", "true", ":", "tty", "type", "uname", "uniq", "uptime", "users", "uuidgen", "vmstat", "w",
+	"wc", "whatis", "whereis", "which", "who", "whoami", "xxd", "zcat", "zgrep",
+)
+
+// readerArguments tell which first arguments of a program change nothing.
+var readerArguments = map[string][]string{
+	"apt":       {"list", "show", "search", "policy"},
+	"crontab":   {"-l"},
+	"docker":    {"ps", "images", "info", "version", "inspect", "logs", "stats"},
+	"dpkg":      {"-l", "-L", "-s", "-S", "--list"},
+	"iptables":  {"-L", "-S", "-nL", "-vnL", "-nvL", "--list"},
+	"mount":     {"-l"},
+	"rpm":       {"-q", "-qa", "-qi", "-ql"},
+	"service":   {"--status-all"},
+	"systemctl": {"status", "list-units", "list-unit-files", "is-active", "is-enabled", "show", "cat", "list-timers"},
+}
+
+// changingArguments make a reader change something.
+var changingArguments = map[string][]string{
+	"date": {"-s", "--set"},
+	"find": {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"},
+	"ip":   {"add", "del", "delete", "set", "flush", "change", "replace"},
+	"sed":  {"-i", "--in-place"},
+}
+
+// shellState changes only the shell that runs it.
+var shellState = setOf("cd", "pushd", "popd", "export", "unset", "set", "alias", "unalias", "umask", "shopt", "declare",
+	"typeset", "local", "readonly", "ulimit", "read", "for", "case", "select", "exit", "logout", "return", "break",
+	"continue", "wait", "trap", "hash", "bind", "fg", "bg")
+
+// changes reports whether a program may change files or the system.
+func (s *segment) changes() bool {
+	if len(s.written) > 0 {
+		return true
+	}
+	if s.name == "" || shellState[s.name] {
+		return false
+	}
+	if known(s.name) && len(s.args) == 1 && slices.Contains([]string{"--version", "-V", "--help"}, s.args[0]) {
+		return false
+	}
+	if allowed, found := readerArguments[s.name]; found {
+		if len(s.args) == 0 {
+			return s.name != "mount"
+		}
+		return !slices.Contains(allowed, s.args[0])
+	}
+	if !readers[s.name] {
+		return true
+	}
+	switch s.name {
+	case "hostname":
+		return len(s.operands()) > 0
+	case "ifconfig":
+		return len(s.args) > 1
+	}
+	return slices.ContainsFunc(s.args, func(arg string) bool {
+		return slices.ContainsFunc(changingArguments[s.name], func(changing string) bool {
+			return arg == changing || s.name == "sed" && strings.HasPrefix(arg, "-i")
+		})
+	})
+}
+
+// Changes reports whether the command may change files or the system.
+func (c *Command) Changes() bool {
+	return c.truncated || slices.ContainsFunc(c.segments, (*segment).changes)
+}
+
+var volatilePrograms = setOf("date", "uptime", "w", "ps", "pstree", "top", "htop", "vmstat", "iostat", "mpstat",
+	"uuidgen", "mktemp", "shuf", "history", "jobs", "dmesg", "journalctl", "ping", "traceroute")
+
+var volatileTexts = []string{
+	"/dev/urandom", "/dev/random", "/proc/uptime", "/proc/loadavg", "/proc/stat", "/random/",
+	"$RANDOM", "$SRANDOM", "$SECONDS", "$EPOCH", "$$", "openssl rand", "${RANDOM", "${SECONDS", "${EPOCH",
+}
+
+// Volatile reports whether the output should differ from one moment to the next.
+func (c *Command) Volatile() bool {
+	text := c.text[:min(len(c.text), maxParsedBytes)]
+	return slices.ContainsFunc(c.segments, func(s *segment) bool { return volatilePrograms[s.name] }) ||
+		slices.ContainsFunc(volatileTexts, func(part string) bool { return strings.Contains(text, part) })
+}
+
+// fixedPrograms describe the machine, or only filter what they get.
+var (
+	fixedPrograms = setOf("arch", "awk", "cat", "cut", "dmidecode", "echo", "egrep", "fgrep", "free", "gawk", "getconf",
+		"grep", "head", "hostname", "id", "less", "lsb_release", "lscpu", "lspci", "lsusb", "more", "nproc", "printf",
+		"sed", "sort", "tail", "test", "[", "tr", "true", "uname", "uniq", "wc", "whoami")
+	fixedPaths = []string{"/proc/", "/sys/", "/etc/os-release", "/etc/lsb-release", "/etc/issue", "/etc/debian_version",
+		"/etc/redhat-release", "/etc/centos-release"}
+	pagers = setOf("cat", "head", "tail", "less", "more")
+)
+
+// fixed reports whether no change to files can make the answer wrong.
+func (c *Command) fixed() bool {
+	if c.Changes() {
+		return false
+	}
+	for _, s := range c.segments {
+		if !fixedPrograms[s.name] {
+			return false
+		}
+		for _, operand := range s.operands() {
+			isFile := strings.Contains(operand, "/") || pagers[s.name] && !isNumber(operand)
+			if isFile && !slices.ContainsFunc(fixedPaths, func(path string) bool { return strings.HasPrefix(operand, path) }) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+const maxSubjects = 32
+
+// commonPaths say nothing about what a command is about.
+var commonPaths = setOf("/tmp", "/var/tmp", "/dev/shm", "/var", "/etc", "/usr", "/root", "/home", "/opt", "/dev", "/dev/null",
+	"/usr/bin", "/usr/sbin", "/usr/local/bin", "tmp", "var", "etc", "root", "home", "bin", "http", "https", "null")
+
+// subjects returns the names of files, packages and so on in the command. Two
+// commands that share one can depend on each other.
+func (c *Command) subjects() []string {
+	var subjects []string
+	add := func(name string) {
+		name = strings.TrimRight(name, "/.")
+		if len(name) >= 3 && !commonPaths[name] && len(subjects) < maxSubjects && !slices.Contains(subjects, name) {
+			subjects = append(subjects, strings.Clone(name))
+		}
+	}
+	for _, s := range c.segments {
+		words := slices.Concat(s.written, s.operands())
+		if strings.Contains(s.name, "/") {
+			words = append(words, s.name)
+		}
+		for _, word := range words {
+			for _, part := range strings.FieldsFunc(word, func(r rune) bool {
+				return r != '/' && r != '.' && r != '_' && r != '-' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+			}) {
+				add(part)
+				add(part[strings.LastIndexByte(strings.TrimRight(part, "/"), '/')+1:])
+			}
+		}
+	}
+	return subjects
+}
+
+// textPrograms print text that somebody wrote, which can say anything.
+var textPrograms = setOf("awk", "base64", "cat", "cowsay", "curl", "cut", "echo", "egrep", "fgrep", "fortune", "gawk", "git",
+	"grep", "head", "info", "journalctl", "less", "lynx", "mail", "man", "more", "mysql", "nl", "openssl", "perl", "printf",
+	"psql", "python", "python2", "python3", "sed", "sort", "strings", "tac", "tail", "tee", "wget", "xxd", "zcat")
+
+// ShowsText reports whether the output can be any text, such as that of a file.
+func (c *Command) ShowsText() bool {
+	return slices.ContainsFunc(c.segments, func(s *segment) bool { return textPrograms[s.name] })
+}
+
+var (
+	shells = setOf("sh", "bash", "dash", "zsh", "ash", "ksh", "fish")
+	// switchers start a shell as another user or on another system, or change
+	// what a name means.
+	switchers = setOf("su", "login", "newgrp", "chroot", "nsenter", "unshare", "ssh", "telnet", "alias", "unalias",
+		"function", "eval", "source", ".", "hostnamectl", "enable")
+)
+
+// switches reports whether the fixed values may be wrong for what follows in the
+// same shell.
+func (c *Command) switches() bool {
+	if c.truncated || strings.Contains(c.text, "()") || strings.Contains(c.text, "PATH=") {
+		return true
+	}
+	return slices.ContainsFunc(c.segments, func(s *segment) bool {
+		switch {
+		case switchers[s.name]:
+			return true
+		case s.name == "hostname":
+			return len(s.operands()) > 0
+		case shells[s.name]:
+			return len(s.operands()) == 0
+		case s.wrapper == "sudo" || s.wrapper == "doas":
+			return s.name == s.wrapper || slices.ContainsFunc(s.wrapperOptions, func(option string) bool {
+				return option == "-i" || option == "-s" || option == "-u"
+			})
+		}
+		return false
+	})
+}
+
+// setsShell reports whether the command changes variables or options of the
+// shell, apart from the directory.
+func (c *Command) setsShell() bool {
+	return c.truncated || slices.ContainsFunc(c.segments, func(s *segment) bool {
+		return s.assigns && s.name == "" || shellState[s.name] && !directoryPrograms[s.name] || s.name == "source" || s.name == "." || s.name == "eval"
+	})
+}
+
+var directoryPrograms = setOf("cd", "pushd", "popd")
+
+func (c *Command) movesDirectory() bool {
+	return c.truncated || slices.ContainsFunc(c.segments, func(s *segment) bool { return directoryPrograms[s.name] })
+}

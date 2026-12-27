@@ -1,0 +1,218 @@
+package plugins
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/shell"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/harperaa/gideon/v3/pkg/plugin"
+	log "github.com/sirupsen/logrus"
+)
+
+// shellCache outlives the sessions, so that a client gets the same answers when
+// it comes back.
+var shellCache = shell.NewCache(time.Now)
+
+// ShellAnswers answers the commands of one shell session. For a rule with the
+// LLM plugin it tries, in this order, a fixed answer, the cache, the model, and
+// an error that fits the command. Only the model uses the rate limits.
+type ShellAnswers struct {
+	// usesModel is false when no rule of the service has the LLM plugin. The
+	// fields after interactive are then empty.
+	usesModel   bool
+	live        *persona.Live
+	config      plugin.Config
+	protocol    string
+	source      string
+	user        string
+	facts       string
+	interactive bool
+
+	session *shell.Session
+	cache   *shell.Cache
+	owner   shell.Owner
+	now     func() time.Time
+}
+
+// NewShellAnswers returns the answers for a session of user from the address
+// source. protocol is "ssh" or "telnet". interactive is false for a single
+// command, which has a shell of its own.
+func NewShellAnswers(servConf parser.GideonServiceConfiguration, protocol, source, user string, interactive bool) *ShellAnswers {
+	a := &ShellAnswers{
+		usesModel:   usesPlugin(servConf, LLMPluginName),
+		live:        servConf.Live,
+		config:      ConfigFromServiceConf(servConf),
+		protocol:    protocol,
+		source:      source,
+		user:        user,
+		interactive: interactive,
+	}
+	if !a.usesModel {
+		return a
+	}
+	host := persona.HostFor(servConf.Live, servConf.ServerName)
+	level := staticLevel(servConf)
+	a.session, a.cache, a.now = shell.NewSession(host, level, user), shellCache, time.Now
+	if servConf.Plugin.Prompt == "" && level != shell.LevelLogin {
+		a.facts = host.Facts(a.now())
+		if shell.PlainUser(user) {
+			a.facts = fmt.Sprintf("User %s, home %s. ", user, shell.Home(user)) + a.facts
+		}
+	}
+	// A service that was configured differently does not repeat old answers.
+	a.owner = shell.OwnerOf(a.config.ServiceID, source, user, a.config.Host, a.config.LLMModel, a.config.Prompt,
+		a.config.PersonaContext, host.Uname(), servConf.Plugin.StaticAnswers)
+	return a
+}
+
+// staticLevel decides which commands have a fixed answer. A prompt of the
+// operator may describe another host than the persona, and so may a rule for
+// uname.
+func staticLevel(servConf parser.GideonServiceConfiguration) shell.Level {
+	switch servConf.Plugin.StaticAnswers {
+	case parser.StaticAnswersNever:
+		return shell.LevelNone
+	case parser.StaticAnswersAlways:
+		return shell.LevelHost
+	}
+	describesHost := slices.ContainsFunc(servConf.Commands, func(command parser.Command) bool {
+		return command.Plugin == "" && command.Regex != nil &&
+			(command.Regex.MatchString("uname -a") || command.Regex.MatchString("uname -r"))
+	})
+	if servConf.Plugin.Prompt != "" || describesHost {
+		return shell.LevelLogin
+	}
+	return shell.LevelHost
+}
+
+// PromptDirectory returns the current directory as a shell prompt shows it.
+func (a *ShellAnswers) PromptDirectory() string {
+	if !a.usesModel {
+		return "~"
+	}
+	return a.session.PromptDirectory()
+}
+
+// Reply returns the output of the rule that matches input. replySource is one
+// of the tracer.Reply* constants for a rule with the LLM plugin, and empty for
+// any other.
+func (a *ShellAnswers) Reply(ctx context.Context, rule parser.Command, input string, history []Message) (output, replySource string) {
+	output = rule.Reply(a.live, input)
+	if rule.Plugin != "" {
+		commandPlugin, found := plugin.GetCommand(rule.Plugin)
+		switch {
+		case !found:
+			log.Warnf("unknown plugin %q, skipping", rule.Plugin)
+		case rule.Plugin == LLMPluginName:
+			return a.answer(ctx, commandPlugin, input, history)
+		default:
+			result, err := a.execute(ctx, commandPlugin, input, history)
+			if err != nil {
+				result = parser.CommandNotFound(input)
+			}
+			output = result
+		}
+	}
+	a.observe(input, output)
+	return output, ""
+}
+
+// observe updates the session after a command that something else than the
+// model answered.
+func (a *ShellAnswers) observe(input, output string) {
+	if !a.usesModel {
+		return
+	}
+	command := shell.Parse(input)
+	if _, ok := a.session.Static(command, a.now()); ok {
+		return
+	}
+	a.session.Note(command, output)
+	if command.Changes() {
+		a.cache.Changed(a.owner, command)
+	}
+}
+
+// answer returns the output of a command without its last line break, and one of
+// the tracer.Reply* constants. It never returns an error, or text about one.
+func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, input string, history []Message) (output, replySource string) {
+	command := shell.Parse(input)
+	if output, ok := a.session.Static(command, a.now()); ok {
+		return output, tracer.ReplyStatic
+	}
+
+	scope, changes := a.session.Scope(), command.Changes()
+	// A single command that is sent twice gets the same answer. In a session,
+	// making the same change again can have another outcome.
+	repeats := !changes || !a.interactive
+	if repeats {
+		if output, ok := a.cache.Get(a.owner, scope, command, false); ok {
+			a.session.Note(command, output)
+			return output, tracer.ReplyCache
+		}
+	}
+
+	output, err := a.execute(ctx, model, input, history)
+	switch {
+	case err == nil:
+		output, replySource = strings.TrimRight(output, "\r\n"), tracer.ReplyModel
+	case errors.Is(err, ErrRateLimited), errors.Is(err, ErrLLMGateway):
+		output, ok := a.session.LastResort(command, a.now())
+		if ok {
+			return output, tracer.ReplyFallback
+		}
+		if output, ok = a.cache.Get(a.owner, scope, command, true); ok {
+			a.session.Note(command, output)
+			return output, tracer.ReplyCache
+		}
+		output, lasting := shell.Unavailable(command)
+		if !lasting {
+			return output, tracer.ReplyFallback // nothing ran, so nothing changed
+		}
+		return a.record(command, scope, output, changes, repeats), tracer.ReplyFallback
+	default:
+		replySource = ReplySource(err)
+		var ok bool
+		if output, ok = a.session.LastResort(command, a.now()); ok {
+			return output, replySource
+		}
+		output = shell.Denied(command)
+	}
+	return a.record(command, scope, output, changes, repeats), replySource
+}
+
+// record updates the state after a command ran, and returns what the client
+// should see.
+func (a *ShellAnswers) record(command *shell.Command, scope, output string, changes, repeats bool) string {
+	if changes && !command.NotFound(output) {
+		a.cache.Changed(a.owner, command)
+	}
+	if repeats {
+		output = a.cache.Add(a.owner, scope, command, output)
+	}
+	a.session.Note(command, output)
+	return output
+}
+
+func (a *ShellAnswers) execute(ctx context.Context, commandPlugin plugin.CommandPlugin, input string, history []Message) (string, error) {
+	output, err := commandPlugin.Execute(ctx, plugin.CommandRequest{
+		Command:   input,
+		ClientIP:  a.source,
+		Protocol:  a.protocol,
+		History:   MessagesToPlugin(history),
+		Config:    a.config,
+		User:      a.user,
+		HostFacts: a.facts,
+	})
+	if err != nil {
+		log.Errorf("plugin %q execute error: %s", commandPlugin.Metadata().Name, err.Error())
+	}
+	return output, err
+}

@@ -19,7 +19,6 @@ import (
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
-	"github.com/harperaa/gideon/v3/pkg/plugin"
 )
 
 const (
@@ -361,8 +360,9 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 	if servConf.PromptBait != "" {
 		conn.Write([]byte(servConf.PromptBait + "\r\n"))
 	}
+	answers := plugins.NewShellAnswers(servConf, "telnet", host, username, true)
 	for {
-		prompt := buildPrompt(username, servConf.ServerName)
+		prompt := promptIn(username, servConf.ServerName, answers.PromptDirectory())
 		_, err := conn.Write([]byte(prompt))
 		if err != nil {
 			break
@@ -383,30 +383,10 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
 				matched = true
-				commandOutput := command.Reply(servConf.Live, commandInput)
+				commandOutput, replySource := answers.Reply(context.Background(), command, commandInput, histories)
 				handlerName := command.Name
 				if handlerName == "" {
 					handlerName = "configured_regex"
-				}
-
-				if command.Plugin != "" {
-					if cp, ok := plugin.GetCommand(command.Plugin); ok {
-						output, err := cp.Execute(context.Background(), plugin.CommandRequest{
-							Command:  commandInput,
-							ClientIP: host,
-							Protocol: "telnet",
-							History:  plugins.MessagesToPlugin(histories),
-							Config:   plugins.ConfigFromServiceConf(servConf),
-						})
-						if err != nil {
-							log.Errorf("plugin %q execute error: %s", command.Plugin, err.Error())
-							commandOutput = parser.CommandNotFound(commandInput)
-						} else {
-							commandOutput = output
-						}
-					} else {
-						log.Warnf("unknown plugin %q, skipping", command.Plugin)
-					}
 				}
 
 				var newEntries []plugins.Message
@@ -415,9 +395,11 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 				telnetStrategy.Sessions.Append(sessionKey, newEntries...)
 				histories = append(histories, newEntries...)
 
-				_, err := conn.Write([]byte(commandOutput + "\r\n"))
-				if err != nil {
-					break
+				// A command of an LLM shell that prints nothing gets no empty line.
+				if commandOutput != "" || replySource == "" {
+					if _, err := conn.Write([]byte(commandOutput + "\r\n")); err != nil {
+						break
+					}
 				}
 
 				tr.TraceEvent(tracer.Event{
@@ -428,6 +410,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 					Status:        tracer.Interaction.String(),
 					Command:       commandInput,
 					CommandOutput: commandOutput,
+					ReplySource:   replySource,
 					ID:            uuidSession.String(),
 					Protocol:      tracer.TELNET.String(),
 					User:          username,
@@ -536,5 +519,9 @@ func readLine(conn net.Conn) (string, error) {
 }
 
 func buildPrompt(user string, serverName string) string {
-	return fmt.Sprintf("%s@%s:~$ ", user, serverName)
+	return promptIn(user, serverName, "~")
+}
+
+func promptIn(user, serverName, directory string) string {
+	return fmt.Sprintf("%s@%s:%s$ ", user, serverName, directory)
 }

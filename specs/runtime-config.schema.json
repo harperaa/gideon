@@ -818,6 +818,16 @@
         },
         "globalRateLimitWindowSeconds": {
           "type": "integer"
+        },
+        "staticAnswers": {
+          "type": "string",
+          "enum": [
+            "",
+            "auto",
+            "always",
+            "never"
+          ],
+          "description": "SSH and TELNET with LLMHoneypot: which simple commands get a fixed answer without the model. Default: auto."
         }
       },
       "additionalProperties": false

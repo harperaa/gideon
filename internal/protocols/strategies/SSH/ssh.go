@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"regexp"
 	"strings"
@@ -18,7 +19,6 @@ import (
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
 	"github.com/harperaa/gideon/v3/internal/tracer"
-	"github.com/harperaa/gideon/v3/pkg/plugin"
 
 	"github.com/gliderlabs/ssh"
 	"github.com/google/uuid"
@@ -146,34 +146,16 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		if sessions.HasKey(sessionKey) {
 			histories = sessions.Query(sessionKey)
 		}
+		answers := plugins.NewShellAnswers(servConf, "ssh", host, sess.User(), false)
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(sess.RawCommand()) {
-				commandOutput := command.Reply(servConf.Live, sess.RawCommand())
-				if command.Plugin != "" {
-					if cp, ok := plugin.GetCommand(command.Plugin); ok {
-						output, err := cp.Execute(context.Background(), plugin.CommandRequest{
-							Command:  sess.RawCommand(),
-							ClientIP: host,
-							Protocol: "ssh",
-							History:  plugins.MessagesToPlugin(histories),
-							Config:   plugins.ConfigFromServiceConf(servConf),
-						})
-						if err != nil {
-							log.Errorf("plugin %q execute error: %s", command.Plugin, err.Error())
-							commandOutput = parser.CommandNotFound(sess.RawCommand())
-						} else {
-							commandOutput = output
-						}
-					} else {
-						log.Warnf("unknown plugin %q, skipping", command.Plugin)
-					}
-				}
+				commandOutput, replySource := answers.Reply(context.Background(), command, sess.RawCommand(), histories)
 				var newEntries []plugins.Message
 				newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: sess.RawCommand()})
 				newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
 				sessions.Append(sessionKey, newEntries...)
 
-				sess.Write(append([]byte(commandOutput), '\n'))
+				writeOutput(sess, commandOutput, replySource)
 
 				tr.TraceEvent(tracer.Event{
 					Msg:           "SSH Raw Command",
@@ -188,6 +170,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					Description:   servConf.Description,
 					Command:       sess.RawCommand(),
 					CommandOutput: commandOutput,
+					ReplySource:   replySource,
 					Handler:       command.Name,
 					Severity:      command.Severity,
 					Stage:         command.Stage,
@@ -228,6 +211,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 	if sessions.HasKey(sessionKey) {
 		histories = sessions.Query(sessionKey)
 	}
+	answers := plugins.NewShellAnswers(servConf, "ssh", host, sess.User(), true)
 
 	for {
 		commandInput, err := terminal.ReadLine()
@@ -245,33 +229,15 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
 				matched = true
-				commandOutput := command.Reply(servConf.Live, commandInput)
-				if command.Plugin != "" {
-					if cp, ok := plugin.GetCommand(command.Plugin); ok {
-						output, err := cp.Execute(context.Background(), plugin.CommandRequest{
-							Command:  commandInput,
-							ClientIP: host,
-							Protocol: "ssh",
-							History:  plugins.MessagesToPlugin(histories),
-							Config:   plugins.ConfigFromServiceConf(servConf),
-						})
-						if err != nil {
-							log.Errorf("plugin %q execute error: %s", command.Plugin, err.Error())
-							commandOutput = parser.CommandNotFound(commandInput)
-						} else {
-							commandOutput = output
-						}
-					} else {
-						log.Warnf("unknown plugin %q, skipping", command.Plugin)
-					}
-				}
+				commandOutput, replySource := answers.Reply(context.Background(), command, commandInput, histories)
 				var newEntries []plugins.Message
 				newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: commandInput})
 				newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
 				sessions.Append(sessionKey, newEntries...)
 				histories = append(histories, newEntries...)
 
-				terminal.Write(append([]byte(commandOutput), '\n'))
+				writeOutput(terminal, commandOutput, replySource)
+				terminal.SetPrompt(promptIn(sess.User(), servConf.ServerName, answers.PromptDirectory()))
 
 				tr.TraceEvent(tracer.Event{
 					Msg:           "SSH Terminal Session Interaction",
@@ -281,7 +247,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					Status:        tracer.Interaction.String(),
 					Command:       commandInput,
 					CommandOutput: commandOutput,
-					ID:            uuidSession.String(),
+					ReplySource:   replySource,
+					ID:           uuidSession.String(),
 					Protocol:      tracer.SSH.String(),
 					Description:   servConf.Description,
 					Handler:       command.Name,
@@ -432,5 +399,18 @@ func (sshStrategy *SSHStrategy) Stop(servConf parser.GideonServiceConfiguration)
 }
 
 func buildPrompt(user string, serverName string) string {
-	return fmt.Sprintf("%s@%s:~$ ", user, serverName)
+	return promptIn(user, serverName, "~")
+}
+
+func promptIn(user, serverName, directory string) string {
+	return fmt.Sprintf("%s@%s:%s$ ", user, serverName, directory)
+}
+
+// writeOutput writes the output of a command and a line break. A command of an
+// LLM shell that prints nothing, such as "cd", gets no empty line.
+func writeOutput(w io.Writer, output, replySource string) {
+	if output == "" && replySource != "" {
+		return
+	}
+	w.Write(append([]byte(output), '\n'))
 }

@@ -884,6 +884,7 @@ func (s *tcpSession) handleMatch(command parser.Command, rawBuffer []byte, comma
 	// always need latin1ToRawBytes + applyPatches.
 	outputIsUTF8 := s.servConf.WireEncoding != "latin1"
 	applyGenericPatches := command.Plugin == ""
+	replySource := ""
 	if command.Plugin != "" {
 		if cp, ok := plugin.GetCommand(command.Plugin); ok {
 			outputIsUTF8 = !command.BinaryOutput
@@ -907,6 +908,9 @@ func (s *tcpSession) handleMatch(command parser.Command, rawBuffer []byte, comma
 			} else {
 				commandOutput = output
 				applyGenericPatches = command.BinaryOutput
+			}
+			if command.Plugin == plugins.LLMPluginName {
+				replySource = plugins.ReplySource(err)
 			}
 		} else {
 			log.Warnf("unknown plugin %q, skipping", command.Plugin)
@@ -938,6 +942,7 @@ func (s *tcpSession) handleMatch(command parser.Command, rawBuffer []byte, comma
 		Command:       commandInput,
 		CommandRaw:    commandRaw,
 		CommandOutput: commandOutput,
+		ReplySource:   replySource,
 		ID:            s.connID,
 		Protocol:      tracer.TCP.String(),
 		Description:   s.servConf.Description,
