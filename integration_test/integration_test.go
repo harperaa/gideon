@@ -396,7 +396,7 @@ func (suite *IntegrationTestSuite) TestInvokeSSHHoneypot() {
 	out, err := client.Run("")
 	suite.Require().NoError(err)
 
-	suite.Equal("root@ubuntu:~$ ", string(out))
+	suite.Equal("root@ubuntu:~#", string(out))
 }
 
 func (suite *IntegrationTestSuite) TestInvokeTelnetHoneypot() {

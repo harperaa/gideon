@@ -57,7 +57,7 @@ func TestBuildPrompt(t *testing.T) {
 		serverName string
 		expected   string
 	}{
-		{"root", "ubuntu", "root@ubuntu:~$ "},
+		{"root", "ubuntu", "root@ubuntu:~# "},
 		{"admin", "debian", "admin@debian:~$ "},
 		{"", "", "@:~$ "},
 		{"user", "", "user@:~$ "},

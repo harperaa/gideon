@@ -221,6 +221,7 @@ func TestReadLine_IACSubnegotiation(t *testing.T) {
 
 func TestBuildPrompt(t *testing.T) {
 	assert.Equal(t, "user@host:~$ ", buildPrompt("user", "host"))
+	assert.Equal(t, "root@host:~# ", buildPrompt("root", "host"))
 	assert.Equal(t, "@:~$ ", buildPrompt("", ""))
 }
 

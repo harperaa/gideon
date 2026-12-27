@@ -523,5 +523,9 @@ func buildPrompt(user string, serverName string) string {
 }
 
 func promptIn(user, serverName, directory string) string {
-	return fmt.Sprintf("%s@%s:%s$ ", user, serverName, directory)
+	sign := "$"
+	if user == "root" {
+		sign = "#"
+	}
+	return fmt.Sprintf("%s@%s:%s%s ", user, serverName, directory, sign)
 }

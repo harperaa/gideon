@@ -251,7 +251,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					ID:            uuidSession.String(),
 					Protocol:      tracer.SSH.String(),
 					Description:   servConf.Description,
-					Handler:      command.Name,
+					Handler:       command.Name,
 					Severity:      command.Severity,
 					Stage:         command.Stage,
 					ArtifactURLs:  capture.Command(origin, commandInput),
@@ -403,7 +403,11 @@ func buildPrompt(user string, serverName string) string {
 }
 
 func promptIn(user, serverName, directory string) string {
-	return fmt.Sprintf("%s@%s:%s$ ", user, serverName, directory)
+	sign := "$"
+	if user == "root" {
+		sign = "#"
+	}
+	return fmt.Sprintf("%s@%s:%s%s ", user, serverName, directory, sign)
 }
 
 // writeOutput writes the output of a command and a line break. A command of an

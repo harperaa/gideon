@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"path"
 	"slices"
 	"strings"
 )
@@ -63,8 +64,6 @@ var deniedFormats = map[string]string{
 	"rmdir": "%s: failed to remove '%s': Permission denied",
 	"mkdir": "%s: cannot create directory '%s': Permission denied",
 	"touch": "%s: cannot touch '%s': Permission denied",
-	"cp":    "%s: cannot stat '%s': Permission denied",
-	"mv":    "%s: cannot stat '%s': Permission denied",
 	"stat":  "%s: cannot stat '%s': Permission denied",
 	"chmod": "%s: cannot access '%s': Permission denied",
 	"chown": "%s: cannot access '%s': Permission denied",
@@ -80,10 +79,36 @@ var deniedFormats = map[string]string{
 	"sh":    "%s: %s: Permission denied",
 }
 
-// Denied is the answer in place of one that the model refused to give. Whatever
-// happened before, a file or program can turn out to be off limits, while "no
-// such file" could contradict an earlier listing.
-func Denied(c *Command) string {
+// protectedFormats are the errors that root gets for a protected file, which it
+// may read but not change.
+var protectedFormats = map[string]string{
+	"rm":    "%s: cannot remove '%s': Operation not permitted",
+	"rmdir": "%s: failed to remove '%s': Operation not permitted",
+	"mkdir": "%s: cannot create directory '%s': Operation not permitted",
+	"touch": "%s: cannot touch '%s': Operation not permitted",
+	"chmod": "%s: changing permissions of '%s': Operation not permitted",
+	"chown": "%s: changing ownership of '%s': Operation not permitted",
+}
+
+// notWritten is the error of cp or mv for a target that it may not write.
+func notWritten(program string, operands []string, reason string) string {
+	if len(operands) == 1 {
+		return program + ": missing destination file operand after '" + operands[0] + "'\nTry '" + program + " --help' for more information."
+	}
+	source, target := operands[0], operands[len(operands)-1]
+	if len(operands) > 2 || strings.HasSuffix(target, "/") || target == "." || target == ".." || directories[target] {
+		target = strings.TrimRight(target, "/") + "/" + path.Base(source)
+	}
+	if program == "mv" {
+		return "mv: cannot move '" + source + "' to '" + target + "': " + reason
+	}
+	return "cp: cannot create regular file '" + target + "': " + reason
+}
+
+// Denied is the answer in place of one that the model refused to give to user.
+// Whatever happened before, a file or program can turn out to be off limits,
+// while "no such file" could contradict an earlier listing.
+func Denied(c *Command, user string) string {
 	s := c.external()
 	switch {
 	case s == nil:
@@ -101,6 +126,20 @@ func Denied(c *Command) string {
 	}
 	if s.name == "chmod" || s.name == "chown" {
 		operands = operands[min(1, len(operands)):] // after the mode or owner
+	}
+	isRoot := user == "root" || (s.wrapper == "sudo" || s.wrapper == "doas") && len(s.wrapperOptions) == 0
+	if len(operands) > 0 {
+		format, changes := protectedFormats[s.name]
+		switch {
+		case s.name == "cp" || s.name == "mv":
+			reason := "Permission denied"
+			if isRoot {
+				reason = "Operation not permitted"
+			}
+			return notWritten(s.name, operands, reason)
+		case isRoot && changes:
+			return fmt.Sprintf(format, s.name, operands[0])
+		}
 	}
 	if s.name == "grep" || s.name == "egrep" || s.name == "fgrep" {
 		if len(operands) > 1 {

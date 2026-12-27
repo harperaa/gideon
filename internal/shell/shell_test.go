@@ -198,7 +198,7 @@ func TestParse_Bounded(t *testing.T) {
 		assert.LessOrEqual(t, len(command.subjects()), maxSubjects)
 		testSession(LevelHost, "root").Static(command, testTime)
 		Unavailable(command)
-		Denied(command)
+		Denied(command, "root")
 		assert.Less(t, time.Since(started), 2*time.Second, "%q", part)
 	}
 }
@@ -214,7 +214,7 @@ func FuzzParse(f *testing.F) {
 		s.LastResort(command, testTime)
 		s.Note(command, "")
 		Unavailable(command)
-		Denied(command)
+		Denied(command, "root")
 		command.Changes()
 		command.Volatile()
 		command.ShowsText()
@@ -260,8 +260,32 @@ func TestDenied(t *testing.T) {
 		"curl":                                "bash: /usr/bin/curl: Permission denied",
 		"curl http://u:p@files.example:81/?a": "curl: (6) Could not resolve host: files.example",
 	} {
-		assert.Equal(t, want, Denied(Parse(command)), command)
+		assert.Equal(t, want, Denied(Parse(command), "admin"), command)
 	}
+}
+
+func TestDenied_Changes(t *testing.T) {
+	const denied, protected = "Permission denied", "Operation not permitted"
+	for _, tt := range []struct{ command, user, root string }{
+		{"rm -rf /srv/a", "rm: cannot remove '/srv/a': " + denied, "rm: cannot remove '/srv/a': " + protected},
+		{"rmdir a", "rmdir: failed to remove 'a': " + denied, "rmdir: failed to remove 'a': " + protected},
+		{"mkdir -p a", "mkdir: cannot create directory 'a': " + denied, "mkdir: cannot create directory 'a': " + protected},
+		{"touch a", "touch: cannot touch 'a': " + denied, "touch: cannot touch 'a': " + protected},
+		{"chmod +x a", "chmod: cannot access 'a': " + denied, "chmod: changing permissions of 'a': " + protected},
+		{"chown root a", "chown: cannot access 'a': " + denied, "chown: changing ownership of 'a': " + protected},
+		{"cp a b", "cp: cannot create regular file 'b': " + denied, "cp: cannot create regular file 'b': " + protected},
+		{"cp /srv/a /tmp", "cp: cannot create regular file '/tmp/a': " + denied, "cp: cannot create regular file '/tmp/a': " + protected},
+		{"mv a b", "mv: cannot move 'a' to 'b': " + denied, "mv: cannot move 'a' to 'b': " + protected},
+		{"mv a /", "mv: cannot move 'a' to '/a': " + denied, "mv: cannot move 'a' to '/a': " + protected},
+		{"sudo rm a", "rm: cannot remove 'a': " + protected, "rm: cannot remove 'a': " + protected},
+		// Reading stays the same.
+		{"cat /etc/shadow", "cat: /etc/shadow: " + denied, "cat: /etc/shadow: " + denied},
+		{"ls /srv", "ls: cannot open directory '/srv': " + denied, "ls: cannot open directory '/srv': " + denied},
+	} {
+		assert.Equal(t, tt.user, Denied(Parse(tt.command), "admin"), tt.command)
+		assert.Equal(t, tt.root, Denied(Parse(tt.command), "root"), tt.command)
+	}
+	assert.Equal(t, "cp: missing destination file operand after 'a'\nTry 'cp --help' for more information.", Denied(Parse("cp a"), "root"))
 }
 
 func testCache() (*Cache, *time.Time) {

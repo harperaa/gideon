@@ -189,7 +189,7 @@ func sshInteractive(t *testing.T, addr, command string) string {
 	}
 	_, err = io.WriteString(stdin, command+"\r")
 	require.NoError(t, err)
-	readUntil("root@ubuntu:~$ ", 2)
+	readUntil("root@ubuntu:~# ", 2)
 	_, _ = io.WriteString(stdin, "exit\r")
 	return out.String()
 }

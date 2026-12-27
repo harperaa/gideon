@@ -36,6 +36,6 @@ plugin:
 
 ## Refusals
 
-A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
+A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`, or `Operation not permitted` when root changes a file. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
 
 Events of SSH, TELNET, and TCP services have a [`ReplySource`](../../operations/live-events) that is `refusal` for such a reply. The counter `gideon_llm_refusals_replaced_total` has a label for the `protocol`.

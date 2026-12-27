@@ -183,7 +183,7 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 		if output, ok = a.session.LastResort(command, a.now()); ok {
 			return output, replySource
 		}
-		output = shell.Denied(command)
+		output = shell.Denied(command, a.user)
 	}
 	return a.record(command, scope, output, changes, repeats), replySource
 }
