@@ -185,7 +185,7 @@ type GideonServiceConfiguration struct {
 	ServerVersion          string    `yaml:"serverVersion" json:"serverVersion,omitempty"`
 	ServerName             string    `yaml:"serverName" json:"serverName,omitempty"`
 	DeadlineTimeoutSeconds int       `yaml:"deadlineTimeoutSeconds" json:"deadlineTimeoutSeconds,omitempty"`
-	PasswordRegex         string    `yaml:"passwordRegex" json:"passwordRegex,omitempty"`
+	PasswordRegex          string    `yaml:"passwordRegex" json:"passwordRegex,omitempty"`
 	Description            string    `yaml:"description" json:"description,omitempty"`
 	Banner                 string    `yaml:"banner" json:"banner,omitempty"`
 	Plugin                 Plugin    `yaml:"plugin" json:"plugin,omitempty"`
