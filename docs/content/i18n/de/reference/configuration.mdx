@@ -102,6 +102,7 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `canaries.queueSize` | Integer | `1024` | Client-Eingaben, die auf die Prüfung warten können; weitere werden nicht geprüft |
 | `canaries.hitLogMaxBytes` | Integer | `10485760` | Größe der Trefferdatei neben der Registry in Bytes, von 65536 bis 1073741824; eine ältere Datei derselben Größe bleibt erhalten |
 | `canaries.promptBait` | Boolean | `false` | Ergänzt statische Decoy-Inhalte um eine Zeile mit einem [Canary](../../operations/canaries), der KI-Agenten erkennt; erfordert `canaries.enabled` |
+| `canaries.credentialTrail` | Boolean | `false` | Führt Besucher von den HTTP-Decoys zu einer Anmeldung an den SSH-Decoys und weiter zum Entwickler-Decoy; die Werte sind [Canaries](../../operations/canaries); erfordert `canaries.enabled` und `bait.agentFiles` |
 | `canaries.tokens` | Array | leer | Canaries, die beim Start angelegt werden, falls sie fehlen: `type`, `label` und optional `username` und `placements` |
 | `canaries.api.enabled` | Boolean | `false` | Startet die [Canary-API](../../operations/canaries#operator-api); erfordert ein Bearer-Token |
 | `canaries.api.listenAddress` | String | `127.0.0.1:2117` | Listen-Adresse der API; darf sich nicht mit einem Service oder einem anderen Betreiber-Listener überschneiden |

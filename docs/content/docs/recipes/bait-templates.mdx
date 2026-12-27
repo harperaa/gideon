@@ -102,6 +102,8 @@ Ordinary crawlers, SEO tools, and coding agents read them as well as attackers, 
 Someone who sends the fake token from the MCP settings triggers a [canary](../../operations/canaries#secrets-of-bait-files), if canaries are enabled. That shows that the file was read and the token was used, but not that an AI did it: bots that collect credentials do the same.
 </Callout>
 
+With canaries, the same files can also start a [credential trail](../../operations/canaries#credential-trail) from one decoy to the next. It has a switch of its own.
+
 ### In An SSH Shell
 
 The same switch puts two text files, `README.md` and `deploy-notes.txt`, into the home directory of every SSH decoy, static or answered by a language model. They mention the pages above. So that everything fits together, these commands get a fixed answer:

@@ -366,7 +366,7 @@ func TestHandlePassword_Match(t *testing.T) {
 		PasswordRegex: "^root|admin$",
 	}
 
-	result := handlePassword(ctx, "root", servConf, mt, nil)
+	result := handlePassword(ctx, "root", servConf, mt, nil, nil)
 	assert.True(t, result)
 
 	assert.GreaterOrEqual(t, len(mt.events), 1)
@@ -380,7 +380,7 @@ func TestHandlePassword_NoMatch(t *testing.T) {
 		PasswordRegex: "^admin$",
 	}
 
-	result := handlePassword(ctx, "wrongpass", servConf, mt, nil)
+	result := handlePassword(ctx, "wrongpass", servConf, mt, nil, nil)
 	assert.False(t, result)
 }
 
@@ -391,7 +391,7 @@ func TestHandlePassword_InvalidRegex(t *testing.T) {
 		PasswordRegex: "[invalid",
 	}
 
-	result := handlePassword(ctx, "test", servConf, mt, nil)
+	result := handlePassword(ctx, "test", servConf, mt, nil, nil)
 	assert.False(t, result)
 }
 

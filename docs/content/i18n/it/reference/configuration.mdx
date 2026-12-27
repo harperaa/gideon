@@ -102,6 +102,7 @@ Tutte le impostazioni core sono annidate sotto `core`.
 | `canaries.queueSize` | intero | `1024` | Input dei client che possono attendere il controllo; gli altri non vengono controllati |
 | `canaries.hitLogMaxBytes` | intero | `10485760` | Dimensione in byte del file degli utilizzi accanto al registro, da 65536 a 1073741824; viene conservato un file precedente della stessa dimensione |
 | `canaries.promptBait` | booleano | `false` | Aggiunge ai contenuti statici delle esche una riga con un [canary](../../operations/canaries) che riconosce gli agenti IA; richiede `canaries.enabled` |
+| `canaries.credentialTrail` | booleano | `false` | Porta i visitatori dalle esche HTTP a un accesso sulle esche SSH e poi all'esca di sviluppo; i valori sono [canary](../../operations/canaries); richiede `canaries.enabled` e `bait.agentFiles` |
 | `canaries.tokens` | array | vuoto | Canary da creare all'avvio se non esistono: `type`, `label` e, facoltativamente, `username` e `placements` |
 | `canaries.api.enabled` | booleano | `false` | Avvia l'[API dei canary](../../operations/canaries#operator-api); richiede un token bearer |
 | `canaries.api.listenAddress` | stringa | `127.0.0.1:2117` | Indirizzo di ascolto dell'API; non deve sovrapporsi a un servizio o a un altro listener dell'operatore |

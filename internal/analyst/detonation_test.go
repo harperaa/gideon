@@ -150,6 +150,15 @@ func TestObserve_IgnoresDetonationEvents(t *testing.T) {
 	assert.False(t, found)
 }
 
+// A step of the credential trail is a lead for people. It repeats an event that
+// the session has already, and says nothing about who is behind it.
+func TestObserve_IgnoresTheCredentialTrail(t *testing.T) {
+	a, _, _ := testAnalyst(t, testConfig(), validReply)
+	a.Observe(tracer.Event{ID: "s1", Status: tracer.Stateless.String(), Protocol: "SSH", Trail: &tracer.Trail{Step: tracer.TrailSSHLogin}})
+	_, found := a.sessions.find("s1")
+	assert.False(t, found)
+}
+
 // The use of a canary is explained too, within the same limits as a session.
 func TestObserve_CanaryEvents(t *testing.T) {
 	config := testConfig()

@@ -26,8 +26,8 @@ func TestCanaries_Login(t *testing.T) {
 	credential := lab.Mint(canary.TypeCredential, "app-database")
 	conf := parser.GideonServiceConfiguration{PasswordRegex: "^root$", Description: "ssh decoy"}
 	ctx := &mockContext{user: credential.Username}
-	assert.False(t, handlePassword(ctx, credential.Password, conf, lab.Tracer, lab.Detector), "a canary does not log in")
-	assert.True(t, handlePassword(ctx, "root", conf, lab.Tracer, lab.Detector))
+	assert.False(t, handlePassword(ctx, credential.Password, conf, lab.Tracer, lab.Detector, nil), "a canary does not log in")
+	assert.True(t, handlePassword(ctx, "root", conf, lab.Tracer, lab.Detector, nil))
 
 	hits := lab.Hits()
 	_, logins := lab.Tracer.Events()
