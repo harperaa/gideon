@@ -67,6 +67,9 @@ type Options struct {
 type Attempt struct {
 	// Source is the address of the client.
 	Source string
+	// Session is the session of the client, for decoys whose answers add up only
+	// within one. The limits of a source hold for all its sessions together.
+	Session string
 	// Action names what the client wants to do. It is part of events, so it must
 	// come from a fixed list and never from the client.
 	Action string
@@ -117,6 +120,8 @@ type source struct {
 	shown, wrong  int
 	limitReported bool
 
+	// session is that of the last answer.
+	session string
 	correct int
 	// fast holds the different families of the latest fast answers.
 	fast []string
@@ -184,6 +189,9 @@ func (s *source) close() *openProblem {
 }
 
 func (s *source) answer(attempt Attempt, now time.Time, result *Result) {
+	if s.session != attempt.Session {
+		s.session, s.correct, s.fast = attempt.Session, 0, nil
+	}
 	closed := s.close()
 	took := now.Sub(closed.shownAt)
 	step := tracer.Gate{Step: tracer.GateWrong, Action: closed.action, Family: closed.family, ResponseMs: took.Milliseconds()}

@@ -54,7 +54,7 @@ func requestClaims(ctx context.Context) tracer.MCPDetails {
 }
 
 // clientHooks records who connects and who lists the tools.
-func (mcpStrategy *MCPStrategy) clientHooks(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) *server.Hooks {
+func (mcpStrategy *MCPStrategy) clientHooks(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, chain *toolChain) *server.Hooks {
 	hooks := &server.Hooks{}
 	record := func(ctx context.Context, msg string, method mcp.MCPMethod, details tracer.MCPDetails) {
 		if !mcpStrategy.recordClients {
@@ -63,6 +63,7 @@ func (mcpStrategy *MCPStrategy) clientHooks(servConf parser.GideonServiceConfigu
 		event := newEvent(ctx, servConf, msg)
 		event.Command = string(method)
 		event.MCP = &details
+		chain.clean(&event)
 		tr.TraceEvent(event)
 	}
 	hooks.AddAfterInitialize(func(ctx context.Context, _ any, message *mcp.InitializeRequest, _ *mcp.InitializeResult) {

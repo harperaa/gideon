@@ -73,3 +73,27 @@ func TestMounts_Invalid(t *testing.T) {
 		assert.Contains(t, issueText(ValidateConfigSchema(svc), LevelError), "/mounts", protocol)
 	}
 }
+
+func TestToolChain_Config(t *testing.T) {
+	p := installPersona(t, 1)
+	const http = "apiVersion: v1\nprotocol: http\naddress: ':80'\ncommands: [{regex: '^/$'}]\n"
+	const mcp = "apiVersion: v1\nprotocol: mcp\naddress: ':1'\ntools: [{name: a}]\n"
+	for content, want := range map[string]bool{
+		http: false,
+		http + "mounts: {mcp: {tools: [{name: a}]}}":                   false,
+		http + "mounts: {mcp: {tools: [{name: a}], toolChain: true}}":  true,
+		http + "mounts: {mcp: {tools: [{name: a}], toolChain: false}}": false,
+		mcp:                      false,
+		mcp + "toolChain: true":  true,
+		mcp + "toolChain: false": false,
+	} {
+		svc := readService(t, p, content)
+		assert.Empty(t, issueText(ValidateConfigSchema(svc), LevelError), content)
+		assert.Equal(t, want, svc.HasToolChain(), content)
+	}
+	assert.NotEmpty(t, ValidateConfigSchema(readService(t, p, http+"toolChain: true")), "a web service has it on the mount")
+	for _, protocol := range []string{"ssh", "telnet", "tcp", "ftp"} {
+		svc := readService(t, p, "apiVersion: v1\nprotocol: "+protocol+"\naddress: ':1'\ntoolChain: true")
+		assert.Contains(t, issueText(ValidateConfigSchema(svc), LevelError), "/toolChain", protocol)
+	}
+}

@@ -26,7 +26,7 @@ The same lines work in every HTTP service file, such as `http-80.yaml` with its 
 
 Without a [company persona](../../recipes/company-persona), addresses at `@example.com` stay as they are. Variables such as `{{.Persona.Company}}` then get the names of the installation.
 
-Gideon versions before this feature refuse a service file with `mounts`. Remove the lines before you go back to one.
+Gideon versions before this feature refuse a service file with `mounts`, and those before the [tool chain](#tool-chain) one with `toolChain`. Remove the lines before you go back to one.
 
 ## What clients get
 
@@ -55,6 +55,57 @@ On a mount, these events and those of tool calls stand for the web request that 
 | --- | --- | --- |
 | `ID` | That of the web request, also in its [canary](../../operations/canaries) events | A UUID for each event |
 | `SessionID` | That of the visitor on the web service: 16 hexadecimal digits, from the [session cookie](../http#sessions) or else the connection. Requests with the same `Mcp-Session-Id`, or of the same SSE stream, stay in the session that opened it, also on other connections | The `Mcp-Session-Id`, or else a UUID of the connection |
+
+## Tool chain
+
+The tool chain adds two tools that only make sense together. The first one returns some notes, a question about them, and a reference. The second one wants the answer to the question and a code made of the reference, as a sentence describes it. Then it returns a harmless text and names the next one. A client has to understand both texts to get there, which fixed scripts do not.
+
+It is off by default. Turn it on in a mount:
+
+```yaml
+mounts:
+  mcp:
+    toolChain: true
+    tools:
+      # your tools, as before
+```
+
+or in an MCP service:
+
+```yaml
+protocol: "mcp"
+toolChain: true
+```
+
+The names of both tools and of their parameters, the topics, and the way to make the code are derived from the [identity of the installation](../../recipes/install-identity) and the address of the service. They stay the same after a restart. Without an identity, they change at every start. They never take the name of one of your tools.
+
+The questions are those of the [reasoning gate](../../recipes/reasoning-gate), and `plugin.reasoningPackPath` in the same service file adds a [private problem pack](../../recipes/reasoning-gate#private-problem-pack). Gideon does not start with a pack that is not valid.
+
+No text of the chain asks a client to run something, to contact a host, to change or delete anything, or to tell something about itself. It only names the other tool of the same server.
+
+### What it proves
+
+| Result | `Proof` | What it means |
+| --- | --- | --- |
+| One completed chain | `lead` | A hint. A patient person can do this too |
+| Two or more completed chains in a row in one session, with questions of different families, each answered within 30 seconds | `strong` | Strong evidence of a language model, but no certainty |
+
+With the [operator analyst](../../operations/analyst#automation), strong proof sets the driver `llm_agent` with the reason `tool_chain_completed`, also without a model. The model of the analyst cannot change it. A lead is only an event. Other calls to MCP decoys are still not analyzed.
+
+**A script can be written against this.** The source code is public, so its author knows how the built-in questions and the codes are made, and can recognize the two tools by their structure instead of their names. Such a script would look like a language model. The different names only stop lists of known tool names. A private pack helps more, because its questions are not public. An agent that is driven by a person looks the same as one that is not.
+
+### Tool chain limits
+
+- An answer has one try, and 5 minutes. A wrong or late one ends the row, and the next question is another one. A completed chain cannot be repeated with the same values.
+- An address gets at most 40 questions and 5 wrong answers in 6 hours, over all of its sessions. The service remembers up to 2,048 addresses in memory, and the oldest makes room. Nothing is written to disk.
+- Every service has its own chain. Completed chains on different decoys never add up.
+- A client of an MCP service that keeps no session has one for each connection.
+
+### Tool chain events
+
+Each step is an event of its own with the `Msg` `MCP tool chain` and a [`Gate`](../../recipes/reasoning-gate#events) object, whose `Action` is `tool_chain`. Its `ID` is that of the `New MCP tool invocation` for the same call, and its `SessionID` follows the table above. The event of the call has the text that the client got, but not what it sent to the second tool.
+
+The expected answer and code are never in a reply, an event, or a log. If another request of the same client contains one of them, that field is `[redacted]`. For a request to the mount that is not a valid MCP call, the event then has no headers and no query.
 
 ## Limits
 

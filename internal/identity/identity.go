@@ -393,6 +393,15 @@ func (i *Install) MazeSalt() string {
 	return i.text("maze")
 }
 
+// ToolSeed makes the tool chains of the MCP decoys different for each
+// installation.
+func (i *Install) ToolSeed() string {
+	if i == nil {
+		return ""
+	}
+	return i.text("tools")
+}
+
 // Age is how long the systems pretend to exist when the installation is
 // created. It backdates certificates.
 func (i *Install) Age() time.Duration {

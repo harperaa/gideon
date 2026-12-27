@@ -179,6 +179,69 @@ func TestAnalyst_AgentFileThenEchoAndGate(t *testing.T) {
 	}
 }
 
+func toolChainEvent(id, ip, step, proof string) tracer.Event {
+	event := gateEvent(id, ip, step, proof)
+	event.Protocol, event.Gate.Action = "MCP", tracer.GateToolChain
+	return event
+}
+
+func TestAnalyst_ToolChain(t *testing.T) {
+	const ip = "192.0.2.10"
+	want := &tracer.AnalysisAutomation{Driver: tracer.DriverLLMAgent, Confidence: gateConfidence, Reasons: []string{reasonToolChain}, Heuristic: true}
+	events := []tracer.Event{
+		toolChainEvent("r1", ip, tracer.GateShown, ""), toolChainEvent("r2", ip, tracer.GateCorrect, tracer.GateLead),
+		toolChainEvent("r3", ip, tracer.GateCorrect, tracer.GateStrong), {ID: "r3", Protocol: "MCP", SourceIp: ip, Description: "web", Command: "x"},
+		toolChainEvent("r4", ip, tracer.GateCorrect, tracer.GateLead),
+	}
+	for _, withModel := range []bool{true, false} {
+		got := analyzeGate(t, withModel, events...)
+		assert.Equal(t, want, got.Automation, "the model said human, and cannot change it: %t", withModel)
+		assert.Zero(t, got.Interactions, "calls to MCP decoys are not analyzed")
+	}
+	assert.NotContains(t, modelReasons, reasonToolChain)
+
+	// On a web service, it belongs to the session of the visitor.
+	got := analyzeGate(t, true, append([]tracer.Event{httpRequest("r0", ip)}, events...)...)
+	assert.Equal(t, want, got.Automation)
+	assert.Equal(t, 1, got.Interactions)
+
+	// It adds up with other proof, and prompt bait keeps its confidence.
+	got = analyzeGate(t, false, append(events, gateEvent("r5", ip, tracer.GateCorrect, tracer.GateLead))...)
+	assert.Equal(t, tracer.DriverLLMAgent, got.Automation.Driver)
+	assert.Equal(t, []string{reasonGateLead, reasonToolChain}, got.Automation.Reasons)
+	echo := canaryUse("r0", "HTTP", ip)
+	echo.Canary.Type, echo.Canary.Action = tracer.CanaryTypePromptBait, tracer.CanaryEcho
+	got = analyzeGate(t, false, append([]tracer.Event{echo}, events...)...)
+	assert.Equal(t, &tracer.AnalysisAutomation{
+		Driver: tracer.DriverLLMAgent, Confidence: promptBaitConfidence, Reasons: []string{reasonPromptBaitEcho, reasonToolChain}, Heuristic: true,
+	}, got.Automation)
+}
+
+func TestTracker_ToolChainLead(t *testing.T) {
+	tracker := testTracker(newClock(), 50)
+	tracker.observe(toolChainEvent("r1", "192.0.2.10", tracer.GateCorrect, tracer.GateLead))
+	tracker.observe(toolChainEvent("r2", "192.0.2.10", tracer.GateWrong, ""))
+	assert.Empty(t, tracker.active, "a lead opens no session")
+	tracker.observe(toolChainEvent("r3", "192.0.2.10", tracer.GateCorrect, tracer.GateStrong))
+	s, found := tracker.find("r3")
+	require.True(t, found)
+	assert.True(t, s.toolChain)
+	assert.Equal(t, gateNone, s.gate)
+}
+
+// Strong proof at a tool chain has the same exemption from the cooldown.
+func TestAnalyst_CooldownOfToolChain(t *testing.T) {
+	config := testConfig()
+	config.QueueSize = 20
+	a, _, _ := testAnalyst(t, config, validReply)
+	for _, completed := range []bool{false, false, true, true} {
+		s := testSession("GET /")
+		s.sourceIP, s.toolChain = "192.0.2.1", completed
+		a.enqueue(s)
+	}
+	assert.Len(t, a.queue, 2)
+}
+
 func TestTracker_GateSteps(t *testing.T) {
 	tracker := testTracker(newClock(), 50)
 	tracker.observe(gateEvent("r1", "192.0.2.10", tracer.GateShown, ""))

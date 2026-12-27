@@ -8,6 +8,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/protocols"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/HTTP"
+	"github.com/harperaa/gideon/v3/internal/protocols/strategies/MCP"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/SSH"
 	"github.com/harperaa/gideon/v3/internal/protocols/strategies/TCP"
 	"github.com/harperaa/gideon/v3/internal/tracer"
@@ -35,7 +36,7 @@ func TestRun_RefusesPlaceholders(t *testing.T) {
 
 // The strategies that have keys or generated pages can take the identity.
 func TestUseInstall(t *testing.T) {
-	for _, strategy := range []any{&SSH.SSHStrategy{}, &TCP.TCPStrategy{}, &HTTP.HTTPStrategy{}} {
+	for _, strategy := range []any{&SSH.SSHStrategy{}, &TCP.TCPStrategy{}, &HTTP.HTTPStrategy{}, &MCP.MCPStrategy{}} {
 		assert.Implements(t, (*installUser)(nil), strategy)
 	}
 

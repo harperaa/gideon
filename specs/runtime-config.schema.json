@@ -104,6 +104,10 @@
     "mounts": {
       "$ref": "#/definitions/Mounts"
     },
+    "toolChain": {
+      "type": "boolean",
+      "description": "Adds two tools to an MCP service that only a client that understands text can use together. Their names differ per installation. Defaults to false."
+    },
     "tlsCertPath": {
       "type": "string",
       "description": "Path to TLS certificate file. Must be paired with tlsKeyPath. File existence checked by Go at runtime."
@@ -734,6 +738,10 @@
           },
           "minItems": 1,
           "maxItems": 1000
+        },
+        "toolChain": {
+          "type": "boolean",
+          "description": "Adds two tools that only a client that understands text can use together. Their names differ per installation. Defaults to false."
         }
       },
       "required": [

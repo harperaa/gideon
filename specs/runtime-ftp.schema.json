@@ -42,6 +42,7 @@
         "trustedProxies": false,
         "sessionCookie": false,
         "mounts": false,
+        "toolChain": false,
         "hostRole": false,
         "tlsCertPath": false,
         "tlsKeyPath": false,

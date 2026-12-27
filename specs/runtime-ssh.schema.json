@@ -20,6 +20,7 @@
         "ftp": false,
         "sessionCookie": false,
         "mounts": false,
+        "toolChain": false,
         "passwordRegex": {
           "minLength": 1
         },

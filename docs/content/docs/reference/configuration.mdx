@@ -157,7 +157,8 @@ A call without the right `auth_token` gets the tool's `handler` like any decoy t
 | `ftp` | object | FTP only | Anonymous access, passive ports, limits, and the fake file tree; see [FTP settings](../../protocols/ftp) |
 | `trustedProxies` | string array | no | HTTP proxy IPs or CIDRs allowed to supply forwarded addresses |
 | `sessionCookie` | string | HTTP only | Name of the [session cookie](../../protocols/http#sessions), or `none`; empty selects a name that fits the advertised server |
-| `mounts` | object | HTTP only | Other products on the port of the service. `mounts.mcp` has `tools` (required) and `serverName`; see [MCP on web services](../../protocols/mcp-web-services) |
+| `mounts` | object | HTTP only | Other products on the port of the service. `mounts.mcp` has `tools` (required), `serverName`, and `toolChain`; see [MCP on web services](../../protocols/mcp-web-services) |
+| `toolChain` | boolean | MCP only | Adds the two tools of the [tool chain](../../protocols/mcp-web-services#tool-chain); `false` by default. HTTP services have it in `mounts.mcp` |
 | `tlsCertPath` | string | paired | Certificate path; requires `tlsKeyPath` |
 | `tlsKeyPath` | string | paired | Private-key path; requires `tlsCertPath` |
 | `plugin` | object | plugin-dependent | Shared LLM, validation, and rate-limit settings |
@@ -262,7 +263,7 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `globalRateLimitRequests` | integer | Must be greater than zero when the global limit is enabled |
 | `globalRateLimitWindowSeconds` | integer | Must be greater than zero when the global limit is enabled |
 | `staticAnswers` | string | `auto` (default), `always`, or `never`: which simple commands [an LLM shell answers itself](/concepts/llm-shells#custom-prompts). Only for SSH and TELNET |
-| `reasoningPackPath` | string | [Private problem pack](../../recipes/reasoning-gate#private-problem-pack) of `DevServerHoneypot`; empty by default. An invalid pack stops the start |
+| `reasoningPackPath` | string | [Private problem pack](../../recipes/reasoning-gate#private-problem-pack) of `DevServerHoneypot` and of the [tool chain](../../protocols/mcp-web-services#tool-chain); empty by default. An invalid pack stops the start |
 
 Every service has its own limits and counters. See [LLM deception](/concepts/llm-and-mcp) for how they behave.
 

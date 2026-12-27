@@ -245,6 +245,9 @@ type GideonServiceConfiguration struct {
 	FTP *FTP `yaml:"ftp,omitempty" json:"ftp,omitempty"`
 	// Mounts holds the other products that an HTTP service serves on its port.
 	Mounts *Mounts `yaml:"mounts,omitempty" json:"mounts,omitempty"`
+	// ToolChain gives an MCP service two more tools that only a client that
+	// understands text can use together.
+	ToolChain bool `yaml:"toolChain,omitempty" json:"toolChain,omitempty"`
 	// RawConfig is the original parsed document (from YAML or the
 	// GIDEON_SERVICES_CONFIG JSON) before unmarshalling into this struct.
 	// Schema validation prefers it over the struct round-trip so that unknown
@@ -283,6 +286,14 @@ type Mounts struct {
 type MCPMount struct {
 	ServerName string `yaml:"serverName,omitempty" json:"serverName,omitempty"`
 	Tools      []Tool `yaml:"tools" json:"tools,omitempty"`
+	// ToolChain is that of GideonServiceConfiguration.
+	ToolChain bool `yaml:"toolChain,omitempty" json:"toolChain,omitempty"`
+}
+
+// HasToolChain reports whether the service has a tool chain, of its own or on a
+// mount.
+func (bsc GideonServiceConfiguration) HasToolChain() bool {
+	return bsc.ToolChain || bsc.Mounts != nil && bsc.Mounts.MCP != nil && bsc.Mounts.MCP.ToolChain
 }
 
 // redactedForLog returns a copy that is safe to log at any level: an inline

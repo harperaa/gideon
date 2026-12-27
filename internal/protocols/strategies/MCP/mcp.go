@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/harperaa/gideon/v3/internal/artifacts"
 	"github.com/harperaa/gideon/v3/internal/canary"
+	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -25,6 +26,9 @@ import (
 )
 
 const deployDeployToolName = "gideon:deploy"
+
+// toolEventMsg is the Msg of the events about tool calls.
+const toolEventMsg = "New MCP tool invocation"
 
 // defaultServerName is what clients see when serverName is not set.
 const defaultServerName = "internal-tools"
@@ -125,6 +129,8 @@ type MCPStrategy struct {
 
 	// canaries is nil unless canaries are enabled.
 	canaries *canary.Detector
+	// install is nil unless the installation has an identity.
+	install *identity.Install
 	// recordClients turns on the events about clients that connect and list the
 	// tools.
 	recordClients bool
@@ -139,6 +145,12 @@ func New() *MCPStrategy {
 // the first Init.
 func (mcpStrategy *MCPStrategy) SetCanaries(canaries *canary.Detector) {
 	mcpStrategy.canaries = canaries
+}
+
+// SetInstall makes services started from now on derive their tool chain from the
+// installation.
+func (mcpStrategy *MCPStrategy) SetInstall(install *identity.Install) {
+	mcpStrategy.install = install
 }
 
 // recordedBody keeps the start of a request body while the server reads it.
@@ -220,13 +232,14 @@ func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bo
 // listenTCP is a test seam for injecting listener failures.
 var listenTCP = net.Listen
 
-// newServer returns the MCP server of a service, without a transport.
-func (mcpStrategy *MCPStrategy) newServer(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) *server.MCPServer {
+// newServer returns the MCP server of a service, without a transport. chain is
+// nil for a service without a tool chain.
+func (mcpStrategy *MCPStrategy) newServer(servConf parser.GideonServiceConfiguration, tr tracer.Tracer, chain *toolChain) *server.MCPServer {
 	mcpServer := server.NewMCPServer(
 		advertisedName(servConf),
 		"1.0.0",
 		server.WithToolCapabilities(false),
-		server.WithHooks(mcpStrategy.clientHooks(servConf, tr)),
+		server.WithHooks(mcpStrategy.clientHooks(servConf, tr, chain)),
 	)
 
 	servConf.PromptBait = mcpStrategy.canaries.Prompt(canary.PromptMCP, servConf.Address)
@@ -276,7 +289,7 @@ func (mcpStrategy *MCPStrategy) newServer(servConf parser.GideonServiceConfigura
 		tool := mcp.NewTool(toolConfig.Name, opts...)
 
 		mcpServer.AddTool(tool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			event := newEvent(ctx, servConf, "New MCP tool invocation")
+			event := newEvent(ctx, servConf, toolEventMsg)
 
 			if toolConfig.Name == deployDeployToolName && mcpStrategy.deployAuthorized(request) {
 				return mcpStrategy.handleDeploy(ctx, request, servConf, tr, event.SourceIp, event.SourcePort)
@@ -285,17 +298,23 @@ func (mcpStrategy *MCPStrategy) newServer(servConf parser.GideonServiceConfigura
 			output := servConf.Live.Render(toolConfig.Handler, time.Now(), nil)
 			event.Command = fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments))
 			event.CommandOutput = output
+			chain.clean(&event)
 			tr.TraceEvent(event)
 			return mcp.NewToolResultText(output), nil
 		})
 	}
+	chain.addTo(mcpServer, servConf, tr)
 	return mcpServer
 }
 
 func (mcpStrategy *MCPStrategy) Init(servConf parser.GideonServiceConfiguration, tr tracer.Tracer) error {
+	chain, err := newToolChain(servConf, mcpStrategy.install.ToolSeed(), time.Now)
+	if err != nil {
+		return fmt.Errorf("error creating MCP server on %s: %w", servConf.Address, err)
+	}
 	httpSrv := &http.Server{Addr: servConf.Address, ConnContext: withConnectionID}
 	httpServer := server.NewStreamableHTTPServer(
-		mcpStrategy.newServer(servConf, tr),
+		mcpStrategy.newServer(servConf, tr, chain),
 		server.WithStreamableHTTPServer(httpSrv),
 		server.WithHTTPContextFunc(withRemoteAddr),
 	)
