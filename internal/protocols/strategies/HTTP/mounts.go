@@ -1,6 +1,7 @@
 package HTTP
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"strings"
@@ -65,8 +66,11 @@ func limitConnections(srv *http.Server) {
 // web service, but no session cookie: that belongs to the pages of the service.
 func serveMCP(mount *MCP.Mount, servConf parser.GideonServiceConfiguration, tr tracer.Tracer, canaries *canary.Detector) http.HandlerFunc {
 	server := mountServerHeader(servConf)
+	sendsCookies := sessionCookieName(servConf) != ""
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
-		request = withRequestID(request)
+		// All events about the request have the same ID, and the session that
+		// other requests of the client have.
+		request = withRequestID(inMountSession(request, mount, sendsCookies))
 		origin := requestOrigin(request, servConf)
 		if server != "" {
 			responseWriter.Header().Set("Server", server)
@@ -95,6 +99,18 @@ func serveMCP(mount *MCP.Mount, servConf parser.GideonServiceConfiguration, tr t
 			trace(body)
 		}
 	}
+}
+
+// inMountSession puts a request in the session that the mount knows it by, if
+// there is one. A session cookie wins.
+func inMountSession(request *http.Request, mount *MCP.Mount, sendsCookies bool) *http.Request {
+	session := mount.SessionOf(request)
+	// A client without a valid cookie would get one from the pages.
+	hasCookie := sendsCookies && sessionOf(request).cookie == nil
+	if session == "" || hasCookie {
+		return request
+	}
+	return request.WithContext(context.WithValue(request.Context(), clientSessionKey{}, clientSession{id: session}))
 }
 
 // mountServerHeader returns the Server header that the pages of a service have.

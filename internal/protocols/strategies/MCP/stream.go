@@ -36,7 +36,7 @@ const (
 // how many wait.
 type messageStream struct {
 	id string
-	// session is the session ID for the events.
+	// session is the session of the web service that opened the stream.
 	session     string
 	replies     chan []byte
 	done        <-chan struct{}

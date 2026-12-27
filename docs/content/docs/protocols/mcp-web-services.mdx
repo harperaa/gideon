@@ -49,7 +49,12 @@ The values are cleaned of control characters and cut to 128, 64 and 32 bytes. Em
 
 **Treat them as supporting information only.** The client chooses the name and versions, so they are as easy to fake as a `User-Agent`. Listing the tools is what every ordinary client does. Neither is evidence of an AI agent or of an attack, and Gideon draws no conclusion from them.
 
-On a mount, these events and those of tool calls also have `HTTPMethod`, `RequestURI`, `HostHTTPRequest` and `UserAgent`. Any other request to the mount is an ordinary `HTTP New request` with the `Handler` `mcp`. The `Description` tells which service was called.
+On a mount, these events and those of tool calls stand for the web request that carried them, so there is no separate `HTTP New request` for it. They also have `HTTPMethod`, `RequestURI`, `HostHTTPRequest` and `UserAgent`. Any other request to the mount is an ordinary `HTTP New request` with the `Handler` `mcp`. The `Description` tells which service was called.
+
+| | On a mount | In an MCP service |
+| --- | --- | --- |
+| `ID` | That of the web request, also in its [canary](../../operations/canaries) events | A UUID for each event |
+| `SessionID` | That of the visitor on the web service: 16 hexadecimal digits, from the [session cookie](../http#sessions) or else the connection. Requests with the same `Mcp-Session-Id`, or of the same SSE stream, stay in the session that opened it, also on other connections | The `Mcp-Session-Id`, or else a UUID of the connection |
 
 ## Limits
 

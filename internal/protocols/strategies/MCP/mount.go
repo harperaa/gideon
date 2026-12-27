@@ -78,7 +78,8 @@ type Mount struct {
 type Origin struct {
 	// RequestID is the ID of the events about the request.
 	RequestID string
-	// SessionID is for requests without an MCP session.
+	// SessionID is the session of the web service that the request belongs to,
+	// for the events. See Mount.SessionOf.
 	SessionID  string
 	RemoteAddr string
 }
@@ -136,7 +137,7 @@ type exchange struct {
 	source   string
 	// stream is set for a message of the older transport.
 	stream *messageStream
-	// session is the session ID for the events, when the request does not tell.
+	// session is the session of the web service.
 	session  string
 	recorded atomic.Bool
 }
@@ -153,9 +154,21 @@ func exchangeOf(ctx context.Context) *exchange {
 func (x *exchange) start() {
 	// A stream is a session already.
 	if x != nil && x.stream == nil {
-		x.session = x.sessions.issue(x.source)
-		x.reply.Set(sessionHeader, x.session)
+		x.reply.Set(sessionHeader, x.sessions.issue(x.source, x.session))
 	}
+}
+
+// SessionOf returns the session of the web service in which the client opened
+// the MCP session or stream of a request, and nothing when it has none. MCP
+// clients keep no cookies, so this is what ties their connections together.
+func (m *Mount) SessionOf(r *http.Request) string {
+	if isStreamMessage(r) {
+		if stream := m.streamOf(r); stream != nil {
+			return stream.session
+		}
+		return ""
+	}
+	return m.sessions.webSession(r.Header.Get(sessionHeader))
 }
 
 // describe adds what the events of a web service have as well.
@@ -208,14 +221,12 @@ func (m *Mount) Serve(w http.ResponseWriter, r *http.Request, from Origin) (body
 		return body, false
 	}
 
-	x := &exchange{request: r, reply: w.Header(), sessions: m.sessions, source: source}
+	x := &exchange{request: r, reply: w.Header(), sessions: m.sessions, source: source, session: from.SessionID}
 	if isStreamMessage(r) {
 		if x.stream = m.streamOf(r); x.stream == nil {
 			refuse(w, http.StatusNotFound, "Session not found")
 			return body, false
 		}
-		x.session = x.stream.session
-		from.SessionID = x.stream.session
 	}
 	ctx, cancel := context.WithDeadline(r.Context(), deadline)
 	defer cancel()
@@ -286,19 +297,27 @@ func (g *gate) leave(source string) {
 // library, but hands out the IDs itself: the library keeps a session that it
 // knows of until the client ends it.
 type mountSessions struct {
-	mu       sync.Mutex
-	live     *ttlcache.Cache[string, struct{}]
+	mu sync.Mutex
+	// live has the session of the web service for each MCP session.
+	live     *ttlcache.Cache[string, string]
 	bySource *ttlcache.Cache[string, []string]
 }
 
 func newMountSessions(now func() time.Time) *mountSessions {
 	return &mountSessions{
-		live:     ttlcache.New[string, struct{}](maxMountSessions, mountSessionTTL, now),
+		live:     ttlcache.New[string, string](maxMountSessions, mountSessionTTL, now),
 		bySource: ttlcache.New[string, []string](maxMountSessions, mountSessionTTL, now),
 	}
 }
 
-func (s *mountSessions) issue(source string) string {
+func (s *mountSessions) webSession(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	session, _ := s.live.Get(id)
+	return session
+}
+
+func (s *mountSessions) issue(source, webSession string) string {
 	id := "mcp-session-" + uuid.New().String()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -308,7 +327,7 @@ func (s *mountSessions) issue(source string) string {
 		own = own[1:]
 	}
 	s.bySource.Set(source, append(slices.Clone(own), id))
-	s.live.Set(id, struct{}{})
+	s.live.Set(id, webSession)
 	return id
 }
 
@@ -320,10 +339,11 @@ func (s *mountSessions) Generate() string { return "" }
 func (s *mountSessions) Validate(id string) (isTerminated bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.live.Get(id); !ok {
+	webSession, ok := s.live.Get(id)
+	if !ok {
 		return false, errors.New("unknown session")
 	}
-	s.live.Set(id, struct{}{}) // it is in use
+	s.live.Set(id, webSession) // it is in use
 	return false, nil
 }
 
