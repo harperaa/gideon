@@ -93,40 +93,51 @@ func TestSSH_ConsistentReplies(t *testing.T) {
 	}
 }
 
-func TestTelnet_ConsistentReplies(t *testing.T) {
-	setUp(t)
-	model := &countingModel{}
-	svc := testServices(t, stub(t, model.ServeHTTP))["llm-ssh.yaml"]
+// readUntil returns everything up to marker, which it includes.
+func readUntil(t *testing.T, r io.Reader, marker string) string {
+	t.Helper()
+	var seen []byte
+	buffer := make([]byte, 1)
+	for !strings.HasSuffix(string(seen), marker) {
+		_, err := r.Read(buffer)
+		require.NoError(t, err, "no %q in %q", marker, seen)
+		seen = append(seen, buffer...)
+	}
+	return string(seen)
+}
+
+// telnetShell starts svc as a TELNET service and logs in. The function it
+// returns sends a line, and returns exactly what comes before marker.
+func telnetShell(t *testing.T, svc parser.GideonServiceConfiguration, tr tracer.Tracer) func(line, marker string) string {
+	t.Helper()
 	svc.Protocol, svc.Address = "telnet", freeAddr(t)
-	svc.Plugin.RateLimitRequests, svc.Plugin.RateLimitWindowSeconds = 2, 3600
-	tr := &recordingTracer{}
 	strategy := &TELNET.TelnetStrategy{}
 	require.NoError(t, strategy.Init(svc, tr))
 	t.Cleanup(func() { _ = strategy.Stop(svc) })
 
 	conn, err := net.DialTimeout("tcp", svc.Address, 2*time.Second)
 	require.NoError(t, err)
-	defer conn.Close()
+	t.Cleanup(func() { conn.Close() })
 	require.NoError(t, conn.SetDeadline(time.Now().Add(20*time.Second)))
 	time.Sleep(300 * time.Millisecond) // the server drops what comes during the negotiation
-	readUntil := func(marker string) string {
-		var seen []byte
-		buffer := make([]byte, 1)
-		for !strings.HasSuffix(string(seen), marker) {
-			_, err := conn.Read(buffer)
-			require.NoError(t, err, "no %q in %q", marker, seen)
-			seen = append(seen, buffer...)
-		}
-		return string(seen)
-	}
 	send := func(line, marker string) string {
 		_, err := io.WriteString(conn, line+"\r\n")
 		require.NoError(t, err)
-		return strings.TrimSuffix(readUntil(marker), marker)
+		return strings.TrimSuffix(readUntil(t, conn, marker), marker)
 	}
 	send("root", ": ")
+	send("root", "root@ubuntu:~# ")
+	return send
+}
+
+func TestTelnet_ConsistentReplies(t *testing.T) {
+	setUp(t)
+	model := &countingModel{}
+	svc := testServices(t, stub(t, model.ServeHTTP))["llm-ssh.yaml"]
+	svc.Plugin.RateLimitRequests, svc.Plugin.RateLimitWindowSeconds = 2, 3600
+	tr := &recordingTracer{}
+	send := telnetShell(t, svc, tr)
 	const prompt = "root@ubuntu:~# "
-	send("root", prompt)
 
 	assert.Equal(t, "uid=0(root) gid=0(root) groups=0(root)\r\n", send("id", prompt))
 	assert.Equal(t, "answer-1\r\n", send("ls", prompt))

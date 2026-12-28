@@ -290,6 +290,56 @@ func TestShellAnswers_Refusal(t *testing.T) {
 	assert.InDelta(t, before+2, refusalCount(t, "ssh"), 0)
 }
 
+// A refused redirect prints nothing, counts as a refusal, and is repeated.
+func TestShellAnswers_RefusedRedirect(t *testing.T) {
+	model, svc := llmShell(t)
+	before := refusalCount(t, "ssh")
+	for i, content := range []string{writeRefusal, decodeRefusal} {
+		model.set(content, false)
+		command := fmt.Sprintf("base64 -d /srv/%d.b64 > /srv/%d.sh", i, i)
+		output, source := single(svc, visitor, command)
+		assert.Empty(t, output)
+		assert.Equal(t, tracer.ReplyRefusal, source)
+		output, source = single(svc, visitor, command)
+		assert.Empty(t, output)
+		assert.Equal(t, tracer.ReplyCache, source)
+	}
+	assert.InDelta(t, before+2, refusalCount(t, "ssh"), 0)
+	assert.Equal(t, 2, model.calls())
+}
+
+// The files that a client writes fit to the answers of the model before them,
+// and to the rules of the operator.
+func TestShellAnswers_WrittenFiles(t *testing.T) {
+	model, svc := llmShell(t)
+	first, _ := single(svc, visitor, "ls /tmp")
+	_, source := single(svc, visitor, "echo sample > /tmp/a")
+	assert.Equal(t, tracer.ReplyStatic, source)
+	second, _ := single(svc, visitor, "ls /tmp")
+	assert.NotEqual(t, first, second, "the list from before is not true any more")
+	_, source = single(svc, otherVisitor, "cat /tmp/a")
+	assert.Equal(t, tracer.ReplyModel, source, "nobody else sees the file")
+	assert.Equal(t, 3, model.calls())
+
+	own := svc
+	own.Address = ":2223"
+	own.Commands = append([]parser.Command{{Regex: regexp.MustCompile("^echo"), Handler: "bash: read-only"}}, svc.Commands...)
+	output, source := single(own, visitor, "echo sample > /tmp/a")
+	assert.Equal(t, "bash: read-only", output)
+	assert.Empty(t, source)
+	_, source = single(own, visitor, "cat /tmp/a")
+	assert.Equal(t, tracer.ReplyModel, source, "the file was not written")
+
+	never := svc
+	never.Plugin.StaticAnswers = parser.StaticAnswersNever
+	_, source = single(never, visitor, "echo sample > /tmp/a")
+	assert.Equal(t, tracer.ReplyModel, source)
+	model.set("", true)
+	output, source = single(never, visitor, "cat /tmp/a")
+	assert.Equal(t, "sample", output)
+	assert.Equal(t, tracer.ReplyFallback, source)
+}
+
 // What the shell itself would print is not known then, and must not stay empty.
 func TestShellAnswers_BuiltinWithoutModel(t *testing.T) {
 	model, svc := llmShell(t)

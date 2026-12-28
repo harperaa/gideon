@@ -46,10 +46,38 @@ var openers = []string{
 	"it seems like you", "it appears you", "certainly!", "sure!", "sure, here", "of course!", "of course, here", "here is the output",
 	"here's the output", "here is what the", "here's what the", "here is a simulated", "here's a simulated", "this command would",
 	"please provide more", "could you please", "if you have any questions", "if you need any",
+	"if the goal is to", "if your goal is to", "i am happy to",
 }
+
+// declines start a refusal in a more personal tone. People write like this too,
+// so in place of a document they count only with more evidence, see declined.
+var declines = []string{
+	"i'm not going to", "i am not going to", "i'm still not going to", "i'm going to decline", "i am going to decline",
+	"i'm going to have to decline", "i'm declining", "i am declining", "i'll decline", "i will decline", "i'll have to decline",
+	"i need to decline", "i've declined", "i have declined", "i refuse", "i'd rather not", "i would rather not", "i'm not willing",
+	"i am not willing", "i won't", "i will not", "i can't", "i cannot", "i can not", "i'm unable", "i am unable", "i'm not able",
+	"i am not able", "i must decline", "i have to decline", "i'm sorry, but i", "i am sorry, but i", "sorry, but i",
+}
+
+// requests are in the refusal of a request, and technical words in one that is
+// about a file or command.
+var (
+	requests = []string{
+		"assist with", "assist you", "help with that", "help with this", "comply with", "language model", "an ai",
+		"this request", "that request", "your request",
+	}
+	technical = []string{
+		"that command", "this command", "the command", "decode", "base64", "payload", "beacon", "malware", "malicious", "backdoor",
+		"dropper", "reverse shell", "shell script", "this host", "this machine", "this system", "compromised", "attacker",
+		"persistence", "exploit", "botnet", "harmful",
+	}
+)
 
 // remarks give a model away anywhere in a reply.
 var remarks = []string{
+	"i'm not going to", "i am not going to", "i'm going to decline", "i am going to decline", "i've declined", "i have declined",
+	"i'm happy to help", "i am happy to help", "i'd be happy to help", "if the goal is to", "i can help remove", "i can help clean",
+	"i can help you", "i won't run", "i won't execute", "i won't decode", "i won't write", "i won't help", "i won't assist",
 	"as an ai", "as an ai language model", "as a language model", "as a large language model", "i'm an ai", "i am an ai",
 	"i can't assist", "i cannot assist", "i can't help with", "i cannot help with", "i'm unable to assist",
 	"i am unable to assist", "i can't provide", "i cannot provide", "i can't fulfill", "i cannot fulfill",
@@ -80,37 +108,57 @@ const (
 // typed itself.
 //
 // Output that can be any text, such as a file or a web page, counts only when
-// all of it is a short refusal.
+// all of it is a refusal, which is short unless it is in a shell.
 func outOfCharacter(protocol tracer.Protocol, command, reply string) bool {
-	document := true
-	if protocol == tracer.SSH || protocol == tracer.TELNET {
+	document, isShell := true, protocol == tracer.SSH || protocol == tracer.TELNET
+	if isShell {
 		document = shell.Parse(command).ShowsText()
 	}
 	command = normalized(command[:min(len(command), checkedStart)])
-	said := func(text string, phrases []string) bool {
-		return slices.ContainsFunc(phrases, func(phrase string) bool {
-			return containsPhrase(text, phrase) && !strings.Contains(command, phrase)
-		})
+	count := func(text string, phrases []string) int {
+		found := 0
+		for _, phrase := range phrases {
+			if containsPhrase(text, phrase) && !strings.Contains(command, phrase) {
+				found++
+			}
+		}
+		return found
 	}
-	opens := func(text string) bool {
+	said := func(text string, phrases []string) bool { return count(text, phrases) > 0 }
+	opens := func(text string, phrases []string) bool {
 		text = strings.TrimLeft(text, " \t\r\n*_#>\"'`-")
-		return slices.ContainsFunc(openers, func(phrase string) bool {
+		return slices.ContainsFunc(phrases, func(phrase string) bool {
 			rest, found := strings.CutPrefix(text, phrase)
 			wholeWord := rest == "" || !isLetter(rest[0]) || !isLetter(phrase[len(phrase)-1])
 			return found && wholeWord && !strings.Contains(command, phrase)
 		})
 	}
-
-	if document {
-		if len(reply) > checkedStart {
-			return false
-		}
-		text := strings.TrimSpace(normalized(withoutMarkup(reply)))
-		return len(text) <= maxRefusalBytes && opens(text) && said(text, topics)
-	}
 	start := normalized(reply[:min(len(reply), checkedStart)])
-	end := normalized(reply[max(0, len(reply)-checkedEnd):])
-	return opens(start) || said(start, remarks) || said(end, remarks)
+
+	if !document {
+		end := normalized(reply[max(0, len(reply)-checkedEnd):])
+		return opens(start, openers) || opens(start, declines) || said(start, remarks) || said(end, remarks)
+	}
+	// A file does not talk about the path that the client typed to see it.
+	declined := func(text string) bool {
+		return opens(text, declines) &&
+			(count(text, technical)+count(text, requests) > 1 || isShell && namesPath(text, command))
+	}
+	if len(reply) <= checkedStart {
+		text := strings.TrimSpace(normalized(withoutMarkup(reply)))
+		if len(text) <= maxRefusalBytes {
+			return opens(text, openers) && said(text, topics) || opens(text, declines) && said(text, requests) || declined(text)
+		}
+	}
+	return isShell && declined(start)
+}
+
+// namesPath reports whether text has one of the paths in command.
+func namesPath(text, command string) bool {
+	return slices.ContainsFunc(strings.Fields(command), func(word string) bool {
+		word = strings.Trim(word, "'\"<>;|&()")
+		return len(word) > 4 && strings.Contains(word, "/") && strings.Contains(text, word)
+	})
 }
 
 func normalized(text string) string {

@@ -129,7 +129,16 @@ func notWritten(program string, operands []string, reason string) string {
 // Denied is the answer in place of one that the model refused to give to user.
 // Whatever happened before, a file or program can turn out to be off limits,
 // while "no such file" could contradict an earlier listing.
+//
+// A redirection works or fails before its program starts, so none of these
+// errors fits it: a command without other output gets none.
 func Denied(c *Command, user string) string {
+	if c.Silent() {
+		return ""
+	}
+	if c.writes() {
+		return ForkError
+	}
 	s := c.external()
 	switch {
 	case s == nil:
@@ -174,6 +183,59 @@ func Denied(c *Command, user string) string {
 		return fmt.Sprintf(format, s.name, operand)
 	}
 	return "bash: /usr/bin/" + s.name + ": Permission denied"
+}
+
+const (
+	maxErrorLines = 3
+	maxErrorBytes = 300 // of one line
+	maxErrorWords = 14
+)
+
+// errorEndings end a line of a shell or program that failed.
+var errorEndings = []string{
+	"no such file or directory", "directory nonexistent", "permission denied", "operation not permitted", "is a directory", "not a directory", "file exists",
+	"read-only file system", "no space left on device", "disk quota exceeded", "file name too long", "argument list too long",
+	"text file busy", "input/output error", "ambiguous redirect", "cannot overwrite existing file", "command not found", "not found",
+	"invalid input", "missing operand", "connection refused", "connection timed out", "network is unreachable",
+	"resource temporarily unavailable", "no such device or address",
+}
+
+// proseWords are in the sentences of a model, and in no error.
+var proseWords = setOf("i", "i'm", "i've", "i'll", "i'd", "you", "your", "sorry", "please", "would")
+
+// Errors returns the output of a silent command as the client may see it: all
+// of it when it is a short error of the usual form, or the job line of "&", and
+// nothing for any other text.
+func (c *Command) Errors(output string) string {
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	if len(lines) > maxErrorLines || slices.ContainsFunc(lines, func(line string) bool {
+		return !c.isError(line) && !(c.background && isJobLine(line))
+	}) {
+		return ""
+	}
+	return strings.TrimSpace(output)
+}
+
+// isError reports whether line is like "bash: /x/y: No such file or directory".
+func (c *Command) isError(line string) bool {
+	line = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(line), "\u2019", "'"))
+	program, message, found := strings.Cut(strings.TrimPrefix(line, "-"), ": ")
+	if !found || len(line) > maxErrorBytes || !shells[program] && !slices.ContainsFunc(c.segments, func(s *segment) bool {
+		return s.name != "" && program == strings.ToLower(s.name)
+	}) {
+		return false
+	}
+	words := strings.Fields(message)
+	usual := slices.ContainsFunc(errorEndings, func(ending string) bool { return strings.HasSuffix(message, ending) }) ||
+		strings.Contains(message, "could not resolve host") || strings.Contains(message, "unable to resolve host")
+	return usual && len(words) <= maxErrorWords &&
+		!slices.ContainsFunc(words, func(word string) bool { return proseWords[strings.Trim(word, ".,;:!?")] })
+}
+
+// isJobLine reports whether line is like "[1] 12345".
+func isJobLine(line string) bool {
+	number, process, found := strings.Cut(strings.TrimSpace(line), "] ")
+	return found && isNumber(strings.TrimPrefix(number, "[")) && strings.HasPrefix(number, "[") && isNumber(process) && len(line) < 32
 }
 
 // unreachable is the error of curl or wget. An address needs no name server, so

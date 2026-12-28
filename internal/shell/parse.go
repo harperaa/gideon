@@ -12,12 +12,13 @@ import (
 	"strings"
 )
 
-// Limits of what is read of one command. A command over a limit is never
-// answered from fixed values, and counts as one that changes files.
+// Limits of what is kept of one command. A command over a limit is never
+// answered from fixed values, and counts as one that changes files. It is still
+// read to its end, because a redirection can follow a very long word.
 const (
-	maxParsedBytes = 4096
+	maxParsedBytes = 64 << 10 // also of one word
 	maxSegments    = 64
-	maxWords       = 64 // of one segment
+	maxWords       = 64 // of one segment, and as many files
 	maxNesting     = 16
 )
 
@@ -37,25 +38,47 @@ type segment struct {
 	// the input comes from.
 	written []string
 	read    []string
+	// redirects counts the redirections of any stream. toFile is set when the
+	// standard output ends in a file or /dev/null, which output then names, and
+	// errorsToFile when the errors do. appends is set for ">>".
+	redirects    int
+	toFile       bool
+	output       string
+	errorsToFile bool
+	appends      bool
 	// after is the separator that follows, and nested is set in a substitution or
 	// group. expands is Command.expands for this segment.
 	after   string
 	nested  bool
 	expands bool
+	// pipe is the segment after "|". group is the one that a substitution or
+	// group belongs to, and captured is set in a substitution, whose output
+	// becomes a part of the command. block is the segment with the end of a
+	// compound command, such as "done", where the redirections of all of it are.
+	pipe     *segment
+	group    *segment
+	captured bool
+	block    *segment
 }
 
 // Command is a parsed command line.
 type Command struct {
 	text     string
 	segments []*segment
-	// joined is set when anything but ";", "&&" and line breaks connects the
-	// segments, or when output is redirected.
+	// joined is set when anything but ";", "&&", "&" and line breaks connects the
+	// segments.
 	joined bool
+	// background is set for "&".
+	background bool
 	// expands is set when the shell would replace a part of the text.
 	expands bool
 	// tilde is set for a word that starts with "~".
 	tilde     bool
 	truncated bool
+	// unclear is set when the structure is not known up to the end.
+	unclear bool
+	// hides is set when a text after "<<" may run commands.
+	hides bool
 }
 
 // frame is what the parser returns to at the end of a substitution or group.
@@ -72,9 +95,17 @@ type redirect int
 const (
 	noRedirect redirect = iota
 	readsFile
+	readsText // "<<" and "<<<"
 	writesFile
 	copiesStream
 )
+
+// hereText is the text that follows a line with "<<".
+type hereText struct {
+	end string
+	// tabs is set for "<<-", which allows tabs in front of end.
+	tabs bool
+}
 
 type parser struct {
 	command *Command
@@ -82,8 +113,17 @@ type parser struct {
 	word    []byte
 	inWord  bool
 	double  bool
-	target  redirect
 	stack   []frame
+	texts   []hereText
+
+	// The redirection that waits for its target. stream is the number in front
+	// of it, and both is set for "&>".
+	target  redirect
+	stream  string
+	both    bool
+	appends bool
+	isText  bool // "<<", not "<<<"
+	tabs    bool
 }
 
 // Parse reads a command line. It never fails: what it does not understand only
@@ -91,21 +131,20 @@ type parser struct {
 func Parse(input string) *Command {
 	command := &Command{text: strings.TrimSpace(input)}
 	text := command.text
-	if len(text) > maxParsedBytes {
-		text, command.truncated = text[:maxParsedBytes], true
-	}
+	command.truncated = len(text) > maxParsedBytes
 	p := &parser{command: command}
-	p.begin()
-	for i := 0; i < len(text) && len(command.segments) <= maxSegments; i++ {
+	p.begin(nil, false)
+	for i := 0; i < len(text) && len(command.segments) <= maxSegments && !command.unclear; i++ {
 		i += p.read(text[i], text[i+1:])
 	}
 	p.endWord()
 	if len(p.stack) > 0 || p.double {
-		command.joined = true // the shell would wait for more
+		command.joined, command.unclear = true, true // the shell would wait for more
 	}
 	if len(command.segments) > maxSegments {
-		command.truncated = true
+		command.truncated, command.unclear = true, true
 	}
+	linkBlocks(command.segments)
 	command.segments = slices.DeleteFunc(command.segments, func(s *segment) bool {
 		return len(s.words) == 0 && len(s.written) == 0
 	})
@@ -115,9 +154,40 @@ func Parse(input string) *Command {
 	return command
 }
 
-func (p *parser) begin() {
-	p.current = &segment{nested: len(p.stack) > 0}
+func (p *parser) begin(group *segment, captured bool) {
+	p.current = &segment{nested: len(p.stack) > 0, group: group, captured: captured}
 	p.command.segments = append(p.command.segments, p.current)
+}
+
+// linkBlocks finds the end of every compound command, such as "{ a; b; } > f".
+func linkBlocks(segments []*segment) {
+	var starts []int
+	for i, s := range segments {
+	words:
+		for _, word := range s.words {
+			switch word {
+			case "{", "if", "while", "until", "for", "case", "select":
+				starts = append(starts, i)
+			case "}", "fi", "done", "esac":
+				if len(starts) == 0 {
+					break words
+				}
+				start := starts[len(starts)-1]
+				starts = starts[:len(starts)-1]
+				if segments[start].group != s.group {
+					break words // no valid command, and a link could make a circle
+				}
+				for _, inner := range segments[start:i] {
+					if inner.group == s.group && inner.block == nil {
+						inner.block = s
+					}
+				}
+			case "then", "elif", "else", "do", "!", "time":
+			default:
+				break words
+			}
+		}
+	}
 }
 
 func (p *parser) expand() {
@@ -125,8 +195,51 @@ func (p *parser) expand() {
 }
 
 func (p *parser) add(c byte) {
-	p.word = append(p.word, c)
+	if len(p.word) < maxParsedBytes {
+		p.word = append(p.word, c)
+	}
 	p.inWord = true
+}
+
+// addRun adds c and what follows it up to one of the bytes in ends. It returns
+// how many bytes follow.
+func (p *parser) addRun(c byte, rest, ends string) int {
+	p.add(c)
+	if end := strings.IndexAny(rest, ends); end >= 0 {
+		rest = rest[:end]
+	}
+	p.word = append(p.word, rest[:min(len(rest), maxParsedBytes-len(p.word))]...)
+	return len(rest)
+}
+
+// addPlain is addRun outside of quotes.
+func (p *parser) addPlain(c byte, rest string) int {
+	used := p.addRun(c, rest, "\\`$\"' \t\r\n;|&<>()")
+	if expands(string(c)) || expands(rest[:used]) {
+		p.expand()
+	}
+	return used
+}
+
+// expands reports whether the shell may replace a part of text, which has no
+// quotes and no "$".
+func expands(text string) bool {
+	return strings.ContainsAny(text, "*?[!{}") || strings.ContainsFunc(text, func(r rune) bool { return r < ' ' || r > '~' })
+}
+
+// skipWords returns the length of the words in front of rest that are over the
+// limit. The last one before a special character stays, as in "2>".
+func (p *parser) skipWords(rest string) int {
+	if len(p.current.words) < maxWords || p.target != noRedirect {
+		return 0
+	}
+	end := strings.IndexAny(rest, "\\`$\"'\n;|&<>()#")
+	if end < 0 {
+		end = len(rest)
+	}
+	skipped := rest[:strings.LastIndexAny(rest[:end], " \t\r")+1]
+	p.command.truncated = p.command.truncated || strings.Trim(skipped, " \t\r") != ""
+	return len(skipped)
 }
 
 func (p *parser) endWord() {
@@ -137,39 +250,102 @@ func (p *parser) endWord() {
 	p.word, p.inWord = p.word[:0], false
 	target := p.target
 	p.target = noRedirect
-	switch {
-	case target == writesFile && word != "/dev/null":
-		p.current.written = append(p.current.written, word)
-	case target == readsFile:
-		p.current.read = append(p.current.read, word)
-	case target != noRedirect:
-	case len(p.current.words) >= maxWords:
-		p.command.truncated = true
-	default:
+	switch target {
+	case noRedirect:
+		if len(p.current.words) >= maxWords {
+			p.command.truncated = true
+			return
+		}
 		p.current.words = append(p.current.words, word)
+	case readsFile:
+		p.current.read = p.addFile(p.current.read, word)
+	case readsText:
+		p.current.read = p.addFile(p.current.read, "<<"+word)
+		if p.isText {
+			p.texts = append(p.texts, hereText{word, p.tabs})
+		}
+	case writesFile:
+		p.writeTo(word, !isTerminal(word))
+	case copiesStream:
+		p.copyTo(word)
 	}
+	p.both = false
+}
+
+func (p *parser) addFile(files []string, name string) []string {
+	if len(files) >= maxWords {
+		p.command.truncated = true
+		return files
+	}
+	return append(files, name)
+}
+
+// writeTo redirects the current stream. isFile is false when the client still
+// sees what is written.
+func (p *parser) writeTo(name string, isFile bool) {
+	s := p.current
+	if name != "/dev/null" {
+		s.written = p.addFile(s.written, name)
+	}
+	if p.both || p.stream == "1" {
+		s.toFile, s.output, s.appends = isFile, name, p.appends
+	}
+	if p.both || p.stream == "2" {
+		s.errorsToFile = isFile
+	}
+}
+
+// copyTo handles the word after ">&" or "<&".
+func (p *parser) copyTo(word string) {
+	s := p.current
+	toFile := word == "1" && s.toFile || word == "2" && s.errorsToFile
+	switch {
+	case p.stream == "0":
+	case !isNumber(word) && word != "-":
+		p.both = true // ">&file" is "&>file"
+		p.writeTo(word, !strings.HasPrefix(word, "$"))
+	case p.stream == "1" && word != "1":
+		s.toFile, s.output = toFile, ""
+	case p.stream == "2":
+		s.errorsToFile = toFile
+	}
+}
+
+// isTerminal reports whether a file is one of the streams of the shell itself.
+func isTerminal(name string) bool {
+	return name == "/dev/stdout" || name == "/dev/stderr" || name == "/dev/console" || strings.HasPrefix(name, "/dev/tty") ||
+		strings.HasPrefix(name, "/dev/fd/") || strings.HasPrefix(name, "/dev/pts/") || strings.HasPrefix(name, "/proc/self/fd/")
 }
 
 func (p *parser) endSegment(separator string) {
 	p.endWord()
-	p.current.after = separator
-	p.target = noRedirect
-	p.begin()
+	p.target, p.both = noRedirect, false
+	ended := p.current
+	ended.after = separator
+	p.begin(ended.group, ended.captured)
+	if separator == "|" {
+		ended.pipe = p.current
+	}
 }
 
-// open enters a substitution or group that ends with closer.
-func (p *parser) open(closer byte) {
+// open enters a substitution or group that ends with closer. captured is false
+// for a group, whose output goes where that of the current segment goes.
+func (p *parser) open(closer byte, captured bool) {
 	if len(p.stack) >= maxNesting {
-		p.command.truncated = true
+		p.command.truncated, p.command.unclear = true, true
 		return
 	}
-	if p.target == writesFile {
-		p.current.written = append(p.current.written, "$") // a name that only the shell knows
+	switch p.target {
+	case writesFile:
+		// A name that only the shell knows, or the input of a program for ">(".
+		p.writeTo("$", captured)
+	case readsFile:
+		captured = true // "<("
 	}
-	p.target = noRedirect
+	p.target, p.both = noRedirect, false
 	p.stack = append(p.stack, frame{p.current, slices.Clone(p.word), p.inWord, p.double, closer})
 	p.word, p.inWord, p.double = p.word[:0], false, false
-	p.begin()
+	p.begin(p.current, captured)
 }
 
 // close leaves it, when closer ends the innermost one.
@@ -205,13 +381,13 @@ func (p *parser) read(c byte, rest string) int {
 	case c == '`':
 		p.expand()
 		if !p.close('`') {
-			p.open('`')
+			p.open('`', true)
 		}
 		return 0
 	case c == '$':
 		p.expand()
 		if next == '(' {
-			p.open(')')
+			p.open(')', true)
 			return 1
 		}
 		p.add(c)
@@ -221,8 +397,7 @@ func (p *parser) read(c byte, rest string) int {
 		p.inWord = true
 		return 0
 	case p.double:
-		p.add(c)
-		return 0
+		return p.addRun(c, rest, "\\`$\"")
 	}
 
 	switch c {
@@ -230,15 +405,19 @@ func (p *parser) read(c byte, rest string) int {
 		p.inWord = true
 		end := strings.IndexByte(rest, '\'')
 		if end < 0 {
-			p.command.joined = true
+			p.command.joined, p.command.unclear = true, true
 			end = len(rest)
 		}
-		p.word = append(p.word, rest[:end]...)
+		p.word = append(p.word, rest[:min(end, maxParsedBytes-len(p.word))]...)
 		return min(end+1, len(rest))
 	case ' ', '\t', '\r':
 		p.endWord()
-	case ';', '\n':
+		return p.skipWords(rest)
+	case ';':
 		p.endSegment(";")
+	case '\n':
+		p.endSegment(";")
+		return p.skipTexts(rest)
 	case '|':
 		p.command.joined = true
 		if next == '|' {
@@ -256,21 +435,21 @@ func (p *parser) read(c byte, rest string) int {
 			return 1
 		case '>':
 			p.endWord() // "&>file"
+			p.both = true
 			return 0
 		}
-		p.command.joined = true
+		p.command.background = true
 		p.endSegment("&")
 	case '>', '<':
 		return p.redirect(c, rest)
 	case '(':
 		p.command.joined = true
-		p.open(')')
+		p.open(')', false)
 	case ')':
 		p.close(')')
 	case '#':
 		if p.inWord {
-			p.add(c)
-			return 0
+			return p.addPlain(c, rest)
 		}
 		p.command.joined = true
 		if end := strings.IndexByte(rest, '\n'); end >= 0 {
@@ -279,34 +458,67 @@ func (p *parser) read(c byte, rest string) int {
 		return len(rest)
 	case '~':
 		p.command.tilde = p.command.tilde || !p.inWord
-		p.add(c)
-	case '*', '?', '[', '!', '{', '}':
-		p.expand()
-		p.add(c)
+		return p.addPlain(c, rest)
 	default:
-		if c < ' ' || c > '~' {
-			p.expand()
-		}
-		p.add(c)
+		return p.addPlain(c, rest)
 	}
 	return 0
 }
 
 func (p *parser) redirect(c byte, rest string) int {
-	p.command.joined = true
-	if isNumber(string(p.word)) {
-		p.word, p.inWord = p.word[:0], false // the stream, as in "2>"
-	}
-	p.endWord()
-	used := len(rest) - len(strings.TrimLeft(rest, "<>"))
-	p.target = writesFile
+	stream := "1"
 	if c == '<' {
+		stream = "0"
+	}
+	if isNumber(string(p.word)) {
+		stream = string(p.word) // as in "2>"
+		p.word, p.inWord = p.word[:0], false
+	}
+	both := p.both
+	p.endWord()
+	p.current.redirects++
+	used := len(rest) - len(strings.TrimLeft(rest, "<>"))
+	operator := string(c) + rest[:min(used, 2)]
+	p.stream, p.both, p.appends = stream, both, operator == ">>"
+	p.target = writesFile
+	switch {
+	case strings.HasPrefix(operator, "<<"):
+		p.command.joined = true
+		p.target, p.isText, p.tabs = readsText, operator == "<<", false
+		if p.isText && strings.HasPrefix(rest[used:], "-") {
+			used++
+			p.tabs = true
+		}
+		return used
+	case c == '<':
 		p.target = readsFile
+	case strings.HasPrefix(rest[used:], "|"):
+		return used + 1 // ">|" is ">"
 	}
 	if strings.HasPrefix(rest[used:], "&") {
 		used++
 		p.target = copiesStream
 	}
+	return used
+}
+
+// skipTexts returns the length of the texts that belong to "<<" in the line
+// before rest. They are the input of a program and no commands.
+func (p *parser) skipTexts(rest string) int {
+	used := 0
+	for _, text := range p.texts {
+		for ended := false; !ended && used < len(rest); {
+			line, _, _ := strings.Cut(rest[used:], "\n")
+			used = min(used+len(line)+1, len(rest))
+			line = strings.TrimSuffix(line, "\r")
+			if text.tabs {
+				line = strings.TrimLeft(line, "\t")
+			}
+			ended = line == text.end
+		}
+	}
+	p.texts = nil
+	p.command.hides = p.command.hides || strings.Contains(rest[:used], "$(") || strings.Contains(rest[:used], "`")
 	return used
 }
 

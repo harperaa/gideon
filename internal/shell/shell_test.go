@@ -275,7 +275,12 @@ func TestParse_Bounded(t *testing.T) {
 			assert.LessOrEqual(t, len(s.words), maxWords, "%q", part)
 		}
 		assert.LessOrEqual(t, len(command.subjects()), maxSubjects)
-		testSession(LevelHost, "root").Static(command, testTime)
+		files, _ := testFiles()
+		s := fileSession(files, "root")
+		s.Static(command, testTime)
+		s.Note(command, "")
+		command.Silent()
+		command.ShowsText()
 		Unavailable(command)
 		Denied(command, "root")
 		assert.Less(t, time.Since(started), 2*time.Second, "%q", part)
@@ -283,12 +288,18 @@ func TestParse_Bounded(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, seed := range []string{"ls -la", "a $(b `c`) > d", `"a\"`, "'", "2>&1", "&>", "[", "curl [", "wget http://[::1"} {
+	for _, seed := range []string{"ls -la", "a $(b `c`) > d", `"a\"`, "'", "2>&1", "&>", "[", "curl [", "wget http://[::1",
+		"{ (} ) } > f", "( { a; ) } | b", "cat <<A <<-B\nx\nA\n\tB\nls", "a >&2 &>> b >| c", "echo a > /tmp/a; cat /tmp/a", "if { fi } done"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(_ *testing.T, input string) {
 		command := Parse(input)
-		s := testSession(LevelHost, "root")
+		files, _ := testFiles()
+		s := fileSession(files, "root")
+		s.Observe(command, "", testTime)
+		s.UsesFile(command)
+		command.Silent()
+		command.Errors(input)
 		s.Static(command, testTime)
 		s.LastResort(command, testTime)
 		s.Note(command, "")

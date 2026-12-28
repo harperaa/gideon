@@ -17,8 +17,11 @@ import (
 )
 
 // shellCache outlives the sessions, so that a client gets the same answers when
-// it comes back.
-var shellCache = shell.NewCache(time.Now)
+// it comes back. shellFiles does the same for the files that it wrote.
+var (
+	shellCache = shell.NewCache(time.Now)
+	shellFiles = shell.NewFiles(time.Now)
+)
 
 // ShellAnswers answers the commands of one shell session. For a rule with the
 // LLM plugin it tries, in this order, a fixed answer, the cache, the model, and
@@ -69,6 +72,7 @@ func NewShellAnswers(servConf parser.GideonServiceConfiguration, protocol, sourc
 	// A service that was configured differently does not repeat old answers.
 	a.owner = shell.OwnerOf(a.config.ServiceID, source, user, a.config.Host, a.config.LLMModel, a.config.Prompt,
 		a.config.PersonaContext, host.Uname(), servConf.Plugin.StaticAnswers)
+	a.session.UseFiles(shellFiles, a.owner, interactive)
 	return a
 }
 
@@ -131,10 +135,12 @@ func (a *ShellAnswers) observe(input, output string) {
 		return
 	}
 	command := shell.Parse(input)
-	if _, ok := a.session.Static(command, a.now()); ok {
-		return
-	}
-	a.session.Note(command, output)
+	a.session.Observe(command, output, a.now())
+	a.changed(command)
+}
+
+// changed drops the cached answers that may be wrong after command.
+func (a *ShellAnswers) changed(command *shell.Command) {
 	if command.Changes() {
 		a.cache.Changed(a.owner, command)
 	}
@@ -145,6 +151,7 @@ func (a *ShellAnswers) observe(input, output string) {
 func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, input string, history []Message) (output, replySource string) {
 	command := shell.Parse(input)
 	if output, ok := a.session.Static(command, a.now()); ok {
+		a.changed(command)
 		return output, tracer.ReplyStatic
 	}
 
@@ -163,10 +170,14 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 	switch {
 	case err == nil:
 		output, replySource = strings.TrimRight(output, "\r\n"), tracer.ReplyModel
+		if command.Silent() {
+			output = command.Errors(output)
+		}
 	case !errors.Is(err, ErrOutOfCharacter) && !errors.Is(err, errMaliciousInput) && !errors.Is(err, errMaliciousOutput):
 		// A limit, the gateway or the configuration: nothing about the command.
 		output, ok := a.session.LastResort(command, a.now())
 		if ok {
+			a.changed(command)
 			return output, tracer.ReplyFallback
 		}
 		if output, ok = a.cache.Get(a.owner, scope, command, true); ok {
@@ -182,7 +193,13 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 		replySource = ReplySource(err)
 		var ok bool
 		if output, ok = a.session.LastResort(command, a.now()); ok {
+			a.changed(command)
 			return output, replySource
+		}
+		if !command.Silent() && a.session.UsesFile(command) {
+			// The client owns this file and knows its size and permissions. An
+			// error that passes contradicts none of it.
+			return shell.ForkError, replySource
 		}
 		if output = shell.Denied(command, a.user); output == shell.ForkError {
 			return output, replySource
