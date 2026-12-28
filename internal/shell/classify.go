@@ -88,7 +88,7 @@ func (s *segment) changes() bool {
 
 // Changes reports whether the command may change files or the system.
 func (c *Command) Changes() bool {
-	return c.truncated || slices.ContainsFunc(c.segments, (*segment).changes)
+	return c.truncated || c.hides || slices.ContainsFunc(c.segments, (*segment).changes)
 }
 
 var volatilePrograms = setOf("date", "uptime", "w", "ps", "pstree", "top", "htop", "vmstat", "iostat", "mpstat",
@@ -142,7 +142,11 @@ func (s *segment) fixed() bool {
 	})
 }
 
-const maxSubjects = 32
+const (
+	maxSubjects = 32
+	// maxSubjectBytes is more than a file name can have. A longer word is data.
+	maxSubjectBytes = 512
+)
 
 // commonPaths say nothing about what a command is about.
 var commonPaths = setOf("/tmp", "/var/tmp", "/dev/shm", "/var", "/etc", "/usr", "/root", "/home", "/opt", "/dev", "/dev/null",
@@ -154,7 +158,7 @@ func (c *Command) subjects() []string {
 	var subjects []string
 	add := func(name string) {
 		name = strings.TrimRight(name, "/.")
-		if len(name) >= 3 && !commonPaths[name] && len(subjects) < maxSubjects && !slices.Contains(subjects, name) {
+		if len(name) >= 3 && len(name) <= maxSubjectBytes && !commonPaths[name] && len(subjects) < maxSubjects && !slices.Contains(subjects, name) {
 			subjects = append(subjects, strings.Clone(name))
 		}
 	}
@@ -181,8 +185,82 @@ var textPrograms = setOf("awk", "base64", "cat", "cowsay", "curl", "cut", "echo"
 	"psql", "python", "python2", "python3", "sed", "sort", "strings", "tac", "tail", "tee", "wget", "xxd", "zcat")
 
 // ShowsText reports whether the output can be any text, such as that of a file.
+// A program does not count when its output ends in a file.
 func (c *Command) ShowsText() bool {
-	return slices.ContainsFunc(c.segments, func(s *segment) bool { return textPrograms[s.name] })
+	return !c.Silent() && slices.ContainsFunc(c.segments, func(s *segment) bool { return textPrograms[s.name] && s.reachesClient() })
+}
+
+// reachesClient reports whether the client sees the output, directly or after
+// other programs and substitutions.
+func (s *segment) reachesClient() bool {
+	for at := s; at != nil; {
+		switch {
+		case at.toFile:
+			return false
+		case at.pipe != nil:
+			at = at.pipe
+		case at.block != nil:
+			at = at.block
+		default:
+			at = at.group
+		}
+	}
+	return true
+}
+
+// quietPrograms print nothing when they work.
+var quietPrograms = setOf("true", "false", ":", "test", "[", "[[", "let", "cd", "export", "unset", "set", "unalias", "umask",
+	"local", "read", "for", "exit", "return", "break", "continue", "wait", "disown", "kill", "sleep", "sync",
+	"chmod", "chown", "chgrp", "chattr", "mkdir", "rmdir", "rm", "mv", "cp", "ln", "touch", "truncate", "mkfifo", "mknod")
+
+// quiet reports whether the program itself prints nothing.
+func (s *segment) quiet() bool {
+	if s.name == "" {
+		return true // only a redirection, a variable or a word such as "done"
+	}
+	if s.wrapper == "nohup" || !quietPrograms[s.name] {
+		return false
+	}
+	switch s.name {
+	case "export", "set", "umask":
+		return len(s.args) > 0 // otherwise they show the settings
+	case "cd":
+		return !slices.Contains(s.args, "-")
+	}
+	return !slices.ContainsFunc(s.args, func(arg string) bool {
+		return arg == "--verbose" || arg == "--help" || arg == "--version" ||
+			strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && strings.Contains(arg, "v")
+	})
+}
+
+// prints reports whether the program writes to the client itself.
+func (s *segment) prints() bool {
+	if s.quiet() {
+		return false
+	}
+	for at := s; at != nil; {
+		if at.toFile || at.pipe != nil || at.captured {
+			return false
+		}
+		if at.block != nil {
+			at = at.block
+		} else {
+			at = at.group
+		}
+	}
+	return true
+}
+
+// Silent reports whether the command prints nothing but errors, because the
+// output of every program that prints goes to a file.
+func (c *Command) Silent() bool {
+	return !c.unclear && slices.ContainsFunc(c.segments, func(s *segment) bool { return s.toFile }) &&
+		!slices.ContainsFunc(c.segments, (*segment).prints)
+}
+
+// writes reports whether an output goes to a file.
+func (c *Command) writes() bool {
+	return slices.ContainsFunc(c.segments, func(s *segment) bool { return len(s.written) > 0 })
 }
 
 var (

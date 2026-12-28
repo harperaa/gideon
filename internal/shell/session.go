@@ -42,6 +42,19 @@ type Session struct {
 	// generation is 0 until the client changes the environment of the shell. It
 	// then differs from that of every other session.
 	generation uint64
+
+	// files is nil unless UseFiles was called. edits are changes of files that
+	// are not saved yet.
+	files       *Files
+	owner       Owner
+	interactive bool
+	edits       []file
+	// options is set after "umask" or "set", which can change what a
+	// redirection does.
+	options bool
+	// jobs counts the started ones, and process is the number of the last.
+	jobs    int
+	process int
 }
 
 var generations atomic.Uint64
@@ -86,7 +99,8 @@ func (s *Session) PromptDirectory() string {
 const maxStaticSegments = 16
 
 // Static answers a simple command from fixed values. It changes the directory
-// for "cd". The output has no last line break, unless its last line is empty.
+// for "cd", and the known files. The output has no last line break, unless its
+// last line is empty.
 func (s *Session) Static(c *Command, now time.Time) (string, bool) {
 	if s.switched || s.lost {
 		return "", false
@@ -101,22 +115,57 @@ func (s *Session) LastResort(c *Command, now time.Time) (string, bool) {
 }
 
 func (s *Session) static(c *Command, now time.Time, level Level) (string, bool) {
-	if level == LevelNone || c.joined || c.expands || c.truncated || len(c.segments) > maxStaticSegments {
+	next, output, ok := s.run(c, now, level)
+	if !ok {
 		return "", false
 	}
-	if len(c.segments) == 0 {
-		return "", c.text == ""
+	s.save(next.edits)
+	next.edits = nil
+	*s = next
+	return output, true
+}
+
+// Observe updates the state after a command that a rule of the operator
+// answered with output.
+func (s *Session) Observe(c *Command, output string, now time.Time) {
+	next, _, ok := s.run(c, now, s.level)
+	if !ok || s.switched || s.lost {
+		s.Note(c, output)
+		return
 	}
-	next := *s
+	s.followFiles(c, output)
+	next.edits = nil
+	*s = next
+}
+
+// run returns the output of a simple command and the state after it. It changes
+// nothing itself.
+func (s *Session) run(c *Command, now time.Time, level Level) (next Session, output string, ok bool) {
+	next = *s
+	if level == LevelNone || c.joined || c.expands || c.truncated || len(c.segments) > maxStaticSegments {
+		return next, "", false
+	}
+	if len(c.segments) == 0 {
+		return next, "", c.text == ""
+	}
 	var lines []string
 	for _, segment := range c.segments {
-		if segment.assigns || segment.wrapper != "" || c.tilde && segment.name != "cd" {
-			return "", false
+		if segment.assigns || segment.wrapper != "" {
+			return next, "", false
+		}
+		if text, ok := next.file(c, segment, now); ok {
+			if text != "" {
+				lines = append(lines, strings.Split(strings.TrimSuffix(text, "\n"), "\n")...)
+			}
+			continue
+		}
+		if segment.redirects > 0 || c.background || c.tilde && segment.name != "cd" {
+			return next, "", false
 		}
 		if segment.name == "cd" {
 			output, ok := next.changeDirectory(segment.args)
 			if !ok || output != "" && len(c.segments) > 1 {
-				return "", false
+				return next, "", false
 			}
 			if output != "" {
 				lines = append(lines, output)
@@ -125,18 +174,17 @@ func (s *Session) static(c *Command, now time.Time, level Level) (string, bool) 
 		}
 		output, ok := next.answer(segment, now, level)
 		if !ok {
-			return "", false
+			return next, "", false
 		}
 		if segment.name != "true" && segment.name != ":" {
 			lines = append(lines, output)
 		}
 	}
-	*s = next
-	output := strings.Join(lines, "\n")
+	output = strings.Join(lines, "\n")
 	if len(lines) > 0 && lines[len(lines)-1] == "" {
 		output += "\n" // an empty line, unlike no output
 	}
-	return output, true
+	return next, output, true
 }
 
 func (s *Session) answer(segment *segment, now time.Time, level Level) (string, bool) {
@@ -326,6 +374,8 @@ func (s *Session) enter(directory string) {
 
 // Note updates the state after a command that Static did not answer.
 func (s *Session) Note(c *Command, output string) {
+	s.followFiles(c, output)
+	s.options = s.options || slices.ContainsFunc(c.segments, func(g *segment) bool { return g.name == "umask" || g.name == "set" })
 	if c.switches() {
 		s.switched = true
 		s.generation = generations.Add(1)
@@ -336,7 +386,8 @@ func (s *Session) Note(c *Command, output string) {
 	if !c.movesDirectory() {
 		return
 	}
-	if len(c.segments) == 1 && c.segments[0].name == "cd" && !c.joined && !c.expands && !c.truncated {
+	if len(c.segments) == 1 && c.segments[0].name == "cd" && c.segments[0].redirects == 0 &&
+		!c.joined && !c.background && !c.expands && !c.truncated {
 		if strings.TrimSpace(output) != "" {
 			return // it failed
 		}
