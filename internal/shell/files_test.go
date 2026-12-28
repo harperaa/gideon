@@ -15,6 +15,7 @@ const encodedSample = "ZWNobyBzYW1wbGUK"
 
 func TestSilent(t *testing.T) {
 	long := strings.Repeat("QUFB", 40000)
+	many := strings.Repeat("a ", 40000)
 	for _, command := range []string{
 		"echo a > f", "echo a >> f", "echo a 1> f", "echo a >| f", "echo a &> f", "echo a &>> f", "echo a >& f", "echo a > f 2>&1",
 		"echo a > f 2>/dev/null", "> f echo a", "base64 -d a > b", "cat a | base64 -d > b", "echo a | tee f > /dev/null",
@@ -22,6 +23,7 @@ func TestSilent(t *testing.T) {
 		"cd /tmp && echo a > f; chmod +x f", "if [ -f x ]; then echo a > f; fi", "echo $(id) > f", "echo `id` > f", "echo a > $F",
 		"cat > f <<EOF\nhello\nls\nEOF", "cat > f <<-'EOF'\n\thello\n\tEOF\nchmod +x f", "echo a > f &", "echo a 2> e > f",
 		"echo '" + long + "' > f", "echo " + long + " > f",
+		"echo " + many + "> f", "echo " + many + "1> f", "echo " + many + "'b c' a#b > f", "echo > f " + many, "echo " + many + "> f; chmod +x f",
 	} {
 		assert.True(t, Parse(command).Silent(), "%.60s", command)
 		assert.False(t, Parse(command).ShowsText(), "%.60s", command)
@@ -32,6 +34,7 @@ func TestSilent(t *testing.T) {
 		"echo a > f | ls", "echo a > /dev/stderr", "echo a > /dev/tty", "echo a > >(cat)", "echo 'a > f", `echo "a > f"`, "chmod +x f",
 		"(echo a); echo b > f", "{ echo a; }; echo b > f", "cat <<EOF\nhello > f\nEOF", "rm -v a; echo b > f", "ls $(echo a > f)",
 		strings.Repeat("echo a > f;", 100), "echo '" + long + "' | tee f", "echo '" + long + "' 2> f",
+		"echo " + many, "echo " + many + "2> f", "echo " + many + "# > f", "echo " + many + `"> f"`, "echo " + many + "> f; ls",
 	} {
 		assert.False(t, Parse(command).Silent(), "%.60s", command)
 	}

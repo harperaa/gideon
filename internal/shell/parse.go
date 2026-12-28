@@ -134,7 +134,7 @@ func Parse(input string) *Command {
 	command.truncated = len(text) > maxParsedBytes
 	p := &parser{command: command}
 	p.begin(nil, false)
-	for i := 0; i < len(text) && len(command.segments) <= maxSegments; i++ {
+	for i := 0; i < len(text) && len(command.segments) <= maxSegments && !command.unclear; i++ {
 		i += p.read(text[i], text[i+1:])
 	}
 	p.endWord()
@@ -199,6 +199,47 @@ func (p *parser) add(c byte) {
 		p.word = append(p.word, c)
 	}
 	p.inWord = true
+}
+
+// addRun adds c and what follows it up to one of the bytes in ends. It returns
+// how many bytes follow.
+func (p *parser) addRun(c byte, rest, ends string) int {
+	p.add(c)
+	if end := strings.IndexAny(rest, ends); end >= 0 {
+		rest = rest[:end]
+	}
+	p.word = append(p.word, rest[:min(len(rest), maxParsedBytes-len(p.word))]...)
+	return len(rest)
+}
+
+// addPlain is addRun outside of quotes.
+func (p *parser) addPlain(c byte, rest string) int {
+	used := p.addRun(c, rest, "\\`$\"' \t\r\n;|&<>()")
+	if expands(string(c)) || expands(rest[:used]) {
+		p.expand()
+	}
+	return used
+}
+
+// expands reports whether the shell may replace a part of text, which has no
+// quotes and no "$".
+func expands(text string) bool {
+	return strings.ContainsAny(text, "*?[!{}") || strings.ContainsFunc(text, func(r rune) bool { return r < ' ' || r > '~' })
+}
+
+// skipWords returns the length of the words in front of rest that are over the
+// limit. The last one before a special character stays, as in "2>".
+func (p *parser) skipWords(rest string) int {
+	if len(p.current.words) < maxWords || p.target != noRedirect {
+		return 0
+	}
+	end := strings.IndexAny(rest, "\\`$\"'\n;|&<>()#")
+	if end < 0 {
+		end = len(rest)
+	}
+	skipped := rest[:strings.LastIndexAny(rest[:end], " \t\r")+1]
+	p.command.truncated = p.command.truncated || strings.Trim(skipped, " \t\r") != ""
+	return len(skipped)
 }
 
 func (p *parser) endWord() {
@@ -356,8 +397,7 @@ func (p *parser) read(c byte, rest string) int {
 		p.inWord = true
 		return 0
 	case p.double:
-		p.add(c)
-		return 0
+		return p.addRun(c, rest, "\\`$\"")
 	}
 
 	switch c {
@@ -372,6 +412,7 @@ func (p *parser) read(c byte, rest string) int {
 		return min(end+1, len(rest))
 	case ' ', '\t', '\r':
 		p.endWord()
+		return p.skipWords(rest)
 	case ';':
 		p.endSegment(";")
 	case '\n':
@@ -408,8 +449,7 @@ func (p *parser) read(c byte, rest string) int {
 		p.close(')')
 	case '#':
 		if p.inWord {
-			p.add(c)
-			return 0
+			return p.addPlain(c, rest)
 		}
 		p.command.joined = true
 		if end := strings.IndexByte(rest, '\n'); end >= 0 {
@@ -418,15 +458,9 @@ func (p *parser) read(c byte, rest string) int {
 		return len(rest)
 	case '~':
 		p.command.tilde = p.command.tilde || !p.inWord
-		p.add(c)
-	case '*', '?', '[', '!', '{', '}':
-		p.expand()
-		p.add(c)
+		return p.addPlain(c, rest)
 	default:
-		if c < ' ' || c > '~' {
-			p.expand()
-		}
-		p.add(c)
+		return p.addPlain(c, rest)
 	}
 	return 0
 }
