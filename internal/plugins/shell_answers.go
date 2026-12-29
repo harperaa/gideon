@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/parser"
@@ -42,7 +44,55 @@ type ShellAnswers struct {
 	cache   *shell.Cache
 	owner   shell.Owner
 	now     func() time.Time
+
+	// result and delay belong to the last reply.
+	result shell.Result
+	delay  time.Duration
 }
+
+// maxPauses is how many replies to one address may wait at the same time. Any
+// other is sent at once, so that nobody can keep many sessions waiting.
+const maxPauses = 8
+
+var (
+	pausesMu sync.Mutex
+	pauses   = make(map[string]int)
+)
+
+// Pause waits as long as a real host would have needed for the last reply, such
+// as a download. The caller sends the reply afterwards. wait has to return
+// early when the client is gone.
+func (a *ShellAnswers) Pause(wait func(time.Duration)) {
+	delay := a.delay
+	a.delay = 0
+	if delay <= 0 {
+		return
+	}
+	pausesMu.Lock()
+	free := pauses[a.source] < maxPauses
+	if free {
+		pauses[a.source]++
+	}
+	pausesMu.Unlock()
+	if !free {
+		return
+	}
+	defer func() {
+		pausesMu.Lock()
+		defer pausesMu.Unlock()
+		if pauses[a.source]--; pauses[a.source] <= 0 {
+			delete(pauses, a.source)
+		}
+	}()
+	wait(delay)
+}
+
+// UsesModel reports whether a rule of the service has the LLM plugin.
+func (a *ShellAnswers) UsesModel() bool { return a.usesModel }
+
+// Result returns what a client that runs a single command gets for the last
+// reply. Only a service with the LLM plugin has one.
+func (a *ShellAnswers) Result() shell.Result { return a.result }
 
 // NewShellAnswers returns the answers for a session of user from the address
 // source. protocol is "ssh" or "telnet". interactive is false for a single
@@ -135,8 +185,45 @@ func (a *ShellAnswers) observe(input, output string) {
 		return
 	}
 	command := shell.Parse(input)
+	a.result = shell.ResultOf(command, output)
 	a.session.Observe(command, output, a.now())
 	a.changed(command)
+}
+
+// Unmatched returns the output of a command that no rule of the service
+// matches. It never asks the model.
+func (a *ShellAnswers) Unmatched(input string) (output, replySource string) {
+	if !a.usesModel {
+		return parser.CommandNotFound(input), ""
+	}
+	return a.finish(shell.Parse(input), func(command *shell.Command) (string, string) {
+		if output, ok := a.fixed(command); ok {
+			return output, tracer.ReplyStatic
+		}
+		return a.unavailable(command, a.session.Scope(), command.Changes(), !command.Changes() || !a.interactive)
+	})
+}
+
+// finish calls answer, and keeps what else is known of the reply.
+func (a *ShellAnswers) finish(command *shell.Command, answer func(*shell.Command) (string, string)) (output, replySource string) {
+	a.delay = 0
+	output, replySource = answer(command)
+	if known := a.session.TakeResult(); known != nil {
+		a.result = *known
+	} else {
+		a.result = shell.ResultOf(command, output)
+	}
+	a.delay += a.session.TakeDelay()
+	return output, replySource
+}
+
+// fixed answers a command without the cache and the model.
+func (a *ShellAnswers) fixed(command *shell.Command) (output string, ok bool) {
+	output, ok = a.session.Static(command, a.now())
+	if ok {
+		a.changed(command)
+	}
+	return output, ok
 }
 
 // changed drops the cached answers that may be wrong after command.
@@ -149,10 +236,20 @@ func (a *ShellAnswers) changed(command *shell.Command) {
 // answer returns the output of a command without its last line break, and one of
 // the tracer.Reply* constants. It never returns an error, or text about one.
 func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, input string, history []Message) (output, replySource string) {
-	command := shell.Parse(input)
-	if output, ok := a.session.Static(command, a.now()); ok {
-		a.changed(command)
+	return a.finish(shell.Parse(input), func(command *shell.Command) (string, string) {
+		return a.find(ctx, model, command, input, history)
+	})
+}
+
+func (a *ShellAnswers) find(ctx context.Context, model plugin.CommandPlugin, command *shell.Command, input string, history []Message) (output, replySource string) {
+	if output, ok := a.fixed(command); ok {
 		return output, tracer.ReplyStatic
+	}
+	if a.session.Withholds(command) {
+		// A download that is too complex to follow. The model never sees one.
+		// Nothing ran, so nothing that the client sees later contradicts it.
+		a.delay = 150*time.Millisecond + rand.N(450*time.Millisecond)
+		return shell.ForkError, tracer.ReplyFallback
 	}
 
 	scope, changes := a.session.Scope(), command.Changes()
@@ -173,22 +270,10 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 		if command.Silent() {
 			output = command.Errors(output)
 		}
+		output = a.session.Complete(command, output)
 	case !errors.Is(err, ErrOutOfCharacter) && !errors.Is(err, errMaliciousInput) && !errors.Is(err, errMaliciousOutput):
 		// A limit, the gateway or the configuration: nothing about the command.
-		output, ok := a.session.LastResort(command, a.now())
-		if ok {
-			a.changed(command)
-			return output, tracer.ReplyFallback
-		}
-		if output, ok = a.cache.Get(a.owner, scope, command, true); ok {
-			a.session.Note(command, output)
-			return output, tracer.ReplyCache
-		}
-		output, lasting := shell.Unavailable(command)
-		if !lasting {
-			return output, tracer.ReplyFallback // nothing ran, so nothing changed
-		}
-		return a.record(command, scope, output, changes, repeats), tracer.ReplyFallback
+		return a.unavailable(command, scope, changes, repeats)
 	default:
 		replySource = ReplySource(err)
 		var ok bool
@@ -206,6 +291,24 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 		}
 	}
 	return a.record(command, scope, output, changes, repeats), replySource
+}
+
+// unavailable answers a command while the model cannot be asked.
+func (a *ShellAnswers) unavailable(command *shell.Command, scope string, changes, repeats bool) (output, replySource string) {
+	output, ok := a.session.LastResort(command, a.now())
+	if ok {
+		a.changed(command)
+		return output, tracer.ReplyFallback
+	}
+	if output, ok = a.cache.Get(a.owner, scope, command, true); ok {
+		a.session.Note(command, output)
+		return output, tracer.ReplyCache
+	}
+	output, lasting := shell.Unavailable(command)
+	if !lasting {
+		return output, tracer.ReplyFallback // nothing ran, so nothing changed
+	}
+	return a.record(command, scope, output, changes, repeats), tracer.ReplyFallback
 }
 
 // record updates the state after a command ran, and returns what the client

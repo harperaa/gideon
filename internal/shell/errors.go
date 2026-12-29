@@ -131,7 +131,8 @@ func notWritten(program string, operands []string, reason string) string {
 // while "no such file" could contradict an earlier listing.
 //
 // A redirection works or fails before its program starts, so none of these
-// errors fits it: a command without other output gets none.
+// errors fits it: a command without other output gets none. Of several programs,
+// only one that prints can have an error, and nobody knows which of two.
 func Denied(c *Command, user string) string {
 	if c.Silent() {
 		return ""
@@ -140,6 +141,20 @@ func Denied(c *Command, user string) string {
 		return ForkError
 	}
 	s := c.external()
+	if len(c.segments) > 1 {
+		if c.unclear {
+			return ForkError
+		}
+		printing := slices.DeleteFunc(slices.Clone(c.segments), func(s *segment) bool { return !s.prints() })
+		if len(printing) == 0 {
+			return ""
+		}
+		s = printing[0]
+		if len(printing) > 1 || builtins[s.name] || shellState[s.name] ||
+			slices.ContainsFunc(c.segments, func(other *segment) bool { return other.pipe == s }) {
+			return ForkError
+		}
+	}
 	switch {
 	case s == nil:
 		return c.builtinOutput()
@@ -202,6 +217,69 @@ var errorEndings = []string{
 
 // proseWords are in the sentences of a model, and in no error.
 var proseWords = setOf("i", "i'm", "i've", "i'll", "i'd", "you", "your", "sorry", "please", "would")
+
+// formedPrograms print lists, numbers and short errors, and never a sentence.
+var formedPrograms = setOf("ls", "ps", "id", "df", "du", "free", "netstat", "ss", "uname", "whoami", "uptime", "w", "who", "last",
+	"mount", "lsblk", "lscpu", "lsmod", "stat", "wc", "ifconfig", "ip", "route", "arp", "nproc", "hostname", "pwd", "date", "arch",
+	"groups", "users", "tty", "which", "pidof", "pgrep", "find", "top", "chown", "chgrp", "chattr", "ln", "rmdir", "pkill", "killall")
+
+const maxProseLines = 200
+
+// Prose reports whether output has a sentence that none of the programs in the
+// command writes, so that somebody talks about the command instead. A program
+// that a normal host lacks only has an error.
+func (c *Command) Prose(output string) bool {
+	if c.truncated || c.unclear || c.ShowsText() || slices.ContainsFunc(c.segments, func(s *segment) bool {
+		hasForm := formedPrograms[s.name] || quietPrograms[s.name] || shellState[s.name]
+		return s.wrapper == "sudo" || s.wrapper == "doas" ||
+			!hasForm && (known(s.name) || builtins[s.name] || strings.Contains(s.name, "/"))
+	}) {
+		return false
+	}
+	lines := strings.Split(strings.ReplaceAll(output, "\u2019", "'"), "\n")
+	return slices.ContainsFunc(lines[:min(len(lines), maxProseLines)], func(line string) bool {
+		line = strings.TrimSpace(line)
+		return line != "" && !strings.Contains(c.text, line) && !c.isError(line) && (isPersonal(line) || isSentence(line))
+	})
+}
+
+// isPersonal reports whether somebody speaks, as in "I will" or "I'm".
+func isPersonal(line string) bool {
+	words := strings.Fields(line)
+	for i, word := range words {
+		switch word = strings.Trim(word, "\"(*_"); word {
+		case "I'm", "I've", "I'll", "I'd":
+			return true
+		case "I":
+			if i+1 < len(words) && len(words[i+1]) > 1 && isLowerWord(words[i+1]) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isLowerWord(word string) bool {
+	return !strings.ContainsFunc(word, func(r rune) bool { return (r < 'a' || r > 'z') && r != '\'' && r != ',' })
+}
+
+// isSentence reports whether line is a sentence of at least five words.
+func isSentence(line string) bool {
+	line = strings.TrimLeft(line, "*_>#`\"( ")
+	words := strings.Fields(line)
+	if len(words) < 5 || line[0] < 'A' || line[0] > 'Z' || strings.HasPrefix(line, "Try '") ||
+		!strings.ContainsAny(line[len(line)-1:], ".!?:") {
+		return false
+	}
+	plain := 0
+	for _, word := range words {
+		word = strings.Trim(word, ".,;:!?\"'()`*")
+		if word != "" && isLowerWord(strings.ToLower(word)) {
+			plain++
+		}
+	}
+	return plain*5 >= len(words)*4
+}
 
 // Errors returns the output of a silent command as the client may see it: all
 // of it when it is a short error of the usual form, or the job line of "&", and

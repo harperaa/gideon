@@ -115,11 +115,16 @@ func startTCP(t *testing.T, svc parser.GideonServiceConfiguration, tr tracer.Tra
 
 func sshClient(t *testing.T, addr string) *gossh.Client {
 	t.Helper()
+	return sshClientAs(t, addr, "root")
+}
+
+func sshClientAs(t *testing.T, addr, user string) *gossh.Client {
+	t.Helper()
 	var client *gossh.Client
 	var err error
 	for i := 0; i < 50; i++ {
 		client, err = gossh.Dial("tcp", addr, &gossh.ClientConfig{
-			User:            "root",
+			User:            user,
 			Auth:            []gossh.AuthMethod{gossh.Password("root")},
 			HostKeyCallback: gossh.InsecureIgnoreHostKey(), //nolint:gosec // test against a local decoy
 			Timeout:         2 * time.Second,
@@ -134,13 +139,19 @@ func sshClient(t *testing.T, addr string) *gossh.Client {
 	return nil
 }
 
+// sshExec returns both streams of a single command. An error of the command
+// also has an exit status, as on a real host.
 func sshExec(t *testing.T, addr, command string) string {
 	t.Helper()
 	session, err := sshClient(t, addr).NewSession()
 	require.NoError(t, err)
 	defer session.Close()
-	out, err := session.Output(command)
-	require.NoError(t, err)
+	out, err := session.CombinedOutput(command)
+	if err != nil {
+		var exit *gossh.ExitError
+		require.ErrorAs(t, err, &exit)
+		assert.NotEmpty(t, out, "%s: %v", command, err)
+	}
 	return string(out)
 }
 

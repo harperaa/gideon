@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strconv"
@@ -55,15 +56,57 @@ type Session struct {
 	// jobs counts the started ones, and process is the number of the last.
 	jobs    int
 	process int
+
+	// foreign is set when the shell may belong to another user or host.
+	foreign bool
+	// mask is what "umask" shows.
+	mask fs.FileMode
+	// variables are the ones that the client set. hazy is set when there may be
+	// others.
+	variables map[string]value
+	hazy      bool
+	// forgot is set while a player no longer trusts the saved files.
+	forgot bool
+	// delay is how long the last answer would have taken, see TakeDelay. result
+	// is what else is known of it, see TakeResult.
+	delay  time.Duration
+	result *Result
 }
+
+// Limits of the variables of a session.
+const (
+	maxVariables     = 64
+	maxNameBytes     = 128
+	maxVariableBytes = 1024
+)
 
 var generations atomic.Uint64
 
 // NewSession returns a fresh shell of user.
 func NewSession(host *persona.Host, level Level, user string) *Session {
 	home := Home(user)
-	return &Session{host: host, level: level, user: user, home: home, directory: home}
+	return &Session{host: host, level: level, user: user, home: home, directory: home, mask: 0o022}
 }
+
+// TakeDelay returns how long a real host would have needed for the last answer,
+// and forgets it. Only downloads and "sleep" take time.
+func (s *Session) TakeDelay() time.Duration {
+	delay := s.delay
+	s.delay = 0
+	return delay
+}
+
+// TakeResult returns the streams and the exit status of the last answer, and
+// forgets them. It returns nil when only the text is known, see ResultOf.
+func (s *Session) TakeResult() *Result {
+	result := s.result
+	s.result = nil
+	return result
+}
+
+// Withholds reports whether the model must not see a command, because it is a
+// download. The operator can still leave everything to the model.
+func (s *Session) Withholds(c *Command) bool { return s.level != LevelNone && c.Downloads() }
 
 // Home returns the home directory of a login user.
 func Home(user string) string {
@@ -98,20 +141,29 @@ func (s *Session) PromptDirectory() string {
 
 const maxStaticSegments = 16
 
-// Static answers a simple command from fixed values. It changes the directory
-// for "cd", and the known files. The output has no last line break, unless its
-// last line is empty.
+// Static answers a simple command from fixed values, and a script when it is
+// clear what the client would see. It changes the directory for "cd", and the
+// known files and variables. The output has no last line break, unless its last
+// line is empty.
 func (s *Session) Static(c *Command, now time.Time) (string, bool) {
-	if s.switched || s.lost {
+	if !s.switched && !s.lost {
+		if output, ok := s.static(c, now, s.level); ok {
+			return output, true
+		}
+	}
+	if s.level == LevelNone {
 		return "", false
 	}
-	return s.static(c, now, s.level)
+	return s.play(c, now, false)
 }
 
 // LastResort is Static for a command that nothing else can answer. An answer
 // that may be wrong is then better than an error that surely is.
 func (s *Session) LastResort(c *Command, now time.Time) (string, bool) {
-	return s.static(c, now, LevelHost)
+	if output, ok := s.static(c, now, LevelHost); ok {
+		return output, true
+	}
+	return s.play(c, now, true)
 }
 
 func (s *Session) static(c *Command, now time.Time, level Level) (string, bool) {
@@ -212,6 +264,11 @@ func (s *Session) answer(segment *segment, now time.Time, level Level) (string, 
 		return "", false
 	}
 	switch segment.name {
+	case "cat":
+		if len(args) != 1 || !mountTables[args[0]] {
+			return "", false
+		}
+		return strings.TrimSuffix(s.host.MountTable(), "\n"), true
 	case "uname":
 		return s.uname(args)
 	case "arch":
@@ -317,23 +374,24 @@ func (s *Session) uname(args []string) (string, bool) {
 	return strings.Join(values, " "), true
 }
 
-// directories exist on every Linux host.
-var directories = setOf("/", "/bin", "/boot", "/dev", "/dev/shm", "/etc", "/home", "/lib", "/media", "/mnt", "/opt", "/proc",
-	"/run", "/sbin", "/srv", "/sys", "/tmp", "/usr", "/usr/bin", "/usr/lib", "/usr/local", "/usr/local/bin", "/usr/sbin",
-	"/usr/share", "/var", "/var/cache", "/var/lib", "/var/log", "/var/run", "/var/spool", "/var/tmp")
-
 // changeDirectory answers "cd" when it is sure whether the directory exists.
 func (s *Session) changeDirectory(args []string) (string, bool) {
 	target, ok := s.target(args)
 	if !ok {
 		return "", false
 	}
+	exists, sure := s.isDirectory(target)
 	switch {
-	case target == s.home || directories[target]:
-	case target == "/root":
-		return "bash: cd: /root: Permission denied", true
-	default:
+	case !sure:
 		return "", false
+	case !exists:
+		reason := "No such file or directory"
+		if f, found := s.lookup(target); found && !f.gone {
+			reason = "Not a directory"
+		}
+		return "bash: cd: " + args[0] + ": " + reason, true // without arguments, it is the home directory
+	case !s.mayEnter(target):
+		return "bash: cd: " + target + ": Permission denied", true
 	}
 	s.enter(target)
 	if len(args) == 1 && args[0] == "-" {
@@ -377,10 +435,12 @@ func (s *Session) Note(c *Command, output string) {
 	s.followFiles(c, output)
 	s.options = s.options || slices.ContainsFunc(c.segments, func(g *segment) bool { return g.name == "umask" || g.name == "set" })
 	if c.switches() {
-		s.switched = true
+		s.switched, s.foreign = true, s.foreign || !c.startsShell()
+		s.variables, s.hazy = nil, s.hazy || s.foreign || len(s.variables) > 0
 		s.generation = generations.Add(1)
 	}
 	if c.setsShell() {
+		s.variables, s.hazy = nil, true // somebody else worked out the values
 		s.generation = generations.Add(1)
 	}
 	if !c.movesDirectory() {

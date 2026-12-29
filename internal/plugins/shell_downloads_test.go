@@ -1,0 +1,159 @@
+package plugins
+
+import (
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/harperaa/gideon/v3/internal/parser"
+	"github.com/harperaa/gideon/v3/internal/shell/shelltest"
+	"github.com/harperaa/gideon/v3/internal/tracer"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// The chain needs no call, and leaves the same file for every later command.
+func TestShellAnswers_DownloadChain(t *testing.T) {
+	for _, content := range append(shelltest.Refusals(), shelltest.Prose) {
+		for _, user := range []string{"root", "admin"} {
+			model, svc := llmShell(t)
+			model.set(content, false)
+			answers := NewShellAnswers(svc, "ssh", visitor, user, true)
+			for i, command := range shelltest.Chain() {
+				output, source := reply(answers, svc, command)
+				assert.Equal(t, tracer.ReplyStatic, source, command)
+				assert.Equal(t, i == 3, output != "", command)
+				assert.Zero(t, answers.Result().Status, command)
+				assert.Equal(t, i == 3, answers.delay > 0, "only the download takes time")
+			}
+			assert.Zero(t, model.calls())
+			output, source := reply(answers, svc, "ps aux")
+			assert.Equal(t, "bash: /usr/bin/ps: Permission denied", output)
+			assert.Equal(t, tracer.ReplyRefusal, source)
+			assert.Equal(t, 1, model.calls())
+		}
+	}
+}
+
+// Everybody sees the same size behind a URL.
+func TestShellAnswers_DownloadSize(t *testing.T) {
+	_, svc := llmShell(t)
+	size := func(source, user, protocol string) string {
+		answers := NewShellAnswers(svc, protocol, source, user, true)
+		output, _ := reply(answers, svc, "cd /tmp; wget -q "+shelltest.URL+" -O sample; wc -c < sample")
+		return output
+	}
+	first := size(visitor, "root", "ssh")
+	assert.Regexp(t, `^[0-9]{3,4}$`, first)
+	assert.Equal(t, first, size(visitor, "root", "ssh"), "another session")
+	assert.Equal(t, first, size(visitor, "admin", "telnet"), "another user")
+	assert.Equal(t, first, size(otherVisitor, "admin", "ssh"), "another visitor")
+}
+
+func TestShellAnswers_UnclearDownload(t *testing.T) {
+	model, svc := llmShell(t)
+	model.set(shelltest.Prose, false)
+	answers := NewShellAnswers(svc, "ssh", visitor, "root", false)
+	command := "wget -b " + shelltest.URL
+	output, source := reply(answers, svc, command)
+	assert.Equal(t, forkError, output)
+	assert.Equal(t, tracer.ReplyFallback, source)
+	assert.Equal(t, 254, answers.Result().Status)
+	assert.GreaterOrEqual(t, answers.delay, 150*time.Millisecond)
+	assert.LessOrEqual(t, answers.delay, 600*time.Millisecond)
+	assert.Zero(t, model.calls())
+
+	// The operator can still leave everything to the model.
+	model.set("model-answer", false)
+	svc.Plugin.StaticAnswers = parser.StaticAnswersNever
+	output, source = single(svc, visitor, command)
+	assert.Equal(t, "model-answer", output)
+	assert.Equal(t, tracer.ReplyModel, source)
+}
+
+func TestShellAnswers_Unmatched(t *testing.T) {
+	model, svc := llmShell(t)
+	svc.Commands[0].Regex = regexp.MustCompile("^ls$")
+	for _, tt := range []struct {
+		command, output, source string
+		status                  int
+	}{
+		{"whoami", "root", tracer.ReplyStatic, 0},
+		{"unknown -x", "bash: unknown: command not found", tracer.ReplyFallback, 127},
+		{"ps aux", forkError, tracer.ReplyFallback, 254},
+	} {
+		answers := NewShellAnswers(svc, "ssh", visitor, "root", false)
+		output, source := answers.Unmatched(tt.command)
+		assert.Equal(t, tt.output, output)
+		assert.Equal(t, tt.source, source)
+		assert.Equal(t, tt.status, answers.Result().Status, tt.command)
+	}
+	assert.Zero(t, model.calls())
+
+	without := NewShellAnswers(parser.GideonServiceConfiguration{}, "ssh", visitor, "root", false)
+	assert.False(t, without.UsesModel())
+	output, source := without.Unmatched("x")
+	assert.Equal(t, "bash: x: command not found", output)
+	assert.Empty(t, source)
+}
+
+// One address can only keep a few replies waiting. Others do not notice.
+func TestShellAnswers_PauseLimit(t *testing.T) {
+	const source = "192.0.2.77"
+	waiting, release := make(chan struct{}), make(chan struct{})
+	var wg sync.WaitGroup
+	for range maxPauses {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			(&ShellAnswers{source: source, delay: time.Second}).Pause(func(time.Duration) {
+				waiting <- struct{}{}
+				<-release
+			})
+		}()
+	}
+	for range maxPauses {
+		<-waiting
+	}
+	count := 0
+	pause := func(source string) {
+		answers := &ShellAnswers{source: source, delay: time.Second}
+		answers.Pause(func(delay time.Duration) {
+			count++
+			assert.Equal(t, time.Second, delay)
+		})
+		assert.Zero(t, answers.delay)
+		answers.Pause(func(time.Duration) { t.Error("there is nothing to wait for") })
+	}
+	pause(source)
+	assert.Zero(t, count)
+	pause("192.0.2.78")
+	assert.Equal(t, 1, count)
+	close(release)
+	wg.Wait()
+	pause(source)
+	assert.Equal(t, 2, count)
+	pausesMu.Lock()
+	defer pausesMu.Unlock()
+	assert.NotContains(t, pauses, source)
+}
+
+func TestOutOfCharacter_Prose(t *testing.T) {
+	for _, protocol := range []tracer.Protocol{tracer.SSH, tracer.TELNET} {
+		for _, command := range []string{"ls -la", "ps aux", "df -h", "unknown", "chmod +x a"} {
+			assert.True(t, outOfCharacter(protocol, command, shelltest.Prose), command)
+			for _, refusal := range shelltest.Refusals() {
+				assert.True(t, outOfCharacter(protocol, command, refusal), command)
+			}
+		}
+		assert.False(t, outOfCharacter(protocol, "cat notes.txt", shelltest.Prose), "a file can say anything")
+	}
+	assert.False(t, outOfCharacter(tracer.TCP, "ls", shelltest.Prose))
+	for _, refusal := range shelltest.Refusals() {
+		assert.True(t, outOfCharacter(tracer.SSH, "cat /srv/x.sh", refusal))
+	}
+	require.Len(t, shelltest.Refusals(), 4)
+	assert.True(t, strings.Contains(shelltest.Refusals()[2], "\u2019"))
+}

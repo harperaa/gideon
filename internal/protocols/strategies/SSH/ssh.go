@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/harperaa/gideon/v3/internal/identity"
 	"github.com/harperaa/gideon/v3/internal/parser"
 	"github.com/harperaa/gideon/v3/internal/plugins"
+	"github.com/harperaa/gideon/v3/internal/shell"
 	"github.com/harperaa/gideon/v3/internal/tracer"
 	"github.com/harperaa/gideon/v3/internal/trail"
 
@@ -154,41 +156,57 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 			histories = sessions.Query(sessionKey)
 		}
 		answers := plugins.NewShellAnswers(servConf, "ssh", host, sess.User(), false)
-		for _, command := range servConf.Commands {
-			if command.Regex.MatchString(sess.RawCommand()) {
-				commandOutput, replySource := answers.Reply(context.Background(), command, sess.RawCommand(), histories)
-				if keepsHistory(command) {
-					var newEntries []plugins.Message
-					newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: sess.RawCommand()})
-					newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
-					sessions.Append(sessionKey, newEntries...)
-				}
-
-				writeOutput(sess, commandOutput, replySource)
-
-				tr.TraceEvent(tracer.Event{
-					Msg:           "SSH Raw Command",
-					Protocol:      tracer.SSH.String(),
-					RemoteAddr:    sess.RemoteAddr().String(),
-					SourceIp:      host,
-					SourcePort:    port,
-					Status:        tracer.Start.String(),
-					ID:            uuidSession.String(),
-					Environ:       strings.Join(sess.Environ(), ","),
-					User:          sess.User(),
-					Description:   servConf.Description,
-					Command:       sess.RawCommand(),
-					CommandOutput: commandOutput,
-					ReplySource:   replySource,
-					Handler:       command.Name,
-					Severity:      command.Severity,
-					Stage:         command.Stage,
-					ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
-				})
-				canaries.Command(origin, sess.RawCommand())
-				writeCommandPrompt(sess, servConf.PromptBait, commandOutput)
-				return
+		index := slices.IndexFunc(servConf.Commands, func(command parser.Command) bool { return command.Regex.MatchString(sess.RawCommand()) })
+		// A command without a rule gets an answer from an LLM shell. Any other
+		// service shows its terminal below.
+		if index >= 0 || answers.UsesModel() {
+			command := parser.Command{Name: "not_found"}
+			var commandOutput, replySource string
+			if index >= 0 {
+				command = servConf.Commands[index]
+				commandOutput, replySource = answers.Reply(sess.Context(), command, sess.RawCommand(), histories)
+			} else {
+				commandOutput, replySource = answers.Unmatched(sess.RawCommand())
 			}
+			if keepsHistory(command) {
+				var newEntries []plugins.Message
+				newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: sess.RawCommand()})
+				newEntries = append(newEntries, plugins.Message{Role: plugins.ASSISTANT.String(), Content: commandOutput})
+				sessions.Append(sessionKey, newEntries...)
+			}
+
+			answers.Pause(func(delay time.Duration) { pause(sess.Context(), delay) })
+			if answers.UsesModel() {
+				writeResult(sess, answers.Result())
+			} else {
+				writeOutput(sess, commandOutput, replySource)
+			}
+
+			tr.TraceEvent(tracer.Event{
+				Msg:           "SSH Raw Command",
+				Protocol:      tracer.SSH.String(),
+				RemoteAddr:    sess.RemoteAddr().String(),
+				SourceIp:      host,
+				SourcePort:    port,
+				Status:        tracer.Start.String(),
+				ID:            uuidSession.String(),
+				Environ:       strings.Join(sess.Environ(), ","),
+				User:          sess.User(),
+				Description:   servConf.Description,
+				Command:       sess.RawCommand(),
+				CommandOutput: commandOutput,
+				ReplySource:   replySource,
+				Handler:       command.Name,
+				Severity:      command.Severity,
+				Stage:         command.Stage,
+				ArtifactURLs:  capture.Command(origin, sess.RawCommand()),
+			})
+			canaries.Command(origin, sess.RawCommand())
+			writeCommandPrompt(sess, servConf.PromptBait, commandOutput)
+			if answers.UsesModel() {
+				sess.Exit(answers.Result().Status) // otherwise the server sends 0
+			}
+			return
 		}
 	}
 
@@ -238,7 +256,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
 				matched = true
-				commandOutput, replySource := answers.Reply(context.Background(), command, commandInput, histories)
+				commandOutput, replySource := answers.Reply(sess.Context(), command, commandInput, histories)
 				if keepsHistory(command) {
 					var newEntries []plugins.Message
 					newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: commandInput})
@@ -247,6 +265,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 					histories = append(histories, newEntries...)
 				}
 
+				answers.Pause(func(delay time.Duration) { pause(sess.Context(), delay) })
 				writeOutput(terminal, commandOutput, replySource)
 				terminal.SetPrompt(promptIn(sess.User(), servConf.ServerName, answers.PromptDirectory()))
 
@@ -425,6 +444,29 @@ func promptIn(user, serverName, directory string) string {
 		sign = "#"
 	}
 	return fmt.Sprintf("%s@%s:%s%s ", user, serverName, directory, sign)
+}
+
+// pause waits until the delay is over or the client is gone. Tests replace it.
+var pause = func(ctx context.Context, delay time.Duration) {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+}
+
+// writeResult writes exactly what a single command prints. On a terminal, both
+// streams are one.
+func writeResult(sess ssh.Session, result shell.Result) {
+	_, _, terminal := sess.Pty()
+	for _, piece := range result.Pieces {
+		if piece.Error && !terminal {
+			sess.Stderr().Write([]byte(piece.Text))
+			continue
+		}
+		sess.Write([]byte(piece.Text))
+	}
 }
 
 // writeOutput writes the output of a command and a line break. A command of an

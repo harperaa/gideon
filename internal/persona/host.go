@@ -2,6 +2,7 @@ package persona
 
 import (
 	"cmp"
+	"crypto/rand"
 	"fmt"
 	"strings"
 	"time"
@@ -18,15 +19,24 @@ type Host struct {
 	machine string
 	kernel  kernel
 	os      string
+	// private is a value that nobody outside of the installation knows.
+	private string
 }
+
+// processSecret stands for the installation when it has no value of its own. It
+// changes with every start.
+var processSecret = rand.Text()
 
 // HostFor returns the host of a service. serverName is the name that the service
 // shows, and wins over the name in live. Without live, which belongs to a
 // service that was loaded without a persona, every value follows from
 // serverName.
 func HostFor(live *Live, serverName string) *Host {
+	private := processSecret
 	if live == nil {
 		live = &Live{install: "host " + serverName}
+	} else {
+		private = cmp.Or(live.install, private)
 	}
 	label, _, _ := strings.Cut(live.fqdn, ".")
 	system, selected := kernelOf(live.install, live.os)
@@ -36,7 +46,44 @@ func HostFor(live *Live, serverName string) *Host {
 		machine: system.machine,
 		kernel:  selected,
 		os:      cmp.Or(live.os, system.match),
+		private: private,
 	}
+}
+
+// Private returns a number from low to high for a label. It is the same on every
+// service of the installation, and follows from nothing that a client can know.
+func (h *Host) Private(label string, low, high int64) int64 {
+	return between(h.private, "private/"+label, low, high)
+}
+
+// Mounts returns the mounted file systems: the device, the directory, the type
+// and the options of each.
+func (h *Host) Mounts() [][4]string {
+	kilobytes := int64(h.CPUs()) * 1014672 // of memory
+	disk := []string{"/dev/sda1", "/dev/vda1"}[h.live.Between("disk", 0, 1)]
+	root := [4]string{disk, "/", "ext4", "rw,relatime,discard,errors=remount-ro"}
+	if strings.Contains(h.os, "Red Hat") || strings.Contains(h.os, "CentOS") {
+		root[2], root[3] = "xfs", "rw,relatime,attr2,inode64,noquota"
+	}
+	return [][4]string{
+		{"sysfs", "/sys", "sysfs", "rw,nosuid,nodev,noexec,relatime"},
+		{"proc", "/proc", "proc", "rw,nosuid,nodev,noexec,relatime"},
+		{"udev", "/dev", "devtmpfs", fmt.Sprintf("rw,nosuid,relatime,size=%dk,nr_inodes=%d,mode=755", kilobytes/2-31204, kilobytes/8-7801)},
+		{"devpts", "/dev/pts", "devpts", "rw,nosuid,noexec,relatime,gid=5,mode=620,ptmxmode=000"},
+		{"tmpfs", "/run", "tmpfs", fmt.Sprintf("rw,nosuid,nodev,noexec,relatime,size=%dk,mode=755", kilobytes/10)},
+		root,
+		{"tmpfs", "/dev/shm", "tmpfs", "rw,nosuid,nodev"},
+		{"cgroup2", "/sys/fs/cgroup", "cgroup2", "rw,nosuid,nodev,noexec,relatime"},
+	}
+}
+
+// MountTable returns the content of /proc/mounts.
+func (h *Host) MountTable() string {
+	var table strings.Builder
+	for _, m := range h.Mounts() {
+		table.WriteString(strings.Join(m[:], " ") + " 0 0\n")
+	}
+	return table.String()
 }
 
 // Name returns the host name.
