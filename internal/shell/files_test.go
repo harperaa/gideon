@@ -150,11 +150,11 @@ func TestFiles_Writing(t *testing.T) {
 		"echo b > a", // no permission
 		"cat /tmp/b", // the content is not known
 		"cat /tmp/there-may-be-one", "base64 -d d > e", "base64 -d b > e", "base64 -d a > a", "base64 -d unknown > e", "base64 -i -d a > e",
-		"echo a > /srv/f", "echo a > /tmp/new/f", "echo a > /tmp/", "echo a > '~/f'", "echo ~ > f", "echo $A > f", "echo -e a > f",
+		"echo a > /srv/f", "echo a > /tmp/new/f", "echo a > /tmp/", "echo a > '~/f'", "echo $A > f", "echo -e a > f",
 		"echo a > f > g", "echo a 2> f", "echo a > f >&2", "sudo echo a > f", "A=1 echo a > f", `printf '%d' 1 > f`, `printf 'a\tb' > f`,
 		"chmod u+s a", "chmod -R 700 a", "ls -t a", "ls a d", "wc a", "cat -n a", "rm -i a", "sh a", "nohup sh a &", "sh unknown &",
 	)
-	assertSteps(t, s, []fileStep{{"wc -c a", "9 a"}})
+	assertSteps(t, s, []fileStep{{"wc -c a", "9 a"}, {"echo ~ > home", ""}, {"cat home", "/home/admin"}})
 
 	s.Note(Parse("umask 077"), "")
 	assertUnknown(t, s, "echo a > g")

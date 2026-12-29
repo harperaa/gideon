@@ -105,14 +105,19 @@ const (
 
 // outOfCharacter reports whether the model refused or spoke as a model instead
 // of answering as the decoy. Only fixed phrases count, and none that the client
-// typed itself.
+// typed itself. In a shell, a sentence counts too when the programs of the
+// command never write one, such as ls and ps.
 //
 // Output that can be any text, such as a file or a web page, counts only when
 // all of it is a refusal, which is short unless it is in a shell.
 func outOfCharacter(protocol tracer.Protocol, command, reply string) bool {
 	document, isShell := true, protocol == tracer.SSH || protocol == tracer.TELNET
 	if isShell {
-		document = shell.Parse(command).ShowsText()
+		parsed := shell.Parse(command)
+		if parsed.Prose(reply) {
+			return true
+		}
+		document = parsed.ShowsText()
 	}
 	command = normalized(command[:min(len(command), checkedStart)])
 	count := func(text string, phrases []string) int {

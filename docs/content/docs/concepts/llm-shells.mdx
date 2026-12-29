@@ -9,9 +9,9 @@ A visitor who repeats a command notices when the answer changes. SSH and TELNET 
 
 Rules of your own that come before the LLM rule are used first, as always. So are the [files for AI agents](../../recipes/bait-templates#agent-files), when they are on. For the LLM rule, Gideon looks for an answer in this order:
 
-1. **Static answers** for simple commands: `whoami`, `id`, `pwd`, `cd` into standard directories, `hostname`, `date`, `echo` of plain text, `uname`, `arch`, `nproc`, and `uptime`. They follow from the login user, `serverName`, and the [persona and installation](../../recipes/install-identity). Without a persona, they follow from `serverName` alone. So do simple commands about [files that the visitor writes](#files-that-a-visitor-writes). Commands with pipes, other redirects, variables, or unknown options are left to the next steps.
+1. **Static answers** for simple commands: `whoami`, `id`, `pwd`, `cd` into standard directories, `hostname`, `date`, `echo` of plain text, `uname`, `arch`, `nproc`, and `uptime`. They follow from the login user, `serverName`, and the [persona and installation](../../recipes/install-identity). Without a persona, they follow from `serverName` alone. So do simple commands about [files that the visitor writes](#files-that-a-visitor-writes), [short scripts](#short-scripts), and [downloads](#downloads). Commands that need more than that are left to the next steps, except downloads, which never reach the model.
 2. **The cache.** The same command from the same address and user on the same service gets the same answer for one hour, also in a new session. A command that may change files drops the answers that could now be wrong. The current directory and the variables of an interactive session are taken into account. Output that has to vary, such as that of `ps`, is not repeated.
-3. **The model.** It is told the same facts about the host.
+3. **The model.** It is told the same facts about the host, and the current directory of an interactive session. Of the history, it gets only the latest commands with their replies, at most 100 messages and 64 KiB. A single command that is larger with its reply is left out. The session itself keeps everything.
 4. **A fallback** when a limit is reached or the model cannot be used: an earlier answer if there is one, `command not found` for a program that a normal Linux host lacks, and a passing system error for any other.
 
 Static and cached answers make no LLM call and do not count against the rate limits. The cache is bounded, is kept in memory only, and is empty after a restart.
@@ -28,6 +28,34 @@ Gideon remembers the path, size, time, and mode of these files, and a text of up
 
 When a command sends all of its output to files, the visitor sees nothing of what the model returns for it, except a short shell error such as `bash: /x/y: No such file or directory`. This includes the progress that programs such as `curl` show on a real host.
 
+## Short scripts
+
+Visitors often send a whole script in one line. Gideon follows its structure: `&&`, `||`, `;`, `if`, tests, `for` and `while` loops, `break`, assignments, simple redirects, and texts after `<<`. When everything in it has a known result, Gideon answers without the model. A script that prints nothing on a real host prints nothing here.
+
+- **Directories.** `cd`, `ls`, `touch`, and tests such as `[ -w /run ]` follow the same facts. `root` may write everywhere that a normal host allows. Any other user may write to `/tmp`, `/var/tmp`, `/dev/shm`, and the home directory. A directory that does not exist on the decoy fails for everybody.
+- **Mounts.** `cat /proc/mounts`, and a loop that reads that file, use one mount table that belongs to the installation.
+- **Variables** last as long as an interactive session. There are at most 64, with up to 1 KiB each. A value that Gideon cannot determine is never made up in an answer.
+
+This is not a shell. Gideon runs nothing, and it stops at fixed limits for length, nesting, and the total work for one command. It follows at most 16 scripts at the same time in the whole process, and at most 3 for one address. Nobody waits for a free place. A script that it cannot follow goes to the model, unless the script may download something.
+
+## Downloads
+
+Commands with `wget` or `curl`, also from `busybox`, and scripts that contain them never reach the model. The same goes for `tftp`, `ftpget`, and `ftp` with a host. The name of such a program anywhere in a command is enough, also behind another program such as `xargs`, or in a text after `<<`. Only names that are clearly data do not count, as in `which wget`, `apt install curl`, or `ps aux | grep curl`. They count again when the output goes to a program that could run it, such as `sh`. A command that starts a file with a download in it stays away from the model too, also as `cat a.sh | sh` or `sh < a.sh`. Later requests to the model leave out these commands, their replies, and other replies that show the same URL. When these commands have more than 64 different URLs, everything that shows any URL or address is left out. Gideon fetches nothing and looks up no name. The URL is still recorded in the event as before.
+
+- **Output.** GNU `wget`, `busybox wget`, and `curl` each have their own format. Options such as `-q`, `-s`, `-O`, and `-o`, and redirects such as `2>/dev/null`, are respected. In a chain with `||`, only the programs that would run print something.
+- **Result.** A download from an IP address works. A host name fails with the error for a name that cannot be resolved.
+- **Size.** The same URL has the same size for every visitor, with or without the usual port. The size also depends on a private value of the [installation](../../recipes/install-identity), so nobody can calculate it from the URL. A service without a persona uses a random value instead, and its sizes change after a restart. Speed and times vary a little.
+- **The file.** It belongs to the [files that the visitor writes](#files-that-a-visitor-writes), so `ls`, `wc -c`, `chmod`, and `rm` agree with it. Starting it prints nothing. Gideon has no contents for it and does not make any up: `cat` or `head` shows a passing system error. For the same reason, a download straight to the terminal, such as `curl` without `-o`, ends with a connection that was reset.
+- **Time.** The answer comes after a short delay that fits the printed time, and never after more than six seconds, also for several downloads in one command. The delay ends when the visitor disconnects, or when a TELNET session reaches `deadlineTimeoutSeconds`. It does not count as time that the visitor needed. Only eight replies to one address can wait at the same time. Others are sent at once.
+
+A download that Gideon cannot follow gets a passing system error, `fork: Resource temporarily unavailable`, and leaves no file. Examples are FTP, IPv6 addresses, and rare options.
+
+## Single commands over SSH
+
+`ssh host 'command'` gets the same answers as an interactive session, without a prompt. Errors and the progress of downloads go to stderr, unless the client asks for a terminal. The exit status fits the answer, such as 0 for success and 127 for a program that does not exist. Files last between single commands, but variables and the directory do not. A command that matches no rule of the service gets an answer too, without a call to the model.
+
+In an interactive session, every output ends with a line break, also that of `printf x` and `echo -n x`. A service without `LLMHoneypot` behaves as before.
+
 ## Custom prompts
 
 All of this works without any setting, in your own service files too. A custom `prompt`, or a rule of your own for `uname`, may describe another host. Then `uname`, `arch`, `nproc`, and `uptime` go to the model. `staticAnswers` changes that:
@@ -36,7 +64,7 @@ All of this works without any setting, in your own service files too. A custom `
 | --- | --- |
 | `auto` (default) | All of them. With a custom `prompt` or your own `uname` rule, only those that do not describe the machine |
 | `always` | All of them, also with a custom `prompt`. Use it when the prompt describes the same host as the persona |
-| `never` | None while the model can answer. They are still used as a fallback |
+| `never` | None while the model can answer, so the model also gets downloads. They are still used as a fallback |
 
 ```yaml
 plugin:
@@ -48,6 +76,6 @@ plugin:
 
 ## Refusals
 
-A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`, or `Operation not permitted` when root changes a file. A command whose output goes to files gets no output at all. For a file that the visitor wrote, a passing system error appears instead, because `ls` shows that the visitor may read it. In place of a file, a refusal has to start like one and mention more than one typical word, because people write such sentences too. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
+A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`, or `Operation not permitted` when root changes a file. A command whose output goes to files gets no output at all. For a file that the visitor wrote, a passing system error appears instead, because `ls` shows that the visitor may read it. In place of a file, a refusal has to start like one and mention more than one typical word, because people write such sentences too. A shell also hides an explanation in sentences where the command has output of a known form, such as `ls` or `ps`. Where a program may write a sentence of its own, such as `docker`, or a help text, the whole reply has to be sentences, and somebody has to speak in it or mention the command. An error names only a program that could have printed it. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
 
 Events of SSH, TELNET, and TCP services have a [`ReplySource`](../../operations/live-events) that is `refusal` for such a reply. The counter `gideon_llm_refusals_replaced_total` has a label for the `protocol`.

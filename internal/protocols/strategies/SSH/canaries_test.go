@@ -222,7 +222,9 @@ func TestPromptBait_LLMServiceOfTheOperator(t *testing.T) {
 	run := func(command string) *mockSession {
 		session := &mockSession{rawCmd: command}
 		handleSession(session, conf, lab.Tracer, sessions, nil, lab.Detector)
-		assert.Equal(t, line+"\n", session.errBuf.String())
+		// An error of the command is on the same stream, in front of the line.
+		assert.True(t, strings.HasSuffix(session.errBuf.String(), line+"\n"), session.errBuf.String())
+		assert.Equal(t, 1, strings.Count(session.errBuf.String(), line))
 		return session
 	}
 	assert.Equal(t, "synthetic answer\n", string(run("ls /srv").writeBuf))

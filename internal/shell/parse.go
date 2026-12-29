@@ -79,6 +79,10 @@ type Command struct {
 	unclear bool
 	// hides is set when a text after "<<" may run commands.
 	hides bool
+	// fetches is what Downloads found out, and nil before that.
+	fetches *bool
+	// work is what it took so far to play the command.
+	work budget
 }
 
 // frame is what the parser returns to at the end of a substitution or group.
@@ -128,7 +132,17 @@ type parser struct {
 
 // Parse reads a command line. It never fails: what it does not understand only
 // makes the command less simple.
-func Parse(input string) *Command {
+func Parse(input string) (command *Command) {
+	defer func() {
+		if reason := recover(); reason != nil {
+			logFailure(reason)
+			command = &Command{text: strings.TrimSpace(input), joined: true, truncated: true, unclear: true}
+		}
+	}()
+	return parse(input)
+}
+
+func parse(input string) *Command {
 	command := &Command{text: strings.TrimSpace(input)}
 	text := command.text
 	command.truncated = len(text) > maxParsedBytes
@@ -146,7 +160,7 @@ func Parse(input string) *Command {
 	}
 	linkBlocks(command.segments)
 	command.segments = slices.DeleteFunc(command.segments, func(s *segment) bool {
-		return len(s.words) == 0 && len(s.written) == 0
+		return len(s.words) == 0 && len(s.written) == 0 && len(s.read) == 0
 	})
 	for _, s := range command.segments {
 		s.resolve()
@@ -233,7 +247,11 @@ func (p *parser) skipWords(rest string) int {
 	if len(p.current.words) < maxWords || p.target != noRedirect {
 		return 0
 	}
-	end := strings.IndexAny(rest, "\\`$\"'\n;|&<>()#")
+	special := "\\`$\"'\n;|&<>(#"
+	if last := len(p.stack) - 1; last >= 0 && p.stack[last].closer == ')' {
+		special += ")" // it does nothing elsewhere, as after a pattern of "case"
+	}
+	end := strings.IndexAny(rest, special)
 	if end < 0 {
 		end = len(rest)
 	}

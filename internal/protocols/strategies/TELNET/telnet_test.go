@@ -127,7 +127,7 @@ func TestNegotiateTelnet_ReadTimeout(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		negotiateTelnet(server)
+		negotiateTelnet(server, time.Time{})
 	}()
 
 	// Don't send anything — let the 100ms deadline expire
@@ -145,7 +145,7 @@ func TestNegotiateTelnet(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		negotiateTelnet(server)
+		negotiateTelnet(server, time.Time{})
 	}()
 
 	// Send a negotiation sequence quickly

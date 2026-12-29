@@ -164,9 +164,9 @@ func TestShellAnswers_StateChanges(t *testing.T) {
 	assert.Equal(t, "/var/log", ask("pwd"))
 	assert.Equal(t, "answer 6", ask("ls"), "another directory")
 
-	ask("export LANG=C")
-	assert.Equal(t, "answer 8", ask("ls"), "another environment")
-	assert.Equal(t, 8, model.calls())
+	assert.Empty(t, ask("export LANG=C"), "it needs no call")
+	assert.Equal(t, "answer 7", ask("ls"), "another environment")
+	assert.Equal(t, 7, model.calls())
 }
 
 func TestShellAnswers_SingleCommandsShareFiles(t *testing.T) {
@@ -237,7 +237,7 @@ func TestShellAnswers_FailedChange(t *testing.T) {
 	model, svc := llmShell(t)
 	single(svc, visitor, "ls /srv")
 	model.set("", true)
-	output, _ := single(svc, visitor, "rm -rf /srv/a")
+	output, _ := single(svc, visitor, "mv /srv/a /srv/b")
 	assert.Equal(t, forkError, output)
 	_, source := single(svc, visitor, "ls /srv")
 	assert.Equal(t, tracer.ReplyCache, source)

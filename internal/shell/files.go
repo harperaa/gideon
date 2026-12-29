@@ -37,6 +37,28 @@ type file struct {
 	encoded  base64Text
 	// gone is set after the client removed it.
 	gone bool
+	// fetched is set for a download, whose content nobody has. vague is set when
+	// not even the size is known.
+	fetched, vague bool
+	// downloads is set when the text has a program such as wget in it.
+	downloads bool
+	// whole is set for a directory when all files in it are known, apart from
+	// hidden ones.
+	whole bool
+}
+
+// setText sets what is in the file. A long text only counts.
+func (f *file) setText(text string) {
+	f.size, f.text, f.hasText, f.encoded = len(text), text, true, base64Text{}
+	f.encoded.add(text)
+	f.downloads = mentions(text) > 0
+	f.limitText()
+}
+
+func (f *file) limitText() {
+	if !f.hasText || len(f.text) > maxFileText {
+		f.text, f.hasText = "", false
+	}
 }
 
 // base64Text counts the characters of a base64 text, which is enough for the
@@ -121,6 +143,9 @@ func (f *Files) put(owner Owner, added file) {
 			}
 		}
 		f.remove(oldest)
+		for _, kept := range f.owners[owner] {
+			kept.whole = false // the old file may have been in it
+		}
 	}
 	for f.order.Len() >= maxFiles || f.bytes+stored.bytes > maxFilesBytes {
 		f.remove(f.order.Front().Value.(*storedFile))
@@ -134,14 +159,26 @@ func (f *Files) put(owner Owner, added file) {
 }
 
 // forget drops the files of owner that wrong reports.
-func (f *Files) forget(owner Owner, wrong func(name string) bool) {
+func (f *Files) forget(owner Owner, wrong func(file) bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for name, stored := range f.owners[owner] {
-		if wrong(name) {
+	for _, stored := range f.owners[owner] {
+		if wrong(stored.file) {
 			f.remove(stored)
 		}
 	}
+}
+
+// all returns the files of owner by their path.
+func (f *Files) all(owner Owner) map[string]file {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.expire()
+	found := make(map[string]file, len(f.owners[owner]))
+	for name, stored := range f.owners[owner] {
+		found[name] = stored.file
+	}
+	return found
 }
 
 func (f *Files) expire() {
@@ -171,12 +208,41 @@ func (s *Session) UseFiles(files *Files, owner Owner, interactive bool) {
 }
 
 func (s *Session) lookup(name string) (file, bool) {
+	s.work.spend(4 + len(s.edits)/4)
 	for i := len(s.edits) - 1; i >= 0; i-- {
 		if s.edits[i].path == name {
 			return s.edits[i], true
 		}
 	}
+	if s.files == nil || s.forgot {
+		return file{}, false
+	}
 	return s.files.get(s.owner, name)
+}
+
+// allFiles returns every known file, also the ones that are gone.
+func (s *Session) allFiles() map[string]file {
+	s.work.spend(100 + 4*len(s.edits))
+	found := make(map[string]file)
+	if s.files != nil && !s.forgot {
+		found = s.files.all(s.owner)
+	}
+	for _, edited := range s.edits {
+		found[edited.path] = edited
+	}
+	return found
+}
+
+// filesIn returns the known files in a directory by name.
+func (s *Session) filesIn(directory string) []file {
+	var found []file
+	for name, f := range s.allFiles() {
+		if !f.gone && name != "/" && path.Dir(name) == directory {
+			found = append(found, f)
+		}
+	}
+	slices.SortFunc(found, func(a, b file) int { return strings.Compare(a.path, b.path) })
+	return found
 }
 
 // save makes the edits of a command that ran visible to all sessions.
@@ -205,9 +271,6 @@ func (s *Session) resolve(c *Command, word string) (string, bool) {
 	}
 	return path.Join(s.directory, word), !s.lost
 }
-
-// openDirectories exist on every Linux host, and everybody may write there.
-var openDirectories = setOf("/tmp", "/var/tmp", "/dev/shm")
 
 // file answers a command that writes, shows or changes files that are known. It
 // returns exactly what the program prints.
@@ -255,6 +318,7 @@ func (s *Session) write(c *Command, g *segment, now time.Time) bool {
 		}
 		added.size, added.text, added.hasText = len(text), text, true
 		added.encoded.add(text)
+		added.downloads = mentions(text) > 0
 	}
 	if g.output == "/dev/null" {
 		return len(g.written) == 0
@@ -264,12 +328,17 @@ func (s *Session) write(c *Command, g *segment, now time.Time) bool {
 	}
 	name, ok := s.resolve(c, g.output)
 	directory := path.Dir(name)
-	if !ok || name == source || len(path.Base(name)) > maxFileName || !openDirectories[directory] && directory != s.home {
+	if !ok || name == source || len(path.Base(name)) > maxFileName {
+		return false
+	}
+	if above, found := s.lookup(directory); !openDirectories[directory] && directory != s.home && !(found && above.mode.IsDir()) {
 		return false
 	}
 	old, known := s.lookup(name)
 	exists := known && !old.gone
 	switch {
+	case exists && old.mode.IsDir():
+		return false
 	case exists && !s.may(old, 0o200):
 		return false
 	case g.appends && !known:
@@ -280,14 +349,14 @@ func (s *Session) write(c *Command, g *segment, now time.Time) bool {
 		encoded.invalid = encoded.invalid || !added.hasText
 		added.size, added.text, added.hasText = old.size+added.size, old.text+added.text, old.hasText && added.hasText
 		added.encoded = encoded
+		added.fetched, added.vague = old.fetched, old.vague
+		added.downloads = old.downloads || added.downloads || mentions(added.text) > 0 // a word can come in two pieces
 	}
-	added.path, added.mode, added.modified = strings.Clone(name), 0o644, now
+	added.path, added.mode, added.modified = strings.Clone(name), 0o666&^s.mask, now
 	if exists {
 		added.mode = old.mode
 	}
-	if !added.hasText || len(added.text) > maxFileText {
-		added.text, added.hasText = "", false
-	}
+	added.limitText()
 	s.edits = append(s.edits, added)
 	return true
 }
@@ -332,19 +401,24 @@ func (s *Session) startJob(c *Command, g *segment, now time.Time) (string, bool)
 	if !ok {
 		return "", false
 	}
-	if script, found := s.lookup(name); !found || script.gone || !s.may(script, 0o400) {
+	if script, found := s.lookup(name); !found || script.gone || script.mode.IsDir() || !s.may(script, 0o400) {
 		return "", false
 	}
 	if !s.interactive {
 		return "", true
 	}
+	return s.startedJob(now), true
+}
+
+// startedJob returns the line that an interactive shell prints for a new job.
+func (s *Session) startedJob(now time.Time) string {
 	s.jobs++
 	if s.process == 0 {
 		s.process = 2000 + int(now.UnixMilli()/7%28000)
 	} else {
 		s.process += 3
 	}
-	return fmt.Sprintf("[%d] %d\n", s.jobs, s.process), true
+	return fmt.Sprintf("[%d] %d\n", s.jobs, s.process)
 }
 
 // fileOptions are the short options that useFiles understands.
@@ -400,6 +474,9 @@ func (s *Session) useFiles(c *Command, g *segment, now time.Time) (string, bool)
 		if shown[i] = word; word[0] == '~' {
 			shown[i] = name
 		}
+		if files[i].mode.IsDir() || files[i].vague && (g.name == "wc" || strings.Contains(options, "l")) {
+			return "", false
+		}
 		if files[i].gone {
 			if len(names) > 1 || len(c.segments) > 1 || isInput {
 				return "", false
@@ -454,23 +531,122 @@ func (s *Session) list(files []file, shown []string, options string) (string, bo
 		return shown[0] + "\n", len(shown) == 1
 	}
 	width := 0
-	for _, f := range files {
-		if strings.Contains(options, "h") && f.size >= 1024 {
-			return "", false
+	order, sizes := make([]int, len(files)), make([]string, len(files))
+	for i, f := range files {
+		if order[i], sizes[i] = i, strconv.Itoa(f.size); strings.Contains(options, "h") {
+			sizes[i] = shortSize(f.size)
 		}
-		width = max(width, len(strconv.Itoa(f.size)))
-	}
-	order := make([]int, len(files))
-	for i := range order {
-		order[i] = i
+		width = max(width, len(sizes[i]))
 	}
 	slices.SortStableFunc(order, func(a, b int) int { return strings.Compare(shown[a], shown[b]) })
 	var lines strings.Builder
 	for _, i := range order {
 		f := files[i]
-		fmt.Fprintf(&lines, "%s 1 %s %s %*d %s %s\n", f.mode, s.user, s.user, width, f.size, f.modified.UTC().Format("Jan _2 15:04"), shown[i])
+		links := 1
+		if f.mode.IsDir() {
+			links = 2
+		}
+		fmt.Fprintf(&lines, "%s %d %s %s %*s %s %s\n", listedMode(f.mode), links, s.user, s.user, width, sizes[i], f.modified.UTC().Format("Jan _2 15:04"), shown[i])
 	}
 	return lines.String(), true
+}
+
+// listedMode returns a mode as ls shows it.
+func listedMode(mode fs.FileMode) string {
+	if mode&fs.ModeSticky == 0 {
+		return mode.String()
+	}
+	text := (mode &^ fs.ModeSticky).String()
+	return text[:len(text)-1] + "t"
+}
+
+// shortSize returns a size as "ls -h" shows it, which rounds up.
+func shortSize(size int) string {
+	if size < 1024 {
+		return strconv.Itoa(size)
+	}
+	unit := "K"
+	if size > 1023<<10 {
+		size, unit = (size+1023)/1024, "M"
+	}
+	if tenths := (size*10 + 1023) / 1024; tenths < 100 {
+		return fmt.Sprintf("%d.%d%s", tenths/10, tenths%10, unit)
+	}
+	return strconv.Itoa((size+1023)/1024) + unit
+}
+
+// Complete adds the files that the client made to a list of the directory that
+// something else gave, and takes out those that it removed. Any other output
+// stays as it is.
+func (s *Session) Complete(c *Command, output string) string {
+	if s.files == nil || s.switched || s.lost || c.joined || c.expands || len(c.segments) != 1 {
+		return output
+	}
+	g := c.segments[0]
+	names, options := g.operands(), ""
+	for _, arg := range g.args {
+		if strings.HasPrefix(arg, "-") {
+			options += strings.TrimLeft(arg, "-")
+		}
+	}
+	if g.name != "ls" || g.redirects > 0 || g.wrapper != "" || len(names) > 1 || strings.Trim(options, "laAh1") != "" || strings.HasPrefix(output, "ls: ") {
+		return output
+	}
+	directory := s.directory
+	if len(names) == 1 {
+		directory = s.full(names[0])
+	}
+	if exists, _ := s.isDirectory(directory); !exists {
+		return output
+	}
+	var added []string // lines
+	present := strings.Fields(output)
+	isLong := strings.Contains(options, "l")
+	for _, f := range s.filesIn(directory) {
+		name := path.Base(f.path)
+		if slices.Contains(present, name) || name[0] == '.' && !strings.ContainsAny(options, "aA") || !isPlainPath(name) || isLong && f.vague {
+			continue
+		}
+		line := name
+		if isLong {
+			line, _ = s.list([]file{f}, []string{name}, options)
+		}
+		added = append(added, strings.TrimSpace(line))
+	}
+	gone := func(line string) bool {
+		words := strings.Fields(line)
+		if len(words) == 0 {
+			return false
+		}
+		f, found := s.lookup(path.Join(directory, words[len(words)-1]))
+		return found && f.gone
+	}
+	lines, separator := strings.Split(strings.TrimSpace(output), "\n"), "\n"
+	if !isLong && len(lines) == 1 {
+		lines, separator = present, "  "
+	}
+	kept := slices.DeleteFunc(slices.Clone(lines), gone)
+	if len(added) == 0 && len(kept) == len(lines) {
+		return output
+	}
+	if len(kept) == 1 && kept[0] == "" {
+		kept = nil
+	}
+	key := func(line string) string {
+		words := strings.Fields(line)
+		if len(words) == 0 || words[0] == "total" {
+			return ""
+		}
+		return strings.ToLower(strings.TrimLeft(words[len(words)-1], "."))
+	}
+	for _, line := range added {
+		at := slices.IndexFunc(kept, func(other string) bool { return key(other) > key(line) })
+		if at < 0 {
+			at = len(kept)
+		}
+		kept = slices.Insert(kept, at, line)
+	}
+	return strings.Join(kept, separator)
 }
 
 // count returns the output of "wc -c".
@@ -493,16 +669,35 @@ func count(files []file, shown []string, isInput bool) string {
 	return lines.String()
 }
 
-// newMode returns the mode after "chmod change".
+// newMode returns the mode after "chmod change", such as 755 or "u+rx".
 func newMode(change string, mode fs.FileMode) (fs.FileMode, bool) {
-	switch change {
-	case "+x", "a+x":
-		return mode | 0o111, true
-	case "u+x":
-		return mode | 0o100, true
+	kind, permissions := mode&^fs.ModePerm, mode.Perm()
+	if number, err := strconv.ParseUint(change, 8, 32); err == nil {
+		return kind | fs.FileMode(number), len(change) >= 3 && number <= 0o777
 	}
-	number, err := strconv.ParseUint(change, 8, 32)
-	return fs.FileMode(number), err == nil && len(change) >= 3 && number <= 0o777
+	operator := strings.IndexAny(change, "+-=")
+	if operator < 0 || strings.Trim(change[:operator], "ugoa") != "" || strings.Trim(change[operator+1:], "rwx") != "" {
+		return 0, false
+	}
+	users, bits := fs.FileMode(0), fs.FileMode(0)
+	for _, who := range change[:operator] {
+		users |= map[rune]fs.FileMode{'u': 0o700, 'g': 0o070, 'o': 0o007, 'a': 0o777}[who]
+	}
+	for _, what := range change[operator+1:] {
+		bits |= map[rune]fs.FileMode{'r': 0o444, 'w': 0o222, 'x': 0o111}[what]
+	}
+	if operator == 0 {
+		users = 0o755 // without "w" for others
+	}
+	switch bits &= users; change[operator] {
+	case '+':
+		permissions |= bits
+	case '-':
+		permissions &^= bits
+	default:
+		permissions = permissions&^users | bits
+	}
+	return kind | permissions, true
 }
 
 // followFiles updates the files after a command that something else answered.
@@ -520,8 +715,8 @@ func (s *Session) followFiles(c *Command, output string) {
 	}
 	// What it changed is not known.
 	unclear := c.truncated || c.expands || c.movesDirectory() || s.lost
-	s.files.forget(s.owner, func(name string) bool {
-		return unclear || strings.Contains(c.text, path.Base(name)) || s.changesAbove(c, name)
+	s.files.forget(s.owner, func(f file) bool {
+		return unclear || f.whole || strings.Contains(c.text, path.Base(f.path)) || s.changesAbove(c, f.path)
 	})
 }
 

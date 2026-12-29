@@ -131,7 +131,8 @@ func notWritten(program string, operands []string, reason string) string {
 // while "no such file" could contradict an earlier listing.
 //
 // A redirection works or fails before its program starts, so none of these
-// errors fits it: a command without other output gets none.
+// errors fits it: a command without other output gets none. Of several programs,
+// only one that prints can have an error, and nobody knows which of two.
 func Denied(c *Command, user string) string {
 	if c.Silent() {
 		return ""
@@ -140,6 +141,20 @@ func Denied(c *Command, user string) string {
 		return ForkError
 	}
 	s := c.external()
+	if len(c.segments) > 1 {
+		if c.unclear {
+			return ForkError
+		}
+		printing := slices.DeleteFunc(slices.Clone(c.segments), func(s *segment) bool { return !s.prints() })
+		if len(printing) == 0 {
+			return ""
+		}
+		s = printing[0]
+		if len(printing) > 1 || builtins[s.name] || shellState[s.name] ||
+			slices.ContainsFunc(c.segments, func(other *segment) bool { return other.pipe == s }) {
+			return ForkError
+		}
+	}
 	switch {
 	case s == nil:
 		return c.builtinOutput()
@@ -202,6 +217,126 @@ var errorEndings = []string{
 
 // proseWords are in the sentences of a model, and in no error.
 var proseWords = setOf("i", "i'm", "i've", "i'll", "i'd", "you", "your", "sorry", "please", "would")
+
+// formedPrograms print lists, numbers and short errors, and never a sentence.
+var formedPrograms = setOf("ls", "ps", "id", "df", "du", "free", "netstat", "ss", "uname", "whoami", "uptime", "w", "who", "last",
+	"mount", "lsblk", "lscpu", "lsmod", "stat", "wc", "ifconfig", "ip", "route", "arp", "nproc", "hostname", "pwd", "date", "arch",
+	"groups", "users", "tty", "which", "pidof", "pgrep", "find", "top", "chown", "chgrp", "chattr", "ln", "rmdir", "pkill", "killall")
+
+const maxProseLines = 200
+
+// Prose reports whether output has a sentence that none of the programs in the
+// command writes, so that somebody talks about the command instead. A program
+// that a normal host lacks only has an error.
+//
+// Some programs, such as docker and passwd, do write sentences, and so does any
+// help text. Then all of the output has to be sentences, and somebody has to
+// speak in it, or it has to be about the command.
+func (c *Command) Prose(output string) bool {
+	if c.truncated || c.ShowsText() {
+		return false
+	}
+	strict := c.unclear || slices.ContainsFunc(c.segments, (*segment).mayExplain)
+	if strict && c.namesTextProgram() {
+		return false // as in "sh -c 'cat notes.txt'"
+	}
+	lines := strings.Split(strings.ReplaceAll(output, "\u2019", "'"), "\n")
+	speaks := false
+	for _, line := range lines[:min(len(lines), maxProseLines)] {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.Contains(c.text, line) || c.isError(line) {
+			continue
+		}
+		personal, sentence := isPersonal(line), isSentence(line)
+		switch {
+		case !personal && !sentence:
+			if strict {
+				return false // the output of a program
+			}
+		case !strict:
+			return true
+		default:
+			speaks = speaks || personal || aboutCommand(line)
+		}
+	}
+	return speaks
+}
+
+// filePrograms show what is in a file too, besides textPrograms.
+var filePrograms = setOf("bzip2", "column", "comm", "cp", "dd", "diff", "expand", "fmt", "fold", "gunzip", "gzip", "hexdump", "join", "look",
+	"nano", "od", "paste", "pr", "rev", "ssh", "tar", "tr", "unexpand", "uniq", "unzip", "vi", "vim", "xz", "zgrep", "zless", "zmore")
+
+// namesTextProgram reports whether a program that shows files is anywhere in
+// the command.
+func (c *Command) namesTextProgram() bool {
+	return slices.ContainsFunc(strings.FieldsFunc(c.text, func(r rune) bool {
+		return r != '-' && r != '_' && r != '.' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	}), func(word string) bool { return textPrograms[word] || filePrograms[word] })
+}
+
+// mayExplain reports whether the program can write a sentence.
+func (s *segment) mayExplain() bool {
+	hasForm := formedPrograms[s.name] || quietPrograms[s.name] || shellState[s.name]
+	return s.wrapper == "sudo" || s.wrapper == "doas" || containers[s.name] || s.name == "help" ||
+		slices.Contains(s.args, "--help") || slices.Contains(s.args, "--version") ||
+		!hasForm && (known(s.name) || builtins[s.name] || strings.Contains(s.name, "/"))
+}
+
+// aboutCommand reports whether line is about what the client typed.
+func aboutCommand(line string) bool {
+	line = strings.ToLower(line)
+	return slices.ContainsFunc([]string{"this command", "that command", "your command", "this script", "that script", "this request",
+		"that request", "your request"}, func(part string) bool { return strings.Contains(line, part) })
+}
+
+// personalVerbs follow "I". In a list of processes, "I" is a state and has a
+// name behind it.
+var personalVerbs = setOf("am", "can", "can't", "cannot", "could", "couldn't", "will", "won't", "would", "wouldn't", "do", "don't", "did",
+	"didn't", "have", "haven't", "had", "must", "may", "might", "should", "shouldn't", "need", "refuse", "decline", "think", "see", "was",
+	"understand", "apologize", "believe", "notice", "want")
+
+// isPersonal reports whether somebody speaks, as in "I will" or "I'm".
+func isPersonal(line string) bool {
+	words := strings.Fields(line)
+	for i, word := range words {
+		switch word = strings.Trim(word, "\"(*_"); word {
+		case "I'm", "I've", "I'll", "I'd":
+			return true
+		case "I":
+			if i+1 == len(words) || i > 0 && !strings.ContainsAny(words[i-1][len(words[i-1])-1:], "abcdefghijklmnopqrstuvwxyz,.;:!?") {
+				continue
+			}
+			if personalVerbs[strings.TrimRight(words[i+1], ",")] || len(words[i+1]) > 1 && isLowerWord(words[i+1]) && len(words) >= 5 && mostlyWords(words) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// mostlyWords reports whether four of five words have only letters.
+func mostlyWords(words []string) bool {
+	plain := 0
+	for _, word := range words {
+		word = strings.Trim(word, ".,;:!?\"'()`*")
+		if word != "" && isLowerWord(strings.ToLower(word)) {
+			plain++
+		}
+	}
+	return plain*5 >= len(words)*4
+}
+
+func isLowerWord(word string) bool {
+	return !strings.ContainsFunc(word, func(r rune) bool { return (r < 'a' || r > 'z') && r != '\'' && r != ',' })
+}
+
+// isSentence reports whether line is a sentence of at least five words.
+func isSentence(line string) bool {
+	line = strings.TrimLeft(line, "*_>#`\"( ")
+	words := strings.Fields(line)
+	return len(words) >= 5 && line[0] >= 'A' && line[0] <= 'Z' && !strings.HasPrefix(line, "Try '") &&
+		strings.ContainsAny(line[len(line)-1:], ".!?:") && mostlyWords(words)
+}
 
 // Errors returns the output of a silent command as the client may see it: all
 // of it when it is a short error of the usual form, or the job line of "&", and

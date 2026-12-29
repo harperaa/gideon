@@ -264,7 +264,12 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 
 	host, port, _ := net.SplitHostPort(conn.RemoteAddr().String())
 
-	negotiateTelnet(conn)
+	// The same end that the connection got when it was accepted.
+	var deadline time.Time
+	if servConf.DeadlineTimeoutSeconds > 0 {
+		deadline = time.Now().Add(time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second)
+	}
+	negotiateTelnet(conn, deadline)
 
 	_, err := conn.Write([]byte(loginGreeting(servConf)))
 	if err != nil {
@@ -362,6 +367,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		conn.Write([]byte(servConf.PromptBait + "\r\n"))
 	}
 	answers := plugins.NewShellAnswers(servConf, "telnet", host, username, true)
+	patient := &patientConn{Conn: conn, deadline: deadline}
 	for {
 		prompt := promptIn(username, servConf.ServerName, answers.PromptDirectory())
 		_, err := conn.Write([]byte(prompt))
@@ -369,7 +375,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 			break
 		}
 
-		commandInput, err := readLine(conn)
+		commandInput, err := readLine(patient)
 		if err != nil {
 			break
 		}
@@ -396,15 +402,17 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 				telnetStrategy.Sessions.Append(sessionKey, newEntries...)
 				histories = append(histories, newEntries...)
 
+				answers.Pause(func(delay time.Duration) { pause(patient, delay) })
 				// A command of an LLM shell that prints nothing gets no empty line.
 				if commandOutput != "" || replySource == "" {
 					shown := commandOutput
 					if replySource != "" {
 						shown = strings.TrimSuffix(shown, "\n") // an empty last line has its own
+						shown = strings.ReplaceAll(strings.ReplaceAll(shown, "\r\n", "\n"), "\n", "\r\n")
 					}
-					if _, err := conn.Write([]byte(shown + "\r\n")); err != nil {
-						break
-					}
+					// When the client is gone, the event still counts, and the
+					// next prompt ends the session.
+					conn.Write([]byte(shown + "\r\n"))
 				}
 
 				tr.TraceEvent(tracer.Event{
@@ -467,11 +475,55 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 	})
 }
 
-func negotiateTelnet(conn net.Conn) {
+// maxTypedBytes is how much a client can type while a reply waits.
+const maxTypedBytes = 64 << 10
+
+// patientConn keeps what the client types while a reply waits.
+type patientConn struct {
+	net.Conn
+	typed []byte
+	// deadline is the end of the session, and zero when it has none.
+	deadline time.Time
+}
+
+func (c *patientConn) Read(p []byte) (int, error) {
+	if len(c.typed) == 0 {
+		return c.Conn.Read(p)
+	}
+	n := copy(p, c.typed)
+	c.typed = c.typed[n:]
+	return n, nil
+}
+
+// wait returns when the delay is over or the client is gone, which only a read
+// can tell.
+func (c *patientConn) wait(delay time.Duration) {
+	until := time.Now().Add(delay)
+	if !c.deadline.IsZero() && c.deadline.Before(until) {
+		until = c.deadline
+	}
+	c.Conn.SetReadDeadline(until)
+	defer c.Conn.SetReadDeadline(c.deadline)
+	buf := make([]byte, 512)
+	for len(c.typed) < maxTypedBytes {
+		n, err := c.Conn.Read(buf)
+		c.typed = append(c.typed, buf[:n]...)
+		if err != nil {
+			return
+		}
+	}
+}
+
+// pause delays a reply. Tests replace it.
+var pause = (*patientConn).wait
+
+// negotiateTelnet drops what the client sends first. deadline is the end of the
+// session.
+func negotiateTelnet(conn net.Conn, deadline time.Time) {
 	buf := make([]byte, 256)
 	conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	conn.Read(buf)
-	conn.SetReadDeadline(time.Time{})
+	conn.SetReadDeadline(deadline)
 }
 
 func readLine(conn net.Conn) (string, error) {

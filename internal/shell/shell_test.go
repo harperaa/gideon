@@ -2,11 +2,13 @@ package shell
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/persona"
+	"github.com/harperaa/gideon/v3/internal/shell/shelltest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -267,7 +269,8 @@ func TestVolatile(t *testing.T) {
 
 // Reading is linear and bounded, whatever the client sends.
 func TestParse_Bounded(t *testing.T) {
-	for _, part := range []string{"$(", "`", "'", `"`, `\`, ";", "|", "&", ">", "<", "(", ")", "#", "a ", "~", "\x00", "\n", "a=", "sudo "} {
+	for _, part := range []string{"$(", "`", "'", `"`, `\`, ";", "|", "&", ">", "<", "(", ")", "#", "a ", "~", "\x00", "\n", "a=", "sudo ",
+		"if a; then ", "for i in a b; do ", "{ ", "$((", "while :; do :; done;", "case a in a) ", "wget http://192.0.2.10/a;"} {
 		started := time.Now()
 		command := Parse(strings.Repeat(part, 1<<20))
 		assert.LessOrEqual(t, len(command.segments), maxSegments+1, "%q", part)
@@ -288,14 +291,18 @@ func TestParse_Bounded(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, seed := range []string{"ls -la", "a $(b `c`) > d", `"a\"`, "'", "2>&1", "&>", "[", "curl [", "wget http://[::1",
-		"{ (} ) } > f", "( { a; ) } | b", "cat <<A <<-B\nx\nA\n\tB\nls", "a >&2 &>> b >| c", "echo a > /tmp/a; cat /tmp/a", "if { fi } done"} {
+	for _, seed := range slices.Concat(shelltest.Seeds(), shelltest.Chain(), shelltest.Broken(), shelltest.Hidden()) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(_ *testing.T, input string) {
 		command := Parse(input)
 		files, _ := testFiles()
 		s := fileSession(files, "root")
+		command.Prose(input)
+		command.Downloads()
+		ResultOf(command, input)
+		s.Complete(command, input)
+		fileSession(files, "admin").Static(command, testTime)
 		s.Observe(command, "", testTime)
 		s.UsesFile(command)
 		command.Silent()

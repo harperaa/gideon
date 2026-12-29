@@ -31,6 +31,38 @@ func TestHostFor_AgreesWithVariables(t *testing.T) {
 	}
 }
 
+// Private values are the same on every service, and differ between labels.
+func TestHost_Private(t *testing.T) {
+	p, err := ImplicitFor(nil)
+	require.NoError(t, err)
+	for _, live := range []*Live{nil, p.Live()} {
+		one, two := HostFor(live, "web01"), HostFor(live, "db01")
+		seen := map[int64]bool{}
+		for _, label := range []string{"a", "b", "c", "d"} {
+			value := one.Private(label, 10, 1<<40)
+			assert.Equal(t, value, two.Private(label, 10, 1<<40))
+			assert.GreaterOrEqual(t, value, int64(10))
+			seen[value] = true
+		}
+		assert.Len(t, seen, 4)
+	}
+}
+
+func TestHost_Mounts(t *testing.T) {
+	host := HostFor(nil, "web01")
+	lines := strings.Split(strings.TrimSpace(host.MountTable()), "\n")
+	require.Len(t, lines, len(host.Mounts()))
+	directories := map[string]bool{}
+	for i, mount := range host.Mounts() {
+		assert.Equal(t, strings.Join(mount[:], " ")+" 0 0", lines[i])
+		assert.NotContains(t, mount[3], "=-", "no negative size")
+		directories[mount[1]] = true
+	}
+	for _, directory := range []string{"/", "/proc", "/dev", "/dev/shm", "/run"} {
+		assert.True(t, directories[directory], directory)
+	}
+}
+
 func TestHostFor_WithoutPersona(t *testing.T) {
 	now := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	one, again, other := HostFor(nil, "web01"), HostFor(nil, "web01"), HostFor(nil, "web02.example.org")

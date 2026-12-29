@@ -226,6 +226,8 @@ func (s *segment) quiet() bool {
 		return len(s.args) > 0 // otherwise they show the settings
 	case "cd":
 		return !slices.Contains(s.args, "-")
+	case "kill":
+		return !slices.Contains(s.args, "-l") && !slices.Contains(s.args, "-L")
 	}
 	return !slices.ContainsFunc(s.args, func(arg string) bool {
 		return arg == "--verbose" || arg == "--help" || arg == "--version" ||
@@ -299,6 +301,306 @@ func (c *Command) switches() bool {
 	})
 }
 
+// startsShell reports whether all that the command does is to start a shell of
+// the same user, such as "sh".
+func (c *Command) startsShell() bool {
+	return !c.truncated && !strings.Contains(c.text, "()") && !strings.Contains(c.text, "PATH=") &&
+		!slices.ContainsFunc(c.segments, func(s *segment) bool { return !shells[s.name] || len(s.operands()) > 0 || s.wrapper != "" })
+}
+
+// downloaders get a file from another host. "ftp" does too, but the word also
+// means other things, see mentions.
+var downloaders = setOf("wget", "curl", "tftp", "ftpget")
+
+// Characters that can be next to the name of a program.
+const (
+	beforeProgram = " \t\r\n;|&(){}`'\"/\\=!,<>"
+	afterProgram  = " \t\r\n;|&(){}`'\"\\$,<>"
+	// maxLookBehind is how far mentions looks for the start of a URL.
+	maxLookBehind = 256
+)
+
+// mentions counts the words in text that can start a download, wherever they
+// are. Words such as "wget.log" and the path of a URL are none.
+func mentions(text string) int {
+	count := 0
+	find := func(name string, counts func(rest string) bool) {
+		for at := 0; ; {
+			index := strings.Index(text[at:], name)
+			if index < 0 {
+				return
+			}
+			start := at + index
+			at = start + len(name)
+			// "\n" of printf is a line break.
+			isEscape := start > 1 && text[start-2] == '\\' && strings.IndexByte("nrt", text[start-1]) >= 0
+			if start > 0 && !isEscape && strings.IndexByte(beforeProgram, text[start-1]) < 0 ||
+				at < len(text) && strings.IndexByte(afterProgram, text[at]) < 0 {
+				continue
+			}
+			before := text[max(0, start-maxLookBehind):start]
+			before = before[strings.LastIndexAny(before, " \t\r\n;|&()`'\"<>")+1:]
+			if !strings.Contains(before, "://") && counts(text[at:]) {
+				count++
+			}
+		}
+	}
+	for name := range downloaders {
+		find(name, func(string) bool { return true })
+	}
+	find("ftp", namesHost)
+	return count
+}
+
+// namesHost reports whether the first operand in rest looks like a host.
+func namesHost(rest string) bool {
+	rest = rest[:min(len(rest), maxLookBehind)]
+	if end := strings.IndexAny(rest, "\n;|&()<>`"); end >= 0 {
+		rest = rest[:end]
+	}
+	for _, word := range strings.Fields(rest) {
+		if !strings.HasPrefix(word, "-") {
+			isPath := strings.HasPrefix(word, "/") || strings.HasPrefix(word, ".") || strings.HasPrefix(word, "~")
+			return !isPath && strings.ContainsAny(word, ".:$")
+		}
+	}
+	return false
+}
+
+// namers only use the name of a program: they install, remove or look for it.
+var namers = setOf("apt", "apt-get", "apt-cache", "aptitude", "yum", "dnf", "apk", "dpkg", "dpkg-query", "rpm", "pacman", "zypper", "opkg",
+	"brew", "pip", "pip3", "systemctl", "service", "update-alternatives", "rm", "chmod", "chown", "chgrp", "chattr", "touch", "mkdir",
+	"mv", "cp", "ln", "kill", "pkill", "killall", "hash", "unset", "unalias", "info")
+
+// namerArguments tell which first arguments of a program only use a name.
+var namerArguments = map[string][]string{
+	"docker":  {"pull", "push", "images", "ps", "inspect", "search", "logs", "stop", "rm", "rmi", "tag", "history"},
+	"podman":  {"pull", "push", "images", "ps", "inspect", "search", "logs", "stop", "rm", "rmi", "tag", "history"},
+	"npm":     {"install", "i", "add", "uninstall", "remove", "view", "ls", "list"},
+	"yarn":    {"add", "remove", "info"},
+	"pnpm":    {"add", "install", "remove"},
+	"gem":     {"install", "uninstall", "list"},
+	"cargo":   {"install", "uninstall", "search"},
+	"kubectl": {"get", "describe", "logs", "delete"},
+}
+
+// namesOnly reports whether the program only uses the names in its arguments.
+func (s *segment) namesOnly() bool {
+	return namers[s.name] || len(s.args) > 0 && slices.Contains(namerArguments[s.name], s.args[0])
+}
+
+// onlyFilters reports whether awk only works on its input. Its language can
+// also run programs and write files.
+func (s *segment) onlyFilters() bool {
+	if s.expands {
+		return false // a part of the program is not known
+	}
+	for _, arg := range s.args {
+		isOption := strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "-F") && arg != "-v"
+		if isOption || strings.ContainsAny(arg, "|@") || strings.Contains(arg, "system") || strings.Contains(arg, "getline") {
+			return false
+		}
+		// Without a "print" before it, ">" only compares.
+		if last := strings.LastIndexByte(arg, '>'); last >= 0 && strings.Contains(arg[:last], "print") {
+			return false
+		}
+	}
+	return true
+}
+
+// passesOn returns the program that xargs starts, and nil when that is not
+// clear.
+func (s *segment) passesOn() *segment {
+	for i := 0; i < len(s.args); i++ {
+		switch arg := s.args[i]; {
+		case slices.Contains([]string{"-I", "-n", "-P", "-L", "-d", "-s", "-a", "-E"}, arg):
+			i++ // and its value
+		case !strings.HasPrefix(arg, "-"):
+			inner := &segment{words: s.args[i:], expands: s.expands}
+			inner.resolve()
+			return inner
+		}
+	}
+	return nil
+}
+
+// argumentRunners are only harmless when all of their arguments are known.
+var argumentRunners = setOf("find", "awk", "gawk", "ip", "command", "xargs")
+
+// harmless reports whether the program only shows something or changes the
+// shell, so that it runs nothing that is among its arguments or its input.
+func (s *segment) harmless() bool {
+	if s.wrapper == "env" && len(s.wrapperOptions) > 0 {
+		return false // "env -S" has a command in the option
+	}
+	switch s.name {
+	case "command":
+		return len(s.args) > 0 && (s.args[0] == "-v" || s.args[0] == "-V")
+	case "find":
+		// "-delete" only removes files, as "rm" does.
+		return !slices.ContainsFunc(s.args, func(arg string) bool {
+			return strings.HasPrefix(arg, "-exec") || strings.HasPrefix(arg, "-ok") || strings.HasPrefix(arg, "-fprint") || arg == "-fls"
+		})
+	case "printf":
+		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-v") }) // into a variable
+	case "ip":
+		return !slices.Contains(s.args, "exec") // as in "ip netns exec"
+	case "awk", "gawk":
+		return s.onlyFilters()
+	case "xargs":
+		inner := s.passesOn()
+		// The input becomes arguments, which some programs would run.
+		return inner != nil && inner.name != inner.wrapper && !carriers[inner.name] && !argumentRunners[inner.name] && (inner.harmless() || inner.namesOnly())
+	case "sort":
+		// "-o" writes a file, also as in "-uo".
+		return !slices.ContainsFunc(s.args, func(arg string) bool {
+			return strings.HasPrefix(arg, "--") || strings.HasPrefix(arg, "-") && strings.Contains(arg, "o")
+		})
+	case "uniq", "xxd":
+		return len(s.operands()) < 2 // the second one is written
+	case "sed", "alias", "trap", "bind", "case", "for", "select":
+		return false
+	case "":
+		return !s.assigns
+	}
+	return readers[s.name] || shellState[s.name]
+}
+
+// Downloads reports whether the command gets something from another host, or may
+// do so. The name of a program such as wget is enough, unless it is clear that
+// it is only data, as in "which wget".
+func (c *Command) Downloads() bool { return c.downloads(0) }
+
+func (c *Command) downloads(depth int) bool {
+	if c.fetches == nil {
+		found := slices.ContainsFunc(c.segments, func(s *segment) bool { return s.downloads(depth) })
+		if !found {
+			if all := mentions(c.text); all > 0 {
+				found = c.unclear || c.truncated || c.mentionsMore(all, depth)
+			}
+		}
+		c.fetches = &found
+	}
+	return *c.fetches
+}
+
+// mentionsMore reports whether the words that mentions finds, all of them, are
+// more than data. Every one is judged by the segment that it is in.
+func (c *Command) mentionsMore(all, depth int) bool {
+	runsNothing := !c.runsPrograms()
+	// Only what is surely outside of a text after "<<" counts as data.
+	text, hasTexts := c.text, strings.Contains(c.text, "<<")
+	if hasTexts {
+		text, _, _ = strings.Cut(text, "\n")
+	}
+	count := 0
+	for _, s := range c.segments {
+		words := slices.Concat(s.words, s.written, s.read)
+		found := mentions(strings.Join(words, " "))
+		if found == 0 {
+			continue
+		}
+		if !s.isData(runsNothing, depth) {
+			return true
+		}
+		sure := 0
+		for _, word := range words {
+			inWord := mentions(word)
+			found -= inWord
+			// A name that is put together from pieces is not in the text.
+			if inWord > 0 && strings.Contains(text, word) {
+				sure += inWord
+			}
+		}
+		if !hasTexts {
+			sure += found // "ftp" with the word behind it
+		}
+		count += sure
+	}
+	return all > count // the others are in a comment or in a text after "<<"
+}
+
+// runsPrograms reports whether a program in the command could run a text, or a
+// file with one.
+func (c *Command) runsPrograms() bool {
+	return slices.ContainsFunc(c.segments, func(s *segment) bool { return !s.harmless() && !s.namesOnly() && !downloaders[s.name] })
+}
+
+// carriers keep a text in the shell, where a later command can use it.
+var carriers = setOf("", "read", "set", "export", "declare", "typeset", "local", "readonly")
+
+// isData reports whether the words of the segment stay data. runsNothing is set
+// when no program in the command could run them.
+func (s *segment) isData(runsNothing bool, depth int) bool {
+	switch {
+	case s.namesOnly(), downloaders[s.name]: // without a URL, see segment.downloads
+	case shells[s.name] && slices.Contains(s.args, "-c") && depth < maxTexts &&
+		!slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) }):
+	case !s.harmless(), carriers[s.name] && !runsNothing, (s.name == "echo" || s.name == "printf") && len(s.written) > 0:
+		return false
+	}
+	return s.outputStays(runsNothing)
+}
+
+// outputStays follows the output through pipes and substitutions, and reports
+// whether no program on the way can run it.
+func (s *segment) outputStays(runsNothing bool) bool {
+	for at := s; at != nil; {
+		if len(at.written) > 0 && !runsNothing {
+			return false
+		}
+		switch {
+		case at.pipe != nil:
+			at = at.pipe
+			if len(at.words) > 0 && keywords[at.words[0]] || !at.onlyReads(runsNothing) {
+				return false // a loop or group can do anything with it
+			}
+		case at.block != nil:
+			at = at.block
+		case at.captured:
+			if at = at.group; at == nil || !at.onlyReads(runsNothing) {
+				return false
+			}
+		default:
+			at = at.group
+		}
+	}
+	return true
+}
+
+// onlyReads reports whether the program does not run what it gets.
+func (s *segment) onlyReads(runsNothing bool) bool {
+	return s.name != "" && s.name != "cp" && (s.harmless() || s.namesOnly()) && (runsNothing || !carriers[s.name])
+}
+
+// downloads reports whether the program itself gets something. mentions does not
+// find a name in pieces, such as "w'g'et".
+func (s *segment) downloads(depth int) bool {
+	hasURL := slices.ContainsFunc(s.args, func(arg string) bool {
+		arg = strings.ToLower(arg)
+		return strings.Contains(arg, "http://") || strings.Contains(arg, "https://") || strings.Contains(arg, "ftp://")
+	})
+	switch {
+	case downloaders[s.name]:
+		// An argument such as "$(cat url)" is not among args.
+		return s.expands || slices.ContainsFunc(s.args, func(arg string) bool {
+			return !slices.Contains([]string{"--version", "-V", "--help", "-h", "--manual", "-M"}, arg)
+		})
+	case s.name == "ftp":
+		return s.expands || len(s.operands()) > 0
+	case shells[s.name], s.name == "su":
+		return depth < maxTexts && slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) })
+	case s.name == "eval":
+		return depth < maxTexts && Parse(strings.Join(s.args, " ")).downloads(depth+1)
+	case strings.Contains(s.name, "://"): // "$(which curl) http://..."
+		return true
+	case s.name == "", namers[s.name], containers[s.name], builtins[s.name], shellState[s.name]:
+		return false
+	}
+	// "$W http://...", "./copy http://..." and the name of a function.
+	return hasURL && !known(s.name)
+}
+
 // setsShell reports whether the command changes variables or options of the
 // shell, apart from the directory.
 func (c *Command) setsShell() bool {
@@ -308,6 +610,9 @@ func (c *Command) setsShell() bool {
 }
 
 var directoryPrograms = setOf("cd", "pushd", "popd")
+
+// MovesDirectory reports whether the command may change the current directory.
+func (c *Command) MovesDirectory() bool { return c.movesDirectory() }
 
 func (c *Command) movesDirectory() bool {
 	return c.truncated || slices.ContainsFunc(c.segments, func(s *segment) bool { return directoryPrograms[s.name] })
