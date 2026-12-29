@@ -71,7 +71,7 @@ type assignment struct {
 }
 
 // redirection sends stream somewhere else. operator is "<", ">", ">>", ">&",
-// "&>" or "&>>".
+// "&>" or "&>>". For "<<" and "<<<", target is the text itself.
 type redirection struct {
 	stream   string
 	operator string
@@ -127,12 +127,21 @@ type chain struct {
 
 type script struct{ chains []chain }
 
+// document is a text after "<<" that starts on the next line.
+type document struct {
+	hereText
+	quoted bool // nothing in it is expanded
+	node   *node
+	index  int // of the redirection in node
+}
+
 type scriptParser struct {
-	text   string
-	at     int
-	depth  int
-	nodes  *int
-	failed bool
+	text      string
+	at        int
+	depth     int
+	nodes     *int
+	failed    bool
+	documents []document
 }
 
 // parseScript returns nil for a text that it does not understand completely.
@@ -142,13 +151,21 @@ func parseScript(text string) *script {
 	}
 	p := &scriptParser{text: text, nodes: new(int)}
 	parsed := p.script()
-	if p.failed || p.at < len(p.text) {
+	if !p.complete() {
 		return nil
 	}
 	return parsed
 }
 
+// complete reports whether all of the text was understood.
+func (p *scriptParser) complete() bool {
+	return !p.failed && p.at >= len(p.text) && len(p.documents) == 0
+}
+
 func (p *scriptParser) fail() { p.failed, p.at = true, len(p.text) }
+
+// rest returns what was not read yet. It is empty after a failure.
+func (p *scriptParser) rest() string { return p.text[min(p.at, len(p.text)):] }
 
 func (p *scriptParser) next() byte {
 	if p.at < len(p.text) {
@@ -157,7 +174,7 @@ func (p *scriptParser) next() byte {
 	return 0
 }
 
-func (p *scriptParser) follows(text string) bool { return strings.HasPrefix(p.text[p.at:], text) }
+func (p *scriptParser) follows(text string) bool { return strings.HasPrefix(p.rest(), text) }
 
 // accept moves behind text when it is next.
 func (p *scriptParser) accept(text string) bool {
@@ -176,9 +193,9 @@ func (p *scriptParser) skipBlanks() {
 		case p.follows("\\\n"):
 			p.at += 2
 		case p.next() == '#':
-			end := strings.IndexByte(p.text[p.at:], '\n')
+			end := strings.IndexByte(p.rest(), '\n')
 			if end < 0 {
-				end = len(p.text) - p.at
+				end = len(p.rest())
 			}
 			p.at += end
 		default:
@@ -189,15 +206,59 @@ func (p *scriptParser) skipBlanks() {
 
 func (p *scriptParser) skipLines() {
 	for p.skipBlanks(); p.next() == '\n'; p.skipBlanks() {
-		p.at++
+		p.endLine()
 	}
+}
+
+// endLine reads a line break, and the texts that belong to "<<" in that line.
+func (p *scriptParser) endLine() {
+	p.at++
+	documents := p.documents
+	p.documents = nil
+	for _, d := range documents {
+		var body strings.Builder
+		for ended := false; !ended; {
+			if p.at >= len(p.text) {
+				p.fail()
+				return
+			}
+			line, _, _ := strings.Cut(p.rest(), "\n")
+			p.at = min(p.at+len(line)+1, len(p.text))
+			if d.tabs {
+				line = strings.TrimLeft(line, "\t")
+			}
+			if ended = strings.TrimSuffix(line, "\r") == d.end; !ended {
+				body.WriteString(line + "\n")
+			}
+		}
+		text := word{{text: body.String(), quoted: true}}
+		if !d.quoted {
+			text = p.document(body.String())
+		}
+		d.node.redirects[d.index].target = text
+	}
+}
+
+// document reads the text of "<<", in which variables and commands count.
+func (p *scriptParser) document(text string) word {
+	nested, read := p.nested(text), &wordBuilder{}
+	nested.quoted(read, true)
+	if !nested.complete() {
+		p.fail()
+	}
+	return read.word()
+}
+
+// nested returns a parser for a text inside of this one.
+func (p *scriptParser) nested(text string) *scriptParser {
+	return &scriptParser{text: text, depth: p.depth, nodes: p.nodes}
 }
 
 const wordEnds = " \t\r\n;|&<>()"
 
 // keyword returns the word that is next when it can be a keyword.
 func (p *scriptParser) keyword() string {
-	rest := p.text[p.at:]
+	rest := p.rest()
 	if end := strings.IndexAny(rest[:min(len(rest), 16)], wordEnds); end >= 0 {
 		return rest[:end]
 	}
@@ -239,8 +300,10 @@ func (p *scriptParser) script() *script {
 		switch {
 		case p.follows(";;"):
 			return parsed
-		case p.next() == ';', p.next() == '\n':
+		case p.next() == ';':
 			p.at++
+		case p.next() == '\n':
+			p.endLine()
 		case p.next() == '&':
 			p.at++
 			parsed.chains[len(parsed.chains)-1].background = true
@@ -500,15 +563,19 @@ func assignmentOf(w word) (assignment, bool) {
 	return assignment{name: name, value: value, appends: appends}, true
 }
 
-// redirect reads one redirection. A text after "<<" is not understood.
+// redirect reads one redirection.
 func (p *scriptParser) redirect(parsed *node) bool {
-	rest := p.text[p.at:]
+	rest := p.rest()
 	digits := len(rest) - len(strings.TrimLeft(rest, "0123456789"))
 	after := rest[digits:]
 	next := redirection{stream: rest[:digits]}
 	switch {
-	case strings.HasPrefix(after, "<("), strings.HasPrefix(after, ">("), strings.HasPrefix(after, "<<"), strings.HasPrefix(after, "<>"):
+	case strings.HasPrefix(after, "<("), strings.HasPrefix(after, ">("), strings.HasPrefix(after, "<>"):
 		return false
+	case strings.HasPrefix(after, "<<<"):
+		next.operator = "<<<"
+	case strings.HasPrefix(after, "<<"):
+		next.operator = "<<"
 	case strings.HasPrefix(after, "&>>") && digits == 0:
 		next.operator = "&>>"
 	case strings.HasPrefix(after, "&>") && digits == 0:
@@ -534,94 +601,150 @@ func (p *scriptParser) redirect(parsed *node) bool {
 	if next.operator == ">|" {
 		next.operator = ">"
 	}
+	tabs := next.operator == "<<" && p.accept("-")
 	p.skipBlanks()
 	if p.at >= len(p.text) || strings.IndexByte(wordEnds, p.next()) >= 0 {
 		p.fail()
 		return false
 	}
 	next.target = p.word()
+	if next.operator == "<<" {
+		end, ok := next.target.literal()
+		if !ok {
+			p.fail()
+			return false
+		}
+		isQuoted := slices.ContainsFunc(next.target, func(piece part) bool { return piece.quoted })
+		p.documents = append(p.documents, document{hereText{end, tabs}, isQuoted, parsed, len(parsed.redirects)})
+	}
 	parsed.redirects = append(parsed.redirects, next)
 	return true
+}
+
+// wordBuilder puts a word together. Literal text next to each other is one part.
+type wordBuilder struct {
+	parts   word
+	pending []byte
+	quoted  bool // of pending
+	started bool // pending counts, even without a character
+}
+
+func (b *wordBuilder) add(text string, quoted bool) {
+	if b.started && b.quoted != quoted {
+		b.flush()
+	}
+	b.pending = append(b.pending, text...)
+	b.quoted, b.started = quoted, true
+}
+
+func (b *wordBuilder) flush() {
+	if b.started {
+		b.parts = append(b.parts, part{text: string(b.pending), quoted: b.quoted})
+		b.pending, b.started = b.pending[:0], false
+	}
+}
+
+func (b *wordBuilder) expand(piece part) {
+	b.flush()
+	b.parts = append(b.parts, piece)
+}
+
+func (b *wordBuilder) word() word {
+	b.flush()
+	return b.parts
 }
 
 // word reads up to the next blank or operator. The result is only empty when
 // there is no word.
 func (p *scriptParser) word() word {
-	var read word
-	add := func(text string, quoted bool) {
-		if last := len(read) - 1; last >= 0 && read[last].kind == literalPart && read[last].quoted == quoted {
-			read[last].text += text
-			return
-		}
-		read = append(read, part{text: text, quoted: quoted})
-	}
+	read := &wordBuilder{}
 	for p.at < len(p.text) && strings.IndexByte(wordEnds, p.next()) < 0 {
-		if len(read) > maxWords {
+		if len(read.parts) > maxWords {
 			p.fail()
+		}
+		rest := p.rest()
+		if rest == "" {
 			return nil
 		}
-		switch c := p.next(); c {
+		switch rest[0] {
 		case '\\':
-			if p.at+1 >= len(p.text) {
+			if len(rest) < 2 {
 				p.fail()
 				return nil
 			}
-			if p.text[p.at+1] != '\n' {
-				add(p.text[p.at+1:p.at+2], true)
+			if rest[1] != '\n' {
+				read.add(rest[1:2], true)
 			}
 			p.at += 2
 		case '\'':
-			end := strings.IndexByte(p.text[p.at+1:], '\'')
-			if end < 0 {
+			text, _, found := strings.Cut(rest[1:], "'")
+			if !found {
 				p.fail()
 				return nil
 			}
-			add(p.text[p.at+1:p.at+1+end], true)
-			p.at += end + 2
+			read.add(text, true)
+			p.at += len(text) + 2
 		case '"':
 			p.at++
-			add("", true)
-			for !p.failed && p.next() != '"' {
-				if p.at >= len(p.text) {
-					p.fail()
-					return nil
-				}
-				if special := strings.IndexByte("\\$`", p.next()); special < 0 {
-					end := strings.IndexAny(p.text[p.at:], "\"\\$`")
-					if end < 0 {
-						p.fail()
-						return nil
-					}
-					add(p.text[p.at:p.at+end], true)
-					p.at += end
-					continue
-				}
-				if p.next() != '\\' {
-					read = append(read, p.expansion(true))
-					continue
-				}
-				if p.at+1 < len(p.text) && strings.IndexByte("\"\\$`\n", p.text[p.at+1]) >= 0 {
-					if p.at++; p.next() != '\n' {
-						add(p.text[p.at:p.at+1], true)
-					}
-				} else {
-					add(`\`, true)
-				}
-				p.at++
+			read.add("", true)
+			if p.quoted(read, false); !p.accept(`"`) {
+				p.fail()
+				return nil
 			}
-			p.at++
 		case '$', '`':
-			read = append(read, p.expansion(false))
+			read.expand(p.expansion(false))
 		default:
-			end := strings.IndexAny(p.text[p.at:], wordEnds+"\\'\"$`")
+			end := strings.IndexAny(rest, wordEnds+"\\'\"$`")
 			if end < 0 {
-				end = len(p.text) - p.at
+				end = len(rest)
 			}
-			add(p.text[p.at:p.at+end], false)
+			read.add(rest[:end], false)
 			p.at += end
 		}
 	}
-	return read
+	if p.failed {
+		return nil
+	}
+	return read.word()
+}
+
+// quoted reads a text in double quotes up to the closing one. In a document,
+// which has no quotes, it reads all.
+func (p *scriptParser) quoted(read *wordBuilder, isDocument bool) {
+	special := "\\$`\""
+	if isDocument {
+		special = special[:3]
+	}
+	for !p.failed && p.at < len(p.text) {
+		if len(read.parts) > maxWords {
+			p.fail()
+			return
+		}
+		rest := p.rest()
+		end := strings.IndexAny(rest, special)
+		if end < 0 {
+			end = len(rest)
+		}
+		if end > 0 {
+			read.add(rest[:end], true)
+			p.at += end
+			continue
+		}
+		switch {
+		case rest[0] == '"':
+			return
+		case rest[0] != '\\':
+			read.expand(p.expansion(true))
+		case len(rest) > 1 && (strings.IndexByte(special, rest[1]) >= 0 || rest[1] == '\n'):
+			if rest[1] != '\n' {
+				read.add(rest[1:2], true)
+			}
+			p.at += 2
+		default:
+			read.add(`\`, true)
+			p.at++
+		}
+	}
 }
 
 // substitution reads the commands up to ")".
@@ -658,7 +781,8 @@ func (p *scriptParser) expansion(quoted bool) part {
 		}
 		return part{kind: unknownPart, quoted: quoted}
 	}
-	name := p.text[p.at : p.at+nameLength(p.text[p.at:])]
+	name := p.rest()
+	name = name[:nameLength(name)]
 	if name == "" {
 		return part{text: "$", quoted: true}
 	}
@@ -690,9 +814,9 @@ func (p *scriptParser) backquoted(quoted bool) part {
 		inner.WriteByte(p.next())
 	}
 	p.at++
-	nested := &scriptParser{text: inner.String(), depth: p.depth, nodes: p.nodes}
+	nested := p.nested(inner.String())
 	parsed := nested.script()
-	if nested.failed || nested.at < len(nested.text) {
+	if !nested.complete() {
 		p.fail()
 	}
 	return part{kind: outputPart, quoted: quoted, script: parsed}
@@ -725,13 +849,13 @@ func (p *scriptParser) number(quoted bool) part {
 
 // braced reads "${...}" from its brace.
 func (p *scriptParser) braced(quoted bool) part {
-	end := strings.IndexByte(p.text[p.at:], '}')
-	if end < 0 {
+	inner, _, found := strings.Cut(p.rest(), "}")
+	if !found {
 		p.fail()
 		return part{}
 	}
-	inner := p.text[p.at+1 : p.at+end]
-	p.at += end + 1
+	p.at += len(inner) + 1
+	inner = strings.TrimPrefix(inner, "{")
 	name := inner[:nameLength(inner)]
 	operator := inner[len(name):]
 	fallback, hasFallback := strings.CutPrefix(operator, ":-")

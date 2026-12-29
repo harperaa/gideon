@@ -62,15 +62,15 @@ func parseLocation(text string) (location, bool) {
 		return location{}, false
 	}
 	l := location{host: strings.ToLower(parsed.Hostname()), port: parsed.Port()}
+	usual := "80"
 	switch parsed.Scheme {
 	case "http":
-		l.port = orDefault(l.port, "80")
 	case "https":
-		l.secure = true
-		l.port = orDefault(l.port, "443")
+		l.secure, usual = true, "443"
 	default:
 		return location{}, false
 	}
+	l.port = orDefault(l.port, usual)
 	if address, err := netip.ParseAddr(l.host); err == nil {
 		if !address.Is4() {
 			return location{}, false
@@ -88,7 +88,9 @@ func parseLocation(text string) (location, bool) {
 		where += "?" + parsed.RawQuery
 		l.name = orDefault(l.name, "index.html") + "?" + parsed.RawQuery
 	}
-	l.text = parsed.Scheme + "://" + strings.ToLower(parsed.Host) + where
+	// With the usual port it is the same file, and wget does not show the port.
+	host := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(parsed.Host), ":"+usual), ":")
+	l.text = parsed.Scheme + "://" + host + where
 	return l, !strings.Contains(l.name, "/") && len(l.name) < maxFileName-4
 }
 
@@ -181,6 +183,15 @@ func (p *player) fetch(c *call, io streams) status {
 		speed := minSpeed + rand.Float64()*(maxSpeed-minSpeed)
 		f.elapsed = time.Duration(float64(f.size) / speed * float64(time.Second))
 		f.total = latency + f.elapsed
+		// The times in the output are the ones that pass, also for the last of
+		// several downloads. A faster host is no surprise.
+		if limit := p.remaining(); f.total > limit {
+			f.elapsed = max(time.Millisecond, time.Duration(float64(f.elapsed)*float64(limit)/float64(f.total)))
+			f.total = max(limit, f.elapsed)
+		}
+		if !p.spend(400) {
+			return unsure
+		}
 		var one status
 		switch {
 		case c.name == "curl":
@@ -319,7 +330,11 @@ func (f *fetch) parseCurl(args []string) bool {
 }
 
 // wait lets the time of the download pass.
-func (f *fetch) wait(needed time.Duration) { f.waited += needed }
+func (f *fetch) wait(needed time.Duration) { f.waited += min(needed, f.remaining()) }
+
+// remaining is how long the next download may take, so that all of them stay
+// below maxDelay.
+func (p *player) remaining() time.Duration { return max(0, (maxDelay-p.waited)/2) }
 
 // say writes to the error stream.
 func (f *fetch) say(format string, values ...any) { f.print(f.io.err, fmt.Sprintf(format, values...)) }

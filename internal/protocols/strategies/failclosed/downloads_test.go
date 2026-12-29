@@ -274,6 +274,25 @@ func TestDownloads_OtherCommands(t *testing.T) {
 	})
 }
 
+// A command that ends in the middle of something gets an answer, and the service
+// goes on for everybody.
+func TestShell_BrokenCommand(t *testing.T) {
+	_, svc := shellService(t, func(string) string { return "model-answer" })
+	tr := &recordingTracer{}
+	addr := startSSH(t, svc, tr)
+	single, terminal := singleCommands(t, addr, "root"), terminalSSH(t, addr, "root")
+	for _, command := range shelltest.Broken() {
+		single(command)
+		assert.Equal(t, "root\n", single("whoami").output, command)
+		if strings.Contains(command, "\n") {
+			continue // a terminal sends it as several commands
+		}
+		terminal(command)
+		assert.Equal(t, "root\n", terminal("whoami").output, command)
+	}
+	assert.Equal(t, "root\n", singleCommands(t, addr, "root")("whoami").output, "another connection")
+}
+
 // A download that nobody can follow does not reach the model either.
 func TestDownloads_Unclear(t *testing.T) {
 	eachVisitor(t, shelltest.Prose, func(t *testing.T, _ string, isSingle bool, send visitor, model *scriptedModel, tr *recordingTracer) {

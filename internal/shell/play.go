@@ -15,10 +15,17 @@ import (
 //   - A value or result that is not known stays unknown. A part of the script
 //     that depends on it may only do what nobody sees.
 //   - A script with anything else is given up, and changes nothing.
-//   - Every step counts, so that a hostile script ends soon.
+//   - Everything it does costs a part of a budget, so that a hostile script ends
+//     soon.
 
 // Limits of a player.
 const (
+	// maxWork is the budget of one command, whoever plays it how often. A unit
+	// stands for about 50 nanoseconds.
+	maxWork = 400_000
+	// maxPlayers is how many scripts are played at the same time. Nobody waits:
+	// any other one counts as not understood.
+	maxPlayers = 16
 	maxSteps       = 4096
 	maxTexts       = 4 // scripts in scripts, as in "sh -c"
 	maxFetches     = 8
@@ -28,6 +35,23 @@ const (
 	// maxDelay is far below the time that a model may take.
 	maxDelay = 6 * time.Second
 )
+
+var players = make(chan struct{}, maxPlayers)
+
+// budget counts what one command costs. Nil has no limit.
+type budget struct{ used int }
+
+// spend reports whether there is something left after units.
+func (b *budget) spend(units int) bool {
+	if b == nil {
+		return true
+	}
+	b.used += units
+	return b.used <= maxWork
+}
+
+// textWork is what it costs to go through a text once.
+func textWork(length int) int { return 2 + length/16 }
 
 // value is a text that a shell works with. Text is only complete when known is
 // set. Otherwise it has the known pieces.
@@ -154,7 +178,13 @@ type player struct {
 // play answers a script. The session is unchanged when it cannot.
 func (s *Session) play(c *Command, now time.Time, last bool) (string, bool) {
 	downloads := c.Downloads()
-	if s.files == nil || !PlainUser(s.user) || s.foreign && !downloads {
+	if s.files == nil || !PlainUser(s.user) || s.foreign && !downloads || !c.work.spend(0) {
+		return "", false
+	}
+	select {
+	case players <- struct{}{}:
+		defer func() { <-players }()
+	default:
 		return "", false
 	}
 	parsed := parseScript(c.text)
@@ -164,12 +194,14 @@ func (s *Session) play(c *Command, now time.Time, last bool) (string, bool) {
 	p := &player{s: *s, now: now, last: last, downloads: downloads, nowhere: &sink{}, previous: unsure}
 	p.s.variables = maps.Clone(s.variables)
 	p.s.lost = false // the prompt shows the directory
+	p.s.work = &c.work
 	result := p.run(parsed, streams{out: &sink{client: true}, err: &sink{client: true, errors: true}})
-	if p.unclear || p.unsteady {
+	if p.unclear || p.unsteady || !c.work.spend(0) {
 		return "", false
 	}
 
 	next := p.s
+	next.work = nil
 	if next.forgot {
 		s.files.forget(s.owner, func(file) bool { return true })
 	}
@@ -201,6 +233,15 @@ func (p *player) giveUp() status {
 	return unsure
 }
 
+// spend takes units from the budget, and gives up when nothing is left.
+func (p *player) spend(units int) bool {
+	if !p.s.work.spend(units) {
+		p.giveUp()
+		return false
+	}
+	return true
+}
+
 // fail ends a program with an exit status.
 func (p *player) fail(code int) status {
 	p.code = code
@@ -230,6 +271,7 @@ func (p *player) pieces() []Piece {
 }
 
 func (p *player) print(to *sink, text string) {
+	p.spend(textWork(len(text)))
 	switch {
 	case text == "":
 	case to.client:
@@ -312,6 +354,7 @@ func (p *player) runBackground(c *chain, io streams) status {
 // inShell calls run in a shell of its own, which only shares the files.
 func (p *player) inShell(run func()) {
 	outer, loops := p.s, p.loops
+	p.spend(8 + len(p.s.variables))
 	p.s.variables = maps.Clone(p.s.variables)
 	p.shells++
 	p.loops = 0
@@ -337,6 +380,7 @@ func (p *player) runPipeline(line *pipeline, io streams) status {
 			if p.stopped() {
 				return unsure
 			}
+			p.spend(piped.kept.Len() / 2) // up to one line for each two bytes
 			io.in = piped.source()
 		}
 	}
@@ -350,7 +394,7 @@ func (p *player) runPipeline(line *pipeline, io streams) status {
 }
 
 func (p *player) runNode(n *node, io streams) status {
-	if p.steps++; p.steps > maxSteps {
+	if p.steps++; p.steps > maxSteps || !p.spend(16) {
 		return p.giveUp()
 	}
 	if n.kind == simpleNode {
@@ -461,6 +505,7 @@ type mark struct {
 }
 
 func (p *player) mark() mark {
+	p.spend(8 + len(p.s.variables))
 	before := mark{p.s, len(p.output), len(p.errors), p.waited, p.fetches}
 	before.s.variables = maps.Clone(p.s.variables)
 	return before
@@ -485,10 +530,6 @@ func scriptOf(n *node) *script {
 }
 
 func (p *player) runCase(n *node, io streams) status {
-	var bodies []*script
-	for _, b := range n.branches {
-		bodies = append(bodies, b.body)
-	}
 	subject := p.single(n.words[0], io)
 	if p.stopped() {
 		return unsure
@@ -500,11 +541,15 @@ func (p *player) runCase(n *node, io streams) status {
 				return unsure
 			}
 			if !ok || !subject.known {
+				var bodies []*script
+				for _, b := range n.branches {
+					bodies = append(bodies, b.body)
+				}
 				p.maybe(io, bodies...)
 				return unsure
 			}
-			if p.steps += len(pattern) * len(subject.text) / 256; p.steps > maxSteps {
-				return p.giveUp()
+			if !p.spend(4 + len(pattern)*len(subject.text)/8) {
+				return unsure
 			}
 			if matches(pattern, subject.text) {
 				return p.run(b.body, io)
@@ -523,7 +568,7 @@ func (p *player) open(redirects []redirection, io streams) (streams, bool) {
 			return io, false
 		}
 		if !target.known {
-			if r.operator != "<" || r.stream != "0" {
+			if r.operator != "<" && r.operator != "<<" && r.operator != "<<<" || r.stream != "0" {
 				p.giveUp()
 				return io, false
 			}
@@ -538,6 +583,16 @@ func (p *player) open(redirects []redirection, io streams) (streams, bool) {
 			if io.in == nil || p.unclear {
 				return io, false
 			}
+		case "<<", "<<<":
+			text := target.text
+			if r.operator == "<<<" {
+				text += "\n"
+			}
+			if r.stream != "0" || !p.spend(len(text)/2) {
+				p.giveUp()
+				return io, false
+			}
+			io.in = sourceOf(text)
 		case ">&", "<&":
 			if !p.copyStream(&io, r, target.text) {
 				return io, false
@@ -626,6 +681,7 @@ func (p *player) input(name string, errors *sink) *source {
 	text, state := p.read(full)
 	switch state {
 	case textKnown:
+		p.spend(len(text) / 2)
 		return sourceOf(text)
 	case textFetched:
 		f, _ := p.s.lookup(full)
@@ -652,6 +708,7 @@ func (p *player) read(full string) (string, textState) {
 		if p.s.level < LevelHost {
 			return "", textUnknown // the operator may describe another host
 		}
+		p.spend(mountWork)
 		return p.s.host.MountTable(), textKnown
 	}
 	f, found := p.s.lookup(full)
@@ -682,6 +739,7 @@ func (p *player) edit(changed file) {
 
 // set changes a variable. A session keeps a few short ones.
 func (p *player) set(name string, v value) {
+	p.spend(4 + textWork(len(name)+len(v.text)))
 	switch name {
 	case "IFS", "HOME", "PWD", "CDPATH", "BASH_ENV", "ENV":
 		p.giveUp() // these change what other commands mean
@@ -735,6 +793,9 @@ func (p *player) variable(name string) value {
 
 // valueOf expands one part of a word.
 func (p *player) valueOf(piece part, io streams) value {
+	if !p.spend(textWork(len(piece.text))) {
+		return value{}
+	}
 	switch piece.kind {
 	case literalPart:
 		return textValue(piece.text)
@@ -772,7 +833,7 @@ func (p *player) single(w word, io streams) value {
 			v = p.home(v, len(w) == 1)
 		}
 		joined = joined.with(v)
-		if len(joined.text) > maxValueBytes {
+		if !p.spend(textWork(len(joined.text))) || len(joined.text) > maxValueBytes {
 			p.giveUp()
 		}
 		if p.stopped() {
@@ -820,7 +881,7 @@ func (p *player) expand(w word, io streams) []value {
 		if p.stopped() {
 			return nil
 		}
-		if len(current.text)+len(v.text) > maxValueBytes || len(words) > maxSteps {
+		if !p.spend(4+textWork(len(current.text)+2*len(v.text))) || len(current.text)+len(v.text) > maxValueBytes || len(words) > maxSteps {
 			p.giveUp()
 			return nil
 		}
@@ -838,6 +899,7 @@ func (p *player) expand(w word, io streams) []value {
 			v.open = true
 		default:
 			fields := strings.Fields(v.text)
+			p.spend(4 * len(fields))
 			if v.text != "" && strings.IndexByte(" \t\n", v.text[0]) >= 0 {
 				end()
 			}
@@ -865,7 +927,7 @@ func (p *player) pattern(w word, io streams) (string, bool) {
 	var pattern strings.Builder
 	for _, piece := range w {
 		v := p.valueOf(piece, io)
-		if !v.known {
+		if !v.known || !p.spend(2+len(v.text)/8) {
 			return "", false
 		}
 		for i := range len(v.text) {
@@ -948,7 +1010,10 @@ func boolInt(is bool) int {
 
 // calculate works out "$((...))" with whole numbers.
 func (p *player) calculate(expression string) value {
-	c := &calculation{text: strings.ReplaceAll(expression, "$", ""), p: p, ok: len(expression) <= maxNameBytes}
+	if len(expression) > maxNameBytes || !p.spend(8+len(expression)) {
+		return value{}
+	}
+	c := &calculation{text: strings.ReplaceAll(expression, "$", ""), p: p, ok: true}
 	result := c.sum(0)
 	if c.skip(); !c.ok || c.text != "" {
 		return value{}
@@ -1109,7 +1174,7 @@ func (p *player) inspectScript(list *script, in scope, done *effects) {
 }
 
 func (p *player) inspectNode(n *node, in scope, done *effects) {
-	if p.steps++; p.steps > maxSteps {
+	if p.steps++; p.steps > maxSteps || !p.spend(8) {
 		done.visible = true
 		return
 	}
@@ -1160,6 +1225,7 @@ func (p *player) inspectNode(n *node, in scope, done *effects) {
 }
 
 func (p *player) inspectWord(w word, in scope, done *effects) {
+	p.spend(2 + len(w))
 	for _, piece := range w {
 		p.inspectScript(piece.script, scope{hidden: true, nested: true}, done)
 	}
@@ -1176,6 +1242,7 @@ func (p *player) inspectProgram(n *node, in scope, done *effects) {
 		if !ok {
 			text = w.start() + "$"
 		}
+		p.spend(8 + textWork(2*len(text)))
 		g.words = append(g.words, text)
 	}
 	g.resolve()
@@ -1187,7 +1254,7 @@ func (p *player) inspectProgram(n *node, in scope, done *effects) {
 		done.visible = true
 	}
 	switch g.name {
-	case "wget", "curl":
+	case "wget", "curl", "tftp", "ftpget":
 		done.downloads = done.downloads || g.downloads(0)
 		done.visible = true
 	case "cd", "pushd", "popd":

@@ -308,40 +308,135 @@ func (c *Command) startsShell() bool {
 		!slices.ContainsFunc(c.segments, func(s *segment) bool { return !shells[s.name] || len(s.operands()) > 0 || s.wrapper != "" })
 }
 
-// downloaders get a file from another host.
-var downloaders = setOf("wget", "curl")
+// downloaders get a file from another host. "ftp" does too, but the word also
+// means other things, see mentions.
+var downloaders = setOf("wget", "curl", "tftp", "ftpget")
 
-// carriers run a program that is one of their arguments.
-var carriers = setOf("xargs", "command", "builtin", "watch", "find", "parallel")
+// Characters that can be next to the name of a program.
+const (
+	beforeProgram = " \t\r\n;|&(){}`'\"/\\=!,<>"
+	afterProgram  = " \t\r\n;|&(){}`'\"\\$,<>"
+	// maxLookBehind is how far mentions looks for the start of a URL.
+	maxLookBehind = 256
+)
 
-// Downloads reports whether the command gets something with wget or curl. It
-// looks at the programs, also in a script for another shell, and not at text.
+// mentions counts the words in text that can start a download, wherever they
+// are. Words such as "wget.log" and the path of a URL are none.
+func mentions(text string) int {
+	count := 0
+	find := func(name string, counts func(rest string) bool) {
+		for at := 0; ; {
+			index := strings.Index(text[at:], name)
+			if index < 0 {
+				return
+			}
+			start := at + index
+			at = start + len(name)
+			// "\n" of printf is a line break.
+			isEscape := start > 1 && text[start-2] == '\\' && strings.IndexByte("nrt", text[start-1]) >= 0
+			if start > 0 && !isEscape && strings.IndexByte(beforeProgram, text[start-1]) < 0 ||
+				at < len(text) && strings.IndexByte(afterProgram, text[at]) < 0 {
+				continue
+			}
+			before := text[max(0, start-maxLookBehind):start]
+			before = before[strings.LastIndexAny(before, " \t\r\n;|&()`'\"<>")+1:]
+			if !strings.Contains(before, "://") && counts(text[at:]) {
+				count++
+			}
+		}
+	}
+	for name := range downloaders {
+		find(name, func(string) bool { return true })
+	}
+	find("ftp", namesHost)
+	return count
+}
+
+// namesHost reports whether the first operand in rest looks like a host.
+func namesHost(rest string) bool {
+	rest = rest[:min(len(rest), maxLookBehind)]
+	if end := strings.IndexAny(rest, "\n;|&()<>`"); end >= 0 {
+		rest = rest[:end]
+	}
+	for _, word := range strings.Fields(rest) {
+		if !strings.HasPrefix(word, "-") {
+			return strings.ContainsAny(word, ".:$")
+		}
+	}
+	return false
+}
+
+// namers only use the name of a program: they install, remove or look for it.
+var namers = setOf("apt", "apt-get", "apt-cache", "aptitude", "yum", "dnf", "apk", "dpkg", "dpkg-query", "rpm", "pacman", "zypper", "opkg",
+	"brew", "pip", "pip3", "systemctl", "service", "update-alternatives", "rm", "chmod", "chown", "chgrp", "chattr", "touch", "mkdir",
+	"mv", "cp", "ln", "kill", "pkill", "killall", "hash", "unset", "unalias", "info")
+
+// harmless reports whether the program only shows something or changes the
+// shell, so that it runs nothing that is among its arguments or its input.
+func (s *segment) harmless() bool {
+	if s.wrapper == "env" && len(s.wrapperOptions) > 0 {
+		return false // "env -S" has a command in the option
+	}
+	switch s.name {
+	case "command":
+		return len(s.args) > 0 && (s.args[0] == "-v" || s.args[0] == "-V")
+	case "find":
+		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-exec") || strings.HasPrefix(arg, "-ok") })
+	case "ip":
+		return !slices.Contains(s.args, "exec") // as in "ip netns exec"
+	case "awk", "gawk", "sed", "alias", "trap", "bind", "case", "for", "select":
+		return false
+	case "":
+		return !s.assigns
+	}
+	return readers[s.name] || shellState[s.name]
+}
+
+// Downloads reports whether the command gets something from another host, or may
+// do so. The name of a program such as wget is enough, unless it is clear that
+// it is only data, as in "which wget".
 func (c *Command) Downloads() bool { return c.downloads(0) }
 
 func (c *Command) downloads(depth int) bool {
-	if strings.Contains(c.text, "wget") || strings.Contains(c.text, "curl") {
-		// It may be behind the part that was read, or in the input of a shell.
-		if c.truncated || c.unclear || slices.ContainsFunc(c.segments, c.feedsShell) ||
-			slices.ContainsFunc(c.segments, (*segment).coversPrograms) {
-			return true
+	if c.fetches == nil {
+		found := slices.ContainsFunc(c.segments, func(s *segment) bool { return s.downloads(depth) })
+		if !found {
+			if all := mentions(c.text); all > 0 {
+				found = c.unclear || c.truncated || all > c.dataMentions(depth)
+			}
+		}
+		c.fetches = &found
+	}
+	return *c.fetches
+}
+
+// dataMentions counts the words of mentions that are only data.
+func (c *Command) dataMentions(depth int) int {
+	// Text can become a script when anything else is in the command.
+	onlyShows := !slices.ContainsFunc(c.segments, func(s *segment) bool { return !s.harmless() && !namers[s.name] && !downloaders[s.name] })
+	count := 0
+	for _, s := range c.segments {
+		isText := s.name == "echo" || s.name == "printf"
+		switch {
+		case namers[s.name], downloaders[s.name]: // without a URL, see segment.downloads
+		case s.harmless() && onlyShows && !(isText && len(s.written) > 0):
+		case shells[s.name] && slices.Contains(s.args, "-c") && depth < maxTexts &&
+			!slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) }):
+		default:
+			continue
+		}
+		for _, text := range slices.Concat(s.words, s.written, s.read) {
+			// A name that is put together from pieces is not in the text.
+			if found := mentions(text); found > 0 && strings.Contains(c.text, text) {
+				count += found
+			}
 		}
 	}
-	return slices.ContainsFunc(c.segments, func(s *segment) bool { return s.downloads(depth) })
+	return count
 }
 
-// coversPrograms reports whether Parse does not tell apart all programs from
-// here on: those after a pattern of "case", and the first one of a function.
-func (s *segment) coversPrograms() bool {
-	return s.name == "case" || s.name == "function" || len(s.args) > 0 && s.args[0] == "{"
-}
-
-// feedsShell reports whether s is a shell that gets its script from a pipe or
-// from a text after "<<".
-func (c *Command) feedsShell(s *segment) bool {
-	return shells[s.name] && len(s.operands()) == 0 &&
-		(len(s.read) > 0 || slices.ContainsFunc(c.segments, func(other *segment) bool { return other.pipe == s }))
-}
-
+// downloads reports whether the program itself gets something. mentions does not
+// find a name in pieces, such as "w'g'et".
 func (s *segment) downloads(depth int) bool {
 	hasURL := slices.ContainsFunc(s.args, func(arg string) bool { return strings.Contains(arg, "://") })
 	switch {
@@ -350,19 +445,19 @@ func (s *segment) downloads(depth int) bool {
 		return s.expands || slices.ContainsFunc(s.args, func(arg string) bool {
 			return !slices.Contains([]string{"--version", "-V", "--help", "-h", "--manual", "-M"}, arg)
 		})
-	case shells[s.name], s.name == "eval", s.name == "su":
-		return depth < maxTexts && slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) }) ||
-			s.name == "eval" && depth < maxTexts && Parse(strings.Join(s.args, " ")).downloads(depth+1)
-	case carriers[s.name]:
-		runs := !slices.Contains(s.args, "-v") // as in "command -v wget"
-		if s.name == "find" {
-			runs = slices.Contains(s.args, "-exec") || slices.Contains(s.args, "-execdir")
-		}
-		return runs && slices.ContainsFunc(s.args, func(arg string) bool { return downloaders[programName(arg)] })
-	case strings.Contains(s.name, "$"):
-		return hasURL // "$W http://...", where the variable has the program
+	case s.name == "ftp":
+		return s.expands || len(s.operands()) > 0
+	case shells[s.name], s.name == "su":
+		return depth < maxTexts && slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) })
+	case s.name == "eval":
+		return depth < maxTexts && Parse(strings.Join(s.args, " ")).downloads(depth+1)
+	case strings.Contains(s.name, "://"): // "$(which curl) http://..."
+		return true
+	case s.name == "", namers[s.name], containers[s.name], builtins[s.name], shellState[s.name]:
+		return false
 	}
-	return strings.Contains(s.name, "://") // "$(which curl) http://..."
+	// "$W http://...", "./copy http://..." and the name of a function.
+	return hasURL && !known(s.name)
 }
 
 // setsShell reports whether the command changes variables or options of the

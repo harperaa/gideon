@@ -264,7 +264,12 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 
 	host, port, _ := net.SplitHostPort(conn.RemoteAddr().String())
 
-	negotiateTelnet(conn)
+	// The same end that the connection got when it was accepted.
+	var deadline time.Time
+	if servConf.DeadlineTimeoutSeconds > 0 {
+		deadline = time.Now().Add(time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second)
+	}
+	negotiateTelnet(conn, deadline)
 
 	_, err := conn.Write([]byte(loginGreeting(servConf)))
 	if err != nil {
@@ -362,7 +367,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.GideonServiceConfigur
 		conn.Write([]byte(servConf.PromptBait + "\r\n"))
 	}
 	answers := plugins.NewShellAnswers(servConf, "telnet", host, username, true)
-	patient := &patientConn{Conn: conn}
+	patient := &patientConn{Conn: conn, deadline: deadline}
 	for {
 		prompt := promptIn(username, servConf.ServerName, answers.PromptDirectory())
 		_, err := conn.Write([]byte(prompt))
@@ -477,6 +482,8 @@ const maxTypedBytes = 64 << 10
 type patientConn struct {
 	net.Conn
 	typed []byte
+	// deadline is the end of the session, and zero when it has none.
+	deadline time.Time
 }
 
 func (c *patientConn) Read(p []byte) (int, error) {
@@ -491,8 +498,12 @@ func (c *patientConn) Read(p []byte) (int, error) {
 // wait returns when the delay is over or the client is gone, which only a read
 // can tell.
 func (c *patientConn) wait(delay time.Duration) {
-	c.Conn.SetReadDeadline(time.Now().Add(delay))
-	defer c.Conn.SetReadDeadline(time.Time{})
+	until := time.Now().Add(delay)
+	if !c.deadline.IsZero() && c.deadline.Before(until) {
+		until = c.deadline
+	}
+	c.Conn.SetReadDeadline(until)
+	defer c.Conn.SetReadDeadline(c.deadline)
 	buf := make([]byte, 512)
 	for len(c.typed) < maxTypedBytes {
 		n, err := c.Conn.Read(buf)
@@ -506,11 +517,13 @@ func (c *patientConn) wait(delay time.Duration) {
 // pause delays a reply. Tests replace it.
 var pause = (*patientConn).wait
 
-func negotiateTelnet(conn net.Conn) {
+// negotiateTelnet drops what the client sends first. deadline is the end of the
+// session.
+func negotiateTelnet(conn net.Conn, deadline time.Time) {
 	buf := make([]byte, 256)
 	conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	conn.Read(buf)
-	conn.SetReadDeadline(time.Time{})
+	conn.SetReadDeadline(deadline)
 }
 
 func readLine(conn net.Conn) (string, error) {

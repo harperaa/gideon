@@ -53,11 +53,17 @@ func (s *statusSession) Pty() (ssh.Pty, <-chan ssh.Window, bool) {
 // rule.
 func refusingShell(t *testing.T, regex string) (parser.GideonServiceConfiguration, *atomic.Int32) {
 	t.Helper()
+	return shellWith(t, regex, shelltest.Refusals()[0])
+}
+
+// shellWith is a service whose model always gives the same reply.
+func shellWith(t *testing.T, regex, reply string) (parser.GideonServiceConfiguration, *atomic.Int32) {
+	t.Helper()
 	calls := &atomic.Int32{}
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(plugins.Response{Message: plugins.Message{Role: "assistant", Content: shelltest.Refusals()[0]}})
+		_ = json.NewEncoder(w).Encode(plugins.Response{Message: plugins.Message{Role: "assistant", Content: reply}})
 	}))
 	t.Cleanup(model.Close)
 	return parser.GideonServiceConfiguration{
@@ -146,6 +152,36 @@ func TestPause_ClientLeaves(t *testing.T) {
 	require.Len(t, mt.events, 3)
 	assert.Equal(t, "sleep 5", mt.events[1].Command)
 	assert.Less(t, time.Since(started), 3*time.Second)
+}
+
+// goneContext is that of a client that left before the reply.
+type goneContext struct{ endingContext }
+
+func (c *goneContext) Err() error { return context.Canceled }
+
+type goneSession struct{ statusSession }
+
+func (s *goneSession) Context() ssh.Context {
+	return &goneContext{endingContext{mockContext: mockContext{user: s.user}, done: s.done}}
+}
+
+// The event has the reply of the model, also when nobody waits for it.
+func TestReply_ClientLeft(t *testing.T) {
+	svc, calls := shellWith(t, "^(.+)$", "model-answer")
+	done := make(chan struct{})
+	close(done)
+	for i, session := range []statusSession{
+		{mockSession: mockSession{rawCmd: "ls /srv/one", user: "root"}, done: done},
+		{mockSession: mockSession{user: "root", readBuf: []byte("ls /srv/two\rexit\r")}, done: done},
+	} {
+		mt := &mockTracer{}
+		handleSession(&goneSession{session}, svc, mt, historystore.NewHistoryStore(), nil, nil)
+		require.Greater(t, len(mt.events), i)
+		event := mt.events[i] // a terminal has an event for its start
+		assert.Equal(t, "model-answer", event.CommandOutput)
+		assert.Equal(t, tracer.ReplyModel, event.ReplySource)
+		assert.EqualValues(t, i+1, calls.Load())
+	}
 }
 
 // The wait is ours. It must not count as a pause of the client.

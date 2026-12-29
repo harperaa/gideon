@@ -228,20 +228,72 @@ const maxProseLines = 200
 // Prose reports whether output has a sentence that none of the programs in the
 // command writes, so that somebody talks about the command instead. A program
 // that a normal host lacks only has an error.
+//
+// Some programs, such as kubectl and passwd, do write a sentence. With one of
+// them, all of the output has to be sentences, and either somebody speaks or
+// there are several.
 func (c *Command) Prose(output string) bool {
-	if c.truncated || c.unclear || c.ShowsText() || slices.ContainsFunc(c.segments, func(s *segment) bool {
-		hasForm := formedPrograms[s.name] || quietPrograms[s.name] || shellState[s.name]
-		return s.wrapper == "sudo" || s.wrapper == "doas" ||
-			!hasForm && (known(s.name) || builtins[s.name] || strings.Contains(s.name, "/"))
-	}) {
+	if c.truncated || c.ShowsText() {
 		return false
 	}
+	strict := c.unclear || slices.ContainsFunc(c.segments, (*segment).mayExplain)
+	if strict && c.namesTextProgram() {
+		return false // as in "sh -c 'cat notes.txt'"
+	}
 	lines := strings.Split(strings.ReplaceAll(output, "\u2019", "'"), "\n")
-	return slices.ContainsFunc(lines[:min(len(lines), maxProseLines)], func(line string) bool {
+	sentences, speaks := 0, false
+	for _, line := range lines[:min(len(lines), maxProseLines)] {
 		line = strings.TrimSpace(line)
-		return line != "" && !strings.Contains(c.text, line) && !c.isError(line) && (isPersonal(line) || isSentence(line))
-	})
+		if line == "" || strings.Contains(c.text, line) || c.isError(line) {
+			continue
+		}
+		personal, sentence := isPersonal(line), isSentence(line)
+		switch {
+		case !personal && !sentence:
+			if strict {
+				return false // the output of a program
+			}
+		case !strict:
+			return true
+		default:
+			sentences += 1 + strings.Count(line, ". ")
+			speaks = speaks || personal || aboutCommand(line)
+		}
+	}
+	return speaks || sentences > 1
 }
+
+// filePrograms show what is in a file too, besides textPrograms.
+var filePrograms = setOf("bzip2", "column", "comm", "cp", "dd", "diff", "expand", "fmt", "fold", "gunzip", "gzip", "hexdump", "join", "look",
+	"nano", "od", "paste", "pr", "rev", "ssh", "tar", "tr", "unexpand", "uniq", "unzip", "vi", "vim", "xz", "zgrep", "zless", "zmore")
+
+// namesTextProgram reports whether a program that shows files is anywhere in
+// the command.
+func (c *Command) namesTextProgram() bool {
+	return slices.ContainsFunc(strings.FieldsFunc(c.text, func(r rune) bool {
+		return r != '-' && r != '_' && r != '.' && (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	}), func(word string) bool { return textPrograms[word] || filePrograms[word] })
+}
+
+// mayExplain reports whether the program can write a sentence.
+func (s *segment) mayExplain() bool {
+	hasForm := formedPrograms[s.name] || quietPrograms[s.name] || shellState[s.name]
+	return s.wrapper == "sudo" || s.wrapper == "doas" || containers[s.name] ||
+		!hasForm && (known(s.name) || builtins[s.name] || strings.Contains(s.name, "/"))
+}
+
+// aboutCommand reports whether line is about what the client typed.
+func aboutCommand(line string) bool {
+	line = strings.ToLower(line)
+	return slices.ContainsFunc([]string{"this command", "that command", "your command", "this script", "that script", "this request",
+		"that request", "your request"}, func(part string) bool { return strings.Contains(line, part) })
+}
+
+// personalVerbs follow "I". In a list of processes, "I" is a state and has a
+// name behind it.
+var personalVerbs = setOf("am", "can", "can't", "cannot", "could", "couldn't", "will", "won't", "would", "wouldn't", "do", "don't", "did",
+	"didn't", "have", "haven't", "had", "must", "may", "might", "should", "shouldn't", "need", "refuse", "decline", "think", "see", "was",
+	"understand", "apologize", "believe", "notice", "want")
 
 // isPersonal reports whether somebody speaks, as in "I will" or "I'm".
 func isPersonal(line string) bool {
@@ -251,12 +303,27 @@ func isPersonal(line string) bool {
 		case "I'm", "I've", "I'll", "I'd":
 			return true
 		case "I":
-			if i+1 < len(words) && len(words[i+1]) > 1 && isLowerWord(words[i+1]) {
+			if i+1 == len(words) || i > 0 && !strings.ContainsAny(words[i-1][len(words[i-1])-1:], "abcdefghijklmnopqrstuvwxyz,.;:!?") {
+				continue
+			}
+			if personalVerbs[strings.TrimRight(words[i+1], ",")] || len(words[i+1]) > 1 && isLowerWord(words[i+1]) && len(words) >= 5 && mostlyWords(words) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// mostlyWords reports whether four of five words have only letters.
+func mostlyWords(words []string) bool {
+	plain := 0
+	for _, word := range words {
+		word = strings.Trim(word, ".,;:!?\"'()`*")
+		if word != "" && isLowerWord(strings.ToLower(word)) {
+			plain++
+		}
+	}
+	return plain*5 >= len(words)*4
 }
 
 func isLowerWord(word string) bool {
@@ -267,18 +334,8 @@ func isLowerWord(word string) bool {
 func isSentence(line string) bool {
 	line = strings.TrimLeft(line, "*_>#`\"( ")
 	words := strings.Fields(line)
-	if len(words) < 5 || line[0] < 'A' || line[0] > 'Z' || strings.HasPrefix(line, "Try '") ||
-		!strings.ContainsAny(line[len(line)-1:], ".!?:") {
-		return false
-	}
-	plain := 0
-	for _, word := range words {
-		word = strings.Trim(word, ".,;:!?\"'()`*")
-		if word != "" && isLowerWord(strings.ToLower(word)) {
-			plain++
-		}
-	}
-	return plain*5 >= len(words)*4
+	return len(words) >= 5 && line[0] >= 'A' && line[0] <= 'Z' && !strings.HasPrefix(line, "Try '") &&
+		strings.ContainsAny(line[len(line)-1:], ".!?:") && mostlyWords(words)
 }
 
 // Errors returns the output of a silent command as the client may see it: all

@@ -21,6 +21,9 @@ var optionalDirectories = setOf("/lib32", "/lib64", "/libx32", "/snap", "/lost+f
 // openDirectories exist on every Linux host, and everybody may write there.
 var openDirectories = setOf("/tmp", "/var/tmp", "/dev/shm")
 
+// mountWork is what the mount table costs, see budget.
+const mountWork = 100
+
 // systemPaths hold what comes with the system. The client did not put it there,
 // so nobody here knows which files exist.
 var systemPaths = []string{"/bin/", "/boot/", "/etc/", "/lib/", "/lib64/", "/proc/", "/sbin/", "/sys/", "/usr/", "/var/lib/", "/var/log/"}
@@ -47,7 +50,7 @@ func (s *Session) isDirectory(full string) (exists, sure bool) {
 		return true, true
 	}
 	parent := path.Dir(full)
-	if s.level >= LevelHost {
+	if s.work.spend(mountWork); s.level >= LevelHost {
 		if slices.ContainsFunc(s.host.Mounts(), func(m [4]string) bool { return m[1] == full }) {
 			return true, true
 		}
@@ -102,6 +105,7 @@ func (s *Session) refuses(full string) (reason string, sure bool) {
 // noexec reports whether no program can be started from the file system that
 // full is on.
 func (s *Session) noexec(full string) bool {
+	s.work.spend(mountWork)
 	longest, options := "", ""
 	for _, m := range s.host.Mounts() {
 		if m[1] == "/" || full == m[1] || strings.HasPrefix(full, m[1]+"/") {

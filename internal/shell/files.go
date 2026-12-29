@@ -40,9 +40,25 @@ type file struct {
 	// fetched is set for a download, whose content nobody has. vague is set when
 	// not even the size is known.
 	fetched, vague bool
+	// downloads is set when the text has a program such as wget in it.
+	downloads bool
 	// whole is set for a directory when all files in it are known, apart from
 	// hidden ones.
 	whole bool
+}
+
+// setText sets what is in the file. A long text only counts.
+func (f *file) setText(text string) {
+	f.size, f.text, f.hasText, f.encoded = len(text), text, true, base64Text{}
+	f.encoded.add(text)
+	f.downloads = mentions(text) > 0
+	f.limitText()
+}
+
+func (f *file) limitText() {
+	if !f.hasText || len(f.text) > maxFileText {
+		f.text, f.hasText = "", false
+	}
 }
 
 // base64Text counts the characters of a base64 text, which is enough for the
@@ -192,6 +208,7 @@ func (s *Session) UseFiles(files *Files, owner Owner, interactive bool) {
 }
 
 func (s *Session) lookup(name string) (file, bool) {
+	s.work.spend(4 + len(s.edits)/4)
 	for i := len(s.edits) - 1; i >= 0; i-- {
 		if s.edits[i].path == name {
 			return s.edits[i], true
@@ -205,6 +222,7 @@ func (s *Session) lookup(name string) (file, bool) {
 
 // allFiles returns every known file, also the ones that are gone.
 func (s *Session) allFiles() map[string]file {
+	s.work.spend(100 + 4*len(s.edits))
 	found := make(map[string]file)
 	if s.files != nil && !s.forgot {
 		found = s.files.all(s.owner)
@@ -300,6 +318,7 @@ func (s *Session) write(c *Command, g *segment, now time.Time) bool {
 		}
 		added.size, added.text, added.hasText = len(text), text, true
 		added.encoded.add(text)
+		added.downloads = mentions(text) > 0
 	}
 	if g.output == "/dev/null" {
 		return len(g.written) == 0
@@ -331,14 +350,13 @@ func (s *Session) write(c *Command, g *segment, now time.Time) bool {
 		added.size, added.text, added.hasText = old.size+added.size, old.text+added.text, old.hasText && added.hasText
 		added.encoded = encoded
 		added.fetched, added.vague = old.fetched, old.vague
+		added.downloads = old.downloads || added.downloads || mentions(added.text) > 0 // a word can come in two pieces
 	}
 	added.path, added.mode, added.modified = strings.Clone(name), 0o666&^s.mask, now
 	if exists {
 		added.mode = old.mode
 	}
-	if !added.hasText || len(added.text) > maxFileText {
-		added.text, added.hasText = "", false
-	}
+	added.limitText()
 	s.edits = append(s.edits, added)
 	return true
 }

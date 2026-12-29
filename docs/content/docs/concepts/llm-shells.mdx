@@ -30,23 +30,23 @@ When a command sends all of its output to files, the visitor sees nothing of wha
 
 ## Short scripts
 
-Visitors often send a whole script in one line. Gideon follows its structure: `&&`, `||`, `;`, `if`, tests, `for` and `while` loops, `break`, assignments, and simple redirects. When everything in it has a known result, Gideon answers without the model. A script that prints nothing on a real host prints nothing here.
+Visitors often send a whole script in one line. Gideon follows its structure: `&&`, `||`, `;`, `if`, tests, `for` and `while` loops, `break`, assignments, simple redirects, and texts after `<<`. When everything in it has a known result, Gideon answers without the model. A script that prints nothing on a real host prints nothing here.
 
 - **Directories.** `cd`, `ls`, `touch`, and tests such as `[ -w /run ]` follow the same facts. `root` may write everywhere that a normal host allows. Any other user may write to `/tmp`, `/var/tmp`, `/dev/shm`, and the home directory. A directory that does not exist on the decoy fails for everybody.
 - **Mounts.** `cat /proc/mounts`, and a loop that reads that file, use one mount table that belongs to the installation.
 - **Variables** last as long as an interactive session. There are at most 64, with up to 1 KiB each. A value that Gideon cannot determine is never made up in an answer.
 
-This is not a shell. Gideon runs nothing, and it stops at fixed limits for length, nesting, and steps. A script that it cannot follow goes to the model, unless the script downloads something.
+This is not a shell. Gideon runs nothing, and it stops at fixed limits for length, nesting, and the total work for one command. It follows at most 16 scripts at the same time in the whole process, and nobody waits for a free place. A script that it cannot follow goes to the model, unless the script may download something.
 
 ## Downloads
 
-Commands with `wget` or `curl`, also from `busybox`, and scripts that contain them never reach the model. Gideon fetches nothing and looks up no name. The URL is still recorded in the event as before.
+Commands with `wget` or `curl`, also from `busybox`, and scripts that contain them never reach the model. The same goes for `tftp`, `ftpget`, and `ftp` with a host. The name of such a program anywhere in a command is enough, also behind another program such as `xargs`, or in a text after `<<`. Only names that are clearly data do not count, as in `which wget`, `apt install curl`, or `grep curl notes.txt`. A command that starts a file with a download in it stays away from the model too. Gideon fetches nothing and looks up no name. The URL is still recorded in the event as before.
 
 - **Output.** GNU `wget`, `busybox wget`, and `curl` each have their own format. Options such as `-q`, `-s`, `-O`, and `-o`, and redirects such as `2>/dev/null`, are respected. In a chain with `||`, only the programs that would run print something.
 - **Result.** A download from an IP address works. A host name fails with the error for a name that cannot be resolved.
-- **Size.** The same URL has the same size for every visitor. The size also depends on a private value of the [installation](../../recipes/install-identity), so nobody can calculate it from the URL. A service without a persona uses a random value instead, and its sizes change after a restart. Speed and times vary a little.
-- **The file.** It belongs to the [files that the visitor writes](#files-that-a-visitor-writes), so `ls`, `wc -c`, `chmod`, and `rm` agree with it. Starting it prints nothing. Gideon has no contents for it and does not make any up: `cat` or `head` shows a passing system error.
-- **Time.** The answer comes after a short delay that fits the printed time, and never after more than six seconds. The delay ends when the visitor disconnects, and it does not count as time that the visitor needed. Only eight replies to one address can wait at the same time. Others are sent at once.
+- **Size.** The same URL has the same size for every visitor, with or without the usual port. The size also depends on a private value of the [installation](../../recipes/install-identity), so nobody can calculate it from the URL. A service without a persona uses a random value instead, and its sizes change after a restart. Speed and times vary a little.
+- **The file.** It belongs to the [files that the visitor writes](#files-that-a-visitor-writes), so `ls`, `wc -c`, `chmod`, and `rm` agree with it. Starting it prints nothing. Gideon has no contents for it and does not make any up: `cat` or `head` shows a passing system error. For the same reason, a download straight to the terminal, such as `curl` without `-o`, ends with a connection that was reset.
+- **Time.** The answer comes after a short delay that fits the printed time, and never after more than six seconds, also for several downloads in one command. The delay ends when the visitor disconnects, or when a TELNET session reaches `deadlineTimeoutSeconds`. It does not count as time that the visitor needed. Only eight replies to one address can wait at the same time. Others are sent at once.
 
 A download that Gideon cannot follow gets a passing system error, `fork: Resource temporarily unavailable`, and leaves no file. Examples are FTP, IPv6 addresses, and rare options.
 
@@ -76,6 +76,6 @@ plugin:
 
 ## Refusals
 
-A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`, or `Operation not permitted` when root changes a file. A command whose output goes to files gets no output at all. For a file that the visitor wrote, a passing system error appears instead, because `ls` shows that the visitor may read it. In place of a file, a refusal has to start like one and mention more than one typical word, because people write such sentences too. A shell also hides an explanation in sentences where the command has output of a known form, such as `ls` or `ps`. An error names only a program that could have printed it. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
+A model sometimes refuses, or speaks as a model. Gideon recognizes this with fixed phrases, without another LLM call, on every protocol that uses `LLMHoneypot`. The visitor does not see a recognized refusal, and it does not enter the session history. A shell answers with a fitting error, such as `Permission denied`, or `Operation not permitted` when root changes a file. A command whose output goes to files gets no output at all. For a file that the visitor wrote, a passing system error appears instead, because `ls` shows that the visitor may read it. In place of a file, a refusal has to start like one and mention more than one typical word, because people write such sentences too. A shell also hides an explanation in sentences where the command has output of a known form, such as `ls` or `ps`. Where a program may write a sentence of its own, such as `kubectl`, the whole reply has to be an explanation. An error names only a program that could have printed it. TCP, HTTP, and FTP services answer as they do when the LLM call fails.
 
 Events of SSH, TELNET, and TCP services have a [`ReplySource`](../../operations/live-events) that is `refusal` for such a reply. The counter `gideon_llm_refusals_replaced_total` has a label for the `protocol`.

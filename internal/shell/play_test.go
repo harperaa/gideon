@@ -3,6 +3,7 @@ package shell
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/harperaa/gideon/v3/internal/persona"
 	"github.com/harperaa/gideon/v3/internal/shell/shelltest"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -218,6 +220,17 @@ func TestSizeOf(t *testing.T) {
 	upper, _ := parseLocation("HTTP://192.0.2.10/a")
 	lower, _ := parseLocation("http://192.0.2.10/a")
 	assert.Equal(t, lower, upper)
+	for text, same := range map[string]string{
+		"http://192.0.2.10:80/a": "http://192.0.2.10/a", "https://192.0.2.10:443/a": "https://192.0.2.10/a", "192.0.2.10:80/a": "http://192.0.2.10/a",
+	} {
+		with, ok := parseLocation(text)
+		require.True(t, ok)
+		without, _ := parseLocation(same)
+		assert.Equal(t, without, with, text)
+		assert.Equal(t, s.sizeOf(without), s.sizeOf(with), text)
+	}
+	other, _ := parseLocation("http://192.0.2.10:443/a")
+	assert.Equal(t, "http://192.0.2.10:443/a", other.text)
 }
 
 // A download that is not understood is left to the fallback. It must still be
@@ -228,7 +241,7 @@ func TestFetch_Unclear(t *testing.T) {
 		"wget -b " + file, "wget -i list", "curl -d x=1 " + file, "curl -I " + file, "wget ftp://192.0.2.10/a", "wget http://[2001:db8::9]/a",
 		"wget http://3221225994/a", "wget http://0x7f.1/a", "wget http://u:p@192.0.2.10/a", "wget " + file + " " + file, "wget " + file + " &",
 		"wget https://192.0.2.10/a", "X=$(wget -qO- " + file + "); echo $X", "for i in $(cat list); do wget http://192.0.2.10/$i; done",
-		"while true; do wget -q " + file + "; sleep 5; done", "get() { wget $1; }; get " + file, "cat <<A | sh\nwget " + file + "\nA",
+		"while true; do wget -q " + file + "; sleep 5; done", "get() { wget $1; }; get " + file,
 		"wget -O /srv/x/y " + file, "wget " + file + " | tee log; ls /srv/y", "su -c 'wget " + file + "'", "find / -exec curl " + file + " \\;",
 		"for ((i=0;i<3;i++)); do curl " + file + "; done", "if [ -f /etc/x ]; then wget " + file + "; fi", "wget $(cat url)",
 		"case $(cat x) in a) id;; b) wget " + file + ";; esac", "function get { wget $1; }; get " + file, "curl `cat url`",
@@ -243,9 +256,177 @@ func TestFetch_Unclear(t *testing.T) {
 		assert.Zero(t, s.TakeDelay())
 	}
 	assert.False(t, testSession(LevelNone, "root").Withholds(Parse("wget "+file)), "the operator wants the model")
-	for _, command := range []string{"wget --version", "which wget", "command -v curl", "apt install wget", "echo wget " + file, "ls wget", "wget"} {
+	for _, command := range shelltest.Hidden() {
+		assert.True(t, Parse(command).Downloads(), command)
+	}
+	for _, command := range []string{
+		"wget --version", "which wget", "command -v curl", "apt install wget", "echo wget " + file, "ls wget", "wget", "man wget", "grep curl a.txt",
+		"which wget || apt-get install -y wget", "dpkg -l | grep wget", "ls -l /usr/bin/curl", "curl --version | head -n 1", "cat wget.log", "ftp",
+		"echo http://192.0.2.10/wget", "rm -f wget", "sh -c 'which wget'", "sudo yum install curl", "ps aux | grep curl", "ls ftp", "echo ftpgets",
+		"ping ftp.example.com", "git clone http://192.0.2.10/a", "ip addr",
+	} {
 		assert.False(t, Parse(command).Downloads(), command)
 	}
+}
+
+// A script that is written first and started later is followed too.
+func TestPlay_HereText(t *testing.T) {
+	const file = "http://192.0.2.10/a"
+	files, _ := testFiles()
+	s := fileSession(files, "admin")
+	assertSteps(t, s, []fileStep{
+		{"cat > /tmp/a.sh <<EOF\nwget -q " + file + " -O /tmp/b\nEOF", ""},
+		{"cat /tmp/a.sh", "wget -q " + file + " -O /tmp/b"},
+		{"sh /tmp/a.sh; ls /tmp/b", "/tmp/b"},
+		{"cat <<A | sh\nwget -q " + file + " -O /tmp/c\nA", ""},
+		{"ls /tmp/c", "/tmp/c"},
+		{"true; cat <<'E'\n$HOME\nE", "$HOME"},
+		{"true; cat <<E\n$HOME `whoami`\nE", "/home/admin admin"},
+		{"true; cat <<-E\n\tx\n\tE\necho y", "x\ny"},
+		{"read a <<< 'one word'; echo $a", "one word"},
+	})
+	assertUnknown(t, s, "true; cat <<E\nx", "true; cat <<E\n$(\nE")
+
+	// What the script does is not followed, but it is known to have a download.
+	assertSteps(t, s, []fileStep{{"cat > /tmp/d.sh <<EOF\nwget -b " + file + "\nEOF", ""}, {"chmod +x /tmp/d.sh", ""}})
+	for command, want := range map[string]bool{
+		"/tmp/d.sh": true, "sh /tmp/d.sh": true, "nohup /tmp/d.sh &": true, "cd /tmp; ./d.sh": true, "cat /tmp/d.sh": false, "ls /tmp/d.sh": false,
+	} {
+		assert.Equal(t, want, s.Withholds(Parse(command)), command)
+	}
+}
+
+// Every command can end anywhere. None of the calls here has a recover around
+// it, apart from the ones that a client would get.
+func TestPlay_EveryPrefix(t *testing.T) {
+	files, _ := testFiles()
+	for _, seed := range slices.Concat(shelltest.Broken(), shelltest.Seeds(), shelltest.Chain()) {
+		for end := range len(seed) + 1 {
+			for _, suffix := range []string{"", `"`, "'", "`", "$(", "${", "$((", ")", "}"} {
+				input := seed[:end] + suffix
+				require.NotPanics(t, func() {
+					command := parse(input)
+					s := fileSession(files, "admin")
+					s.play(command, testTime, false)
+					command.work = budget{}
+					s.play(command, testTime, true)
+					command.downloads(0)
+					s.startsDownload(command)
+					command.Prose("I will not do this.")
+					command.Changes()
+					command.Silent()
+					command.Volatile()
+					command.subjects()
+					Unavailable(command)
+					Denied(command, "admin")
+					ResultOf(command, "x")
+					s.Note(command, "")
+				}, "%q", input)
+			}
+		}
+	}
+}
+
+// A mistake in this package only costs the answer.
+func TestSession_Attempt(t *testing.T) {
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	s := testSession(LevelHost, "admin")
+	output, ok := s.attempt(func() (string, bool) {
+		s.directory = "/elsewhere"
+		panic("typed by the client")
+	})
+	assert.False(t, ok)
+	assert.Empty(t, output)
+	assert.Equal(t, "/home/admin", s.directory)
+	assert.True(t, s.Withholds(&Command{segments: []*segment{nil}}), "it may be a download")
+	require.Len(t, hook.AllEntries(), 2)
+	for _, entry := range hook.AllEntries() {
+		assert.Contains(t, entry.Message, "a shell command could not be worked out: ")
+		assert.NotContains(t, entry.Message, "typed")
+	}
+}
+
+// All that one command costs is counted, whoever tries to answer it.
+func TestPlay_Budget(t *testing.T) {
+	long := strings.Repeat("x", 1000)
+	loop := "for i in 1 2 3 4 5 6 7 8 9; do "
+	for _, tt := range []struct {
+		name, command string
+		exhausted     bool
+	}{
+		{"long variables", "a=" + long + "; while :; do b=$a; c=$b; d=$c; e=$d; done", true},
+		{"many patterns", "while :; do case x in " + strings.Repeat("a|", 5000) + "b) :;; esac; done", true},
+		{"nested loops", strings.Repeat(loop, 6) + "[ -f /tmp/$i ];" + strings.Repeat("done;", 6), false},
+		{"long chain", strings.Repeat("[ ! -f /tmp/x ] && ", 400) + "A=1", false},
+		{"long text", "while :; do echo " + strings.Repeat("$HOME", 60) + " | cat > /dev/null; done", false},
+	} {
+		started := time.Now()
+		files, _ := testFiles()
+		s, command := fileSession(files, "root"), Parse(tt.command)
+		s.Static(command, testTime)
+		used := command.work.used
+		assert.Positive(t, used, tt.name)
+		assert.Less(t, used, 2*maxWork, tt.name)
+		if tt.exhausted {
+			assert.Greater(t, used, maxWork, tt.name)
+		}
+		s.LastResort(command, testTime)
+		assert.Less(t, command.work.used, 2*maxWork, tt.name)
+		if used > maxWork {
+			assert.Equal(t, used, command.work.used, "%s: it is not tried again", tt.name)
+		}
+		t.Logf("%s: %d units in %s", tt.name, command.work.used, time.Since(started))
+		assert.Less(t, time.Since(started), 2*time.Second, tt.name)
+	}
+	files, _ := testFiles()
+	s := fileSession(files, "root")
+	for _, text := range shelltest.Chain() {
+		command := Parse(text)
+		_, ok := s.Static(command, testTime)
+		assert.True(t, ok)
+		assert.Less(t, command.work.used, maxWork/4, "%.40s", text)
+	}
+}
+
+// Nobody waits for the scripts of others.
+func TestPlay_Limit(t *testing.T) {
+	for range maxPlayers {
+		players <- struct{}{}
+	}
+	files, _ := testFiles()
+	s := fileSession(files, "root")
+	assertUnknown(t, s, "A=1; echo $A", "wget -q http://192.0.2.10/a")
+	assert.True(t, s.Withholds(Parse("wget -q http://192.0.2.10/a")))
+	assertSteps(t, s, []fileStep{{"whoami", "root"}})
+	for range maxPlayers {
+		<-players
+	}
+	assertSteps(t, s, []fileStep{{"A=1; echo $A", "1"}})
+	assert.Empty(t, players)
+}
+
+// The times that several downloads print add up to the real delay.
+func TestFetch_Several(t *testing.T) {
+	for _, before := range []string{"true", "sleep 9"} {
+		command := before
+		for i := range 6 {
+			command += fmt.Sprintf("; wget -nv -O %d http://192.0.2.10/%d.bin", i, i)
+		}
+		files, _ := testFiles()
+		answer := answerOf(t, singleSession(files, "admin"), command)
+		lines := strings.Split(answer.output, "\n")
+		require.Len(t, lines, 6)
+		assert.LessOrEqual(t, answer.delay, maxDelay)
+		assert.True(t, strings.HasPrefix(lines[5], testTime.Add(answer.delay).Format(stamp)+" URL:"), "%s after %s", lines[5], answer.delay)
+	}
+}
+
+func TestChangeDirectory_WithoutHome(t *testing.T) {
+	files, now := testFiles()
+	s := fileSession(files, "admin")
+	files.put(s.owner, file{path: "/home/admin", gone: true, modified: *now})
+	assert.NotPanics(t, func() { s.changeDirectory(nil) })
 }
 
 func TestPlay_Quiet(t *testing.T) {
@@ -368,6 +549,12 @@ func TestProse(t *testing.T) {
 		"unknown":    "This tool would remove every file on the disk.",
 		"chmod +x x": "The file is now executable for everybody.",
 		"df | wc -l": shelltest.Prose,
+		// One of these programs could write a sentence, but not these.
+		"iptables -F; ls":   shelltest.Prose,
+		"./x":               "I will not start this program.",
+		"sudo ls":           "This command lists the files of the current directory.",
+		"kubectl get pods":  "The cluster has no such thing. It was removed a while ago.",
+		"crontab -l; ./a b": "The list has one entry for this user.\n\nThe entry starts a program every hour.",
 	} {
 		assert.True(t, Parse(command).Prose(output), command)
 	}
@@ -375,8 +562,12 @@ func TestProse(t *testing.T) {
 		"cat notes.txt": "I will be late today.", "ls": "total 4\n-rw-r--r-- 1 root root 12 Jan  1 00:00 I", "df -h": "Filesystem Size Used Avail Use% Mounted on",
 		"ls x": "ls: cannot access 'x': No such file or directory", "unknown": "bash: unknown: command not found",
 		"./x": "The backup of the disk is now complete.", "sudo ls": "Sorry, user admin may not run sudo on web01.", "ps": "",
+		"kubectl get pods": "No resources found in default namespace.", "ps ax -o pid,stat,comm": "PID S COMMAND\n12 I netns",
+		"ps -eo user,stat,comm": "root I netns", "crontab -l": "# I will edit this later\n0 * * * * /opt/a", "su bob": "This account is currently not available.",
+		"sh -c 'cat notes.txt'": "I will be late today.", "curl http://192.0.2.10/": "I moved this page. You can find it on the other host.",
+		"gunzip -c a.gz": "I wrote this for the team. It is not complete yet.", "wget -qO- http://192.0.2.10/": "I moved this page.",
 	} {
-		assert.False(t, Parse(command).Prose(output), command)
+		assert.False(t, Parse(command).Prose(output), "%s: %s", command, output)
 	}
 }
 

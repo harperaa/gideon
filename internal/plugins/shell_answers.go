@@ -249,6 +249,7 @@ func (a *ShellAnswers) find(ctx context.Context, model plugin.CommandPlugin, com
 		// A download that is too complex to follow. The model never sees one.
 		// Nothing ran, so nothing that the client sees later contradicts it.
 		a.delay = 150*time.Millisecond + rand.N(450*time.Millisecond)
+		a.session.Missed(command, a.now())
 		return shell.ForkError, tracer.ReplyFallback
 	}
 
@@ -271,6 +272,11 @@ func (a *ShellAnswers) find(ctx context.Context, model plugin.CommandPlugin, com
 			output = command.Errors(output)
 		}
 		output = a.session.Complete(command, output)
+	case ctx.Err() != nil || errors.Is(err, context.Canceled):
+		// Nobody waits any more. That says nothing about the command, so no
+		// later one may get this answer.
+		output, _ = shell.Unavailable(command)
+		return output, tracer.ReplyFallback
 	case !errors.Is(err, ErrOutOfCharacter) && !errors.Is(err, errMaliciousInput) && !errors.Is(err, errMaliciousOutput):
 		// A limit, the gateway or the configuration: nothing about the command.
 		return a.unavailable(command, scope, changes, repeats)

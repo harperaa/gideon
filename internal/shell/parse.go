@@ -79,6 +79,10 @@ type Command struct {
 	unclear bool
 	// hides is set when a text after "<<" may run commands.
 	hides bool
+	// fetches is what Downloads found out, and nil before that.
+	fetches *bool
+	// work is what it took so far to play the command.
+	work budget
 }
 
 // frame is what the parser returns to at the end of a substitution or group.
@@ -128,7 +132,17 @@ type parser struct {
 
 // Parse reads a command line. It never fails: what it does not understand only
 // makes the command less simple.
-func Parse(input string) *Command {
+func Parse(input string) (command *Command) {
+	defer func() {
+		if reason := recover(); reason != nil {
+			logFailure(reason)
+			command = &Command{text: strings.TrimSpace(input), joined: true, truncated: true, unclear: true}
+		}
+	}()
+	return parse(input)
+}
+
+func parse(input string) *Command {
 	command := &Command{text: strings.TrimSpace(input)}
 	text := command.text
 	command.truncated = len(text) > maxParsedBytes

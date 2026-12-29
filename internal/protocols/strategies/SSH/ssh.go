@@ -164,7 +164,8 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 			var commandOutput, replySource string
 			if index >= 0 {
 				command = servConf.Commands[index]
-				commandOutput, replySource = answers.Reply(sess.Context(), command, sess.RawCommand(), histories)
+				// The event has the reply even when the client is gone.
+				commandOutput, replySource = answers.Reply(context.Background(), command, sess.RawCommand(), histories)
 			} else {
 				commandOutput, replySource = answers.Unmatched(sess.RawCommand())
 			}
@@ -256,7 +257,7 @@ func handleSession(sess ssh.Session, servConf parser.GideonServiceConfiguration,
 		for _, command := range servConf.Commands {
 			if command.Regex.MatchString(commandInput) {
 				matched = true
-				commandOutput, replySource := answers.Reply(sess.Context(), command, commandInput, histories)
+				commandOutput, replySource := answers.Reply(context.Background(), command, commandInput, histories)
 				if keepsHistory(command) {
 					var newEntries []plugins.Message
 					newEntries = append(newEntries, plugins.Message{Role: plugins.USER.String(), Content: commandInput})

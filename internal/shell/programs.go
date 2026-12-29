@@ -36,6 +36,8 @@ type call struct {
 	// texts are the arguments when all are known.
 	texts []string
 	known bool
+	// owns is set when nothing else writes to the output.
+	owns bool
 }
 
 func (p *player) runSimple(n *node, io streams) status {
@@ -46,7 +48,7 @@ func (p *player) runSimple(n *node, io streams) status {
 			return unsure
 		}
 	}
-	if len(words) > maxWords {
+	if len(words) > maxWords || !p.spend(16+4*len(words)) {
 		return p.giveUp()
 	}
 	if len(words) == 0 {
@@ -74,11 +76,13 @@ func (p *player) runSimple(n *node, io streams) status {
 	if done, result := p.writeText(n, c, io); done {
 		return result
 	}
+	outer := io.out
 	io, ok := p.open(n.redirects, io)
 	p.code = 1
 	if !ok {
 		return failed
 	}
+	c.owns = io.out != outer
 	if n.opaque {
 		return unsure
 	}
@@ -167,6 +171,9 @@ func (p *player) writeText(n *node, c *call, io streams) (done bool, result stat
 	}
 	if !toFile {
 		return false, unsure
+	}
+	for _, v := range c.values {
+		p.spend(len(v.text) / 4) // each character counts for base64
 	}
 	for i, r := range n.redirects {
 		target := targets[i]
@@ -280,6 +287,9 @@ func (p *player) start(c *call, io streams) status {
 
 // startOther handles the programs that nothing is known about but their names.
 func (p *player) startOther(c *call, io streams) status {
+	if !p.spend(100) {
+		return unsure
+	}
 	if c.known && !p.s.switched {
 		if text, ok := p.s.answer(c.segment, p.time(), p.s.level); ok {
 			p.print(io.out, text+"\n")
@@ -464,6 +474,7 @@ func (p *player) readLine(c *call, io streams) status {
 		line, io.in.lines = io.in.lines[0], io.in.lines[1:]
 	}
 	for i, name := range names {
+		p.spend(textWork(len(line)))
 		line = strings.TrimLeft(line, " \t")
 		field := strings.TrimRight(line, " \t")
 		if i < len(names)-1 {
@@ -531,7 +542,8 @@ func (p *player) sleep(c *call) status {
 	if err != nil || !(seconds >= 0 && seconds <= maxDelay.Seconds()) { // also for "NaN"
 		seconds = maxDelay.Seconds()
 	}
-	p.waited += time.Duration(seconds * float64(time.Second))
+	// A download afterwards still needs some time.
+	p.waited += min(time.Duration(seconds*float64(time.Second)), max(0, maxDelay-time.Second-p.waited))
 	return succeeded
 }
 
@@ -558,9 +570,14 @@ func (p *player) cat(c *call, io streams) status {
 		if !io.in.known {
 			return p.show("", io.in.fetched, io)
 		}
-		if len(io.in.lines) > 0 {
-			p.print(io.out, strings.Join(io.in.lines, "\n")+"\n")
+		text := ""
+		if len(io.in.lines) > 0 && p.spend(len(io.in.lines)) {
+			text = strings.Join(io.in.lines, "\n") + "\n"
 		}
+		if c.owns && io.out.file != "" && !io.out.appends {
+			p.fill(io.out.file, text)
+		}
+		p.print(io.out, text)
 		return succeeded
 	}
 	result := succeeded
@@ -601,6 +618,17 @@ func (p *player) show(full string, fetched bool, io streams) status {
 		return succeeded
 	}
 	return unsure
+}
+
+// fill gives a file that was just opened its text.
+func (p *player) fill(full, text string) {
+	f, found := p.s.lookup(full)
+	if !found || !p.spend(len(text)/4) {
+		return
+	}
+	f.setText(text)
+	f.vague = false
+	p.edit(f)
 }
 
 // copyFile gives target the content of the file at full. The mode stays.
@@ -1014,7 +1042,7 @@ func (p *player) find(c *call, io streams) status {
 
 // runText follows a script in a text.
 func (p *player) runText(text string, io streams) status {
-	if p.steps += len(text) / 64; p.texts >= maxTexts || p.steps > maxSteps {
+	if p.texts >= maxTexts || !p.spend(8+4*len(text)) {
 		return p.giveUp()
 	}
 	parsed := parseScript(text)
@@ -1108,7 +1136,7 @@ func (p *player) runFile(c *call, v value, io streams) status {
 		return p.fail(notRunnable)
 	case f.fetched, f.hasText && f.text == "":
 		return succeeded
-	case !f.hasText || !Parse(f.text).Downloads():
+	case !f.hasText || !p.spend(4*len(f.text)) || !Parse(f.text).Downloads():
 		return p.giveUp()
 	}
 	result := unsure
@@ -1152,6 +1180,9 @@ func (p *player) test(c *call) status {
 }
 
 func (p *player) testAll(values []value) status {
+	for _, v := range values {
+		p.spend(textWork(len(v.text)))
+	}
 	isWord := func(v value, text string) bool { return v.known && v.text == text }
 	if len(values) > 3 {
 		for _, operator := range []string{"-o", "-a"} {

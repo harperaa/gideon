@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/harperaa/gideon/v3/internal/persona"
+	log "github.com/sirupsen/logrus"
 )
 
 // Level says which commands have a fixed answer.
@@ -71,6 +72,8 @@ type Session struct {
 	// is what else is known of it, see TakeResult.
 	delay  time.Duration
 	result *Result
+	// work is only set in a player.
+	work *budget
 }
 
 // Limits of the variables of a session.
@@ -105,8 +108,75 @@ func (s *Session) TakeResult() *Result {
 }
 
 // Withholds reports whether the model must not see a command, because it is a
-// download. The operator can still leave everything to the model.
-func (s *Session) Withholds(c *Command) bool { return s.level != LevelNone && c.Downloads() }
+// download, or starts a file that may have one. The operator can still leave
+// everything to the model.
+func (s *Session) Withholds(c *Command) (withholds bool) {
+	if s.level == LevelNone {
+		return false
+	}
+	defer func() {
+		if reason := recover(); reason != nil {
+			logFailure(reason)
+			withholds = true
+		}
+	}()
+	return c.Downloads() || s.startsDownload(c)
+}
+
+// startsDownload reports whether the command may start a file with a download in
+// it. Only the name counts, because the directory can be unknown.
+func (s *Session) startsDownload(c *Command) bool {
+	names := make(map[string]bool)
+	for name, f := range s.allFiles() {
+		if !f.gone && !f.mode.IsDir() && (f.vague || f.downloads) {
+			names[path.Base(name)] = true
+		}
+	}
+	return len(names) > 0 && slices.ContainsFunc(c.segments, func(g *segment) bool {
+		return !g.harmless() && !namers[g.name] && slices.ContainsFunc(g.words, func(word string) bool { return names[path.Base(word)] })
+	})
+}
+
+// Missed remembers that a command that was withheld did not write its files.
+func (s *Session) Missed(c *Command, now time.Time) {
+	if s.files == nil || s.switched || s.lost || !PlainUser(s.user) {
+		return
+	}
+	for _, g := range c.segments {
+		names := g.written
+		if g.name == "tee" {
+			names = slices.Concat(names, g.operands())
+		}
+		for _, name := range names {
+			full, ok := s.resolve(c, name)
+			if _, found := s.lookup(full); !ok || found || !isPlainPath(full) || isSystemPath(full) {
+				continue
+			}
+			if exists, _ := s.isDirectory(full); !exists {
+				s.files.put(s.owner, file{path: full, gone: true, modified: now})
+			}
+		}
+	}
+}
+
+// logFailure records a mistake of this package. What the client typed is not in
+// the line.
+func logFailure(reason any) {
+	log.Errorf("a shell command could not be worked out: %T", reason)
+}
+
+// attempt calls answer. When that fails, the session stays as it was, and the
+// command counts as not understood.
+func (s *Session) attempt(answer func() (string, bool)) (output string, ok bool) {
+	before := *s
+	defer func() {
+		if reason := recover(); reason != nil {
+			logFailure(reason)
+			*s, output, ok = before, "", false
+		}
+	}()
+	return answer()
+}
 
 // Home returns the home directory of a login user.
 func Home(user string) string {
@@ -146,24 +216,28 @@ const maxStaticSegments = 16
 // known files and variables. The output has no last line break, unless its last
 // line is empty.
 func (s *Session) Static(c *Command, now time.Time) (string, bool) {
-	if !s.switched && !s.lost {
-		if output, ok := s.static(c, now, s.level); ok {
-			return output, true
+	return s.attempt(func() (string, bool) {
+		if !s.switched && !s.lost {
+			if output, ok := s.static(c, now, s.level); ok {
+				return output, true
+			}
 		}
-	}
-	if s.level == LevelNone {
-		return "", false
-	}
-	return s.play(c, now, false)
+		if s.level == LevelNone {
+			return "", false
+		}
+		return s.play(c, now, false)
+	})
 }
 
 // LastResort is Static for a command that nothing else can answer. An answer
 // that may be wrong is then better than an error that surely is.
 func (s *Session) LastResort(c *Command, now time.Time) (string, bool) {
-	if output, ok := s.static(c, now, LevelHost); ok {
-		return output, true
-	}
-	return s.play(c, now, true)
+	return s.attempt(func() (string, bool) {
+		if output, ok := s.static(c, now, LevelHost); ok {
+			return output, true
+		}
+		return s.play(c, now, true)
+	})
 }
 
 func (s *Session) static(c *Command, now time.Time, level Level) (string, bool) {
@@ -389,7 +463,11 @@ func (s *Session) changeDirectory(args []string) (string, bool) {
 		if f, found := s.lookup(target); found && !f.gone {
 			reason = "Not a directory"
 		}
-		return "bash: cd: " + args[0] + ": " + reason, true // without arguments, it is the home directory
+		name := target // without arguments, the home directory
+		if len(args) > 0 {
+			name = args[0]
+		}
+		return "bash: cd: " + name + ": " + reason, true
 	case !s.mayEnter(target):
 		return "bash: cd: " + target + ": Permission denied", true
 	}

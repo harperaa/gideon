@@ -51,6 +51,36 @@ func TestPatientConn_Bounded(t *testing.T) {
 	server.Close()
 }
 
+// A session ends when it is over, whatever set another deadline in between.
+func TestHandleTelnetConnection_Deadline(t *testing.T) {
+	svc := parser.GideonServiceConfiguration{
+		Protocol: "telnet", Address: "127.0.0.1:2323", PasswordRegex: ".*", ServerName: "web01", DeadlineTimeoutSeconds: 3,
+		Commands: []parser.Command{{Regex: regexp.MustCompile("^(.+)$"), Plugin: plugins.LLMPluginName}},
+		Plugin:   parser.Plugin{LLMProvider: "ollama", LLMModel: "synthetic", Host: "http://127.0.0.1:1/api/chat"},
+	}
+	for _, typed := range []string{"", "admin\npass\n", "admin\npass\nwget -q " + shelltest.URL + "\n", "admin\npass\nsleep 60\n"} {
+		client, server := net.Pipe()
+		go io.Copy(io.Discard, client)
+		started, done := time.Now(), make(chan struct{})
+		go func() {
+			defer close(done)
+			handleTelnetConnection(server, svc, &mockTracer{}, newTelnetStrategy())
+		}()
+		time.Sleep(300 * time.Millisecond) // the negotiation drops what comes first
+		if typed != "" {
+			_, err := io.WriteString(client, typed)
+			require.NoError(t, err)
+		}
+		select {
+		case <-done:
+			assert.GreaterOrEqual(t, time.Since(started), 2900*time.Millisecond, "%q", typed)
+		case <-time.After(15 * time.Second):
+			t.Errorf("the session after %q goes on", typed)
+		}
+		client.Close()
+	}
+}
+
 // Only the download waits, and it is recorded after the client left.
 func TestHandleTelnetConnection_Download(t *testing.T) {
 	var waited []time.Duration
