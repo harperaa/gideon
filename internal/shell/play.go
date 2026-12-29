@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,9 +24,12 @@ const (
 	// maxWork is the budget of one command, whoever plays it how often. A unit
 	// stands for about 50 nanoseconds.
 	maxWork = 400_000
-	// maxPlayers is how many scripts are played at the same time. Nobody waits:
-	// any other one counts as not understood.
-	maxPlayers = 16
+	// maxPlayers is how many scripts are played at the same time, and
+	// maxPlayersPerSource how many of them for one address. Nobody waits: any
+	// other one counts as not understood.
+	maxPlayers          = 16
+	maxPlayersPerSource = 3
+
 	maxSteps       = 4096
 	maxTexts       = 4 // scripts in scripts, as in "sh -c"
 	maxFetches     = 8
@@ -36,7 +40,34 @@ const (
 	maxDelay = 6 * time.Second
 )
 
-var players = make(chan struct{}, maxPlayers)
+// places counts the scripts that are played now.
+type places struct {
+	mu       sync.Mutex
+	used     int
+	bySource map[string]int
+}
+
+var players = places{bySource: make(map[string]int)}
+
+func (p *places) take(source string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.used >= maxPlayers || p.bySource[source] >= maxPlayersPerSource {
+		return false
+	}
+	p.used++
+	p.bySource[source]++
+	return true
+}
+
+func (p *places) free(source string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.used--
+	if p.bySource[source]--; p.bySource[source] <= 0 {
+		delete(p.bySource, source)
+	}
+}
 
 // budget counts what one command costs. Nil has no limit.
 type budget struct{ used int }
@@ -181,12 +212,11 @@ func (s *Session) play(c *Command, now time.Time, last bool) (string, bool) {
 	if s.files == nil || !PlainUser(s.user) || s.foreign && !downloads || !c.work.spend(0) {
 		return "", false
 	}
-	select {
-	case players <- struct{}{}:
-		defer func() { <-players }()
-	default:
+	source := s.source
+	if !players.take(source) {
 		return "", false
 	}
+	defer players.free(source) // also after a panic
 	parsed := parseScript(c.text)
 	if parsed == nil || len(parsed.chains) == 0 {
 		return "", false

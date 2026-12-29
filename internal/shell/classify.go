@@ -360,7 +360,8 @@ func namesHost(rest string) bool {
 	}
 	for _, word := range strings.Fields(rest) {
 		if !strings.HasPrefix(word, "-") {
-			return strings.ContainsAny(word, ".:$")
+			isPath := strings.HasPrefix(word, "/") || strings.HasPrefix(word, ".") || strings.HasPrefix(word, "~")
+			return !isPath && strings.ContainsAny(word, ".:$")
 		}
 	}
 	return false
@@ -370,6 +371,65 @@ func namesHost(rest string) bool {
 var namers = setOf("apt", "apt-get", "apt-cache", "aptitude", "yum", "dnf", "apk", "dpkg", "dpkg-query", "rpm", "pacman", "zypper", "opkg",
 	"brew", "pip", "pip3", "systemctl", "service", "update-alternatives", "rm", "chmod", "chown", "chgrp", "chattr", "touch", "mkdir",
 	"mv", "cp", "ln", "kill", "pkill", "killall", "hash", "unset", "unalias", "info")
+
+// namerArguments tell which first arguments of a program only use a name.
+var namerArguments = map[string][]string{
+	"docker":  {"pull", "push", "images", "ps", "inspect", "search", "logs", "stop", "rm", "rmi", "tag", "history"},
+	"podman":  {"pull", "push", "images", "ps", "inspect", "search", "logs", "stop", "rm", "rmi", "tag", "history"},
+	"npm":     {"install", "i", "add", "uninstall", "remove", "view", "ls", "list"},
+	"yarn":    {"add", "remove", "info"},
+	"pnpm":    {"add", "install", "remove"},
+	"gem":     {"install", "uninstall", "list"},
+	"cargo":   {"install", "uninstall", "search"},
+	"kubectl": {"get", "describe", "logs", "delete"},
+}
+
+// namesOnly reports whether the program only uses the names in its arguments.
+func (s *segment) namesOnly() bool {
+	return namers[s.name] || len(s.args) > 0 && slices.Contains(namerArguments[s.name], s.args[0])
+}
+
+// onlyFilters reports whether awk only works on its input. Its language can
+// also run programs and write files.
+func (s *segment) onlyFilters() bool {
+	if s.expands {
+		return false // a part of the program is not known
+	}
+	for _, arg := range s.args {
+		isOption := strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "-F") && arg != "-v"
+		if isOption || strings.ContainsAny(arg, "|@") || strings.Contains(arg, "system") || strings.Contains(arg, "getline") {
+			return false
+		}
+		for rest, found := arg, true; found; {
+			if _, rest, found = strings.Cut(rest, ">"); found {
+				// Only a comparison with a number is no file.
+				if next := strings.TrimLeft(rest, "= "); next == "" || next[0] < '0' || next[0] > '9' {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// passesOn returns the program that xargs starts, and nil when that is not
+// clear.
+func (s *segment) passesOn() *segment {
+	for i := 0; i < len(s.args); i++ {
+		switch arg := s.args[i]; {
+		case slices.Contains([]string{"-I", "-n", "-P", "-L", "-d", "-s", "-a", "-E"}, arg):
+			i++ // and its value
+		case !strings.HasPrefix(arg, "-"):
+			inner := &segment{words: s.args[i:], expands: s.expands}
+			inner.resolve()
+			return inner
+		}
+	}
+	return nil
+}
+
+// argumentRunners are only harmless when all of their arguments are known.
+var argumentRunners = setOf("find", "awk", "gawk", "ip", "command", "xargs")
 
 // harmless reports whether the program only shows something or changes the
 // shell, so that it runs nothing that is among its arguments or its input.
@@ -384,7 +444,17 @@ func (s *segment) harmless() bool {
 		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-exec") || strings.HasPrefix(arg, "-ok") })
 	case "ip":
 		return !slices.Contains(s.args, "exec") // as in "ip netns exec"
-	case "awk", "gawk", "sed", "alias", "trap", "bind", "case", "for", "select":
+	case "awk", "gawk":
+		return s.onlyFilters()
+	case "xargs":
+		inner := s.passesOn()
+		// The input becomes arguments, which some programs would run.
+		return inner != nil && inner.name != inner.wrapper && !carriers[inner.name] && !argumentRunners[inner.name] && (inner.harmless() || inner.namesOnly())
+	case "sort":
+		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-o") || strings.HasPrefix(arg, "--") })
+	case "uniq", "xxd":
+		return len(s.operands()) < 2 // the second one is written
+	case "sed", "alias", "trap", "bind", "case", "for", "select":
 		return false
 	case "":
 		return !s.assigns
@@ -402,7 +472,7 @@ func (c *Command) downloads(depth int) bool {
 		found := slices.ContainsFunc(c.segments, func(s *segment) bool { return s.downloads(depth) })
 		if !found {
 			if all := mentions(c.text); all > 0 {
-				found = c.unclear || c.truncated || all > c.dataMentions(depth)
+				found = c.unclear || c.truncated || c.mentionsMore(all, depth)
 			}
 		}
 		c.fetches = &found
@@ -410,35 +480,102 @@ func (c *Command) downloads(depth int) bool {
 	return *c.fetches
 }
 
-// dataMentions counts the words of mentions that are only data.
-func (c *Command) dataMentions(depth int) int {
-	// Text can become a script when anything else is in the command.
-	onlyShows := !slices.ContainsFunc(c.segments, func(s *segment) bool { return !s.harmless() && !namers[s.name] && !downloaders[s.name] })
+// mentionsMore reports whether the words that mentions finds, all of them, are
+// more than data. Every one is judged by the segment that it is in.
+func (c *Command) mentionsMore(all, depth int) bool {
+	runsNothing := !c.runsPrograms()
+	// Only what is surely outside of a text after "<<" counts as data.
+	text, hasTexts := c.text, strings.Contains(c.text, "<<")
+	if hasTexts {
+		text, _, _ = strings.Cut(text, "\n")
+	}
 	count := 0
 	for _, s := range c.segments {
-		isText := s.name == "echo" || s.name == "printf"
-		switch {
-		case namers[s.name], downloaders[s.name]: // without a URL, see segment.downloads
-		case s.harmless() && onlyShows && !(isText && len(s.written) > 0):
-		case shells[s.name] && slices.Contains(s.args, "-c") && depth < maxTexts &&
-			!slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) }):
-		default:
+		words := slices.Concat(s.words, s.written, s.read)
+		found := mentions(strings.Join(words, " "))
+		if found == 0 {
 			continue
 		}
-		for _, text := range slices.Concat(s.words, s.written, s.read) {
+		if !s.isData(runsNothing, depth) {
+			return true
+		}
+		sure := 0
+		for _, word := range words {
+			inWord := mentions(word)
+			found -= inWord
 			// A name that is put together from pieces is not in the text.
-			if found := mentions(text); found > 0 && strings.Contains(c.text, text) {
-				count += found
+			if inWord > 0 && strings.Contains(text, word) {
+				sure += inWord
 			}
 		}
+		if !hasTexts {
+			sure += found // "ftp" with the word behind it
+		}
+		count += sure
 	}
-	return count
+	return all > count // the others are in a comment or in a text after "<<"
+}
+
+// runsPrograms reports whether a program in the command could run a text, or a
+// file with one.
+func (c *Command) runsPrograms() bool {
+	return slices.ContainsFunc(c.segments, func(s *segment) bool { return !s.harmless() && !s.namesOnly() && !downloaders[s.name] })
+}
+
+// carriers keep a text in the shell, where a later command can use it.
+var carriers = setOf("", "read", "set", "export", "declare", "typeset", "local", "readonly")
+
+// isData reports whether the words of the segment stay data. runsNothing is set
+// when no program in the command could run them.
+func (s *segment) isData(runsNothing bool, depth int) bool {
+	switch {
+	case s.namesOnly(), downloaders[s.name]: // without a URL, see segment.downloads
+	case shells[s.name] && slices.Contains(s.args, "-c") && depth < maxTexts &&
+		!slices.ContainsFunc(s.args, func(arg string) bool { return Parse(arg).downloads(depth + 1) }):
+	case !s.harmless(), carriers[s.name] && !runsNothing, (s.name == "echo" || s.name == "printf") && len(s.written) > 0:
+		return false
+	}
+	return s.outputStays(runsNothing)
+}
+
+// outputStays follows the output through pipes and substitutions, and reports
+// whether no program on the way can run it.
+func (s *segment) outputStays(runsNothing bool) bool {
+	for at := s; at != nil; {
+		if len(at.written) > 0 && !runsNothing {
+			return false
+		}
+		switch {
+		case at.pipe != nil:
+			at = at.pipe
+			if len(at.words) > 0 && keywords[at.words[0]] || !at.onlyReads(runsNothing) {
+				return false // a loop or group can do anything with it
+			}
+		case at.block != nil:
+			at = at.block
+		case at.captured:
+			if at = at.group; at == nil || !at.onlyReads(runsNothing) {
+				return false
+			}
+		default:
+			at = at.group
+		}
+	}
+	return true
+}
+
+// onlyReads reports whether the program does not run what it gets.
+func (s *segment) onlyReads(runsNothing bool) bool {
+	return s.name != "" && s.name != "cp" && (s.harmless() || s.namesOnly()) && (runsNothing || !carriers[s.name])
 }
 
 // downloads reports whether the program itself gets something. mentions does not
 // find a name in pieces, such as "w'g'et".
 func (s *segment) downloads(depth int) bool {
-	hasURL := slices.ContainsFunc(s.args, func(arg string) bool { return strings.Contains(arg, "://") })
+	hasURL := slices.ContainsFunc(s.args, func(arg string) bool {
+		arg = strings.ToLower(arg)
+		return strings.Contains(arg, "http://") || strings.Contains(arg, "https://") || strings.Contains(arg, "ftp://")
+	})
 	switch {
 	case downloaders[s.name]:
 		// An argument such as "$(cat url)" is not among args.

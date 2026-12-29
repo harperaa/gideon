@@ -45,6 +45,10 @@ type ShellAnswers struct {
 	owner   shell.Owner
 	now     func() time.Time
 
+	// withheld tells for the commands of the history whether the model must not
+	// see them.
+	withheld map[string]bool
+
 	// result and delay belong to the last reply.
 	result shell.Result
 	delay  time.Duration
@@ -123,7 +127,80 @@ func NewShellAnswers(servConf parser.GideonServiceConfiguration, protocol, sourc
 	a.owner = shell.OwnerOf(a.config.ServiceID, source, user, a.config.Host, a.config.LLMModel, a.config.Prompt,
 		a.config.PersonaContext, host.Uname(), servConf.Plugin.StaticAnswers)
 	a.session.UseFiles(shellFiles, a.owner, interactive)
+	a.session.PlayFor(source)
 	return a
+}
+
+// withholds reports whether the model must not see a command. It remembers that
+// for the history, because the files can be gone when the next command comes.
+func (a *ShellAnswers) withholds(input string, command *shell.Command) bool {
+	withholds := a.session.Withholds(command)
+	if a.withheld == nil {
+		a.withheld = make(map[string]bool)
+	}
+	a.withheld[input] = a.withheld[input] || withholds
+	return withholds
+}
+
+// withoutDownloads returns the history without the commands that the model must
+// not see, without their replies, and without what shows a URL of them, such as
+// "cat" of a script.
+func (a *ShellAnswers) withoutDownloads(history []Message) []Message {
+	isUser := func(m Message) bool { return m.Role == USER.String() }
+	var urls []string
+	for _, m := range history {
+		if !isUser(m) {
+			continue
+		}
+		withholds, known := a.withheld[m.Content]
+		if !known { // from an earlier session
+			withholds = a.withholds(m.Content, shell.Parse(m.Content))
+		}
+		if withholds {
+			urls = append(urls, sourcesIn(m.Content)...)
+		}
+	}
+	shows := func(m Message) bool {
+		return isUser(m) && a.withheld[m.Content] || slices.ContainsFunc(urls, func(url string) bool { return strings.Contains(m.Content, url) })
+	}
+	var kept []Message
+	for i := 0; i < len(history); {
+		next := i + 1
+		for next < len(history) && !isUser(history[next]) {
+			next++
+		}
+		if !slices.ContainsFunc(history[i:next], shows) {
+			kept = append(kept, history[i:next]...)
+		}
+		i = next
+	}
+	return kept
+}
+
+// maxSources is how many URLs of one command are looked for in the history.
+const maxSources = 16
+
+// sourcesIn returns the URLs in a command without the scheme and the usual port,
+// which wget does not repeat.
+func sourcesIn(command string) []string {
+	var found []string
+	for _, word := range strings.FieldsFunc(command, func(r rune) bool { return strings.ContainsRune(" \t\r\n'\"`;|&()<>", r) }) {
+		_, rest, isURL := strings.Cut(word, "://")
+		if !isURL {
+			// "wget 192.0.2.10/a" has no scheme.
+			if rest = word; strings.ContainsAny(word[:1], "/.~-$") || strings.IndexByte(word, '.') < 0 ||
+				strings.IndexByte(word, '.') > strings.IndexByte(word, '/') {
+				continue
+			}
+		}
+		host, path, _ := strings.Cut(rest, "/")
+		host = strings.TrimSuffix(strings.TrimSuffix(host, ":80"), ":443")
+		if len(host) < 4 || len(found) >= maxSources {
+			continue
+		}
+		found = append(found, rest, strings.TrimSuffix(host+"/"+path, "/"))
+	}
+	return found
 }
 
 // staticLevel decides which commands have a fixed answer. A prompt of the
@@ -197,6 +274,7 @@ func (a *ShellAnswers) Unmatched(input string) (output, replySource string) {
 		return parser.CommandNotFound(input), ""
 	}
 	return a.finish(shell.Parse(input), func(command *shell.Command) (string, string) {
+		a.withholds(input, command)
 		if output, ok := a.fixed(command); ok {
 			return output, tracer.ReplyStatic
 		}
@@ -242,10 +320,11 @@ func (a *ShellAnswers) answer(ctx context.Context, model plugin.CommandPlugin, i
 }
 
 func (a *ShellAnswers) find(ctx context.Context, model plugin.CommandPlugin, command *shell.Command, input string, history []Message) (output, replySource string) {
+	withholds := a.withholds(input, command)
 	if output, ok := a.fixed(command); ok {
 		return output, tracer.ReplyStatic
 	}
-	if a.session.Withholds(command) {
+	if withholds {
 		// A download that is too complex to follow. The model never sees one.
 		// Nothing ran, so nothing that the client sees later contradicts it.
 		a.delay = 150*time.Millisecond + rand.N(450*time.Millisecond)
@@ -264,7 +343,7 @@ func (a *ShellAnswers) find(ctx context.Context, model plugin.CommandPlugin, com
 		}
 	}
 
-	output, err := a.execute(ctx, model, input, history)
+	output, err := a.execute(ctx, model, input, a.withoutDownloads(history))
 	switch {
 	case err == nil:
 		output, replySource = strings.TrimRight(output, "\r\n"), tracer.ReplyModel

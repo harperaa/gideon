@@ -160,7 +160,7 @@ func parse(input string) *Command {
 	}
 	linkBlocks(command.segments)
 	command.segments = slices.DeleteFunc(command.segments, func(s *segment) bool {
-		return len(s.words) == 0 && len(s.written) == 0
+		return len(s.words) == 0 && len(s.written) == 0 && len(s.read) == 0
 	})
 	for _, s := range command.segments {
 		s.resolve()

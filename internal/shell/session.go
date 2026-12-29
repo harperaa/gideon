@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,7 +51,9 @@ type Session struct {
 	files       *Files
 	owner       Owner
 	interactive bool
-	edits       []file
+	// source is the address of the client, see PlayFor.
+	source string
+	edits  []file
 	// options is set after "umask" or "set", which can change what a
 	// redirection does.
 	options bool
@@ -91,6 +94,10 @@ func NewSession(host *persona.Host, level Level, user string) *Session {
 	return &Session{host: host, level: level, user: user, home: home, directory: home, mask: 0o022}
 }
 
+// PlayFor sets the address of the client, which only gets a share of the scripts
+// that are played at the same time.
+func (s *Session) PlayFor(source string) { s.source = source }
+
 // TakeDelay returns how long a real host would have needed for the last answer,
 // and forgets it. Only downloads and "sleep" take time.
 func (s *Session) TakeDelay() time.Duration {
@@ -124,16 +131,28 @@ func (s *Session) Withholds(c *Command) (withholds bool) {
 }
 
 // startsDownload reports whether the command may start a file with a download in
-// it. Only the name counts, because the directory can be unknown.
+// it, also when another program reads the file, as in "cat a.sh | sh". Only the
+// name counts, because the directory can be unknown.
 func (s *Session) startsDownload(c *Command) bool {
+	// "$(cat a.sh)" runs the output without the name of a program.
+	if !c.runsPrograms() && !slices.ContainsFunc(c.segments, func(g *segment) bool { return !g.outputStays(true) }) {
+		return false
+	}
 	names := make(map[string]bool)
 	for name, f := range s.allFiles() {
 		if !f.gone && !f.mode.IsDir() && (f.vague || f.downloads) {
 			names[path.Base(name)] = true
 		}
 	}
+	isNamed := func(word string) bool { return names[path.Base(word)] }
 	return len(names) > 0 && slices.ContainsFunc(c.segments, func(g *segment) bool {
-		return !g.harmless() && !namers[g.name] && slices.ContainsFunc(g.words, func(word string) bool { return names[path.Base(word)] })
+		if slices.ContainsFunc(g.read, isNamed) {
+			return true
+		}
+		// "ls" and "rm" do not read a file, but the name can go on to "xargs sh".
+		reads := textPrograms[g.name] || filePrograms[g.name] || g.name == "mv" || g.name == "ln" ||
+			!g.harmless() && !g.namesOnly() || !g.outputStays(false)
+		return reads && slices.ContainsFunc(g.words, isNamed)
 	})
 }
 
@@ -159,10 +178,27 @@ func (s *Session) Missed(c *Command, now time.Time) {
 	}
 }
 
-// logFailure records a mistake of this package. What the client typed is not in
-// the line.
+// logFailure records a mistake of this package, from the function that recovers.
+// What the client typed is not in the line.
 func logFailure(reason any) {
-	log.Errorf("a shell command could not be worked out: %T", reason)
+	log.Errorf("a shell command could not be worked out: %T in %s", reason, failedAt())
+}
+
+// failedAt returns the function and line of our own code that failed.
+func failedAt() string {
+	callers := make([]uintptr, 64)
+	frames := runtime.CallersFrames(callers[:runtime.Callers(2, callers)])
+	panicked := false
+	for {
+		frame, more := frames.Next()
+		if panicked && strings.HasPrefix(frame.Function, "github.com/harperaa/gideon/") {
+			return fmt.Sprintf("%s:%d", path.Base(frame.Function), frame.Line)
+		}
+		panicked = panicked || frame.Function == "runtime.gopanic"
+		if !more {
+			return "an unknown place"
+		}
+	}
 }
 
 // attempt calls answer. When that fails, the session stays as it was, and the

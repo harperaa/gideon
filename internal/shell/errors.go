@@ -229,9 +229,9 @@ const maxProseLines = 200
 // command writes, so that somebody talks about the command instead. A program
 // that a normal host lacks only has an error.
 //
-// Some programs, such as kubectl and passwd, do write a sentence. With one of
-// them, all of the output has to be sentences, and either somebody speaks or
-// there are several.
+// Some programs, such as docker and passwd, do write sentences, and so does any
+// help text. Then all of the output has to be sentences, and somebody has to
+// speak in it, or it has to be about the command.
 func (c *Command) Prose(output string) bool {
 	if c.truncated || c.ShowsText() {
 		return false
@@ -241,7 +241,7 @@ func (c *Command) Prose(output string) bool {
 		return false // as in "sh -c 'cat notes.txt'"
 	}
 	lines := strings.Split(strings.ReplaceAll(output, "\u2019", "'"), "\n")
-	sentences, speaks := 0, false
+	speaks := false
 	for _, line := range lines[:min(len(lines), maxProseLines)] {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.Contains(c.text, line) || c.isError(line) {
@@ -256,11 +256,10 @@ func (c *Command) Prose(output string) bool {
 		case !strict:
 			return true
 		default:
-			sentences += 1 + strings.Count(line, ". ")
 			speaks = speaks || personal || aboutCommand(line)
 		}
 	}
-	return speaks || sentences > 1
+	return speaks
 }
 
 // filePrograms show what is in a file too, besides textPrograms.
@@ -278,7 +277,8 @@ func (c *Command) namesTextProgram() bool {
 // mayExplain reports whether the program can write a sentence.
 func (s *segment) mayExplain() bool {
 	hasForm := formedPrograms[s.name] || quietPrograms[s.name] || shellState[s.name]
-	return s.wrapper == "sudo" || s.wrapper == "doas" || containers[s.name] ||
+	return s.wrapper == "sudo" || s.wrapper == "doas" || containers[s.name] || s.name == "help" ||
+		slices.Contains(s.args, "--help") || slices.Contains(s.args, "--version") ||
 		!hasForm && (known(s.name) || builtins[s.name] || strings.Contains(s.name, "/"))
 }
 
