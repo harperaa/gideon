@@ -166,6 +166,7 @@ func TestOutOfCharacter_Prose(t *testing.T) {
 func TestShellAnswers_HiddenDownload(t *testing.T) {
 	model, svc := llmShell(t)
 	model.set(shelltest.Prose, false)
+	svc.Commands[0].Regex = regexp.MustCompile("(?s)^(.*)$") // also several lines
 	check := func(answers *ShellAnswers, command string) {
 		t.Helper()
 		output, source := reply(answers, svc, command)
