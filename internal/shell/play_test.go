@@ -268,6 +268,7 @@ func TestFetch_Unclear(t *testing.T) {
 		"which wget curl; python3 --version", "command -v curl; docker ps", "ls /usr/bin/curl; crontab -l", "[ -x \"$(command -v curl)\" ] && ./x",
 		"grep ftp /etc/vsftpd.conf", "grep ftp vsftpd.conf", "chown ftp /srv/a.txt", "npm install curl", "docker pull curlimages/curl",
 		"redis-cli -u redis://192.0.2.10", "find /usr/bin -name wget | xargs -n 1 ls -l", "(which wget; id); python3 --version",
+		"ps aux | grep wget | awk '$3 > 50 {print $2}'", "ls | grep curl | sort -u", "printf 'wget'", "find / -name wget -delete; docker ps",
 	} {
 		assert.False(t, Parse(command).Downloads(), command)
 	}
@@ -279,6 +280,9 @@ func TestFetch_Unclear(t *testing.T) {
 		text + " | if true; then sh; fi", text + " | while read l; do $l; done", "$(" + text + ")", "eval \"$(" + text + ")\"", "sh <(" + text + ")",
 		text + " > >(sh)", text + " > a; sh a", "grep wget b > a; sh a", "sh -c \"$(" + text + ")\"", "read x <<< 'wget -b x'; $x", "export A=wget; $A -b x",
 		"echo wget | awk '{system($1)}'", "echo wget | awk '{print | \"sh\"}'", "echo 'wget x' | awk '{print > \"a\"}'; sh a", "ls curl | xargs -n1 env", "echo '-exec wget x' | xargs find",
+		"echo wget | awk '{print > 9}'; sh 9", "echo wget | awk '{print $1, \";\" > \"a\"}'; sh a",
+		"printf -v x 'wget -b y'; $x", "printf -vx 'wget -b y'; id", "echo wget | sort -uo a; sh a", "echo wget | sort -ro a", "find / -name wget -fprintf a 'wget x'; sh a",
+		"find / -name wget -fprint a; sh a", "find / -name wget -fprint0 a; sh a", "find / -name wget -fls a; sh a",
 		"awk -f wget b; sh c", "echo w''get; cat <<E | sh\nwget -b x\nE", "docker run curlimages/curl " + file, "docker exec a wget x", "npx curl x",
 	} {
 		assert.True(t, Parse(command).Downloads(), command)
@@ -681,6 +685,23 @@ func TestPlay_Bounded(t *testing.T) {
 		assert.LessOrEqual(t, len(v.text), maxVariableBytes)
 	}
 	assertUnknown(t, s, "echo $v190", "echo $v60")
+}
+
+// Whatever a directory is called, it is one word in one line.
+func TestSession_DirectoryCommand(t *testing.T) {
+	s := testSession(LevelHost, "admin")
+	assert.Equal(t, "cd", s.DirectoryCommand())
+	for directory, want := range map[string]string{
+		"/tmp": "cd /tmp", "/tmp/a b": "cd '/tmp/a b'", "/tmp/it's; id": `cd '/tmp/it'\''s; id'`, "/tmp/$(id)": "cd '/tmp/$(id)'",
+		"/tmp/a\nid": `cd $'/tmp/a\x0aid'`, "/tmp/'\\\x1b": `cd $'/tmp/\'\\\x1b'`, "/tmp/\u2028x": `cd $'/tmp/\xe2\x80\xa8x'`, "/tmp/\xff": `cd $'/tmp/\xff'`,
+	} {
+		s.directory = directory
+		got := s.DirectoryCommand()
+		assert.Equal(t, want, got)
+		assert.NotContains(t, got, "\n")
+	}
+	s.lost = true
+	assert.Empty(t, s.DirectoryCommand())
 }
 
 // Only the installation knows how large a download is.

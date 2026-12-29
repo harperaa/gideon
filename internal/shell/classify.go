@@ -400,13 +400,9 @@ func (s *segment) onlyFilters() bool {
 		if isOption || strings.ContainsAny(arg, "|@") || strings.Contains(arg, "system") || strings.Contains(arg, "getline") {
 			return false
 		}
-		for rest, found := arg, true; found; {
-			if _, rest, found = strings.Cut(rest, ">"); found {
-				// Only a comparison with a number is no file.
-				if next := strings.TrimLeft(rest, "= "); next == "" || next[0] < '0' || next[0] > '9' {
-					return false
-				}
-			}
+		// Without a "print" before it, ">" only compares.
+		if last := strings.LastIndexByte(arg, '>'); last >= 0 && strings.Contains(arg[:last], "print") {
+			return false
 		}
 	}
 	return true
@@ -441,7 +437,12 @@ func (s *segment) harmless() bool {
 	case "command":
 		return len(s.args) > 0 && (s.args[0] == "-v" || s.args[0] == "-V")
 	case "find":
-		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-exec") || strings.HasPrefix(arg, "-ok") })
+		// "-delete" only removes files, as "rm" does.
+		return !slices.ContainsFunc(s.args, func(arg string) bool {
+			return strings.HasPrefix(arg, "-exec") || strings.HasPrefix(arg, "-ok") || strings.HasPrefix(arg, "-fprint") || arg == "-fls"
+		})
+	case "printf":
+		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-v") }) // into a variable
 	case "ip":
 		return !slices.Contains(s.args, "exec") // as in "ip netns exec"
 	case "awk", "gawk":
@@ -451,7 +452,10 @@ func (s *segment) harmless() bool {
 		// The input becomes arguments, which some programs would run.
 		return inner != nil && inner.name != inner.wrapper && !carriers[inner.name] && !argumentRunners[inner.name] && (inner.harmless() || inner.namesOnly())
 	case "sort":
-		return !slices.ContainsFunc(s.args, func(arg string) bool { return strings.HasPrefix(arg, "-o") || strings.HasPrefix(arg, "--") })
+		// "-o" writes a file, also as in "-uo".
+		return !slices.ContainsFunc(s.args, func(arg string) bool {
+			return strings.HasPrefix(arg, "--") || strings.HasPrefix(arg, "-") && strings.Contains(arg, "o")
+		})
 	case "uniq", "xxd":
 		return len(s.operands()) < 2 // the second one is written
 	case "sed", "alias", "trap", "bind", "case", "for", "select":
@@ -606,6 +610,9 @@ func (c *Command) setsShell() bool {
 }
 
 var directoryPrograms = setOf("cd", "pushd", "popd")
+
+// MovesDirectory reports whether the command may change the current directory.
+func (c *Command) MovesDirectory() bool { return c.movesDirectory() }
 
 func (c *Command) movesDirectory() bool {
 	return c.truncated || slices.ContainsFunc(c.segments, func(s *segment) bool { return directoryPrograms[s.name] })

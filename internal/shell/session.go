@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/harperaa/gideon/v3/internal/persona"
 	log "github.com/sirupsen/logrus"
@@ -243,6 +245,41 @@ func (s *Session) PromptDirectory() string {
 		return "~" + rest
 	}
 	return s.directory
+}
+
+// DirectoryCommand returns the "cd" that leads to the current directory, always
+// in one line, and nothing when the directory is not known for sure.
+func (s *Session) DirectoryCommand() string {
+	switch {
+	case s.lost:
+		return ""
+	case s.directory == s.home:
+		return "cd"
+	}
+	return "cd " + quotePath(s.directory)
+}
+
+// quotePath writes a path as one word of the shell. The client chose its name.
+func quotePath(name string) string {
+	if isPlainPath(name) {
+		return name
+	}
+	if utf8.ValidString(name) && !strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return "'" + strings.ReplaceAll(name, "'", `'\''`) + "'"
+	}
+	var quoted strings.Builder
+	quoted.WriteString("$'")
+	for _, c := range []byte(name) {
+		switch {
+		case c == '\'' || c == '\\':
+			quoted.WriteString(`\` + string(rune(c)))
+		case c < ' ' || c > '~':
+			fmt.Fprintf(&quoted, `\x%02x`, c)
+		default:
+			quoted.WriteByte(c)
+		}
+	}
+	return quoted.String() + "'"
 }
 
 const maxStaticSegments = 16
