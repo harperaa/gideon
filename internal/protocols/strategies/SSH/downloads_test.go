@@ -170,12 +170,12 @@ func TestReply_ClientLeft(t *testing.T) {
 	svc, calls := shellWith(t, "^(.+)$", "model-answer")
 	done := make(chan struct{})
 	close(done)
-	for i, session := range []statusSession{
-		{mockSession: mockSession{rawCmd: "ls /srv/one", user: "root"}, done: done},
-		{mockSession: mockSession{user: "root", readBuf: []byte("ls /srv/two\rexit\r")}, done: done},
+	for i, session := range []*goneSession{
+		{statusSession{mockSession: mockSession{rawCmd: "ls /srv/one", user: "root"}, done: done}},
+		{statusSession{mockSession: mockSession{user: "root", readBuf: []byte("ls /srv/two\rexit\r")}, done: done}},
 	} {
 		mt := &mockTracer{}
-		handleSession(&goneSession{session}, svc, mt, historystore.NewHistoryStore(), nil, nil)
+		handleSession(session, svc, mt, historystore.NewHistoryStore(), nil, nil)
 		require.Greater(t, len(mt.events), i)
 		event := mt.events[i] // a terminal has an event for its start
 		assert.Equal(t, "model-answer", event.CommandOutput)
