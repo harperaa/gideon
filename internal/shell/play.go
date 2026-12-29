@@ -1197,8 +1197,8 @@ func (p *player) inspectProgram(n *node, in scope, done *effects) {
 		levels := 1
 		if len(g.args) > 0 {
 			levels = maxScriptDepth
-			if number, ok := parseNumber(g.args[0]); ok {
-				levels = int(min(number, maxScriptDepth))
+			if number, ok := parseNumber(g.args[0]); ok && number < maxScriptDepth {
+				levels = int(number)
 			}
 		}
 		done.leaves = done.leaves || !in.nested && levels > in.loops

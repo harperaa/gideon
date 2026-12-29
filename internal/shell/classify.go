@@ -321,11 +321,18 @@ func (c *Command) Downloads() bool { return c.downloads(0) }
 func (c *Command) downloads(depth int) bool {
 	if strings.Contains(c.text, "wget") || strings.Contains(c.text, "curl") {
 		// It may be behind the part that was read, or in the input of a shell.
-		if c.truncated || c.unclear || slices.ContainsFunc(c.segments, c.feedsShell) {
+		if c.truncated || c.unclear || slices.ContainsFunc(c.segments, c.feedsShell) ||
+			slices.ContainsFunc(c.segments, (*segment).coversPrograms) {
 			return true
 		}
 	}
 	return slices.ContainsFunc(c.segments, func(s *segment) bool { return s.downloads(depth) })
+}
+
+// coversPrograms reports whether Parse does not tell apart all programs from
+// here on: those after a pattern of "case", and the first one of a function.
+func (s *segment) coversPrograms() bool {
+	return s.name == "case" || s.name == "function" || len(s.args) > 0 && s.args[0] == "{"
 }
 
 // feedsShell reports whether s is a shell that gets its script from a pipe or
@@ -339,7 +346,8 @@ func (s *segment) downloads(depth int) bool {
 	hasURL := slices.ContainsFunc(s.args, func(arg string) bool { return strings.Contains(arg, "://") })
 	switch {
 	case downloaders[s.name]:
-		return slices.ContainsFunc(s.args, func(arg string) bool {
+		// An argument such as "$(cat url)" is not among args.
+		return s.expands || slices.ContainsFunc(s.args, func(arg string) bool {
 			return !slices.Contains([]string{"--version", "-V", "--help", "-h", "--manual", "-M"}, arg)
 		})
 	case shells[s.name], s.name == "eval", s.name == "su":

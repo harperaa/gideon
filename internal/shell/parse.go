@@ -233,7 +233,11 @@ func (p *parser) skipWords(rest string) int {
 	if len(p.current.words) < maxWords || p.target != noRedirect {
 		return 0
 	}
-	end := strings.IndexAny(rest, "\\`$\"'\n;|&<>()#")
+	special := "\\`$\"'\n;|&<>(#"
+	if last := len(p.stack) - 1; last >= 0 && p.stack[last].closer == ')' {
+		special += ")" // it does nothing elsewhere, as after a pattern of "case"
+	}
+	end := strings.IndexAny(rest, special)
 	if end < 0 {
 		end = len(rest)
 	}

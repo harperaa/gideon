@@ -231,6 +231,7 @@ func TestFetch_Unclear(t *testing.T) {
 		"while true; do wget -q " + file + "; sleep 5; done", "get() { wget $1; }; get " + file, "cat <<A | sh\nwget " + file + "\nA",
 		"wget -O /srv/x/y " + file, "wget " + file + " | tee log; ls /srv/y", "su -c 'wget " + file + "'", "find / -exec curl " + file + " \\;",
 		"for ((i=0;i<3;i++)); do curl " + file + "; done", "if [ -f /etc/x ]; then wget " + file + "; fi", "wget $(cat url)",
+		"case $(cat x) in a) id;; b) wget " + file + ";; esac", "function get { wget $1; }; get " + file, "curl `cat url`",
 		"echo " + file + " | xargs wget", "wget " + file + strings.Repeat("a", maxParsedBytes),
 	} {
 		files, _ := testFiles()

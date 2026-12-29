@@ -425,7 +425,10 @@ func (p *player) leave(c *call) status {
 			if !ok || levels < 1 {
 				return p.giveUp()
 			}
-			p.levels = int(min(levels, maxScriptDepth))
+			p.levels = maxScriptDepth
+			if levels < maxScriptDepth {
+				p.levels = int(levels)
+			}
 		}
 	}
 	return succeeded
